@@ -1,0 +1,63 @@
+document.addEventListener("DOMContentLoaded", function () {
+  const mobileMenuBtn = document.querySelector(".mobile-menu-btn");
+  const sidenav = document.querySelector(".sidenav");
+  const overlay = document.querySelector(".menu-overlay");
+
+  // Toggle menu
+  mobileMenuBtn.addEventListener("click", function () {
+    sidenav.classList.toggle("active");
+    overlay.classList.toggle("active");
+    mobileMenuBtn.classList.toggle("active");
+    document.body.style.overflow = sidenav.classList.contains("active")
+      ? "hidden"
+      : "";
+  });
+
+  // Close menu when clicking overlay
+  overlay.addEventListener("click", function () {
+    sidenav.classList.remove("active");
+    overlay.classList.remove("active");
+    mobileMenuBtn.classList.remove("active");
+    document.body.style.overflow = "";
+  });
+
+  // Add ripple effect on click for nav links
+  const navLinks = document.querySelectorAll(".sidenav a");
+  navLinks.forEach((link) => {
+    link.addEventListener("click", createRipple);
+  });
+});
+
+// Ripple effect function
+function createRipple(event) {
+  const button = event.currentTarget;
+  const ripple = document.createElement("span");
+  const rect = button.getBoundingClientRect();
+
+  ripple.style.position = "absolute";
+  ripple.style.borderRadius = "50%";
+  ripple.style.backgroundColor = "rgba(255, 255, 255, 0.3)";
+  ripple.style.width = ripple.style.height = "100px";
+  ripple.style.left = `${event.clientX - rect.left - 50}px`;
+  ripple.style.top = `${event.clientY - rect.top - 50}px`;
+  ripple.style.transform = "scale(0)";
+  ripple.style.animation = "ripple 0.6s linear";
+
+  button.appendChild(ripple);
+  setTimeout(() => ripple.remove(), 600);
+}
+
+// Add ripple animation styles if not already present
+if (!document.querySelector("#ripple-style")) {
+  const styleSheet = document.createElement("style");
+  styleSheet.id = "ripple-style";
+  styleSheet.textContent = `
+    @keyframes ripple {
+        to {
+            transform: scale(4);
+            opacity: 0;
+        }
+    }
+  `;
+  document.head.appendChild(styleSheet);
+}

@@ -1,0 +1,126 @@
+.btn-primary {
+  padding: 0.8rem;
+  background-color: #6c757d;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: background-color 0.2s ease;
+  margin-top: auto;
+  font-size: 0.8rem;
+  letter-spacing: 0.5px;
+  text-decoration: none;
+}
+
+.btn-primary:hover {
+  background-color: #5c636a;
+}
+
+/* red button */
+.btn-secondary {
+  background-color: #dc3545;
+  color: white;
+  padding: 0.75rem 1.5rem;
+  border: none;
+  border-radius: 4px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.btn-secondary:hover {
+  background-color: #c82333;
+}
+
+/* cancel button for categories etc.... */
+.btn-cancel {
+  background-color: #f0f0f0;
+  color: #333;
+  padding: 0.75rem 1.5rem;
+  border: none;
+  border-radius: 4px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.btn-cancel:hover {
+  background-color: #e0e0e0;
+  color: #000;
+}
+
+/* blue button for categories etc.... */
+.btn-small {
+  padding: 8px 16px;
+  font-size: 0.85rem;
+  border-radius: 6px;
+  border: none;
+  cursor: pointer;
+  font-weight: 600;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: all 0.2s ease;
+  background-color: #6c757d;
+  color: white;
+  text-align: center;
+  letter-spacing: 0.5px;
+  text-decoration: none;
+}
+
+.btn-small:hover {
+  background-color: #6c757d;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+/* blue button for toogle views */
+
+.btn-icon {
+  padding: 10px;
+  border: none;
+  background: #f8f9fa;
+  border-radius: 6px;
+  cursor: pointer;
+  color: #6c757d;
+  transition: all 0.2s ease;
+}
+
+.btn-icon:hover {
+  background: #e9ecef;
+  color: #212529;
+}
+
+.btn-icon.active {
+  background: #6c757d;
+  color: white;
+}
+
+/* Action buttons */
+.suppliers-table .btn-small,
+.categories-table .btn-small,
+.products-table .btn-small {
+  padding: 6px 12px;
+  font-size: 0.8rem;
+  border-radius: 12px;
+  height: 28px;
+  min-width: 80px;
+  background-color: #6c757d;
+  color: white;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 70%;
+}
+
+.products-table .btn-small:hover {
+  background-color: #6c757d;
+  transform: translateY(-1px);
+}

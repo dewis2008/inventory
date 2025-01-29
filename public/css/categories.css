@@ -1,0 +1,330 @@
+/* Grid Layout */
+.categories-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 1.2rem;
+  padding: 1rem;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.category-card {
+  background: #f8f9fa;
+  border: 1px solid #dee2e6;
+  border-radius: 8px;
+  overflow: hidden;
+  min-width: 200px;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.2s ease, background-color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.category-card:hover {
+  transform: translateY(-5px);
+  background-color: #fff;
+  border-color: #adb5bd;
+}
+
+.category-image {
+  position: relative;
+  padding-top: 60%;
+}
+
+.category-image img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.category-info {
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.category-info h3 {
+  margin: 0;
+  font-size: 1.1rem;
+  color: #2d3436;
+  line-height: 1.4;
+}
+
+.category-info p {
+  font-size: 0.875rem;
+  color: #666;
+  line-height: 1.5;
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.product-count.empty {
+  background: #f8d7da;
+  color: #842029;
+}
+
+.product-count.low {
+  background: #fff3cd;
+  color: #664d03;
+}
+
+/* Header Actions */
+.header-actions {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  gap: 2rem;
+  padding: 1.5rem;
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  margin: 0 auto 20px auto;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Search */
+.search-wrapper {
+  position: relative;
+}
+
+.search-input {
+  padding: 12px 16px;
+  padding-left: 40px;
+  border: 1px solid #dee2e6;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  transition: all 0.2s ease;
+}
+
+.search-input:focus {
+  outline: none;
+  border-color: #4a90e2;
+  box-shadow: 0 0 0 2px rgba(74, 144, 226, 0.1);
+}
+
+.search-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #6c757d;
+  pointer-events: none;
+}
+
+.search-form {
+  display: inline;
+}
+
+/* View Toggle */
+.view-toggle {
+  display: flex;
+  gap: 12px;
+  justify-self: flex-end;
+}
+
+/* Table View */
+.categories-table-wrapper {
+  width: 100%;
+  min-width: 100%;
+  overflow-x: auto;
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  margin-bottom: 2rem;
+  padding: 0;
+}
+
+.categories-table {
+  width: 100%;
+  min-width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.categories-table th,
+.categories-table td {
+  padding: 1rem;
+  text-align: left;
+  border-bottom: 1px solid #dee2e6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.categories-table th {
+  background-color: #f8f9fa;
+  font-weight: 600;
+  color: #495057;
+}
+
+/* Category image in table */
+.categories-table .category-image {
+  width: 60px;
+  padding: 0.5rem;
+}
+
+.categories-table .category-image img {
+  width: 50px;
+  height: 50px;
+  border-radius: 4px;
+  object-fit: cover;
+  position: relative;
+}
+
+/* Description column */
+.categories-table .description {
+  max-width: 300px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Row hover effect */
+.categories-table tbody tr:hover {
+  background-color: #f2f2f2;
+}
+
+/* Products header cell */
+.categories-table th.products-header {
+  text-align: center;
+  padding: 1rem;
+  vertical-align: middle;
+}
+
+/* Product count cell styling */
+.categories-table td.product-count-cell {
+  padding: 0.75rem 1rem;
+  vertical-align: middle;
+  height: 60px;
+}
+
+/* Product count span styling */
+.categories-table .product-count-cell .product-count {
+  background: #f0f4f8;
+  padding: 0.25rem 0.75rem;
+  border-radius: 12px;
+  color: #334155;
+  font-size: 0.875rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 90px;
+  height: 28px;
+  width: 70% !important;
+}
+
+.product-count {
+  background: #f0f4f8;
+  padding: 0.25rem 0.75rem;
+  border-radius: 12px;
+  color: #334155;
+  font-size: 0.875rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 90px;
+  width: 90% !important;
+}
+
+.categories-table .product-count i {
+  color: #64748b;
+  font-size: 0.875rem;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Hover effect */
+.categories-table tr:hover .product-count {
+  background: #e2e8f0;
+}
+
+.categories-table .status-badge {
+  padding: 0.25rem 0.75rem;
+  height: 28px;
+  width: 70%;
+}
+
+/* Status badges */
+.status-badge {
+  padding: 0.25rem 0.75rem;
+  border-radius: 12px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  width: auto;
+}
+
+.status-badge.active {
+  background-color: #e3f7e3;
+  color: #2d862d;
+}
+
+.status-badge.inactive {
+  background-color: #ffe6e6;
+  color: #cc0000;
+}
+
+/* Hover effect */
+tr:hover .status-badge.active {
+  background-color: #d1f2d1;
+}
+
+tr:hover .status-badge.inactive {
+  background-color: #ffd9d9;
+}
+
+.content-wrapper {
+  width: 100%;
+}
+
+/* Responsive */
+@media (max-width: 1200px) {
+  .categories-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+@media (max-width: 992px) {
+  .categories-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .categories-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .categories-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Add after existing table styles */
+.categories-table .center-header {
+  text-align: center;
+}
+
+/* Add opacity and background for inactive categories in grid view */
+.category-card.inactive {
+  opacity: 0.5;
+  background-color: #f8f9fa;
+}

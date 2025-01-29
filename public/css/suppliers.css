@@ -1,0 +1,275 @@
+/* Grid Layout */
+.suppliers-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 1.5rem;
+  padding: 1rem;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.supplier-card {
+  background: #f8f9fa;
+  border: 1px solid #dee2e6;
+  border-radius: 8px;
+  overflow: hidden;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.supplier-card:hover {
+  transform: translateY(-5px);
+  background-color: #fff;
+  border-color: #adb5bd;
+}
+
+.supplier-logo {
+  position: relative;
+  padding-top: 60%;
+}
+
+.supplier-logo img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.supplier-info {
+  padding: 1.5rem;
+}
+
+.supplier-info h3 {
+  margin: 0 0 1rem 0;
+  font-size: 1.2rem;
+  color: #2d3436;
+}
+
+.supplier-details {
+  margin-bottom: 1rem;
+}
+
+.supplier-details p {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+  color: #666;
+}
+
+.supplier-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 1rem 0;
+}
+
+.supplier-meta .product-count {
+  background: #f0f4f8;
+  padding: 0.25rem 0.75rem;
+  border-radius: 12px;
+  color: #334155;
+  font-size: 0.875rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Table View */
+.suppliers-table-wrapper {
+  width: 100%;
+  min-width: 100%;
+  overflow-x: auto;
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  margin-bottom: 2rem;
+  padding: 0;
+}
+
+.suppliers-table {
+  width: 100%;
+  min-width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.suppliers-table th,
+.suppliers-table td {
+  padding: 1rem;
+  text-align: left;
+  border-bottom: 1px solid #dee2e6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.suppliers-table th {
+  background-color: #f8f9fa;
+  font-weight: 600;
+  color: #495057;
+}
+
+/* Supplier logo in table */
+
+.suppliers-table .supplier-logo img {
+  width: 50px;
+  height: 50px;
+  border-radius: 4px;
+  object-fit: cover;
+  position: relative;
+}
+
+/* Description column */
+.suppliers-table .description {
+  max-width: 300px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Row hover effect */
+.suppliers-table tbody tr:hover {
+  background-color: #f2f2f2;
+}
+
+.suppliers-btn {
+  display: flex !important;
+  justify-content: center;
+}
+
+.suppliers-table .status-badge {
+  height: 28px;
+  min-width: 80px;
+  width: 70%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Status badges */
+.status-badge {
+  padding: 0.25rem 0.75rem;
+  border-radius: 12px;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.status-badge.active {
+  background-color: #e3f7e3;
+  color: #2d862d;
+}
+
+.status-badge.inactive {
+  background-color: #ffe6e6;
+  color: #cc0000;
+}
+
+/* Inactive supplier styles for grid view */
+.supplier-card.inactive {
+  opacity: 0.5;
+  background-color: #f8f9fa;
+}
+
+.content-wrapper {
+  width: 100%;
+}
+
+/* Header Actions Container */
+.header-actions {
+  box-sizing: border-box;
+  display: flex;
+  gap: 2rem;
+  padding: 1.5rem;
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  margin: 0 auto 20px auto;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Center Add Button */
+.center-actions {
+  justify-self: center;
+}
+
+/* View Toggle Right */
+.view-toggle {
+  display: flex;
+  gap: 12px;
+  justify-self: flex-end;
+}
+
+/* Search Section */
+.search-wrapper {
+  position: relative;
+}
+
+.search-input {
+  padding: 12px 16px;
+  padding-left: 40px;
+  border: 1px solid #dee2e6;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  transition: all 0.2s ease;
+}
+
+.search-input:focus {
+  outline: none;
+  border-color: #4a90e2;
+  box-shadow: 0 0 0 2px rgba(74, 144, 226, 0.1);
+}
+
+.search-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #6c757d;
+  pointer-events: none;
+}
+
+/* Product count cell styling */
+.suppliers-table td.product-count-cell {
+  padding: 0.75rem 1rem;
+  vertical-align: middle;
+  height: 60px;
+  display: flex;
+  align-items: center;
+}
+
+/* Product count span styling */
+.suppliers-table .product-count-cell .product-count {
+  background: #f0f4f8;
+  padding: 0.25rem 0.75rem;
+  border-radius: 12px;
+  color: #334155;
+  font-size: 0.875rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 90px;
+  width: 70%;
+  height: 28px;
+}
+
+.product-count i {
+  color: #64748b;
+  font-size: 0.875rem;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Hover effect */
+tr:hover .product-count {
+  background: #e2e8f0;
+}
+
+.search-form {
+  display: inline;
+}
