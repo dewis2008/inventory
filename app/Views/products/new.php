@@ -60,6 +60,8 @@
     <div class="form-group">
       <label>Image</label>
       <input type="file" name="image" accept="image/*">
+      <small class="form-text">Supported formats: JPG, PNG, GIF</small>
+      <small class="form-text">Max file size: 5MB</small>
     </div>
 
     <div class="form-group">

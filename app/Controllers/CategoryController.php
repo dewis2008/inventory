@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use App\Models\Category;
 use App\Helpers\Pagination;
+use Exception;
 
 class CategoryController
 {
@@ -46,7 +47,7 @@ class CategoryController
 
       if (empty($name)) {
         $_SESSION['error'] = 'Category name is required';
-        header('Location: /categories/new');
+        header('Location: /inventory/public/categories/new');
         exit();
       }
 
@@ -54,10 +55,10 @@ class CategoryController
 
       if ($result['success']) {
         $_SESSION['success'] = 'Category created successfully';
-        header('Location: /categories');
+        header('Location: /inventory/public/categories');
       } else {
         $_SESSION['error'] = $result['message'];
-        header('Location: /categories/new');
+        header('Location: /inventory/public/categories/new');
       }
       exit();
     }
@@ -70,8 +71,9 @@ class CategoryController
     $category = $this->categoryModel->getCategoryById($id);
 
     if (!$category) {
-      $_SESSION['error'] = 'Category not found';
-      header('Location: /categories');
+      $_SESSION['swal_error'] = true;
+      $_SESSION['swal_message'] = 'Category not found';
+      header('Location: /inventory/public/categories');
       exit();
     }
 
@@ -82,8 +84,9 @@ class CategoryController
       $image = $_FILES['image'] ?? null;
 
       if (empty($name)) {
-        $_SESSION['error'] = 'Category name is required';
-        header("Location: /categories/edit/$id");
+        $_SESSION['swal_error'] = true;
+        $_SESSION['swal_message'] = 'Category name is required';
+        header("Location: /inventory/public/categories/edit/$id");
         exit();
       }
 
@@ -96,11 +99,13 @@ class CategoryController
       );
 
       if ($result['success']) {
-        $_SESSION['success'] = 'Category updated successfully';
-        header('Location: /categories');
+        $_SESSION['swal_success'] = true;
+        $_SESSION['swal_message'] = 'Category updated successfully';
+        header('Location: /inventory/public/categories');
       } else {
-        $_SESSION['error'] = $result['message'];
-        header("Location: /categories/edit/$id");
+        $_SESSION['swal_error'] = true;
+        $_SESSION['swal_message'] = $result['message'];
+        header("Location: /inventory/public/categories/edit/$id");
       }
       exit();
     }
@@ -110,20 +115,37 @@ class CategoryController
 
   public function delete($id)
   {
-    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    if ($_SERVER['REQUEST_METHOD'] !== 'DELETE') {
       header('HTTP/1.1 405 Method Not Allowed');
+      echo json_encode(['success' => false, 'message' => 'Method not allowed']);
       exit();
     }
 
-    $result = $this->categoryModel->deleteCategory($id);
+    try {
+      // Check if category exists before attempting deletion
+      $category = $this->categoryModel->getCategoryById($id);
+      if (!$category) {
+        throw new Exception('Category not found');
+      }
 
-    if ($result['success']) {
-      $_SESSION['success'] = 'Category deleted successfully';
-    } else {
-      $_SESSION['error'] = $result['message'];
+      $result = $this->categoryModel->deleteCategory($id);
+
+      header('Content-Type: application/json');
+      if ($result['success']) {
+        echo json_encode([
+          'success' => true,
+          'message' => $result['message'] ?? 'Category deleted successfully'
+        ]);
+      } else {
+        echo json_encode([
+          'success' => false,
+          'message' => $result['message'] ?? 'Failed to delete category'
+        ]);
+      }
+    } catch (Exception $e) {
+      header('Content-Type: application/json');
+      echo json_encode(['success' => false, 'message' => $e->getMessage()]);
     }
-
-    header('Location: /categories');
     exit();
   }
 

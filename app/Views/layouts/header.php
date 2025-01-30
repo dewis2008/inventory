@@ -18,4 +18,4 @@ $baseUrl = '/inventory/public';
 </head>
 
 <body>
-  <?php include_once __DIR__ . '/../../includes/sidenav.php'; ?>
+  <?php include_once __DIR__ . '/sidenav.php'; ?>

@@ -4,6 +4,7 @@ require_once __DIR__ . '/../vendor/autoload.php';
 require_once __DIR__ . '/../config/database.php';
 
 use App\Controllers\ProductController;
+use App\Controllers\CategoryController;
 
 $conn = getConnection();
 
@@ -26,6 +27,23 @@ if ($uri === 'inventory/public' || $uri === 'inventory/public/products') {
   $controller->edit($matches[1]);
 } elseif (preg_match('/^inventory\/public\/products\/delete\/(\d+)$/', $uri, $matches)) {
   $controller = new ProductController($conn);
+  $controller->delete($matches[1]);
+}
+// Category routes
+elseif ($uri === 'inventory/public/categories') {
+  $controller = new CategoryController($conn);
+  $controller->index();
+} elseif ($uri === 'inventory/public/categories/new') {
+  $controller = new CategoryController($conn);
+  $controller->create();
+} elseif ($uri === 'inventory/public/categories/create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  $controller = new CategoryController($conn);
+  $controller->create();
+} elseif (preg_match('/^inventory\/public\/categories\/edit\/(\d+)$/', $uri, $matches)) {
+  $controller = new CategoryController($conn);
+  $controller->edit($matches[1]);
+} elseif (preg_match('/^inventory\/public\/categories\/delete\/(\d+)$/', $uri, $matches)) {
+  $controller = new CategoryController($conn);
   $controller->delete($matches[1]);
 } else {
   header("HTTP/1.0 404 Not Found");

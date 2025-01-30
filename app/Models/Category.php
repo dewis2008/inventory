@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Classes\ImageUploader;
 use Exception;
+use PDO;
 
 require_once __DIR__ . '/../functions.php';
 
@@ -68,16 +69,20 @@ class Category
         }
       }
 
-      $sql = "INSERT INTO categories (name, description, image, status) VALUES (?, ?, ?, ?)";
+      $sql = "INSERT INTO categories (name, description, image, status) VALUES (:name, :description, :image, :status)";
       $stmt = $this->conn->prepare($sql);
-      $stmt->bind_param("ssss", $name, $description, $image_path, $status);
+
+      $stmt->bindValue(':name', $name, \PDO::PARAM_STR);
+      $stmt->bindValue(':description', $description, \PDO::PARAM_STR);
+      $stmt->bindValue(':image', $image_path, \PDO::PARAM_STR);
+      $stmt->bindValue(':status', $status, \PDO::PARAM_STR);
 
       if ($stmt->execute()) {
         logActivity('category', $name, 'added');
         return ['success' => true, 'message' => 'Category added successfully'];
       }
 
-      throw new Exception($stmt->error);
+      throw new Exception($stmt->errorInfo()[2]);
     } catch (Exception $e) {
       return ['success' => false, 'message' => 'Failed to add category: ' . $e->getMessage()];
     }
@@ -87,6 +92,10 @@ class Category
   {
     try {
       $current_category = $this->getCategoryById($id);
+      if (!$current_category) {
+        return ['success' => false, 'message' => 'Category not found'];
+      }
+
       $image_to_update = $current_category['image'];
 
       // Handle image removal if checkbox is checked
@@ -109,39 +118,55 @@ class Category
         }
       }
 
-      $sql = "UPDATE categories SET name = ?, description = ?, image = ?, status = ? WHERE id = ?";
+      $sql = "UPDATE categories SET name = :name, description = :description, image = :image, status = :status WHERE id = :id";
       $stmt = $this->conn->prepare($sql);
-      $stmt->bind_param("ssssi", $name, $description, $image_to_update, $status, $id);
+
+      $stmt->bindValue(':name', $name, \PDO::PARAM_STR);
+      $stmt->bindValue(':description', $description, \PDO::PARAM_STR);
+      $stmt->bindValue(':image', $image_to_update, \PDO::PARAM_STR);
+      $stmt->bindValue(':status', $status, \PDO::PARAM_STR);
+      $stmt->bindValue(':id', $id, \PDO::PARAM_INT);
 
       if ($stmt->execute()) {
         logActivity('category', $name, 'updated');
-        return ['success' => true];
+        return ['success' => true, 'message' => 'Category updated successfully'];
       }
-      return ['success' => false, 'message' => $this->conn->error];
+
+      return ['success' => false, 'message' => $stmt->errorInfo()[2]];
     } catch (Exception $e) {
-      return ['success' => false, 'message' => $e->getMessage()];
+      return ['success' => false, 'message' => 'Failed to update category: ' . $e->getMessage()];
     }
   }
 
   public function deleteCategory($category_id)
   {
     try {
-      $product_count = $this->getProductCountByCategory($category_id);
+      // Check if category exists
+      $category = $this->getCategoryById($category_id);
+      if (!$category) {
+        return ['success' => false, 'message' => 'Category not found'];
+      }
+
+      // Check for products using PDO
+      $stmt = $this->conn->prepare("SELECT COUNT(*) FROM products WHERE category_id = :id");
+      $stmt->bindValue(':id', $category_id, PDO::PARAM_INT);
+      $stmt->execute();
+      $product_count = $stmt->fetchColumn();
+
       if ($product_count > 0) {
         return [
           'success' => false,
-          'message' => 'Cannot delete this category because it contains products'
+          'message' => 'Cannot delete category because it contains products'
         ];
       }
 
-      $category = $this->getCategoryById($category_id);
-      $stmt = $this->conn->prepare("DELETE FROM categories WHERE id = ?");
-      $stmt->bind_param("i", $category_id);
+      $stmt = $this->conn->prepare("DELETE FROM categories WHERE id = :id");
+      $stmt->bindValue(':id', $category_id, PDO::PARAM_INT);
 
       if ($stmt->execute()) {
-        logActivity('category', $category['name'], 'deleted');
-        return ['success' => true];
+        return ['success' => true, 'message' => 'Category deleted successfully'];
       }
+
       return ['success' => false, 'message' => 'Failed to delete category'];
     } catch (Exception $e) {
       return ['success' => false, 'message' => $e->getMessage()];
@@ -152,19 +177,22 @@ class Category
   {
     $sql = "SELECT id, name, description, image, status FROM categories WHERE id = ?";
     $stmt = $this->conn->prepare($sql);
-    $stmt->bind_param("i", $id);
+
+    // Use PDO bindValue instead of bind_param
+    $stmt->bindValue(1, $id, \PDO::PARAM_INT);
     $stmt->execute();
-    return $stmt->get_result()->fetch_assoc();
+
+    return $stmt->fetch(\PDO::FETCH_ASSOC);
   }
 
   public function searchCategories($search, $limit = null, $offset = null)
   {
     $sql = "SELECT c.*, 
-                (SELECT COUNT(*) FROM products WHERE category_id = c.id) as product_count 
-                FROM categories c 
-                WHERE c.name LIKE :search 
-                OR c.description LIKE :search
-                ORDER BY c.name ASC";
+            (SELECT COUNT(*) FROM products WHERE category_id = c.id) as product_count 
+            FROM categories c 
+            WHERE c.name LIKE :search1 
+            OR c.description LIKE :search2
+            ORDER BY c.name ASC";
 
     if ($limit !== null && $offset !== null) {
       $sql .= " LIMIT :limit OFFSET :offset";
@@ -172,23 +200,26 @@ class Category
 
     $stmt = $this->conn->prepare($sql);
     $searchTerm = "%{$search}%";
-    $stmt->bindValue(':search', $searchTerm, \PDO::PARAM_STR);
+
+    // Bind search parameters separately
+    $stmt->bindValue(':search1', $searchTerm, PDO::PARAM_STR);
+    $stmt->bindValue(':search2', $searchTerm, PDO::PARAM_STR);
 
     if ($limit !== null && $offset !== null) {
-      $stmt->bindValue(':limit', $limit, \PDO::PARAM_INT);
-      $stmt->bindValue(':offset', $offset, \PDO::PARAM_INT);
+      $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+      $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
     }
 
     $stmt->execute();
-    return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
   }
 
   private function categoryNameExists($name)
   {
     $stmt = $this->conn->prepare("SELECT id FROM categories WHERE name = ?");
-    $stmt->bind_param("s", $name);
+    $stmt->bindValue(1, $name, \PDO::PARAM_STR);
     $stmt->execute();
-    return $stmt->get_result()->num_rows > 0;
+    return $stmt->rowCount() > 0;
   }
 
   private function getProductCountByCategory($category_id)

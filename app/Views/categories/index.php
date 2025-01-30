@@ -1,11 +1,9 @@
 <?php
 $pageTitle = "Categories";
+include __DIR__ . '/../layouts/header.php';
 ?>
-<link rel="stylesheet" href="/styles/categories.css">
-<?php
-require_once __DIR__ . '/../../includes/header.php';
-require_once __DIR__ . '/../../includes/sidenav.php';
-?>
+
+<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/categories.css">
 
 <div class="main">
   <div class="header">
@@ -26,7 +24,7 @@ require_once __DIR__ . '/../../includes/sidenav.php';
         </form>
       </div>
       <div class="center-actions">
-        <a href="/categories/new" class="btn btn-primary">
+        <a href="/inventory/public/categories/new" class="btn btn-primary">
           <i class="fas fa-plus"></i> Add Category
         </a>
       </div>
@@ -75,7 +73,7 @@ require_once __DIR__ . '/../../includes/sidenav.php';
                 </span>
               </td>
               <td>
-                <a href="/categories/edit/<?php echo $category['id']; ?>" class="btn btn-small">
+                <a href="/inventory/public/categories/edit/<?php echo $category['id']; ?>" class="btn btn-small">
                   <i class="fas fa-edit"></i> Edit
                 </a>
               </td>
@@ -102,7 +100,7 @@ require_once __DIR__ . '/../../includes/sidenav.php';
               </span>
             </div>
             <p class="product-count">Products: <?php echo htmlspecialchars($category['product_count']); ?></p>
-            <a href="/categories/edit/<?php echo $category['id']; ?>" class="btn btn-small">
+            <a href="/inventory/public/categories/edit/<?php echo $category['id']; ?>" class="btn btn-small">
               <i class="fas fa-edit"></i> Edit Category
             </a>
           </div>
@@ -120,14 +118,17 @@ require_once __DIR__ . '/../../includes/sidenav.php';
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
   // SweetAlert2 message handling
-  <?php if (isset($_SESSION['success'])): ?>
+  <?php if (isset($_SESSION['swal_success']) && isset($_SESSION['swal_message'])): ?>
     Swal.fire({
       icon: 'success',
       title: 'Success',
-      text: '<?php echo addslashes($_SESSION['success']); ?>',
+      text: '<?php echo addslashes($_SESSION['swal_message']); ?>',
       confirmButtonColor: '#4CAF50'
     });
-    <?php unset($_SESSION['success']); ?>
+    <?php
+    unset($_SESSION['swal_success']);
+    unset($_SESSION['swal_message']);
+    ?>
   <?php endif; ?>
 
   <?php if (isset($_SESSION['error'])): ?>
