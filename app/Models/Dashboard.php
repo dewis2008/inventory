@@ -20,12 +20,17 @@ class Dashboard
   public function getSalesData($interval = '6')
   {
     $query = "SELECT 
+            DATE_FORMAT(created_at, '%Y-%m') as yearMonth,
             DATE_FORMAT(created_at, '%b') as month,
-            SUM(CASE WHEN type = 'in' THEN quantity ELSE -quantity END) as total
+            SUM(CASE 
+                WHEN type = 'in' THEN quantity 
+                WHEN type = 'out' THEN -quantity 
+                ELSE 0 
+            END) as total
             FROM stock_movements 
-            WHERE created_at >= DATE_SUB(CURRENT_DATE(), INTERVAL ? MONTH)
-            GROUP BY DATE_FORMAT(created_at, '%Y-%m'), MONTH(created_at)
-            ORDER BY created_at ASC";
+            WHERE created_at >= DATE_SUB(NOW(), INTERVAL ? MONTH)
+            GROUP BY yearMonth, month
+            ORDER BY yearMonth ASC";
 
     $stmt = $this->conn->prepare($query);
     $stmt->bindValue(1, $interval, PDO::PARAM_INT);
@@ -45,15 +50,22 @@ class Dashboard
       $end
     );
 
+    // Initialize all months with zero
     $monthData = [];
-    foreach ($result as $row) {
-      $monthData[$row['month']] = $row['total'];
-    }
-
     foreach ($period as $date) {
       $month = $date->format('M');
+      $monthData[$month] = 0;
+    }
+
+    // Fill in actual data
+    foreach ($result as $row) {
+      $monthData[$row['month']] = intval($row['total']);
+    }
+
+    // Maintain chronological order
+    foreach ($monthData as $month => $total) {
       $salesData['labels'][] = $month;
-      $salesData['data'][] = $monthData[$month] ?? 0;
+      $salesData['data'][] = $total;
     }
 
     return $salesData;
