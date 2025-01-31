@@ -2,8 +2,9 @@
 
 namespace App\Models;
 
-use App\Classes\ImageUploader;
+use App\Helpers\ImageUploader;
 use Exception;
+use PDO;
 
 require_once __DIR__ . '/../functions.php';
 
@@ -84,7 +85,7 @@ class Supplier
       // Handle logo removal
       if (isset($_POST['remove_logo']) && $current_supplier['logo']) {
         $this->imageUploader->delete($current_supplier['logo']);
-        $logo_path = '';
+        $logo_path = null;
       }
       // Handle new logo upload
       elseif (isset($_FILES['logo']) && $_FILES['logo']['error'] === 0) {
@@ -97,23 +98,22 @@ class Supplier
         }
       }
 
-      $sql = "UPDATE suppliers SET name = ?, email = ?, phone = ?, logo = ?, status = ? WHERE id = ?";
+      $sql = "UPDATE suppliers SET name = :name, email = :email, phone = :phone, logo = :logo, status = :status WHERE id = :id";
       $stmt = $this->conn->prepare($sql);
-      $stmt->bind_param(
-        "sssssi",
-        $data['name'],
-        $data['email'],
-        $data['phone'],
-        $logo_path,
-        $data['status'],
-        $id
-      );
+
+      // Use PDO bindValue instead of bind_param
+      $stmt->bindValue(':name', $data['name'], \PDO::PARAM_STR);
+      $stmt->bindValue(':email', $data['email'], \PDO::PARAM_STR);
+      $stmt->bindValue(':phone', $data['phone'], \PDO::PARAM_STR);
+      $stmt->bindValue(':logo', $logo_path, \PDO::PARAM_STR);
+      $stmt->bindValue(':status', $data['status'], \PDO::PARAM_STR);
+      $stmt->bindValue(':id', $id, \PDO::PARAM_INT);
 
       if ($stmt->execute()) {
         logActivity('supplier', $data['name'], 'updated');
         return ['success' => true];
       }
-      return ['success' => false, 'message' => $stmt->error];
+      return ['success' => false, 'message' => $stmt->errorInfo()[2]];
     } catch (Exception $e) {
       return ['success' => false, 'message' => $e->getMessage()];
     }
@@ -125,6 +125,10 @@ class Supplier
       // Get supplier details before deletion
       $supplier = $this->getSupplierById($id);
 
+      if (!$supplier) {
+        return ['success' => false, 'message' => 'Supplier not found'];
+      }
+
       // Check for associated products
       if ($this->getSupplierProductCount($id) > 0) {
         return ['success' => false, 'message' => 'Cannot delete supplier with associated products'];
@@ -135,13 +139,14 @@ class Supplier
         $this->imageUploader->delete($supplier['logo']);
       }
 
-      $stmt = $this->conn->prepare("DELETE FROM suppliers WHERE id = ?");
-      $stmt->bind_param("i", $id);
+      $stmt = $this->conn->prepare("DELETE FROM suppliers WHERE id = :id");
+      $stmt->bindValue(':id', $id, PDO::PARAM_INT);
 
       if ($stmt->execute()) {
         logActivity('supplier', $supplier['name'], 'deleted');
         return ['success' => true];
       }
+
       return ['success' => false, 'message' => 'Failed to delete supplier'];
     } catch (Exception $e) {
       return ['success' => false, 'message' => $e->getMessage()];
@@ -151,29 +156,33 @@ class Supplier
   public function searchSuppliers($search, $limit = null, $offset = null)
   {
     $sql = "SELECT s.*, 
-                (SELECT COUNT(*) FROM products WHERE supplier_id = s.id) as product_count 
-                FROM suppliers s 
-                WHERE s.name LIKE ? 
-                OR s.email LIKE ? 
-                OR s.phone LIKE ?
-                ORDER BY s.name ASC";
+            (SELECT COUNT(*) FROM products WHERE supplier_id = s.id) as product_count 
+            FROM suppliers s 
+            WHERE s.name LIKE :search1 
+            OR s.email LIKE :search2 
+            OR s.phone LIKE :search3
+            ORDER BY s.name ASC";
 
     if ($limit !== null && $offset !== null) {
-      $sql .= " LIMIT ? OFFSET ?";
+      $sql .= " LIMIT :limit OFFSET :offset";
     }
 
     $stmt = $this->conn->prepare($sql);
-    $search = "%{$search}%";
+    $searchTerm = "%{$search}%";
+
+    // Use PDO bindValue instead of bind_param
+    $stmt->bindValue(':search1', $searchTerm, PDO::PARAM_STR);
+    $stmt->bindValue(':search2', $searchTerm, PDO::PARAM_STR);
+    $stmt->bindValue(':search3', $searchTerm, PDO::PARAM_STR);
 
     if ($limit !== null && $offset !== null) {
-      $stmt->bind_param("sssii", $search, $search, $search, $limit, $offset);
-    } else {
-      $stmt->bind_param("sss", $search, $search, $search);
+      $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+      $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
     }
 
     try {
       $stmt->execute();
-      return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+      return $stmt->fetchAll(PDO::FETCH_ASSOC);
     } catch (Exception $e) {
       error_log("Error searching suppliers: " . $e->getMessage());
       return [];
@@ -184,10 +193,8 @@ class Supplier
   {
     $sql = "SELECT COUNT(*) as count FROM products WHERE supplier_id = ?";
     $stmt = $this->conn->prepare($sql);
-    $stmt->bind_param("i", $id);
+    $stmt->bindValue(1, $id, \PDO::PARAM_INT);
     $stmt->execute();
-    $result = $stmt->get_result();
-    $row = $result->fetch_assoc();
-    return $row['count'];
+    return $stmt->fetchColumn();
   }
 }

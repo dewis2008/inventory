@@ -115,32 +115,7 @@ include __DIR__ . '/../layouts/header.php';
   </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
-  // SweetAlert2 message handling
-  <?php if (isset($_SESSION['swal_success']) && isset($_SESSION['swal_message'])): ?>
-    Swal.fire({
-      icon: 'success',
-      title: 'Success',
-      text: '<?php echo addslashes($_SESSION['swal_message']); ?>',
-      confirmButtonColor: '#4CAF50'
-    });
-    <?php
-    unset($_SESSION['swal_success']);
-    unset($_SESSION['swal_message']);
-    ?>
-  <?php endif; ?>
-
-  <?php if (isset($_SESSION['error'])): ?>
-    Swal.fire({
-      icon: 'error',
-      title: 'Error',
-      text: '<?php echo addslashes($_SESSION['error']); ?>',
-      confirmButtonColor: '#d33'
-    });
-    <?php unset($_SESSION['error']); ?>
-  <?php endif; ?>
-
   function toggleView(viewType) {
     const tableView = document.getElementById('table-view');
     const gridView = document.getElementById('grid-view');
@@ -168,3 +143,12 @@ include __DIR__ . '/../layouts/header.php';
     toggleView(preferredView);
   });
 </script>
+
+<?php
+require_once __DIR__ . '/../../Helpers/SweetAlert.php';
+?>
+<script>
+  <?php echo SweetAlert::render(); ?>
+</script>
+
+<?php require_once __DIR__ . '/../layouts/footer.php'; ?>

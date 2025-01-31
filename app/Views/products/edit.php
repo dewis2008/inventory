@@ -82,7 +82,7 @@
         </div>
       <?php endif; ?>
       <input type="file" name="image" accept="image/*">
-      <small class="form-text">Supported formats: JPG, PNG, GIF</small>
+      <small class="form-text">Supported formats: JPG, JPEG, PNG, GIF</small>
       <small class="form-text">Max file size: 5MB</small>
     </div>
 
@@ -100,65 +100,26 @@
   </form>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="<?php echo $baseUrl; ?>/js/delete-handler.js"></script>
 <script>
   function deleteProduct(productId) {
-    Swal.fire({
-      title: 'Are you sure?',
-      text: "You won't be able to revert this!",
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonColor: '#d33',
-      cancelButtonColor: '#3085d6',
-      confirmButtonText: 'Yes, delete it!',
-      cancelButtonText: 'No, cancel!'
-    }).then((result) => {
-      if (result.isConfirmed) {
-        fetch(`/inventory/public/products/delete/${productId}`, {
-            method: 'DELETE'
-          })
-          .then(response => response.json())
-          .then(data => {
-            if (data.success) {
-              Swal.fire(
-                'Deleted!',
-                'Product has been deleted.',
-                'success'
-              ).then(() => {
-                window.location.href = '/inventory/public/products';
-              });
-            } else {
-              Swal.fire(
-                'Error!',
-                data.message || 'Failed to delete product',
-                'error'
-              );
-            }
-          })
-          .catch(error => {
-            console.error('Error:', error);
-            Swal.fire(
-              'Error!',
-              'An error occurred while deleting the product',
-              'error'
-            );
-          });
-      }
+    handleDelete({
+      itemId: productId,
+      itemType: 'Product',
+      deleteUrl: `/inventory/public/products/delete/${productId}`,
+      redirectUrl: '/inventory/public/products',
+      customErrorMessage: 'Failed to delete product'
     });
   }
-
-  <?php if (isset($_SESSION['swal_error']) && isset($_SESSION['swal_message'])): ?>
-    Swal.fire({
-      icon: 'error',
-      title: 'Error',
-      text: '<?php echo addslashes($_SESSION['swal_message']); ?>',
-      confirmButtonColor: '#d33'
-    });
-    <?php
-    unset($_SESSION['swal_error']);
-    unset($_SESSION['swal_message']);
-    ?>
-  <?php endif; ?>
 </script>
+
+<?php
+require_once __DIR__ . '/../../Helpers/SweetAlert.php';
+?>
+<script>
+  <?php echo SweetAlert::render(); ?>
+</script>
+
+<script src="<?php echo $baseUrl; ?>/js/image-validation.js"></script>
 
 <?php include __DIR__ . '/../layouts/footer.php'; ?>

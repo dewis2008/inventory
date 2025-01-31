@@ -40,7 +40,7 @@
         </div>
       <?php endif; ?>
       <input type="file" id="category-image" name="image" accept="image/*">
-      <small class="form-text">Supported formats: JPG, PNG, GIF</small>
+      <small class="form-text">Supported formats: JPG, JPEG, PNG, GIF</small>
       <small class="form-text">Max file size: 5MB</small>
     </div>
 
@@ -58,96 +58,26 @@
   </form>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="<?php echo $baseUrl; ?>/js/delete-handler.js"></script>
 <script>
   function deleteCategory(categoryId) {
-    Swal.fire({
-      title: 'Are you sure?',
-      text: "You won't be able to revert this!",
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonColor: '#d33',
-      cancelButtonColor: '#3085d6',
-      confirmButtonText: 'Yes, delete it!',
-      cancelButtonText: 'No, cancel!'
-    }).then((result) => {
-      if (result.isConfirmed) {
-        fetch(`/inventory/public/categories/delete/${categoryId}`, {
-            method: 'DELETE',
-            headers: {
-              'Content-Type': 'application/json',
-              'Accept': 'application/json',
-              // Add CSRF token if you're using it
-              // 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
-            },
-            credentials: 'same-origin' // Include cookies
-          })
-          .then(response => {
-            if (!response.ok) {
-              throw new Error('Network response was not ok');
-            }
-            return response.json();
-          })
-          .then(data => {
-            if (data.success) {
-              Swal.fire(
-                'Deleted!',
-                data.message || 'Category has been deleted.',
-                'success'
-              ).then(() => {
-                window.location.href = '/inventory/public/categories';
-              });
-            } else {
-              Swal.fire(
-                'Error!',
-                data.message || 'Failed to delete category',
-                'error'
-              );
-            }
-          })
-          .catch(error => {
-            console.error('Error:', error);
-            Swal.fire(
-              'Error!',
-              'An error occurred while deleting the category',
-              'error'
-            );
-          });
-      } else if (result.dismiss === Swal.DismissReason.cancel) {
-        Swal.fire(
-          'Cancelled',
-          'Your category is safe',
-          'error'
-        );
-      }
+    handleDelete({
+      itemId: categoryId,
+      itemType: 'Category',
+      deleteUrl: `/inventory/public/categories/delete/${categoryId}`,
+      redirectUrl: '/inventory/public/categories',
+      customErrorMessage: 'Cannot delete category with associated products'
     });
   }
-
-  <?php if (isset($_SESSION['swal_success']) && isset($_SESSION['swal_message'])): ?>
-    Swal.fire({
-      icon: 'success',
-      title: 'Success',
-      text: '<?php echo addslashes($_SESSION['swal_message']); ?>',
-      confirmButtonColor: '#4CAF50'
-    });
-    <?php
-    unset($_SESSION['swal_success']);
-    unset($_SESSION['swal_message']);
-    ?>
-  <?php endif; ?>
-
-  <?php if (isset($_SESSION['swal_error']) && isset($_SESSION['swal_message'])): ?>
-    Swal.fire({
-      icon: 'error',
-      title: 'Error',
-      text: '<?php echo addslashes($_SESSION['swal_message']); ?>',
-      confirmButtonColor: '#d33'
-    });
-    <?php
-    unset($_SESSION['swal_error']);
-    unset($_SESSION['swal_message']);
-    ?>
-  <?php endif; ?>
 </script>
+
+<?php
+require_once __DIR__ . '/../../Helpers/SweetAlert.php';
+?>
+<script>
+  <?php echo SweetAlert::render(); ?>
+</script>
+
+<script src="<?php echo $baseUrl; ?>/js/image-validation.js"></script>
 
 <?php include __DIR__ . '/../layouts/footer.php'; ?>

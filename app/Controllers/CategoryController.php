@@ -46,7 +46,8 @@ class CategoryController
       $image = $_FILES['image'] ?? null;
 
       if (empty($name)) {
-        $_SESSION['error'] = 'Category name is required';
+        $_SESSION['swal_error'] = true; // Changed from $_SESSION['error']
+        $_SESSION['swal_message'] = 'Category name is required';
         header('Location: /inventory/public/categories/new');
         exit();
       }
@@ -54,13 +55,16 @@ class CategoryController
       $result = $this->categoryModel->addCategory($name, $description, $image, $status);
 
       if ($result['success']) {
-        $_SESSION['success'] = 'Category created successfully';
+        $_SESSION['swal_success'] = true; // Changed from $_SESSION['success']
+        $_SESSION['swal_message'] = 'Category created successfully';
         header('Location: /inventory/public/categories');
+        exit(); // Add this line
       } else {
-        $_SESSION['error'] = $result['message'];
+        $_SESSION['swal_error'] = true; // Changed from $_SESSION['error']
+        $_SESSION['swal_message'] = $result['message'];
         header('Location: /inventory/public/categories/new');
+        exit(); // Add this line
       }
-      exit();
     }
 
     require_once __DIR__ . '/../Views/categories/new.php';
@@ -68,49 +72,48 @@ class CategoryController
 
   public function edit($id)
   {
-    $category = $this->categoryModel->getCategoryById($id);
+    try {
+      $category = $this->categoryModel->getCategoryById($id);
 
-    if (!$category) {
+      if (!$category) {
+        throw new Exception('Category not found');
+      }
+
+      if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        $name = $_POST['name'] ?? '';
+        $description = $_POST['description'] ?? '';
+        $status = $_POST['status'] ?? 'active';
+        $image = $_FILES['image'] ?? null;
+
+        if (empty($name)) {
+          throw new Exception('Category name is required');
+        }
+
+        $result = $this->categoryModel->updateCategory(
+          $id,
+          $name,
+          $description,
+          $image,
+          $status
+        );
+
+        if ($result['success']) {
+          $_SESSION['swal_success'] = true;
+          $_SESSION['swal_message'] = 'Category updated successfully';
+          header('Location: /inventory/public/categories');
+          exit();
+        } else {
+          throw new Exception($result['message']);
+        }
+      }
+
+      require_once __DIR__ . '/../Views/categories/edit.php';
+    } catch (Exception $e) {
       $_SESSION['swal_error'] = true;
-      $_SESSION['swal_message'] = 'Category not found';
-      header('Location: /inventory/public/categories');
+      $_SESSION['swal_message'] = $e->getMessage();
+      header("Location: /inventory/public/categories/edit/$id");
       exit();
     }
-
-    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-      $name = $_POST['name'] ?? '';
-      $description = $_POST['description'] ?? '';
-      $status = $_POST['status'] ?? 'active';
-      $image = $_FILES['image'] ?? null;
-
-      if (empty($name)) {
-        $_SESSION['swal_error'] = true;
-        $_SESSION['swal_message'] = 'Category name is required';
-        header("Location: /inventory/public/categories/edit/$id");
-        exit();
-      }
-
-      $result = $this->categoryModel->updateCategory(
-        $id,
-        $name,
-        $description,
-        $image,
-        $status
-      );
-
-      if ($result['success']) {
-        $_SESSION['swal_success'] = true;
-        $_SESSION['swal_message'] = 'Category updated successfully';
-        header('Location: /inventory/public/categories');
-      } else {
-        $_SESSION['swal_error'] = true;
-        $_SESSION['swal_message'] = $result['message'];
-        header("Location: /inventory/public/categories/edit/$id");
-      }
-      exit();
-    }
-
-    require_once __DIR__ . '/../Views/categories/edit.php';
   }
 
   public function delete($id)

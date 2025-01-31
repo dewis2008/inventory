@@ -237,8 +237,8 @@
   padding: 0.75rem 1rem;
   vertical-align: middle;
   height: 60px;
-  display: flex;
-  align-items: center;
+  text-align: left;
+  border-bottom: 1px solid #dee2e6; /* Add border-bottom */
 }
 
 /* Product count span styling */
@@ -249,12 +249,12 @@
   color: #334155;
   font-size: 0.875rem;
   font-weight: 500;
-  display: inline-flex;
+  display: inline-flex; /* Keep this for inner alignment */
   align-items: center;
   justify-content: center;
   gap: 6px;
   min-width: 90px;
-  width: 70%;
+  width: auto; /* Change from fixed width */
   height: 28px;
 }
 

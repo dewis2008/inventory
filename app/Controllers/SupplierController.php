@@ -44,17 +44,20 @@ class SupplierController
         'name' => trim($_POST['name']),
         'email' => trim($_POST['email']),
         'phone' => trim($_POST['phone'] ?? ''),
-        'status' => $_POST['status'] ?? 'active'
+        'status' => $_POST['status'] ?? 'active',
+        'logo' => null
       ];
 
       $result = $this->supplierModel->createSupplier($supplierData, $_FILES['logo'] ?? null);
 
       if ($result['success']) {
-        $_SESSION['success'] = 'Supplier created successfully';
-        header('Location: /suppliers');
+        $_SESSION['swal_success'] = true;
+        $_SESSION['swal_message'] = 'Supplier created successfully';
+        header('Location: /inventory/public/suppliers');
       } else {
-        $_SESSION['error'] = $result['message'];
-        header('Location: /suppliers/new');
+        $_SESSION['swal_error'] = true;
+        $_SESSION['swal_message'] = $result['message'];
+        header('Location: /inventory/public/suppliers/new');
       }
       exit();
     }
@@ -67,27 +70,34 @@ class SupplierController
     $supplier = $this->supplierModel->getSupplierById($id);
 
     if (!$supplier) {
-      $_SESSION['error'] = 'Supplier not found';
-      header('Location: /suppliers');
+      $_SESSION['swal_error'] = true;
+      $_SESSION['swal_message'] = 'Supplier not found';
+      header('Location: /inventory/public/suppliers');
       exit();
     }
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-      $supplierData = [
-        'name' => trim($_POST['name']),
-        'email' => trim($_POST['email']),
-        'phone' => trim($_POST['phone'] ?? ''),
-        'status' => $_POST['status'] ?? 'active'
-      ];
+      try {
+        $supplierData = [
+          'name' => trim($_POST['name']),
+          'email' => trim($_POST['email']),
+          'phone' => trim($_POST['phone'] ?? ''),
+          'status' => $_POST['status'] ?? 'active'
+        ];
 
-      $result = $this->supplierModel->updateSupplier($id, $supplierData);
+        $result = $this->supplierModel->updateSupplier($id, $supplierData);
 
-      if ($result['success']) {
-        $_SESSION['success'] = 'Supplier updated successfully';
-        header('Location: /suppliers');
-      } else {
-        $_SESSION['error'] = $result['message'];
-        header("Location: /suppliers/edit/$id");
+        if ($result['success']) {
+          $_SESSION['swal_success'] = true;
+          $_SESSION['swal_message'] = 'Supplier updated successfully';
+          header('Location: /inventory/public/suppliers');
+        } else {
+          throw new Exception($result['message']);
+        }
+      } catch (Exception $e) {
+        $_SESSION['swal_error'] = true;
+        $_SESSION['swal_message'] = $e->getMessage();
+        header("Location: /inventory/public/suppliers/edit/$id");
       }
       exit();
     }
@@ -99,7 +109,12 @@ class SupplierController
   {
     try {
       $result = $this->supplierModel->deleteSupplier($id);
-      echo json_encode(['success' => true]);
+      if ($result['success']) {
+        echo json_encode(['success' => true, 'message' => $result['message']]);
+      } else {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'message' => $result['message']]);
+      }
     } catch (Exception $e) {
       http_response_code(400);
       echo json_encode(['success' => false, 'message' => $e->getMessage()]);

@@ -21,7 +21,7 @@
       <label for="category-image">Category Image</label>
       <input type="file" id="category-image"
         name="image" accept="image/*">
-      <small class="form-text">Supported formats: JPG, PNG, GIF</small>
+      <small class="form-text">Supported formats: JPG, JPEG, PNG, GIF</small>
       <small class="form-text">Max file size: 5MB</small>
     </div>
 
@@ -45,17 +45,13 @@
   </form>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<?php
+require_once __DIR__ . '/../../Helpers/SweetAlert.php';
+?>
 <script>
-  <?php if (isset($_SESSION['error'])): ?>
-    Swal.fire({
-      icon: 'error',
-      title: 'Error',
-      text: '<?php echo addslashes($_SESSION['error']); ?>',
-      confirmButtonColor: '#d33'
-    });
-    <?php unset($_SESSION['error']); ?>
-  <?php endif; ?>
+  <?php echo SweetAlert::render(); ?>
 </script>
+
+<script src="<?php echo $baseUrl; ?>/js/image-validation.js"></script>
 
 <?php include __DIR__ . '/../layouts/footer.php'; ?>

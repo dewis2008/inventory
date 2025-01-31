@@ -4,7 +4,7 @@
 
 <div class="main">
   <h1>Add New Product</h1>
-  <form method="POST" action="/inventory/public/products/create" enctype="multipart/form-data" id="createProductForm">
+  <form action="/inventory/public/products/create" method="POST" enctype="multipart/form-data" id="createProductForm">
     <div class="form-row">
       <div class="form-group">
         <label>Name</label>
@@ -60,7 +60,7 @@
     <div class="form-group">
       <label>Image</label>
       <input type="file" name="image" accept="image/*">
-      <small class="form-text">Supported formats: JPG, PNG, GIF</small>
+      <small class="form-text">Supported formats: JPG, JPEG, PNG, GIF</small>
       <small class="form-text">Max file size: 5MB</small>
     </div>
 
@@ -83,20 +83,13 @@
   </form>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<?php
+require_once __DIR__ . '/../../Helpers/SweetAlert.php';
+?>
 <script>
-  <?php if (isset($_SESSION['swal_error']) && isset($_SESSION['swal_message'])): ?>
-    Swal.fire({
-      icon: 'error',
-      title: 'Error',
-      text: '<?php echo addslashes($_SESSION['swal_message']); ?>',
-      confirmButtonColor: '#d33'
-    });
-    <?php
-    unset($_SESSION['swal_error']);
-    unset($_SESSION['swal_message']);
-    ?>
-  <?php endif; ?>
+  <?php echo SweetAlert::render(); ?>
 </script>
+
+<script src="<?php echo $baseUrl; ?>/js/image-validation.js"></script>
 
 <?php include __DIR__ . '/../layouts/footer.php'; ?>

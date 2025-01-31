@@ -134,8 +134,6 @@ require_once __DIR__ . '/../layouts/header.php';
   <?php endif; ?>
 </div>
 
-<?php require_once __DIR__ . '/../layouts/footer.php'; ?>
-
 <script src="<?php echo $baseUrl; ?>/js/stock-bars.js"></script>
 <script>
   document.addEventListener('DOMContentLoaded', updateStockBars);
@@ -167,31 +165,11 @@ require_once __DIR__ . '/../layouts/header.php';
   });
 </script>
 
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<?php
+require_once __DIR__ . '/../../Helpers/SweetAlert.php';
+?>
 <script>
-  <?php if (isset($_SESSION['swal_success']) && isset($_SESSION['swal_message'])): ?>
-    Swal.fire({
-      icon: 'success',
-      title: 'Success',
-      text: '<?php echo addslashes($_SESSION['swal_message']); ?>',
-      confirmButtonColor: '#4CAF50'
-    });
-    <?php
-    unset($_SESSION['swal_success']);
-    unset($_SESSION['swal_message']);
-    ?>
-  <?php endif; ?>
-
-  <?php if (isset($_SESSION['swal_error']) && isset($_SESSION['swal_message'])): ?>
-    Swal.fire({
-      icon: 'error',
-      title: 'Error',
-      text: '<?php echo addslashes($_SESSION['swal_message']); ?>',
-      confirmButtonColor: '#d33'
-    });
-    <?php
-    unset($_SESSION['swal_error']);
-    unset($_SESSION['swal_message']);
-    ?>
-  <?php endif; ?>
+  <?php echo SweetAlert::render(); ?>
 </script>
+
+<?php require_once __DIR__ . '/../layouts/footer.php'; ?>

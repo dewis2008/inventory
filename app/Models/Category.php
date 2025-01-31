@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Classes\ImageUploader;
+use App\Helpers\ImageUploader;
 use Exception;
 use PDO;
 

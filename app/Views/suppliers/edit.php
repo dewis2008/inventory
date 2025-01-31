@@ -1,8 +1,12 @@
 <?php include __DIR__ . '/../layouts/header.php'; ?>
 
+
+
+<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/new-category.css">
+
 <div class="main">
   <h1>Edit Supplier</h1>
-  <form action="/suppliers/edit/<?php echo $supplier['id']; ?>" method="POST" enctype="multipart/form-data">
+  <form action="/inventory/public/suppliers/edit/<?php echo $supplier['id']; ?>" method="POST" enctype="multipart/form-data">
     <input type="hidden" name="id" value="<?php echo htmlspecialchars($supplier['id']); ?>">
 
     <div class="form-group">
@@ -32,7 +36,7 @@
       <label>Logo</label>
       <?php if ($supplier['logo']): ?>
         <div class="current-logo">
-          <img src="<?php echo htmlspecialchars($supplier['logo']); ?>" alt="Current logo">
+          <img src="<?php echo $baseUrl . '/' . htmlspecialchars($supplier['logo']); ?>" alt="Current logo">
           <div class="logo-delete-option">
             <label class="checkbox-wrapper">
               <input type="checkbox" name="remove_logo" value="1">
@@ -42,61 +46,44 @@
         </div>
       <?php endif; ?>
       <input type="file" name="logo" accept="image/*">
+      <small class="form-text">Supported formats: JPG, JPEG, PNG, GIF</small>
+      <small class="form-text">Max file size: 5MB</small>
     </div>
 
     <div class="form-actions">
-      <button type="button" class="btn btn-cancel" onclick="window.location.href='/suppliers'">
-        <i class="fas fa-times"></i> Cancel
+      <button type="button" class="btn btn-cancel" onclick="window.location.href='/inventory/public/suppliers'">
+        <i class="fas fa-arrow-left"></i> Cancel
       </button>
       <button type="submit" class="btn btn-primary">
         <i class="fas fa-save"></i> Update Supplier
       </button>
-      <button type="button" class="btn btn-danger" onclick="deleteSupplier(<?php echo $supplier['id']; ?>)">
+      <button type="button" class="btn btn-secondary" onclick="deleteSupplier(<?php echo $supplier['id']; ?>)">
         <i class="fas fa-trash"></i> Delete
       </button>
     </div>
   </form>
 </div>
 
+<script src="<?php echo $baseUrl; ?>/js/delete-handler.js"></script>
 <script>
-  function deleteSupplier(id) {
-    Swal.fire({
-      title: 'Are you sure?',
-      text: "You won't be able to revert this!",
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonColor: '#d33',
-      cancelButtonColor: '#3085d6',
-      confirmButtonText: 'Yes, delete it!'
-    }).then((result) => {
-      if (result.isConfirmed) {
-        fetch(`/suppliers/delete/${id}`, {
-            method: 'DELETE'
-          })
-          .then(response => response.json())
-          .then(data => {
-            if (data.success) {
-              Swal.fire(
-                'Deleted!',
-                'Supplier has been deleted.',
-                'success'
-              ).then(() => {
-                window.location.href = '/suppliers';
-              });
-            } else {
-              throw new Error(data.message || 'Failed to delete supplier');
-            }
-          })
-          .catch(error => {
-            Swal.fire(
-              'Error!',
-              error.message,
-              'error'
-            );
-          });
-      }
+  function deleteSupplier(supplierId) {
+    handleDelete({
+      itemId: supplierId,
+      itemType: 'Supplier',
+      deleteUrl: `/inventory/public/suppliers/delete/${supplierId}`,
+      redirectUrl: '/inventory/public/suppliers',
+      customErrorMessage: 'Cannot delete supplier with associated products'
     });
   }
 </script>
+
+<?php
+require_once __DIR__ . '/../../Helpers/SweetAlert.php';
+?>
+<script>
+  <?php echo SweetAlert::render(); ?>
+</script>
+
+<script src="<?php echo $baseUrl; ?>/js/image-validation.js"></script>
 
 <?php include __DIR__ . '/../layouts/footer.php'; ?>

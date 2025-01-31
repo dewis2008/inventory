@@ -1,5 +1,7 @@
 <?php include __DIR__ . '/../layouts/header.php'; ?>
 
+<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/suppliers.css">
+
 <div class="main">
   <h1>Suppliers</h1>
   <p>Manage your suppliers here</p>
@@ -20,7 +22,7 @@
     </div>
 
     <div class="center-actions">
-      <a href="/suppliers/new" class="btn btn-primary">
+      <a href="/inventory/public/suppliers/new" class="btn btn-primary">
         <i class="fas fa-plus"></i> Add Supplier
       </a>
     </div>
@@ -71,7 +73,7 @@
                 </span>
               </td>
               <td>
-                <a href="/suppliers/edit/<?php echo $supplier['id']; ?>" class="btn btn-small">
+                <a href="/inventory/public/suppliers/edit/<?php echo $supplier['id']; ?>" class="btn btn-small">
                   <i class="fas fa-edit"></i> Edit
                 </a>
               </td>
@@ -103,7 +105,7 @@
                 <?php echo ucfirst(htmlspecialchars($supplier['status'])); ?>
               </span>
             </div>
-            <a href="/suppliers/edit/<?php echo $supplier['id']; ?>" class="btn btn-small suppliers-btn">
+            <a href="/inventory/public/suppliers/edit/<?php echo $supplier['id']; ?>" class="btn btn-small suppliers-btn">
               <i class="fas fa-edit"></i> Edit Supplier
             </a>
           </div>
@@ -144,6 +146,13 @@
     const preferredView = localStorage.getItem('suppliersPreferredView') || 'table';
     toggleView(preferredView);
   });
+</script>
+
+<?php
+require_once __DIR__ . '/../../Helpers/SweetAlert.php';
+?>
+<script>
+  <?php echo SweetAlert::render(); ?>
 </script>
 
 <?php include __DIR__ . '/../layouts/footer.php'; ?>

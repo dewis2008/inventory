@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Classes;
+namespace App\Helpers;
 
 class ImageUploader
 {
@@ -51,8 +51,13 @@ class ImageUploader
 
   public function upload($file)
   {
-    if (!$file || !is_array($file) || $file['error'] !== 0) {
+    // Only validate if a file was actually uploaded
+    if (!$file || !is_array($file) || $file['error'] === UPLOAD_ERR_NO_FILE) {
       return null;
+    }
+
+    if ($file['error'] !== UPLOAD_ERR_OK) {
+      throw new \Exception("File upload failed");
     }
 
     if ($file['size'] > $this->maxFileSize) {
