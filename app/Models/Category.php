@@ -228,4 +228,50 @@ class Category
     $row = $result->fetch_assoc();
     return $row['count'];
   }
+
+  public function bulkDelete($ids)
+  {
+    try {
+      $this->conn->beginTransaction();
+
+      // Get categories info before deletion for activity log
+      $stmt = $this->conn->prepare("SELECT * FROM categories WHERE id IN (" . str_repeat('?,', count($ids) - 1) . "?)");
+      foreach ($ids as $i => $id) {
+        $stmt->bindValue($i + 1, $id, PDO::PARAM_INT);
+      }
+      $stmt->execute();
+      $categories = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+      // Check for products in categories
+      $stmt = $this->conn->prepare("SELECT COUNT(*) FROM products WHERE category_id IN (" . str_repeat('?,', count($ids) - 1) . "?)");
+      foreach ($ids as $i => $id) {
+        $stmt->bindValue($i + 1, $id, PDO::PARAM_INT);
+      }
+      $stmt->execute();
+      $productCount = $stmt->fetchColumn();
+
+      if ($productCount > 0) {
+        throw new Exception('Cannot delete categories that contain products');
+      }
+
+      // Delete categories
+      $stmt = $this->conn->prepare("DELETE FROM categories WHERE id IN (" . str_repeat('?,', count($ids) - 1) . "?)");
+      foreach ($ids as $i => $id) {
+        $stmt->bindValue($i + 1, $id, PDO::PARAM_INT);
+      }
+
+      if ($stmt->execute()) {
+        $this->conn->commit();
+        return ['success' => true, 'categories' => $categories];
+      }
+
+      $this->conn->rollBack();
+      return ['success' => false, 'message' => 'Failed to delete categories'];
+    } catch (Exception $e) {
+      if ($this->conn->inTransaction()) {
+        $this->conn->rollBack();
+      }
+      return ['success' => false, 'message' => $e->getMessage()];
+    }
+  }
 }

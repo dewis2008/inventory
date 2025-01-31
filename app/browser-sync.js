@@ -1,6 +1,6 @@
 const config = {
   proxy: {
-    target: "http://localhost:80/inventory",
+    target: "http://localhost:80/inventory/public/dashboard",
     proxyReq: [
       function (proxyReq) {
         proxyReq.setHeader("Host", "localhost");

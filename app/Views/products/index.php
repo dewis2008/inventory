@@ -39,11 +39,18 @@ require_once __DIR__ . '/../layouts/header.php';
     </div>
   </div>
 
+  <div class="table-actions">
+    <button id="bulk-delete" class="btn btn-secondary" style="display: none;">
+      <i class="fas fa-trash"></i> Delete Selected
+    </button>
+  </div>
+
   <!-- Table View -->
   <div class="products-table-wrapper" id="table-view">
     <table class="products-table">
       <thead>
         <tr>
+          <th><input type="checkbox" id="select-all"></th>
           <th>Image</th>
           <th>Name</th>
           <th>Category</th>
@@ -58,6 +65,9 @@ require_once __DIR__ . '/../layouts/header.php';
       <tbody>
         <?php foreach ($products as $product): ?>
           <tr class="<?php echo ($product['status'] ?? 'active') === 'inactive' ? 'inactive' : ''; ?>">
+            <td>
+              <input type="checkbox" class="product-checkbox" value="<?php echo $product['id']; ?>">
+            </td>
             <td class="product-image">
               <img src="<?php echo htmlspecialchars($product['image'] ?: 'https://placehold.co/300x300'); ?>"
                 alt="<?php echo htmlspecialchars($product['name']); ?>">
@@ -164,6 +174,8 @@ require_once __DIR__ . '/../layouts/header.php';
     toggleView(preferredView);
   });
 </script>
+
+<script src="<?php echo $baseUrl; ?>/js/bulk-delete.js"></script>
 
 <?php
 require_once __DIR__ . '/../../Helpers/SweetAlert.php';

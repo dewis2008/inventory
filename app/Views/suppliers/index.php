@@ -36,13 +36,20 @@
       </button>
     </div>
   </div>
-
+  <div class="table-actions">
+    <button id="bulk-delete" class="btn btn-secondary" style="display: none;">
+      <i class="fas fa-trash"></i> Delete Selected
+    </button>
+  </div>
   <div class="content-wrapper">
+
+
     <!-- Table View -->
     <div class="suppliers-table-wrapper" id="table-view">
       <table class="suppliers-table">
         <thead>
           <tr>
+            <th><input type="checkbox" id="select-all"></th>
             <th>Logo</th>
             <th>Name</th>
             <th>Email</th>
@@ -55,6 +62,9 @@
         <tbody>
           <?php foreach ($suppliers as $supplier): ?>
             <tr class="<?php echo ($supplier['status'] ?? 'active') === 'inactive' ? 'inactive' : ''; ?>">
+              <td>
+                <input type="checkbox" class="supplier-checkbox" value="<?php echo $supplier['id']; ?>">
+              </td>
               <td class="supplier-logo">
                 <img src="<?php echo htmlspecialchars($supplier['logo'] ?: 'https://placehold.co/300x300'); ?>"
                   alt="<?php echo htmlspecialchars($supplier['name']); ?>">
@@ -154,5 +164,6 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 <script>
   <?php echo SweetAlert::render(); ?>
 </script>
+<script src="<?php echo $baseUrl; ?>/js/supplier-bulk-delete.js"></script>
 
 <?php include __DIR__ . '/../layouts/footer.php'; ?>

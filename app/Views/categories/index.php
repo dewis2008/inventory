@@ -38,13 +38,20 @@ include __DIR__ . '/../layouts/header.php';
       </div>
     </div>
   </div>
-
+  <div class="table-actions">
+    <button id="bulk-delete" class="btn btn-secondary" style="display: none;">
+      <i class="fas fa-trash"></i> Delete Selected
+    </button>
+  </div>
   <div class="content-wrapper">
+
+
     <!-- Table View -->
     <div class="categories-table-wrapper" id="table-view">
       <table class="categories-table">
         <thead>
           <tr>
+            <th><input type="checkbox" id="select-all"></th>
             <th>Image</th>
             <th>Name</th>
             <th>Description</th>
@@ -56,6 +63,9 @@ include __DIR__ . '/../layouts/header.php';
         <tbody>
           <?php foreach ($categories as $category): ?>
             <tr class="<?php echo ($category['status'] ?? 'active') === 'inactive' ? 'inactive' : ''; ?>">
+              <td>
+                <input type="checkbox" class="category-checkbox" value="<?php echo $category['id']; ?>">
+              </td>
               <td class="category-image">
                 <img src="<?php echo htmlspecialchars($category['image'] ?: 'https://placehold.co/300x300'); ?>"
                   alt="<?php echo htmlspecialchars($category['name']); ?>">
@@ -150,5 +160,6 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 <script>
   <?php echo SweetAlert::render(); ?>
 </script>
+<script src="<?php echo $baseUrl; ?>/js/category-bulk-delete.js"></script>
 
 <?php require_once __DIR__ . '/../layouts/footer.php'; ?>

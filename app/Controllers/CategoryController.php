@@ -170,4 +170,31 @@ class CategoryController
 
     require_once __DIR__ . '/../Views/categories/index.php';
   }
+
+  public function bulkDelete()
+  {
+    try {
+      $data = json_decode(file_get_contents('php://input'), true);
+      $ids = $data['ids'] ?? [];
+
+      if (empty($ids)) {
+        throw new Exception('No categories selected');
+      }
+
+      $result = $this->categoryModel->bulkDelete($ids);
+
+      if ($result['success']) {
+        foreach ($result['categories'] as $category) {
+          ActivityLogger::log('category', $category['name'], 'deleted');
+        }
+        ActivityLogger::broadcastDashboardUpdate();
+        echo json_encode(['success' => true]);
+      } else {
+        throw new Exception($result['message']);
+      }
+    } catch (Exception $e) {
+      http_response_code(400);
+      echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+    }
+  }
 }

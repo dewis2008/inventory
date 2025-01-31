@@ -192,4 +192,50 @@ class Supplier
     $stmt->execute();
     return $stmt->fetchColumn();
   }
+
+  public function bulkDelete($ids)
+  {
+    try {
+      $this->conn->beginTransaction();
+
+      // Get suppliers info before deletion for activity log
+      $stmt = $this->conn->prepare("SELECT * FROM suppliers WHERE id IN (" . str_repeat('?,', count($ids) - 1) . "?)");
+      foreach ($ids as $i => $id) {
+        $stmt->bindValue($i + 1, $id, PDO::PARAM_INT);
+      }
+      $stmt->execute();
+      $suppliers = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+      // Check for products linked to suppliers
+      $stmt = $this->conn->prepare("SELECT COUNT(*) FROM products WHERE supplier_id IN (" . str_repeat('?,', count($ids) - 1) . "?)");
+      foreach ($ids as $i => $id) {
+        $stmt->bindValue($i + 1, $id, PDO::PARAM_INT);
+      }
+      $stmt->execute();
+      $productCount = $stmt->fetchColumn();
+
+      if ($productCount > 0) {
+        throw new Exception('Cannot delete suppliers that have associated products');
+      }
+
+      // Delete suppliers
+      $stmt = $this->conn->prepare("DELETE FROM suppliers WHERE id IN (" . str_repeat('?,', count($ids) - 1) . "?)");
+      foreach ($ids as $i => $id) {
+        $stmt->bindValue($i + 1, $id, PDO::PARAM_INT);
+      }
+
+      if ($stmt->execute()) {
+        $this->conn->commit();
+        return ['success' => true, 'suppliers' => $suppliers];
+      }
+
+      $this->conn->rollBack();
+      return ['success' => false, 'message' => 'Failed to delete suppliers'];
+    } catch (Exception $e) {
+      if ($this->conn->inTransaction()) {
+        $this->conn->rollBack();
+      }
+      return ['success' => false, 'message' => $e->getMessage()];
+    }
+  }
 }

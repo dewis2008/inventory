@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Helpers\ImageUploader;
 use Exception;
+use PDO;
 
 require_once __DIR__ . '/../Helpers/Constants.php';
 
@@ -230,6 +231,54 @@ class Product
         $this->conn->rollBack();
       }
       return ['success' => false, 'message' => "Failed to delete product: " . $e->getMessage()];
+    }
+  }
+
+  public function bulkDelete($ids)
+  {
+    try {
+      $this->conn->beginTransaction();
+
+      // Get products info before deletion for activity log
+      $stmt = $this->conn->prepare("SELECT * FROM products WHERE id IN (" . str_repeat('?,', count($ids) - 1) . "?)");
+      foreach ($ids as $i => $id) {
+        $stmt->bindValue($i + 1, $id, PDO::PARAM_INT);
+      }
+      $stmt->execute();
+      $products = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+      // Delete product images
+      foreach ($products as $product) {
+        if ($product['image']) {
+          $this->imageUploader->delete($product['image']);
+        }
+      }
+
+      // Delete related stock movements
+      $stmt = $this->conn->prepare("DELETE FROM stock_movements WHERE product_id IN (" . str_repeat('?,', count($ids) - 1) . "?)");
+      foreach ($ids as $i => $id) {
+        $stmt->bindValue($i + 1, $id, PDO::PARAM_INT);
+      }
+      $stmt->execute();
+
+      // Delete products
+      $stmt = $this->conn->prepare("DELETE FROM products WHERE id IN (" . str_repeat('?,', count($ids) - 1) . "?)");
+      foreach ($ids as $i => $id) {
+        $stmt->bindValue($i + 1, $id, PDO::PARAM_INT);
+      }
+
+      if ($stmt->execute()) {
+        $this->conn->commit();
+        return ['success' => true, 'products' => $products];
+      }
+
+      $this->conn->rollBack();
+      return ['success' => false, 'message' => 'Failed to delete products'];
+    } catch (Exception $e) {
+      if ($this->conn->inTransaction()) {
+        $this->conn->rollBack();
+      }
+      return ['success' => false, 'message' => $e->getMessage()];
     }
   }
 

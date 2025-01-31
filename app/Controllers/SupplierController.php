@@ -128,4 +128,31 @@ class SupplierController
       echo json_encode(['success' => false, 'message' => $e->getMessage()]);
     }
   }
+
+  public function bulkDelete()
+  {
+    try {
+      $data = json_decode(file_get_contents('php://input'), true);
+      $ids = $data['ids'] ?? [];
+
+      if (empty($ids)) {
+        throw new Exception('No suppliers selected');
+      }
+
+      $result = $this->supplierModel->bulkDelete($ids);
+
+      if ($result['success']) {
+        foreach ($result['suppliers'] as $supplier) {
+          ActivityLogger::log('supplier', $supplier['name'], 'deleted');
+        }
+        ActivityLogger::broadcastDashboardUpdate();
+        echo json_encode(['success' => true]);
+      } else {
+        throw new Exception($result['message']);
+      }
+    } catch (Exception $e) {
+      http_response_code(400);
+      echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+    }
+  }
 }

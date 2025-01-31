@@ -35,6 +35,9 @@ if ($uri === 'inventory/public' || $uri === 'inventory/public/products') {
 } elseif (preg_match('/^inventory\/public\/products\/delete\/(\d+)$/', $uri, $matches)) {
   $controller = new ProductController($conn);
   $controller->delete($matches[1]);
+} elseif ($uri === 'inventory/public/products/bulk-delete' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  $controller = new ProductController($conn);
+  $controller->bulkDelete();
 }
 // Category routes
 elseif ($uri === 'inventory/public/categories') {
@@ -52,6 +55,9 @@ elseif ($uri === 'inventory/public/categories') {
 } elseif (preg_match('/^inventory\/public\/categories\/delete\/(\d+)$/', $uri, $matches)) {
   $controller = new CategoryController($conn);
   $controller->delete($matches[1]);
+} elseif ($uri === 'inventory/public/categories/bulk-delete' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  $controller = new CategoryController($conn);
+  $controller->bulkDelete();
 }
 // Supplier routes and dashboard
 elseif ($uri === 'inventory/public/suppliers') {
@@ -69,6 +75,9 @@ elseif ($uri === 'inventory/public/suppliers') {
 } elseif (preg_match('/^inventory\/public\/suppliers\/delete\/(\d+)$/', $uri, $matches)) {
   $controller = new SupplierController($conn);
   $controller->delete($matches[1]);
+} elseif ($uri === 'inventory/public/suppliers/bulk-delete' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  $controller = new SupplierController($conn);
+  $controller->bulkDelete();
 }
 // Stock Movement routes
 elseif ($uri === 'inventory/public/stock-movements') {
