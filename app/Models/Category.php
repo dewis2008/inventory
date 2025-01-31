@@ -6,8 +6,6 @@ use App\Helpers\ImageUploader;
 use Exception;
 use PDO;
 
-require_once __DIR__ . '/../functions.php';
-
 class Category
 {
   private $conn;
@@ -78,7 +76,6 @@ class Category
       $stmt->bindValue(':status', $status, \PDO::PARAM_STR);
 
       if ($stmt->execute()) {
-        logActivity('category', $name, 'added');
         return ['success' => true, 'message' => 'Category added successfully'];
       }
 
@@ -128,7 +125,6 @@ class Category
       $stmt->bindValue(':id', $id, \PDO::PARAM_INT);
 
       if ($stmt->execute()) {
-        logActivity('category', $name, 'updated');
         return ['success' => true, 'message' => 'Category updated successfully'];
       }
 

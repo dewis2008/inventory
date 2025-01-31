@@ -8,6 +8,15 @@
     }
   },
   "require": {
-    "php": ">=7.4"
-  }
+    "php": ">=8.1",
+    "cboden/ratchet": "^0.4.4",
+    "textalk/websocket": "^1.5"
+  },
+  "scripts": {
+    "start:websocket": "php app/WebSocket/server.php",
+    "dev": [
+      "@start:websocket"
+    ]
+  },
+  "minimum-stability": "stable"
 }

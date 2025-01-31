@@ -5,6 +5,8 @@ namespace App\Models;
 use App\Helpers\ImageUploader;
 use Exception;
 
+require_once __DIR__ . '/../Helpers/Constants.php';
+
 class Product
 {
   private $conn;
@@ -24,7 +26,7 @@ class Product
                     LEFT JOIN suppliers s ON p.supplier_id = s.id";
 
     if ($filter === 'low-stock') {
-      $sql .= " WHERE p.stock <= " . LOW_STOCK_THRESHOLD;
+      $sql .= " WHERE p.stock <= " . \LOW_STOCK_THRESHOLD;
     }
 
     $sql .= " ORDER BY p.name ASC";
@@ -122,7 +124,6 @@ class Product
       $stmt->bindValue(9, $status, \PDO::PARAM_STR);
 
       if ($stmt->execute()) {
-        logActivity('product', $name, 'added');
         return ['success' => true, 'message' => 'Product added successfully'];
       }
 
@@ -178,7 +179,6 @@ class Product
       $stmt->bindValue(10, $id, \PDO::PARAM_INT);
 
       if ($stmt->execute()) {
-        logActivity('product', $name, 'updated');
         return ['success' => true, 'message' => 'Product updated successfully'];
       }
 
@@ -218,7 +218,6 @@ class Product
       if ($stmt->execute()) {
         // If successful, commit transaction
         $this->conn->commit();
-        logActivity('product', $product['name'], 'deleted');
         return ['success' => true];
       }
 

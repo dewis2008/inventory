@@ -6,8 +6,14 @@ require_once __DIR__ . '/../config/database.php';
 use App\Controllers\ProductController;
 use App\Controllers\CategoryController;
 use App\Controllers\SupplierController;
+use App\Controllers\StockMovementController;
+use App\Controllers\DashboardController;
+use App\Helpers\ActivityLogger;
 
 $conn = getConnection();
+
+// Set the database connection for ActivityLogger
+ActivityLogger::setConnection($conn);
 
 // Simple routing
 $uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
@@ -47,7 +53,7 @@ elseif ($uri === 'inventory/public/categories') {
   $controller = new CategoryController($conn);
   $controller->delete($matches[1]);
 }
-// Supplier routes
+// Supplier routes and dashboard
 elseif ($uri === 'inventory/public/suppliers') {
   $controller = new SupplierController($conn);
   $controller->index();
@@ -63,6 +69,27 @@ elseif ($uri === 'inventory/public/suppliers') {
 } elseif (preg_match('/^inventory\/public\/suppliers\/delete\/(\d+)$/', $uri, $matches)) {
   $controller = new SupplierController($conn);
   $controller->delete($matches[1]);
+}
+// Stock Movement routes
+elseif ($uri === 'inventory/public/stock-movements') {
+  $controller = new StockMovementController($conn);
+  $controller->index();
+} elseif ($uri === 'inventory/public/stock-movements/new') {
+  $controller = new StockMovementController($conn);
+  $controller->create();
+} elseif ($uri === 'inventory/public/stock-movements/create') {
+  $controller = new StockMovementController($conn);
+  $controller->create();
+} elseif ($uri === 'inventory/public' || $uri === 'inventory/public/dashboard') {
+  $controller = new DashboardController($conn);
+  $controller->index();
+} elseif ($uri === 'inventory/public/dashboard/chart-data') {
+  $controller = new DashboardController($conn);
+  $period = $_GET['period'] ?? '6';
+  $data = $controller->getChartData($period);
+  header('Content-Type: application/json');
+  echo json_encode($data);
+  exit();
 } else {
   header("HTTP/1.0 404 Not Found");
   echo "404 Not Found";

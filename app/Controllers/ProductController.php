@@ -6,6 +6,7 @@ use App\Models\Product;
 use App\Models\Category;
 use App\Models\Supplier;
 use App\Helpers\Pagination;
+use App\Helpers\ActivityLogger;
 use Exception;
 
 class ProductController
@@ -65,6 +66,8 @@ class ProductController
       );
 
       if ($result['success']) {
+        ActivityLogger::log('product', $_POST['name'], 'created');
+        ActivityLogger::broadcastDashboardUpdate();
         $_SESSION['swal_success'] = true;
         $_SESSION['swal_message'] = 'Product created successfully';
         header('Location: /inventory/public/products');
@@ -110,6 +113,8 @@ class ProductController
         );
 
         if ($result['success']) {
+          ActivityLogger::log('product', $_POST['name'], 'updated');
+          ActivityLogger::broadcastDashboardUpdate();
           $_SESSION['swal_success'] = true;
           $_SESSION['swal_message'] = 'Product updated successfully';
           header('Location: /inventory/public/products');
@@ -132,8 +137,13 @@ class ProductController
   public function delete($id)
   {
     try {
+      $product = $this->productModel->getProductById($id);
       $result = $this->productModel->deleteProduct($id);
-      echo json_encode(['success' => true]);
+      if ($result) {
+        ActivityLogger::log('product', $product['name'], 'deleted');
+        ActivityLogger::broadcastDashboardUpdate();
+        echo json_encode(['success' => true]);
+      }
     } catch (Exception $e) {
       http_response_code(400);
       echo json_encode(['success' => false, 'message' => $e->getMessage()]);

@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use App\Models\Category;
 use App\Helpers\Pagination;
+use App\Helpers\ActivityLogger;
 use Exception;
 
 class CategoryController
@@ -55,6 +56,8 @@ class CategoryController
       $result = $this->categoryModel->addCategory($name, $description, $image, $status);
 
       if ($result['success']) {
+        ActivityLogger::log('category', $_POST['name'], 'created');
+        ActivityLogger::broadcastDashboardUpdate();
         $_SESSION['swal_success'] = true; // Changed from $_SESSION['success']
         $_SESSION['swal_message'] = 'Category created successfully';
         header('Location: /inventory/public/categories');
@@ -98,6 +101,8 @@ class CategoryController
         );
 
         if ($result['success']) {
+          ActivityLogger::log('category', $_POST['name'], 'updated');
+          ActivityLogger::broadcastDashboardUpdate();
           $_SESSION['swal_success'] = true;
           $_SESSION['swal_message'] = 'Category updated successfully';
           header('Location: /inventory/public/categories');
@@ -135,6 +140,8 @@ class CategoryController
 
       header('Content-Type: application/json');
       if ($result['success']) {
+        ActivityLogger::log('category', $category['name'], 'deleted');
+        ActivityLogger::broadcastDashboardUpdate();
         echo json_encode([
           'success' => true,
           'message' => $result['message'] ?? 'Category deleted successfully'

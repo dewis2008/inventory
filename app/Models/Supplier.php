@@ -6,8 +6,6 @@ use App\Helpers\ImageUploader;
 use Exception;
 use PDO;
 
-require_once __DIR__ . '/../functions.php';
-
 class Supplier
 {
   private $conn;
@@ -67,7 +65,6 @@ class Supplier
       $stmt->bindValue(5, $data['status'], \PDO::PARAM_STR);
 
       if ($stmt->execute()) {
-        logActivity('supplier', $data['name'], 'added');
         return ['success' => true];
       }
       return ['success' => false, 'message' => $stmt->errorInfo()[2]];
@@ -110,7 +107,6 @@ class Supplier
       $stmt->bindValue(':id', $id, \PDO::PARAM_INT);
 
       if ($stmt->execute()) {
-        logActivity('supplier', $data['name'], 'updated');
         return ['success' => true];
       }
       return ['success' => false, 'message' => $stmt->errorInfo()[2]];
@@ -143,7 +139,6 @@ class Supplier
       $stmt->bindValue(':id', $id, PDO::PARAM_INT);
 
       if ($stmt->execute()) {
-        logActivity('supplier', $supplier['name'], 'deleted');
         return ['success' => true];
       }
 

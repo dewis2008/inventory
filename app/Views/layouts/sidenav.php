@@ -9,7 +9,7 @@
     <!-- User Profile Section -->
     <div class="user-profile">
         <img src="<?php echo $baseUrl; ?>/images/default-avatar.png" alt="User Avatar">
-        <div class="user-name">John Doe</div>
+        <div class="user-name">Deividas Pilibaitis</div>
         <div class="user-role">Administrator</div>
     </div>
 

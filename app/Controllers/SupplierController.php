@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use App\Models\Supplier;
 use App\Helpers\Pagination;
+use App\Helpers\ActivityLogger;
 use Exception;
 
 class SupplierController
@@ -51,6 +52,8 @@ class SupplierController
       $result = $this->supplierModel->createSupplier($supplierData, $_FILES['logo'] ?? null);
 
       if ($result['success']) {
+        ActivityLogger::log('supplier', $_POST['name'], 'created');
+        ActivityLogger::broadcastDashboardUpdate();
         $_SESSION['swal_success'] = true;
         $_SESSION['swal_message'] = 'Supplier created successfully';
         header('Location: /inventory/public/suppliers');
@@ -88,6 +91,8 @@ class SupplierController
         $result = $this->supplierModel->updateSupplier($id, $supplierData);
 
         if ($result['success']) {
+          ActivityLogger::log('supplier', $_POST['name'], 'updated');
+          ActivityLogger::broadcastDashboardUpdate();
           $_SESSION['swal_success'] = true;
           $_SESSION['swal_message'] = 'Supplier updated successfully';
           header('Location: /inventory/public/suppliers');
@@ -108,8 +113,11 @@ class SupplierController
   public function delete($id)
   {
     try {
+      $supplier = $this->supplierModel->getSupplierById($id);
       $result = $this->supplierModel->deleteSupplier($id);
       if ($result['success']) {
+        ActivityLogger::log('supplier', $supplier['name'], 'deleted');
+        ActivityLogger::broadcastDashboardUpdate();
         echo json_encode(['success' => true, 'message' => $result['message']]);
       } else {
         http_response_code(400);

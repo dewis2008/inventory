@@ -121,6 +121,8 @@
   grid-template-columns: 2fr 1fr;
   gap: 1.5rem;
   margin-top: 2rem;
+  margin-left: 250px;
+  padding: 20px;
 }
 
 .chart-container {
