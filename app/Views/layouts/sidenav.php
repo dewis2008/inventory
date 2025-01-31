@@ -23,17 +23,16 @@
     <a href="/inventory/public/categories" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/categories') !== false && strpos($_SERVER['REQUEST_URI'], '/new') === false) ? 'class="active"' : ''; ?>>
         <i class="fas fa-tags"></i> Categories
     </a>
-
-    <a href="/inventory/public/suppliers" <?php echo ($_SERVER['REQUEST_URI'] === '/inventory/public/suppliers') ? 'class="active"' : ''; ?>>
+    <a href="/inventory/public/suppliers" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/suppliers') !== false && strpos($_SERVER['REQUEST_URI'], '/new') === false) ? 'class="active"' : ''; ?>>
         <i class="fas fa-truck"></i> Suppliers
     </a>
-    <a href="/inventory/public/stock-movements" <?php echo ($_SERVER['REQUEST_URI'] === '/inventory/public/stock-movements') ? 'class="active"' : ''; ?>>
+    <a href="/inventory/public/stock-movements" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/stock-movements') !== false && strpos($_SERVER['REQUEST_URI'], '/new') === false) ? 'class="active"' : ''; ?>>
         <i class="fas fa-exchange-alt"></i> Stock Movements
     </a>
-    <a href="/inventory/public/reports" <?php echo ($_SERVER['REQUEST_URI'] === '/inventory/public/reports') ? 'class="active"' : ''; ?>>
+    <a href="/inventory/public/reports" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/reports') !== false) ? 'class="active"' : ''; ?>>
         <i class="fas fa-chart-bar"></i> Reports
     </a>
-    <a href="/inventory/public/settings" <?php echo ($_SERVER['REQUEST_URI'] === '/inventory/public/settings') ? 'class="active"' : ''; ?>>
+    <a href="/inventory/public/settings" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/settings') !== false) ? 'class="active"' : ''; ?>>
         <i class="fas fa-cog"></i> Settings
     </a>
 
@@ -47,10 +46,10 @@
         <a href="/inventory/public/categories/new" <?php echo ($_SERVER['REQUEST_URI'] === '/inventory/public/categories/new') ? 'class="active"' : ''; ?>>
             <i class="fas fa-tag"></i> Add Category
         </a>
-        <a href="/inventory/public/suppliers/create" <?php echo ($_SERVER['REQUEST_URI'] === '/inventory/public/suppliers/create') ? 'class="active"' : ''; ?>>
+        <a href="/inventory/public/suppliers/new" <?php echo ($_SERVER['REQUEST_URI'] === '/inventory/public/suppliers/new') ? 'class="active"' : ''; ?>>
             <i class="fas fa-truck-loading"></i> Add Supplier
         </a>
-        <a href="/inventory/public/stock-movements/create" <?php echo ($_SERVER['REQUEST_URI'] === '/inventory/public/stock-movements/create') ? 'class="active"' : ''; ?>>
+        <a href="/inventory/public/stock-movements/new" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/stock-movements/new') !== false) ? 'class="active"' : ''; ?>>
             <i class="fas fa-exchange-alt"></i> Add Movement
         </a>
         <a href="/inventory/public/logout">

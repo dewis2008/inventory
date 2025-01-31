@@ -38,3 +38,7 @@
   background-color: #357abd;
   color: white;
 }
+
+.pagination-gap {
+  margin: 0 0.5rem;
+}
