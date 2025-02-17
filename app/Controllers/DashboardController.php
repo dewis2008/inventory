@@ -68,9 +68,18 @@ class DashboardController
   public function getChartData($period)
   {
     $salesData = $this->dashboardModel->getSalesData($period);
+    $totalProducts = count($this->productModel->getAllProducts());
+    $lowStock = $this->dashboardModel->getLowStockProducts();
+    $totalCategories = count($this->categoryModel->getAllCategories());
+    $totalSuppliers = count($this->supplierModel->getAllSuppliers());
+
     return [
       'success' => true,
-      'data' => $salesData
+      'data' => $salesData,
+      'totalProducts' => $totalProducts,
+      'lowStock' => $lowStock,
+      'totalCategories' => $totalCategories,
+      'totalSuppliers' => $totalSuppliers
     ];
   }
 }

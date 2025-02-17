@@ -245,28 +245,20 @@ include __DIR__ . '/../layouts/header.php';
       }
     };
 
-    function updateDashboardStats(data) {
-      // Update total products
+    function updateDashboardStats(result) {
+      if (!result) return;
+
       document.querySelector('.dashboard-card:nth-child(1) .card-value')
-        .textContent = data.totalProducts;
+        .textContent = result.totalProducts;
 
-      // Update percentage change
-      const trendElement = document.querySelector('.trend-up, .trend-down');
-      trendElement.className = `trend-${data.percentageChange >= 0 ? 'up' : 'down'} text-${data.percentageChange >= 0 ? 'success' : 'danger'}`;
-      trendElement.innerHTML = `
-            <i class="fas fa-arrow-${data.percentageChange >= 0 ? 'up' : 'down'}"></i>
-            ${Math.abs(data.percentageChange).toFixed(1)}% from last month
-        `;
-
-      // Update other stats...
       document.querySelector('.dashboard-card:nth-child(2) .card-value')
-        .textContent = data.lowStock;
+        .textContent = result.lowStock;
 
       document.querySelector('.dashboard-card:nth-child(3) .card-value')
-        .textContent = data.totalCategories;
+        .textContent = result.totalCategories;
 
       document.querySelector('.dashboard-card:nth-child(4) .card-value')
-        .textContent = data.totalSuppliers;
+        .textContent = result.totalSuppliers;
     }
 
     function updateChart(chartData) {
@@ -323,24 +315,25 @@ include __DIR__ . '/../layouts/header.php';
 
     // Handle period changes
     document.querySelectorAll('.btn-period').forEach(button => {
-      button.addEventListener('click', function() {
+      button.addEventListener('click', async function() {
         const period = this.dataset.period;
-        fetch(`/inventory/public/dashboard/chart-data?period=${period}`)
-          .then(response => response.json())
-          .then(result => {
-            if (result.success) {
-              updateChart(result.data);
-              // Send the update through WebSocket to sync other clients
-              ws.send(JSON.stringify({
-                type: 'chart-update',
-                data: result.data,
-                period: period
-              }));
-            }
-          });
+        try {
+          const response = await fetch(`/inventory/public/dashboard/chart-data?period=${period}`);
+          const result = await response.json();
 
-        document.querySelectorAll('.btn-period').forEach(btn => btn.classList.remove('active'));
-        this.classList.add('active');
+          if (result.success) {
+            // Update both chart and dashboard stats
+            updateChart(result.data);
+            updateDashboardStats(result); // Pass the full result object
+
+            document.querySelectorAll('.btn-period').forEach(btn =>
+              btn.classList.remove('active')
+            );
+            this.classList.add('active');
+          }
+        } catch (error) {
+          console.error('Error updating dashboard:', error);
+        }
       });
     });
   });
