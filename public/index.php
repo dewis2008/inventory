@@ -38,6 +38,9 @@ if ($uri === 'inventory/public' || $uri === 'inventory/public/products') {
 } elseif ($uri === 'inventory/public/products/bulk-delete' && $_SERVER['REQUEST_METHOD'] === 'POST') {
   $controller = new ProductController($conn);
   $controller->bulkDelete();
+} elseif ($uri === 'inventory/public/products/search-ajax') {
+  $controller = new ProductController($conn);
+  $controller->searchAjax();
 }
 // Category routes
 elseif ($uri === 'inventory/public/categories') {
@@ -58,6 +61,9 @@ elseif ($uri === 'inventory/public/categories') {
 } elseif ($uri === 'inventory/public/categories/bulk-delete' && $_SERVER['REQUEST_METHOD'] === 'POST') {
   $controller = new CategoryController($conn);
   $controller->bulkDelete();
+} elseif ($uri === 'inventory/public/categories/search-ajax') {
+  $controller = new CategoryController($conn);
+  $controller->searchAjax();
 }
 // Supplier routes and dashboard
 elseif ($uri === 'inventory/public/suppliers') {
@@ -78,6 +84,9 @@ elseif ($uri === 'inventory/public/suppliers') {
 } elseif ($uri === 'inventory/public/suppliers/bulk-delete' && $_SERVER['REQUEST_METHOD'] === 'POST') {
   $controller = new SupplierController($conn);
   $controller->bulkDelete();
+} elseif ($uri === 'inventory/public/suppliers/search-ajax') {
+  $controller = new SupplierController($conn);
+  $controller->searchAjax();
 }
 // Stock Movement routes
 elseif ($uri === 'inventory/public/stock-movements') {
@@ -89,6 +98,9 @@ elseif ($uri === 'inventory/public/stock-movements') {
 } elseif ($uri === 'inventory/public/stock-movements/create') {
   $controller = new StockMovementController($conn);
   $controller->create();
+} elseif ($uri === 'inventory/public/stock-movements/search-ajax') {
+  $controller = new StockMovementController($conn);
+  $controller->searchAjax();
 } elseif ($uri === 'inventory/public' || $uri === 'inventory/public/dashboard') {
   $controller = new DashboardController($conn);
   $controller->index();

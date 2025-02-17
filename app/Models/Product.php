@@ -81,6 +81,49 @@ class Product
     return $this->executeAndFetch($stmt);
   }
 
+  public function countSearchResults($search)
+  {
+    $sql = "SELECT COUNT(*) as total 
+            FROM products p 
+            LEFT JOIN categories c ON p.category_id = c.id 
+            LEFT JOIN suppliers s ON p.supplier_id = s.id
+            WHERE p.name LIKE :search1 
+            OR p.sku LIKE :search2 
+            OR c.name LIKE :search3
+            OR s.name LIKE :search4
+            OR p.description LIKE :search5";
+
+    $stmt = $this->conn->prepare($sql);
+    $searchTerm = "%{$search}%";
+
+    $stmt->bindValue(':search1', $searchTerm, \PDO::PARAM_STR);
+    $stmt->bindValue(':search2', $searchTerm, \PDO::PARAM_STR);
+    $stmt->bindValue(':search3', $searchTerm, \PDO::PARAM_STR);
+    $stmt->bindValue(':search4', $searchTerm, \PDO::PARAM_STR);
+    $stmt->bindValue(':search5', $searchTerm, \PDO::PARAM_STR);
+
+    $stmt->execute();
+    $result = $stmt->fetch(\PDO::FETCH_ASSOC);
+    return (int)$result['total'];
+  }
+
+  public function getTotalProducts($filter = null, $search = null)
+  {
+    if ($search) {
+      return $this->countSearchResults($search);
+    }
+
+    $sql = "SELECT COUNT(*) as total FROM products";
+    if ($filter === 'low-stock') {
+      $sql .= " WHERE stock <= " . \LOW_STOCK_THRESHOLD;
+    }
+
+    $stmt = $this->conn->prepare($sql);
+    $stmt->execute();
+    $result = $stmt->fetch(\PDO::PARAM_INT);
+    return (int)$result['total'];
+  }
+
   public function getProductById($id)
   {
     $sql = "SELECT p.*, c.name as category_name, s.name as supplier_name 

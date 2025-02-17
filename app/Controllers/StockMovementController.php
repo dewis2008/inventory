@@ -21,7 +21,7 @@ class StockMovementController
 
   public function index()
   {
-    $search = $_GET['search'] ?? '';
+    $search = trim($_GET['search'] ?? '');
     $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
     $limit = 16;
 
@@ -30,8 +30,8 @@ class StockMovementController
       count($this->stockMovementModel->searchMovements($search)) :
       count($this->stockMovementModel->getAllMovements());
 
-    // Initialize pagination
-    $pagination = new Pagination($total_movements, $limit);
+    // Initialize pagination - Fix the typo here
+    $pagination = new Pagination($total_movements, $limit); // Removed extra $page
 
     // Get movements with pagination
     $movements = $search ?
@@ -81,5 +81,33 @@ class StockMovementController
     // Get all products for the form
     $products = $this->productModel->getAllProducts();
     require_once __DIR__ . '/../Views/stock-movements/new.php';
+  }
+
+  public function searchAjax()
+  {
+    $search = $_GET['q'] ?? '';
+    $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
+    $limit = 16;
+
+    // Get total count for pagination
+    $total_movements = count($this->stockMovementModel->searchMovements($search));
+
+    // Initialize pagination
+    $pagination = new Pagination($total_movements, $limit, $page);
+
+    // Get movements with pagination
+    $movements = $this->stockMovementModel->searchMovements(
+      $search,
+      $pagination->getLimit(),
+      $pagination->getOffset()
+    );
+
+    header('Content-Type: application/json');
+    echo json_encode([
+      'success' => true,
+      'movements' => $movements,
+      'pagination' => $pagination->render()
+    ]);
+    exit();
   }
 }

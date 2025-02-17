@@ -155,4 +155,38 @@ class SupplierController
       echo json_encode(['success' => false, 'message' => $e->getMessage()]);
     }
   }
+
+  public function searchAjax()
+  {
+    try {
+      $search = $_GET['q'] ?? '';
+      $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
+      $limit = 16;
+
+      // Get total count for pagination
+      $total_suppliers = count($this->supplierModel->searchSuppliers($search));
+
+      // Initialize pagination
+      $pagination = new Pagination($total_suppliers, $limit);
+
+      // Get suppliers with pagination
+      $suppliers = $this->supplierModel->searchSuppliers(
+        $search,
+        $pagination->getLimit(),
+        $pagination->getOffset()
+      );
+
+      echo json_encode([
+        'success' => true,
+        'suppliers' => $suppliers,
+        'pagination' => $pagination->render()
+      ]);
+    } catch (Exception $e) {
+      http_response_code(400);
+      echo json_encode([
+        'success' => false,
+        'message' => $e->getMessage()
+      ]);
+    }
+  }
 }

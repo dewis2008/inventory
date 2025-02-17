@@ -197,4 +197,38 @@ class CategoryController
       echo json_encode(['success' => false, 'message' => $e->getMessage()]);
     }
   }
+
+  public function searchAjax()
+  {
+    try {
+      $search = $_GET['q'] ?? '';
+      $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
+      $limit = 16;
+
+      // Get total count for pagination
+      $total_categories = count($this->categoryModel->searchCategories($search));
+
+      // Initialize pagination
+      $pagination = new Pagination($total_categories, $limit);
+
+      // Get categories with pagination
+      $categories = $this->categoryModel->searchCategories(
+        $search,
+        $pagination->getLimit(),
+        $pagination->getOffset()
+      );
+
+      echo json_encode([
+        'success' => true,
+        'categories' => $categories,
+        'pagination' => $pagination->render()
+      ]);
+    } catch (Exception $e) {
+      http_response_code(400);
+      echo json_encode([
+        'success' => false,
+        'message' => $e->getMessage()
+      ]);
+    }
+  }
 }

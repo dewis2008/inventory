@@ -11,7 +11,7 @@ require_once __DIR__ . '/../layouts/header.php';
     <p>Manage your products here</p>
     <div class="header-actions">
       <div class="search-wrapper">
-        <form method="GET" class="search-form">
+        <form id="searchForm" method="GET" class="search-form">
           <div class="search-wrapper">
             <input type="text"
               name="search"
@@ -176,6 +176,8 @@ require_once __DIR__ . '/../layouts/header.php';
 </script>
 
 <script src="<?php echo $baseUrl; ?>/js/bulk-delete.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/search-handler.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/product-search.js"></script>
 
 <?php
 require_once __DIR__ . '/../../Helpers/SweetAlert.php';

@@ -11,14 +11,16 @@ include __DIR__ . '/../layouts/header.php';
     <p>Manage your categories here</p>
     <div class="header-actions">
       <div class="search-wrapper">
-        <form method="GET" class="search-form">
+        <!-- Remove method="GET" and add id to form -->
+        <form id="searchForm" class="search-form">
           <div class="search-wrapper">
             <input type="text"
               name="search"
               id="searchCategories"
               value="<?php echo htmlspecialchars($search ?? ''); ?>"
               placeholder="Search categories..."
-              class="search-input">
+              class="search-input"
+              autocomplete="off">
             <i class="fas fa-search search-icon"></i>
           </div>
         </form>
@@ -161,5 +163,9 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
   <?php echo SweetAlert::render(); ?>
 </script>
 <script src="<?php echo $baseUrl; ?>/js/category-bulk-delete.js"></script>
+
+<!-- Replace the existing search JavaScript section with these script tags -->
+<script src="<?php echo $baseUrl; ?>/js/search-handler.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/category-search.js"></script>
 
 <?php require_once __DIR__ . '/../layouts/footer.php'; ?>

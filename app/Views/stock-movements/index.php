@@ -8,10 +8,12 @@
 
   <div class="header-actions">
     <div class="search-wrapper">
-      <form method="GET" class="search-form">
+      <form id="searchForm" method="GET" class="search-form">
         <div class="search-wrapper">
           <input type="text"
+            id="searchMovements"
             name="search"
+            data-current-page="<?php echo $pagination->getCurrentPage(); ?>"
             value="<?php echo htmlspecialchars($search ?? ''); ?>"
             placeholder="Search movements..."
             class="search-input">
@@ -133,5 +135,8 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
     toggleView(preferredView);
   });
 </script>
+
+<script src="<?php echo $baseUrl; ?>/js/search-handler.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/stock-movement-search.js"></script>
 
 <?php include __DIR__ . '/../layouts/footer.php'; ?>

@@ -29,18 +29,24 @@ class ProductController
     $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
     $limit = 16;
 
-    // Get total count for pagination
-    $total_products = $search ?
-      count($this->productModel->searchProducts($search)) :
-      count($this->productModel->getAllProducts(null, null, $filter));
+    // Get total count based on whether we're searching or not
+    $total_products = $this->productModel->getTotalProducts($filter, $search);
 
-    // Initialize pagination
+    // Initialize pagination with total count
     $pagination = new Pagination($total_products, $limit);
 
-    // Get products with pagination
+    // Get paginated results
     $products = $search ?
-      $this->productModel->searchProducts($search, $pagination->getLimit(), $pagination->getOffset()) :
-      $this->productModel->getAllProducts($pagination->getLimit(), $pagination->getOffset(), $filter);
+      $this->productModel->searchProducts(
+        $search,
+        $pagination->getLimit(),
+        $pagination->getOffset()
+      ) :
+      $this->productModel->getAllProducts(
+        $pagination->getLimit(),
+        $pagination->getOffset(),
+        $filter
+      );
 
     // Get categories and suppliers for dropdowns
     $categories = $this->categoryModel->getAllCategories();
@@ -174,6 +180,40 @@ class ProductController
     } catch (Exception $e) {
       http_response_code(400);
       echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+    }
+  }
+
+  public function searchAjax()
+  {
+    try {
+      $search = $_GET['q'] ?? '';
+      $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
+      $limit = 16;
+
+      // Get total count for pagination
+      $total_products = $this->productModel->getTotalProducts(null, $search);
+
+      // Initialize pagination
+      $pagination = new Pagination($total_products, $limit);
+
+      // Get paginated search results
+      $products = $this->productModel->searchProducts(
+        $search,
+        $pagination->getLimit(),
+        $pagination->getOffset()
+      );
+
+      echo json_encode([
+        'success' => true,
+        'products' => $products,
+        'pagination' => $pagination->render()
+      ]);
+    } catch (Exception $e) {
+      http_response_code(400);
+      echo json_encode([
+        'success' => false,
+        'message' => $e->getMessage()
+      ]);
     }
   }
 }

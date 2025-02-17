@@ -1,0 +1,145 @@
+document.addEventListener("DOMContentLoaded", function () {
+  new SearchHandler({
+    formId: "searchForm",
+    inputId: "searchProducts",
+    searchEndpoint: "products/search-ajax",
+    updateCallback: function (data) {
+      updateTableView(data.products);
+      updateGridView(data.products);
+      updatePagination(data.pagination);
+    },
+  });
+});
+
+function updateTableView(products) {
+  const tbody = document.querySelector(".products-table tbody");
+  if (!tbody) return;
+
+  tbody.innerHTML = products
+    .map(
+      (product) => `
+        <tr class="${product.status === "inactive" ? "inactive" : ""}">
+            <td><input type="checkbox" class="product-checkbox" value="${SearchHandler.escapeHtml(
+              product.id
+            )}"></td>
+            <td class="product-image">
+                <img src="${SearchHandler.escapeHtml(
+                  product.image || "https://placehold.co/300x300"
+                )}" 
+                     alt="${SearchHandler.escapeHtml(product.name)}">
+            </td>
+            <td>${SearchHandler.escapeHtml(product.name)}</td>
+            <td>${SearchHandler.escapeHtml(product.category_name)}</td>
+            <td><span class="sku">${SearchHandler.escapeHtml(
+              product.sku
+            )}</span></td>
+            <td>${SearchHandler.escapeHtml(
+              product.supplier_name || "No Supplier"
+            )}</td>
+            <td class="price">$${Number(product.price).toFixed(2)}</td>
+            <td class="stock-cell">
+                <span class="stock-badge ${
+                  product.stock <= 25
+                    ? "low-stock"
+                    : product.stock <= 50
+                    ? "medium-stock"
+                    : ""
+                }">
+                    <i class="fas fa-box"></i> ${product.stock}
+                    ${
+                      product.stock <= 25
+                        ? '<span class="reorder-warning">Low Stock</span>'
+                        : product.stock <= 50
+                        ? '<span class="medium-warning">Medium Stock</span>'
+                        : '<span class="instock-warning">In Stock</span>'
+                    }
+                </span>
+            </td>
+            <td>
+                <span class="status-badge ${SearchHandler.escapeHtml(
+                  product.status
+                )}">
+                    ${SearchHandler.escapeHtml(
+                      product.status.charAt(0).toUpperCase() +
+                        product.status.slice(1)
+                    )}
+                </span>
+            </td>
+            <td>
+                <a href="/inventory/public/products/edit/${
+                  product.id
+                }" class="btn btn-small">
+                    <i class="fas fa-edit"></i> Edit
+                </a>
+            </td>
+        </tr>
+    `
+    )
+    .join("");
+
+  updateStockBars();
+}
+
+function updateGridView(products) {
+  const grid = document.querySelector(".products-grid");
+  if (!grid) return;
+
+  grid.innerHTML = products
+    .map(
+      (product) => `
+        <div class="product-card ${
+          product.status === "inactive" ? "inactive" : ""
+        }">
+            <div class="product-image">
+                <img src="${SearchHandler.escapeHtml(
+                  product.image || "https://placehold.co/300x300"
+                )}" 
+                     alt="${SearchHandler.escapeHtml(product.name)}">
+            </div>
+            <div class="product-info">
+                <span class="product-category">${SearchHandler.escapeHtml(
+                  product.category_name
+                )}</span>
+                <h3>${SearchHandler.escapeHtml(product.name)}</h3>
+                <div class="product-meta">
+                    <span class="sku">SKU: ${SearchHandler.escapeHtml(
+                      product.sku
+                    )}</span>
+                    <span class="price">$${Number(product.price).toFixed(
+                      2
+                    )}</span>
+                </div>
+                <p>${SearchHandler.escapeHtml(product.description || "")}</p>
+                <div class="inventory-status">
+                    <div class="stock-bar">
+                        <div class="stock-level" data-stock="${
+                          product.stock
+                        }"></div>
+                    </div>
+                    <div class="stock-info">
+                        <span class="stock-count">${
+                          product.stock
+                        } in stock</span>
+                        <span class="stock-status-text"></span>
+                    </div>
+                </div>
+                <a href="/inventory/public/products/edit/${
+                  product.id
+                }" class="btn btn-small">
+                    <i class="fas fa-edit"></i> Edit Product
+                </a>
+            </div>
+        </div>
+    `
+    )
+    .join("");
+
+  updateStockBars();
+}
+
+function updatePagination(paginationHtml) {
+  const paginationContainer = document.querySelector(".pagination");
+  if (paginationContainer) {
+    paginationContainer.innerHTML = paginationHtml;
+  }
+}

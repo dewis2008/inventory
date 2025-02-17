@@ -8,7 +8,7 @@
 
   <div class="header-actions">
     <div class="search-wrapper">
-      <form method="GET" class="search-form">
+      <form method="GET" id="searchForm" class="search-form">
         <div class="search-wrapper">
           <input type="text"
             name="search"
@@ -164,6 +164,8 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 <script>
   <?php echo SweetAlert::render(); ?>
 </script>
+<script src="<?php echo $baseUrl; ?>/js/search-handler.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/supplier-search.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/supplier-bulk-delete.js"></script>
 
 <?php include __DIR__ . '/../layouts/footer.php'; ?>
