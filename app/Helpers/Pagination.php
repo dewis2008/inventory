@@ -78,17 +78,20 @@ class Pagination
     }
 
     // Last page if not already included and if there's more than one page
-    if ($this->total_pages > 1) {
-      // Check if we need a gap indicator
-      if ($this->current_page + 1 < $this->total_pages - 1) {
+    if ($this->total_pages > 1 && $this->current_page + 1 < $this->total_pages) {
+      // Show gap if there are pages in between
+      if ($this->current_page + 2 < $this->total_pages) {
         $html .= '<span class="pagination-gap">...</span>';
       }
+    }
 
+    // Always show last page if total pages > 1
+    if ($this->total_pages > 1) {
       $html .= sprintf(
         '<a href="?page=%d%s" class="pagination-button%s">%d</a>',
         $this->total_pages,
         $search,
-        $this->current_page === $this->total_pages ? ' active' : '',
+        $this->current_page == $this->total_pages ? ' active' : '',
         $this->total_pages
       );
     }
