@@ -18,10 +18,9 @@ function updateTableView(categories) {
   tbody.innerHTML = categories
     .map(
       (category) => `
-        <tr class="${category.status === "inactive" ? "inactive" : ""}">
-            <td><input type="checkbox" class="category-checkbox" value="${SearchHandler.escapeHtml(
-              category.id
-            )}"></td>
+        <tr class="${
+          category.status === "inactive" ? "inactive" : ""
+        }" data-category-id="${category.id}">
             <td class="category-image">
                 <img src="${SearchHandler.escapeHtml(
                   category.image || "https://placehold.co/300x300"

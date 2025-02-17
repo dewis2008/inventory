@@ -98,10 +98,10 @@ document.addEventListener("DOMContentLoaded", function () {
         element.style.animation = shouldSelect
           ? currentView === "table"
             ? "selectFade"
-            : "selectCardPop"
+            : "cardSelectPop"
           : currentView === "table"
-          ? "rowDeselectWave"
-          : "deselectCardFade";
+          ? "deselectFade"
+          : "cardDeselectFade";
         element.style.animation += " 0.3s ease forwards";
 
         setTimeout(() => {
@@ -267,8 +267,8 @@ document.addEventListener("DOMContentLoaded", function () {
     } else if (currentView === "grid" && gridCard) {
       gridCard.classList.toggle("selected");
       gridCard.style.animation = gridCard.classList.contains("selected")
-        ? "selectCardPop"
-        : "deselectCardFade";
+        ? "cardSelectPop"
+        : "cardDeselectFade";
       gridCard.style.animation += " 0.3s ease forwards";
       setTimeout(() => (gridCard.style.animation = ""), 300);
       updateSelectionCount();

@@ -258,7 +258,10 @@ a {
 
 /* Center Add Button */
 .center-actions {
-  justify-self: center;
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: center;
 }
 
 /* View Toggle Right */
@@ -541,7 +544,6 @@ a {
 .selection-mode .product-card {
   position: relative;
   cursor: pointer;
-  transition: all 0.3s ease;
 }
 
 .selection-mode .product-card::before {
@@ -561,7 +563,8 @@ a {
 }
 
 .selection-mode .product-card.selected {
-  border: 2px solid #3498db;
+  background-color: rgba(52, 152, 219, 0.1);
+  border-color: #3498db;
 }
 
 .selection-mode .product-card .checkmark {
@@ -616,105 +619,29 @@ a {
 /* Selection mode styles for table view */
 .selection-mode tr {
   cursor: pointer;
-  transition: all 0.3s ease;
   position: relative;
 }
 
 .selection-mode tr.selected {
-  animation: selectFade 0.3s ease forwards;
   background-color: rgba(52, 152, 219, 0.1);
   border-left: 3px solid #3498db;
 }
 
 /* Selection animations */
-@keyframes selectFade {
-  from {
-    background-color: transparent;
-    border-left-width: 0;
-  }
-  to {
-    background-color: rgba(52, 152, 219, 0.1);
-    border-left-width: 3px;
-  }
-}
-
-@keyframes deselectFade {
-  from {
-    background-color: rgba(52, 152, 219, 0.1);
-    border-left-width: 3px;
-    transform: translateX(0);
-    opacity: 1;
-  }
-  to {
-    background-color: transparent;
-    border-left-width: 0;
-    transform: translateX(-10px);
-    opacity: 0.5;
-  }
-}
-
-@keyframes toolbarSlideUp {
-  from {
-    transform: translateY(100%);
-    opacity: 0;
-  }
-  to {
-    transform: translateY(0);
-    opacity: 1;
-  }
-}
+/* Removed animation keyframes as they're now in shared-animations.css */
 
 /* Enhanced toolbar animations */
-@keyframes toolbarSlideDown {
-  from {
-    transform: translateY(0);
-    opacity: 1;
-  }
-  to {
-    transform: translateY(100%);
-    opacity: 0;
-  }
-}
-
-@keyframes rowDeselectWave {
-  0% {
-    transform: translateX(0);
-    background-color: rgba(52, 152, 219, 0.1);
-  }
-  100% {
-    transform: translateX(-10px);
-    background-color: transparent;
-  }
-}
+/* Removed animation keyframes as they're now in shared-animations.css */
 
 /* Delete button animation */
-@keyframes scaleIn {
-  from {
-    transform: scale(0.8);
-    opacity: 0;
-  }
-  to {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
+/* Removed animation keyframes as they're now in shared-animations.css */
 
 #delete-selected {
   animation: scaleIn 0.3s ease forwards;
 }
 
 /* Checkbox animation */
-@keyframes checkboxPop {
-  0% {
-    transform: scale(0);
-  }
-  50% {
-    transform: scale(1.2);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
+/* Removed animation keyframes as they're now in shared-animations.css */
 
 .product-checkbox:checked {
   animation: checkboxPop 0.3s ease;
@@ -725,30 +652,7 @@ a {
   transition: opacity 0.3s ease;
 }
 
-@keyframes selectCardPop {
-  0% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.02);
-  }
-  100% {
-    transform: scale(1);
-    background-color: rgba(52, 152, 219, 0.1);
-  }
-}
-
-@keyframes deselectCardFade {
-  0% {
-    transform: scale(1);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(0.98);
-    opacity: 0.5;
-    background-color: transparent;
-  }
-}
+/* Removed animation keyframes as they're now in shared-animations.css */
 
 .selection-mode .product-card {
   transition: transform 0.3s ease, background-color 0.3s ease, opacity 0.3s ease;
@@ -760,16 +664,7 @@ a {
   transform: scale(1.02);
 }
 
-@keyframes scaleOut {
-  from {
-    transform: scale(1);
-    opacity: 1;
-  }
-  to {
-    transform: scale(0.8);
-    opacity: 0;
-  }
-}
+/* Removed animation keyframes as they're now in shared-animations.css */
 
 /* Fix selection transitions */
 .selection-mode tr,

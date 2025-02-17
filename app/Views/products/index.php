@@ -4,6 +4,7 @@ require_once __DIR__ . '/../layouts/header.php';
 ?>
 
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/products.css">
+<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/shared-animations.css">
 
 <div class="main">
   <div class="header">
@@ -23,11 +24,17 @@ require_once __DIR__ . '/../layouts/header.php';
           </div>
         </form>
       </div>
+
+      <!-- Group action buttons together -->
       <div class="center-actions">
         <a href="/inventory/public/products/new" class="btn btn-primary">
           <i class="fas fa-plus"></i> Add Product
         </a>
+        <button id="toggle-selection" class="btn btn-primary">
+          <i class="fas fa-check-square"></i> Select Items
+        </button>
       </div>
+
       <div class="view-toggle">
         <button class="btn btn-icon" onclick="toggleView('table')" id="table-view-btn">
           <i class="fas fa-table"></i>
@@ -40,12 +47,7 @@ require_once __DIR__ . '/../layouts/header.php';
   </div>
 
 
-  <!-- Add selection mode toggle button -->
-  <div class="view-actions">
-    <button id="toggle-selection" class="btn btn-primary">
-      <i class="fas fa-check-square"></i> Select Items
-    </button>
-  </div>
+
 
   <!-- Table View -->
   <div class="products-table-wrapper" id="table-view">
@@ -172,21 +174,49 @@ require_once __DIR__ . '/../layouts/header.php';
     const gridView = document.getElementById('grid-view');
     const tableBtn = document.getElementById('table-view-btn');
     const gridBtn = document.getElementById('grid-view-btn');
+    const toggleSelectionBtn = document.getElementById('toggle-selection');
+    const mainContainer = document.querySelector('.main');
 
+    // First, exit selection mode if active
+    if (mainContainer.classList.contains('selection-mode')) {
+      // Remove selection mode class
+      mainContainer.classList.remove('selection-mode');
+
+      // Reset all checkmarks
+      document.querySelectorAll('.checkmark').forEach(checkmark => {
+        checkmark.classList.remove('checked');
+      });
+
+      // Reset selection count
+      document.querySelector('.selection-count').textContent = '0 items selected';
+
+      // Hide selection toolbar
+      document.querySelector('.selection-toolbar').style.display = 'none';
+    }
+
+    // Reset toggle selection button state
+    toggleSelectionBtn.classList.remove('active');
+    requestAnimationFrame(() => {
+      toggleSelectionBtn.style.display = "inline-block";
+      toggleSelectionBtn.style.opacity = "1";
+    });
+
+    // Rest of the view switching logic
     if (viewType === 'table') {
       tableView.style.display = 'block';
       gridView.style.display = 'none';
       tableBtn.classList.add('active');
       gridBtn.classList.remove('active');
+      localStorage.setItem('productsPreferredView', 'table');
     } else {
       tableView.style.display = 'none';
       gridView.style.display = 'grid';
       gridBtn.classList.add('active');
       tableBtn.classList.remove('active');
+      localStorage.setItem('productsPreferredView', 'grid');
     }
 
-    localStorage.setItem('productsPreferredView', viewType);
-    // Dispatch event for view change
+    // Dispatch view change event
     window.dispatchEvent(new CustomEvent('viewChanged', {
       detail: {
         view: viewType

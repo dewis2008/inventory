@@ -18,10 +18,9 @@ function updateTableView(products) {
   tbody.innerHTML = products
     .map(
       (product) => `
-        <tr class="${product.status === "inactive" ? "inactive" : ""}">
-            <td><input type="checkbox" class="product-checkbox" value="${SearchHandler.escapeHtml(
-              product.id
-            )}"></td>
+        <tr class="${
+          product.status === "inactive" ? "inactive" : ""
+        }" data-product-id="${product.id}">
             <td class="product-image">
                 <img src="${SearchHandler.escapeHtml(
                   product.image || "https://placehold.co/300x300"
@@ -89,27 +88,56 @@ function updateGridView(products) {
       (product) => `
         <div class="product-card ${
           product.status === "inactive" ? "inactive" : ""
-        }">
-          <div class="product-checkbox-wrapper">
-            <input type="checkbox" class="product-checkbox" value="${SearchHandler.escapeHtml(
-              product.id
-            )}" 
-              onchange="updateBulkDeleteButton()">
-          </div>
+        }" data-product-id="${product.id}">
+          <div class="checkmark"></div>
           <div class="product-image">
             <img src="${SearchHandler.escapeHtml(
               product.image || "https://placehold.co/300x300"
             )}" 
               alt="${SearchHandler.escapeHtml(product.name)}">
           </div>
-          <!-- Rest of your card content -->
+          <div class="product-info">
+            <span class="product-category">${SearchHandler.escapeHtml(
+              product.category_name
+            )}</span>
+            <h3>${SearchHandler.escapeHtml(product.name)}</h3>
+            <div class="product-meta">
+              <span class="sku">SKU: ${SearchHandler.escapeHtml(
+                product.sku
+              )}</span>
+              <span class="price">$${Number(product.price).toFixed(2)}</span>
+            </div>
+            <p>${SearchHandler.escapeHtml(product.description || "")}</p>
+            <div class="inventory-status">
+              <div class="stock-bar">
+                <div class="stock-level" data-stock="${product.stock}"></div>
+              </div>
+              <div class="stock-info">
+                <span class="stock-count">${product.stock} in stock</span>
+                <span class="stock-status-text">
+                  ${
+                    product.stock <= 25
+                      ? '<span class="reorder-warning">Low Stock</span>'
+                      : product.stock <= 50
+                      ? '<span class="medium-warning">Medium Stock</span>'
+                      : '<span class="instock-warning">In Stock</span>'
+                  }
+                </span>
+              </div>
+            </div>
+            <a href="/inventory/public/products/edit/${
+              product.id
+            }" class="btn btn-small">
+              <i class="fas fa-edit"></i> Edit Product
+            </a>
+          </div>
         </div>
       `
     )
     .join("");
 
-  // Reinitialize checkbox handlers
-  initCheckboxHandlers();
+  // Update stock bars after grid is updated
+  updateStockBars();
 }
 
 // Update checkbox handlers to work with both views

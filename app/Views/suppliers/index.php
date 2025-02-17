@@ -1,41 +1,64 @@
 <?php include __DIR__ . '/../layouts/header.php'; ?>
 
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/suppliers.css">
+<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/shared-animations.css">
 
 <div class="main">
-  <h1>Suppliers</h1>
-  <p>Manage your suppliers here</p>
+  <div class="header">
+    <h1>Suppliers</h1>
+    <p>Manage your suppliers here</p>
+    <div class="header-actions">
+      <div class="search-wrapper">
+        <form method="GET" id="searchForm" class="search-form">
+          <div class="search-wrapper">
+            <input type="text"
+              name="search"
+              id="searchSuppliers"
+              value="<?php echo htmlspecialchars($search ?? ''); ?>"
+              placeholder="Search suppliers..."
+              class="search-input">
+            <i class="fas fa-search search-icon"></i>
+          </div>
+        </form>
+      </div>
 
-  <div class="header-actions">
-    <div class="search-wrapper">
-      <form method="GET" id="searchForm" class="search-form">
-        <div class="search-wrapper">
-          <input type="text"
-            name="search"
-            id="searchSuppliers"
-            value="<?php echo htmlspecialchars($search ?? ''); ?>"
-            placeholder="Search suppliers..."
-            class="search-input">
-          <i class="fas fa-search search-icon"></i>
-        </div>
-      </form>
+      <!-- Group action buttons together -->
+      <div class="center-actions">
+        <a href="/inventory/public/suppliers/new" class="btn btn-primary">
+          <i class="fas fa-plus"></i> Add Supplier
+        </a>
+        <button id="toggle-selection" class="btn btn-primary">
+          <i class="fas fa-check-square"></i> Select Items
+        </button>
+      </div>
+
+      <div class="view-toggle">
+        <button class="btn btn-icon" onclick="toggleView('table')" id="table-view-btn">
+          <i class="fas fa-table"></i>
+        </button>
+        <button class="btn btn-icon" onclick="toggleView('grid')" id="grid-view-btn">
+          <i class="fas fa-th"></i>
+        </button>
+      </div>
     </div>
+  </div>
 
-    <div class="center-actions">
-      <a href="/inventory/public/suppliers/new" class="btn btn-primary">
-        <i class="fas fa-plus"></i> Add Supplier
-      </a>
-    </div>
-
-    <div class="view-toggle">
-      <button class="btn btn-icon" onclick="toggleView('table')" id="table-view-btn">
-        <i class="fas fa-table"></i>
+  <!-- Add selection toolbar -->
+  <div class="selection-toolbar">
+    <div class="selection-count">0 items selected</div>
+    <div class="selection-actions">
+      <button id="toolbar-select-all" class="btn btn-primary">
+        <i class="fas fa-check-double"></i> Select All
       </button>
-      <button class="btn btn-icon" onclick="toggleView('grid')" id="grid-view-btn">
-        <i class="fas fa-th"></i>
+      <button id="cancel-selection" class="btn btn-primary">
+        <i class="fas fa-times"></i> Cancel
+      </button>
+      <button id="delete-selected" class="btn btn-secondary">
+        <i class="fas fa-trash"></i> Delete Selected
       </button>
     </div>
   </div>
+
   <div class="table-actions">
     <button id="bulk-delete" class="btn btn-secondary" style="display: none;">
       <i class="fas fa-trash"></i> Delete Selected
@@ -61,7 +84,7 @@
         </thead>
         <tbody>
           <?php foreach ($suppliers as $supplier): ?>
-            <tr class="<?php echo ($supplier['status'] ?? 'active') === 'inactive' ? 'inactive' : ''; ?>">
+            <tr class="<?php echo ($supplier['status'] ?? 'active') === 'inactive' ? 'inactive' : ''; ?>" data-supplier-id="<?php echo $supplier['id']; ?>">
               <td>
                 <input type="checkbox" class="supplier-checkbox" value="<?php echo $supplier['id']; ?>">
               </td>
@@ -96,7 +119,8 @@
     <!-- Grid View -->
     <div class="suppliers-grid" id="grid-view" style="display: none;">
       <?php foreach ($suppliers as $supplier): ?>
-        <div class="supplier-card <?php echo ($supplier['status'] ?? 'active') === 'inactive' ? 'inactive' : ''; ?>">
+        <div class="supplier-card <?php echo ($supplier['status'] ?? 'active') === 'inactive' ? 'inactive' : ''; ?>" data-supplier-id="<?php echo $supplier['id']; ?>">
+          <div class="checkmark"></div>
           <div class="supplier-logo">
             <img src="<?php echo htmlspecialchars($supplier['logo'] ?: 'https://placehold.co/300x300'); ?>"
               alt="<?php echo htmlspecialchars($supplier['name']); ?>">
@@ -166,6 +190,6 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 </script>
 <script src="<?php echo $baseUrl; ?>/js/search-handler.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/supplier-search.js"></script>
-<script src="<?php echo $baseUrl; ?>/js/supplier-bulk-delete.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/supplier-selection.js"></script>
 
 <?php include __DIR__ . '/../layouts/footer.php'; ?>
