@@ -329,17 +329,29 @@ include __DIR__ . '/../layouts/header.php';
           .then(response => response.json())
           .then(result => {
             if (result.success) {
+              // Update chart
               updateChart(result.data);
-              // Send the update through WebSocket to sync other clients
+
+              // Update dashboard stats with the complete result object
+              updateDashboardStats(result);
+
+              // Send WebSocket update
               ws.send(JSON.stringify({
                 type: 'chart-update',
                 data: result.data,
+                totalProducts: result.totalProducts,
+                totalCategories: result.totalCategories,
+                totalSuppliers: result.totalSuppliers,
+                lowStock: result.lowStock,
+                percentageChange: result.percentageChange,
                 period: period
               }));
             }
           });
 
-        document.querySelectorAll('.btn-period').forEach(btn => btn.classList.remove('active'));
+        document.querySelectorAll('.btn-period').forEach(btn =>
+          btn.classList.remove('active')
+        );
         this.classList.add('active');
       });
     });

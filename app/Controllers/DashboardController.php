@@ -67,10 +67,37 @@ class DashboardController
 
   public function getChartData($period)
   {
+    // Get sales data for the chart
     $salesData = $this->dashboardModel->getSalesData($period);
+
+    // Get current dashboard stats
+    $totalProducts = count($this->productModel->getAllProducts());
+    $totalCategories = count($this->categoryModel->getAllCategories());
+    $totalSuppliers = count($this->supplierModel->getAllSuppliers());
+    $lowStock = $this->dashboardModel->getLowStockProducts();
+
+    // Calculate percentage change
+    $currentMonth = date('m');
+    $currentYear = date('Y');
+    $lastMonth = date('m', strtotime('-1 month'));
+    $lastYear = date('Y', strtotime('-1 month'));
+
+    $currentMonthCount = $this->dashboardModel->getMonthlyProductCount($currentMonth, $currentYear);
+    $lastMonthCount = $this->dashboardModel->getMonthlyProductCount($lastMonth, $lastYear);
+
+    $percentageChange = 0;
+    if ($lastMonthCount > 0) {
+      $percentageChange = (($currentMonthCount - $lastMonthCount) / $lastMonthCount) * 100;
+    }
+
     return [
       'success' => true,
-      'data' => $salesData
+      'data' => $salesData,
+      'totalProducts' => $totalProducts,
+      'totalCategories' => $totalCategories,
+      'totalSuppliers' => $totalSuppliers,
+      'lowStock' => $lowStock,
+      'percentageChange' => $percentageChange
     ];
   }
 }
