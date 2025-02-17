@@ -90,51 +90,55 @@ function updateGridView(products) {
         <div class="product-card ${
           product.status === "inactive" ? "inactive" : ""
         }">
-            <div class="product-image">
-                <img src="${SearchHandler.escapeHtml(
-                  product.image || "https://placehold.co/300x300"
-                )}" 
-                     alt="${SearchHandler.escapeHtml(product.name)}">
-            </div>
-            <div class="product-info">
-                <span class="product-category">${SearchHandler.escapeHtml(
-                  product.category_name
-                )}</span>
-                <h3>${SearchHandler.escapeHtml(product.name)}</h3>
-                <div class="product-meta">
-                    <span class="sku">SKU: ${SearchHandler.escapeHtml(
-                      product.sku
-                    )}</span>
-                    <span class="price">$${Number(product.price).toFixed(
-                      2
-                    )}</span>
-                </div>
-                <p>${SearchHandler.escapeHtml(product.description || "")}</p>
-                <div class="inventory-status">
-                    <div class="stock-bar">
-                        <div class="stock-level" data-stock="${
-                          product.stock
-                        }"></div>
-                    </div>
-                    <div class="stock-info">
-                        <span class="stock-count">${
-                          product.stock
-                        } in stock</span>
-                        <span class="stock-status-text"></span>
-                    </div>
-                </div>
-                <a href="/inventory/public/products/edit/${
-                  product.id
-                }" class="btn btn-small">
-                    <i class="fas fa-edit"></i> Edit Product
-                </a>
-            </div>
+          <div class="product-checkbox-wrapper">
+            <input type="checkbox" class="product-checkbox" value="${SearchHandler.escapeHtml(
+              product.id
+            )}" 
+              onchange="updateBulkDeleteButton()">
+          </div>
+          <div class="product-image">
+            <img src="${SearchHandler.escapeHtml(
+              product.image || "https://placehold.co/300x300"
+            )}" 
+              alt="${SearchHandler.escapeHtml(product.name)}">
+          </div>
+          <!-- Rest of your card content -->
         </div>
-    `
+      `
     )
     .join("");
 
-  updateStockBars();
+  // Reinitialize checkbox handlers
+  initCheckboxHandlers();
+}
+
+// Update checkbox handlers to work with both views
+function initCheckboxHandlers() {
+  const selectAll = document.getElementById("select-all");
+  const productCheckboxes = document.getElementsByClassName("product-checkbox");
+  const bulkDeleteBtn = document.getElementById("bulk-delete");
+
+  // Toggle all checkboxes
+  if (selectAll) {
+    selectAll.addEventListener("change", function () {
+      Array.from(productCheckboxes).forEach((checkbox) => {
+        checkbox.checked = this.checked;
+      });
+      updateBulkDeleteButton();
+    });
+  }
+
+  // Handle individual checkbox changes
+  Array.from(productCheckboxes).forEach((checkbox) => {
+    checkbox.addEventListener("change", function () {
+      updateBulkDeleteButton();
+      if (selectAll) {
+        selectAll.checked = Array.from(productCheckboxes).every(
+          (cb) => cb.checked
+        );
+      }
+    });
+  });
 }
 
 function updatePagination(paginationHtml) {

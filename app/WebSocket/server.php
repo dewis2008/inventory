@@ -7,6 +7,7 @@ use Ratchet\Http\HttpServer;
 use Ratchet\WebSocket\WsServer;
 use Ratchet\MessageComponentInterface;
 use Ratchet\ConnectionInterface;
+use React\EventLoop\Loop;
 
 class DashboardWebSocket implements MessageComponentInterface
 {
@@ -51,13 +52,19 @@ class DashboardWebSocket implements MessageComponentInterface
   }
 }
 
+// Create event loop
+$loop = Loop::get();
+
+// Create WebSocket server with unlimited timeout
+$webSocket = new WsServer(new DashboardWebSocket());
+$webSocket->enableKeepAlive($loop);
+
+// Create server
 $server = IoServer::factory(
-  new HttpServer(
-    new WsServer(
-      new DashboardWebSocket()
-    )
-  ),
-  8080
+  new HttpServer($webSocket),
+  8080,
+  '0.0.0.0',
+  $loop
 );
 
 echo "WebSocket server started on port 8080\n";

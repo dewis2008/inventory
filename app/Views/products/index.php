@@ -39,9 +39,11 @@ require_once __DIR__ . '/../layouts/header.php';
     </div>
   </div>
 
-  <div class="table-actions">
-    <button id="bulk-delete" class="btn btn-secondary" style="display: none;">
-      <i class="fas fa-trash"></i> Delete Selected
+
+  <!-- Add selection mode toggle button -->
+  <div class="view-actions">
+    <button id="toggle-selection" class="btn btn-primary">
+      <i class="fas fa-check-square"></i> Select Items
     </button>
   </div>
 
@@ -50,7 +52,7 @@ require_once __DIR__ . '/../layouts/header.php';
     <table class="products-table">
       <thead>
         <tr>
-          <th><input type="checkbox" id="select-all"></th>
+          <!-- Remove checkbox column -->
           <th>Image</th>
           <th>Name</th>
           <th>Category</th>
@@ -64,10 +66,9 @@ require_once __DIR__ . '/../layouts/header.php';
       </thead>
       <tbody>
         <?php foreach ($products as $product): ?>
-          <tr class="<?php echo ($product['status'] ?? 'active') === 'inactive' ? 'inactive' : ''; ?>">
-            <td>
-              <input type="checkbox" class="product-checkbox" value="<?php echo $product['id']; ?>">
-            </td>
+          <tr class="<?php echo ($product['status'] ?? 'active') === 'inactive' ? 'inactive' : ''; ?>"
+            data-product-id="<?php echo $product['id']; ?>">
+            <!-- Remove checkbox cell -->
             <td class="product-image">
               <img src="<?php echo htmlspecialchars($product['image'] ?: 'https://placehold.co/300x300'); ?>"
                 alt="<?php echo htmlspecialchars($product['name']); ?>">
@@ -108,7 +109,9 @@ require_once __DIR__ . '/../layouts/header.php';
   <!-- Grid View -->
   <div class="products-grid" id="grid-view" style="display: none;">
     <?php foreach ($products as $product): ?>
-      <div class="product-card <?php echo ($product['status'] ?? 'active') === 'inactive' ? 'inactive' : ''; ?>">
+      <div class="product-card <?php echo ($product['status'] ?? 'active') === 'inactive' ? 'inactive' : ''; ?>"
+        data-product-id="<?php echo $product['id']; ?>">
+        <div class="checkmark"></div>
         <div class="product-image">
           <img src="<?php echo htmlspecialchars($product['image'] ?: 'https://placehold.co/300x300'); ?>"
             alt="<?php echo htmlspecialchars($product['name']); ?>">
@@ -138,6 +141,22 @@ require_once __DIR__ . '/../layouts/header.php';
     <?php endforeach; ?>
   </div>
 
+  <!-- Selection toolbar -->
+  <div class="selection-toolbar">
+    <div class="selection-count">0 items selected</div>
+    <div class="selection-actions">
+      <button id="toolbar-select-all" class="btn btn-primary">
+        <i class="fas fa-check-double"></i> Select All
+      </button>
+      <button id="cancel-selection" class="btn btn-primary">
+        <i class="fas fa-times"></i> Cancel
+      </button>
+      <button id="delete-selected" class="btn btn-secondary">
+        <i class="fas fa-trash"></i> Delete Selected
+      </button>
+    </div>
+  </div>
+
   <!-- Pagination -->
   <?php if (isset($pagination)): ?>
     <?php echo $pagination->render(); ?>
@@ -159,14 +178,20 @@ require_once __DIR__ . '/../layouts/header.php';
       gridView.style.display = 'none';
       tableBtn.classList.add('active');
       gridBtn.classList.remove('active');
-      localStorage.setItem('productsPreferredView', 'table');
     } else {
       tableView.style.display = 'none';
       gridView.style.display = 'grid';
       gridBtn.classList.add('active');
       tableBtn.classList.remove('active');
-      localStorage.setItem('productsPreferredView', 'grid');
     }
+
+    localStorage.setItem('productsPreferredView', viewType);
+    // Dispatch event for view change
+    window.dispatchEvent(new CustomEvent('viewChanged', {
+      detail: {
+        view: viewType
+      }
+    }));
   }
 
   document.addEventListener('DOMContentLoaded', function() {
@@ -175,9 +200,9 @@ require_once __DIR__ . '/../layouts/header.php';
   });
 </script>
 
-<script src="<?php echo $baseUrl; ?>/js/bulk-delete.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/search-handler.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/product-search.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/product-selection.js"></script>
 
 <?php
 require_once __DIR__ . '/../../Helpers/SweetAlert.php';
@@ -185,5 +210,7 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 <script>
   <?php echo SweetAlert::render(); ?>
 </script>
+
+
 
 <?php require_once __DIR__ . '/../layouts/footer.php'; ?>

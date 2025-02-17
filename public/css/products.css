@@ -5,6 +5,7 @@
   padding: 1rem;
   width: 100%;
   box-sizing: border-box;
+  margin-top: 0.5rem; /* Reduced from 1rem to 0.5rem */
 }
 
 .product-card {
@@ -18,12 +19,17 @@
   height: 100%;
   min-width: 0;
   width: 100%;
+  transition: all 0.3s ease;
 }
 
 .product-card:hover {
   transform: translateY(-5px);
   background-color: #fff;
   border-color: #adb5bd;
+}
+
+.product-card.selected {
+  animation: selectFade 0.3s ease forwards;
 }
 
 .product-image {
@@ -378,6 +384,7 @@ a {
   border-radius: 8px;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
   margin-bottom: 2rem;
+  margin-top: 0.5rem; /* Reduced from 1rem to 0.5rem */
 }
 
 /* Table styles */
@@ -528,4 +535,258 @@ a {
 /* Keep existing grid view styles */
 .products-grid .stock-bar {
   display: block;
+}
+
+/* Selection mode styles */
+.selection-mode .product-card {
+  position: relative;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.selection-mode .product-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.1);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.selection-mode .product-card.selected::before {
+  opacity: 1;
+}
+
+.selection-mode .product-card.selected {
+  border: 2px solid #3498db;
+}
+
+.selection-mode .product-card .checkmark {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 20px;
+  height: 20px;
+  background: #3498db;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  display: none;
+  transform: scale(0);
+  transition: transform 0.3s ease;
+}
+
+.selection-mode .product-card.selected .checkmark {
+  display: block;
+  transform: scale(1);
+}
+
+/* Selection toolbar */
+.selection-toolbar {
+  position: fixed;
+  bottom: 0;
+  left: 250px; /* Account for sidenav */
+  right: 0;
+  background: white;
+  padding: 1rem;
+  box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1);
+  display: none;
+  justify-content: space-between;
+  align-items: center;
+  z-index: 1050;
+  transform: translateY(100%);
+  opacity: 0;
+  transition: transform 0.3s ease, opacity 0.3s ease;
+}
+
+.selection-toolbar.active {
+  display: flex;
+  animation: toolbarSlideUp 0.3s ease forwards;
+  transform: translateY(0);
+  opacity: 1;
+}
+
+.selection-count {
+  font-size: 1.1rem;
+  font-weight: 500;
+}
+
+/* Selection mode styles for table view */
+.selection-mode tr {
+  cursor: pointer;
+  transition: all 0.3s ease;
+  position: relative;
+}
+
+.selection-mode tr.selected {
+  animation: selectFade 0.3s ease forwards;
+  background-color: rgba(52, 152, 219, 0.1);
+  border-left: 3px solid #3498db;
+}
+
+/* Selection animations */
+@keyframes selectFade {
+  from {
+    background-color: transparent;
+    border-left-width: 0;
+  }
+  to {
+    background-color: rgba(52, 152, 219, 0.1);
+    border-left-width: 3px;
+  }
+}
+
+@keyframes deselectFade {
+  from {
+    background-color: rgba(52, 152, 219, 0.1);
+    border-left-width: 3px;
+    transform: translateX(0);
+    opacity: 1;
+  }
+  to {
+    background-color: transparent;
+    border-left-width: 0;
+    transform: translateX(-10px);
+    opacity: 0.5;
+  }
+}
+
+@keyframes toolbarSlideUp {
+  from {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+/* Enhanced toolbar animations */
+@keyframes toolbarSlideDown {
+  from {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+}
+
+@keyframes rowDeselectWave {
+  0% {
+    transform: translateX(0);
+    background-color: rgba(52, 152, 219, 0.1);
+  }
+  100% {
+    transform: translateX(-10px);
+    background-color: transparent;
+  }
+}
+
+/* Delete button animation */
+@keyframes scaleIn {
+  from {
+    transform: scale(0.8);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+#delete-selected {
+  animation: scaleIn 0.3s ease forwards;
+}
+
+/* Checkbox animation */
+@keyframes checkboxPop {
+  0% {
+    transform: scale(0);
+  }
+  50% {
+    transform: scale(1.2);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.product-checkbox:checked {
+  animation: checkboxPop 0.3s ease;
+}
+
+/* Selection button transitions */
+#toggle-selection {
+  transition: opacity 0.3s ease;
+}
+
+@keyframes selectCardPop {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.02);
+  }
+  100% {
+    transform: scale(1);
+    background-color: rgba(52, 152, 219, 0.1);
+  }
+}
+
+@keyframes deselectCardFade {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.98);
+    opacity: 0.5;
+    background-color: transparent;
+  }
+}
+
+.selection-mode .product-card {
+  transition: transform 0.3s ease, background-color 0.3s ease, opacity 0.3s ease;
+}
+
+.selection-mode .product-card.selected {
+  background-color: rgba(52, 152, 219, 0.1);
+  border-color: #3498db;
+  transform: scale(1.02);
+}
+
+@keyframes scaleOut {
+  from {
+    transform: scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: scale(0.8);
+    opacity: 0;
+  }
+}
+
+/* Fix selection transitions */
+.selection-mode tr,
+.selection-mode .product-card {
+  transition: background-color 0.3s ease, transform 0.3s ease,
+    border-color 0.3s ease, opacity 0.3s ease;
+}
+
+/* Prevent text selection during selection mode */
+.selection-mode {
+  user-select: none;
+}
+
+/* View actions spacing */
+.view-actions {
+  margin: 1rem 0 1.5rem 0; /* Reduced from 2rem to 1.5rem */
+  display: flex;
+  align-items: center;
+  gap: 1rem;
 }
