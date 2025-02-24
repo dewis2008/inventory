@@ -153,10 +153,19 @@ include __DIR__ . '/../layouts/header.php';
         </button>
       </div>
     </div>
+
+    <div class="pagination-controls">
+      <select id="rows-per-page" class="rows-per-page-select">
+        <option value="4" <?php echo ($_GET['per_page'] ?? 16) == 4 ? 'selected' : ''; ?>>4 per page</option>
+        <option value="8" <?php echo ($_GET['per_page'] ?? 16) == 8 ? 'selected' : ''; ?>>8 per page</option>
+        <option value="16" <?php echo ($_GET['per_page'] ?? 16) == 16 ? 'selected' : ''; ?>>16 per page</option>
+        <option value="24" <?php echo ($_GET['per_page'] ?? 16) == 24 ? 'selected' : ''; ?>>24 per page</option>
+        <option value="30" <?php echo ($_GET['per_page'] ?? 16) == 30 ? 'selected' : ''; ?>>30 per page</option>
+      </select>
+      <div class="pagination"></div>
+    </div>
   </div>
 </div>
-
-
 
 <?php
 require_once __DIR__ . '/../../Helpers/SweetAlert.php';
@@ -168,6 +177,7 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 <!-- Replace the existing search JavaScript section with these script tags -->
 <script src="<?php echo $baseUrl; ?>/js/search-handler.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/category-search.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/rows-per-page.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/selection-manager.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/toggle-view.js"></script>
 
@@ -185,6 +195,18 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
       idAttribute: 'categoryId',
       tableRowSelector: '.categories-table tbody tr',
       cardSelector: '.category-card'
+    });
+
+    // Initialize rows per page
+    new RowsPerPage({
+      storagePrefix: 'category',
+      onChange: function() {
+        const searchInput = document.getElementById('searchCategories');
+        if (searchInput) {
+          const event = new Event('input');
+          searchInput.dispatchEvent(event);
+        }
+      }
     });
   });
 </script>

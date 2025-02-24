@@ -20,15 +20,15 @@ class CategoryController
   {
     $search = $_GET['search'] ?? '';
     $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
-    $limit = 16;
-    $offset = ($page - 1) * $limit;
+    $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
 
     // Get total count for pagination
     $total_categories = $search
       ? count($this->categoryModel->searchCategories($search))
       : count($this->categoryModel->getAllCategories());
-    // Initialize pagination
-    $pagination = new Pagination($total_categories, $limit);
+
+    // Initialize pagination with per_page parameter
+    $pagination = new Pagination($total_categories, $per_page);
 
     // Get categories with pagination
     $categories = $search
@@ -203,13 +203,13 @@ class CategoryController
     try {
       $search = $_GET['q'] ?? '';
       $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
-      $limit = 16;
+      $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
 
       // Get total count for pagination
       $total_categories = count($this->categoryModel->searchCategories($search));
 
-      // Initialize pagination
-      $pagination = new Pagination($total_categories, $limit);
+      // Initialize pagination with per_page parameter
+      $pagination = new Pagination($total_categories, $per_page);
 
       // Get categories with pagination
       $categories = $this->categoryModel->searchCategories(
@@ -225,10 +225,7 @@ class CategoryController
       ]);
     } catch (Exception $e) {
       http_response_code(400);
-      echo json_encode([
-        'success' => false,
-        'message' => $e->getMessage()
-      ]);
+      echo json_encode(['success' => false, 'message' => $e->getMessage()]);
     }
   }
 }

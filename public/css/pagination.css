@@ -42,3 +42,36 @@
 .pagination-gap {
   margin: 0 0.5rem;
 }
+
+.pagination-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center; /* This centers the content horizontally */
+  gap: 1rem;
+  margin: 2rem 0;
+  width: 100%; /* Ensure full width */
+}
+
+.pagination-controls .rows-per-page-select {
+  padding: 0.5rem;
+  border: 1px solid #dee2e6;
+  border-radius: 4px;
+  background-color: white;
+  color: #495057;
+}
+
+/* Ensure pagination container is centered */
+.pagination-controls .pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rows-per-page-select {
+  padding: 0.5rem;
+  border: 1px solid #dee2e6;
+  border-radius: 4px;
+  background-color: white;
+  color: #495057;
+}

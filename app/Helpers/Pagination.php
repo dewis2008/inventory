@@ -10,10 +10,11 @@ class Pagination
   private $total_pages;
   private $offset;
 
-  public function __construct($total_records, $records_per_page = 16)
+  public function __construct($total_records, $records_per_page = null)
   {
     $this->total_records = $total_records;
-    $this->records_per_page = $records_per_page;
+    // Get per_page from URL or use default
+    $this->records_per_page = $records_per_page ?? (isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16);
     $this->current_page = isset($_GET['page']) ? max(1, intval($_GET['page'])) : 1;
     $this->total_pages = ceil($this->total_records / $this->records_per_page);
     $this->offset = ($this->current_page - 1) * $this->records_per_page;
@@ -41,10 +42,13 @@ class Pagination
 
   public function render()
   {
-    if ($this->total_pages <= 1) return '';
-
-    $search = isset($_GET['search']) ? '&search=' . urlencode($_GET['search']) : '';
     $html = '<div class="pagination">';
+
+    // Add per_page to pagination links
+    $per_page = isset($_GET['per_page']) ? '&per_page=' . (int)$_GET['per_page'] : '';
+    $search = (isset($_GET['search']) ? '&search=' . urlencode($_GET['search']) : '') . $per_page;
+
+    if ($this->total_pages <= 1) return '';
 
     // Previous button
     if ($this->current_page > 1) {

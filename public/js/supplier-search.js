@@ -9,6 +9,18 @@ document.addEventListener("DOMContentLoaded", function () {
       updatePagination(data.pagination);
     },
   });
+
+  // Initialize rows per page separately to ensure proper order
+  new RowsPerPage({
+    storagePrefix: "supplier",
+    onChange: function () {
+      const searchInput = document.getElementById("searchSuppliers");
+      if (searchInput) {
+        const event = new Event("input");
+        searchInput.dispatchEvent(event);
+      }
+    },
+  });
 });
 
 function updateTableView(suppliers) {

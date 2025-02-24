@@ -4,14 +4,20 @@ class SelectionManager {
       tableWrapper: "#table-view",
       gridWrapper: "#grid-view",
       tableRowSelector: "tbody tr",
-      cardSelector: ".product-card, .category-card, .supplier-card",
+      cardSelector:
+        ".product-card, .category-card, .supplier-card, .movement-card",
       deleteEndpoint: "/inventory/public/items/bulk-delete",
       idAttribute: "id",
       ...options,
     };
 
+    // Initialize rows per page
+    new RowsPerPage({
+      storagePrefix: this.options.storagePrefix,
+    });
+
     this.state = {
-      isSelectionMode: false,
+      isSelectionMode: false, // Always start with selection mode off
       currentView:
         localStorage.getItem(`${this.options.storagePrefix}PreferredView`) ||
         "table",
@@ -26,11 +32,10 @@ class SelectionManager {
       deleteBtn: document.getElementById("delete-selected"),
       selectAllBtn: document.getElementById("toolbar-select-all"),
       pagination: document.querySelector(".pagination"),
+      rowsPerPage: document.getElementById("rows-per-page"),
     };
 
-    // Store instance globally
     window.selectionManager = this;
-
     this.bindEvents();
     this.listenToViewChanges();
   }
@@ -65,38 +70,40 @@ class SelectionManager {
     document.querySelector(".main").classList.toggle("selection-mode");
 
     if (this.state.isSelectionMode) {
-      // Add selection indicators to all items when entering selection mode
       const items = this.getAllElements();
       items.forEach((item) => {
-        // Remove existing indicator if any
         const existingIndicator = item.querySelector(".selection-indicator");
         if (existingIndicator) {
           existingIndicator.remove();
         }
 
-        // Create new indicator
         const indicator = document.createElement("div");
         indicator.className = "selection-indicator";
         indicator.innerHTML = '<i class="fas fa-check"></i>';
 
-        // For table view, add to first td
+        // For table view
         if (this.state.currentView === "table") {
           const firstCell = item.querySelector("td");
           if (firstCell) {
-            firstCell.style.position = "relative"; // Ensure proper positioning
+            firstCell.style.position = "relative";
             firstCell.insertBefore(indicator, firstCell.firstChild);
           }
         } else {
-          // For grid view, add to card
-          item.style.position = "relative"; // Ensure proper positioning
+          // For grid view
+          item.style.position = "relative";
           item.insertBefore(indicator, item.firstChild);
         }
       });
 
+      // Show toolbar and hide pagination/rows per page
       this.elements.toolbar.style.display = "flex";
       if (this.elements.pagination) {
         this.elements.pagination.style.display = "none";
       }
+      if (this.elements.rowsPerPage) {
+        this.elements.rowsPerPage.style.display = "none";
+      }
+
       requestAnimationFrame(() => {
         this.elements.toolbar.classList.add("active");
       });
@@ -105,6 +112,10 @@ class SelectionManager {
     }
 
     this.updateSelectionCount();
+    localStorage.setItem(
+      `${this.options.storagePrefix}SelectionMode`,
+      this.state.isSelectionMode
+    );
   }
 
   handleItemClick(e) {
@@ -235,31 +246,32 @@ class SelectionManager {
   }
 
   handleCancel() {
-    // Exit selection mode
     this.state.isSelectionMode = false;
     document.querySelector(".main").classList.remove("selection-mode");
 
-    // Clear all selections
+    // Clear selections
     const elements = Array.from(this.getAllElements());
     elements.forEach((el) => {
       el.classList.remove("selected");
+      const indicator = el.querySelector(".selection-indicator");
+      if (indicator) {
+        indicator.remove();
+      }
     });
 
-    // Reset selection count and hide toolbar
+    // Reset UI
     this.elements.counter.textContent = "0 items selected";
     this.elements.toolbar.classList.remove("active");
     setTimeout(() => {
       this.elements.toolbar.style.display = "none";
     }, 300);
 
-    // Reset toggle selection button state
-    if (this.elements.toggleBtn) {
-      this.elements.toggleBtn.classList.remove("active");
-    }
-
-    // Show pagination again
+    // Show pagination and rows per page again
     if (this.elements.pagination) {
       this.elements.pagination.style.display = "flex";
+    }
+    if (this.elements.rowsPerPage) {
+      this.elements.rowsPerPage.style.display = "block";
     }
 
     // Reset select all button
@@ -268,6 +280,8 @@ class SelectionManager {
         '<i class="fas fa-check-double"></i> Select All';
     }
     this.state.allSelected = false;
+
+    localStorage.removeItem(`${this.options.storagePrefix}SelectionMode`);
   }
 
   // Add this new method
@@ -283,5 +297,29 @@ class SelectionManager {
     this.elements.selectAllBtn.innerHTML = allSelected
       ? '<i class="fas fa-times-circle"></i> Deselect All'
       : '<i class="fas fa-check-double"></i> Select All';
+  }
+
+  // Add this new method
+  restoreSelectionState() {
+    if (this.state.isSelectionMode) {
+      const selectedIds = JSON.parse(
+        localStorage.getItem(`${this.options.storagePrefix}SelectedIds`) || "[]"
+      );
+      if (selectedIds.length) {
+        this.toggleSelectionMode();
+        selectedIds.forEach((id) => {
+          const element = document.querySelector(
+            `[data-${this.options.storagePrefix}-id="${id}"]`
+          );
+          if (element) {
+            element.classList.add("selected");
+          }
+        });
+        this.updateSelectionCount();
+        this.updateSelectAllButton();
+      } else {
+        localStorage.removeItem(`${this.options.storagePrefix}SelectionMode`);
+      }
+    }
   }
 }

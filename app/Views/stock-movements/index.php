@@ -99,6 +99,17 @@
   <?php if (isset($pagination)): ?>
     <?php echo $pagination->render(); ?>
   <?php endif; ?>
+
+  <div class="pagination-controls">
+    <select id="rows-per-page" class="rows-per-page-select">
+      <option value="4">4 per page</option>
+      <option value="8">8 per page</option>
+      <option value="16" selected>16 per page</option>
+      <option value="24">24 per page</option>
+      <option value="30">30 per page</option>
+    </select>
+    <div class="pagination"></div>
+  </div>
 </div>
 
 <?php
@@ -119,5 +130,16 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 <script src="<?php echo $baseUrl; ?>/js/search-handler.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/stock-movement-search.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/toggle-view.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/rows-per-page.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    // Initialize rows per page
+    new RowsPerPage({
+      storagePrefix: 'stockMovements'
+    });
+
+    // Other existing initializations...
+  });
+</script>
 
 <?php include __DIR__ . '/../layouts/footer.php'; ?>

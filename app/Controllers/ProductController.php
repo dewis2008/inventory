@@ -27,13 +27,13 @@ class ProductController
     $search = $_GET['search'] ?? '';
     $filter = $_GET['filter'] ?? null;
     $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
-    $limit = 16;
+    $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
 
     // Get total count based on whether we're searching or not
     $total_products = $this->productModel->getTotalProducts($filter, $search);
 
-    // Initialize pagination with total count
-    $pagination = new Pagination($total_products, $limit);
+    // Initialize pagination with per_page parameter
+    $pagination = new Pagination($total_products, $per_page);
 
     // Get paginated results
     $products = $search ?

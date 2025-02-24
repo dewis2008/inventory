@@ -8,6 +8,7 @@ document.addEventListener("DOMContentLoaded", function () {
       updateGridView(data.categories);
       updatePagination(data.pagination);
     },
+    preserveParams: ["per_page"],
   });
 });
 

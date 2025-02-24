@@ -23,15 +23,15 @@ class StockMovementController
   {
     $search = trim($_GET['search'] ?? '');
     $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
-    $limit = 16;
+    $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
 
     // Get total count for pagination
     $total_movements = $search ?
       count($this->stockMovementModel->searchMovements($search)) :
       count($this->stockMovementModel->getAllMovements());
 
-    // Initialize pagination - Fix the typo here
-    $pagination = new Pagination($total_movements, $limit); // Removed extra $page
+    // Initialize pagination with per_page parameter
+    $pagination = new Pagination($total_movements, $per_page);
 
     // Get movements with pagination
     $movements = $search ?
@@ -87,13 +87,13 @@ class StockMovementController
   {
     $search = $_GET['q'] ?? '';
     $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
-    $limit = 16;
+    $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
 
     // Get total count for pagination
     $total_movements = count($this->stockMovementModel->searchMovements($search));
 
-    // Initialize pagination
-    $pagination = new Pagination($total_movements, $limit, $page);
+    // Initialize pagination with per_page parameter
+    $pagination = new Pagination($total_movements, $per_page);
 
     // Get movements with pagination
     $movements = $this->stockMovementModel->searchMovements(

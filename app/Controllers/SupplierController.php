@@ -20,15 +20,15 @@ class SupplierController
   {
     $search = $_GET['search'] ?? '';
     $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
-    $limit = 16;
+    $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16; // Add this line
 
     // Get total count for pagination
     $total_suppliers = $search ?
       count($this->supplierModel->searchSuppliers($search)) :
       count($this->supplierModel->getAllSuppliers());
 
-    // Initialize pagination
-    $pagination = new Pagination($total_suppliers, $limit);
+    // Initialize pagination with per_page parameter
+    $pagination = new Pagination($total_suppliers, $per_page); // Pass per_page
 
     // Get suppliers with pagination
     $suppliers = $search ?
@@ -161,13 +161,13 @@ class SupplierController
     try {
       $search = $_GET['q'] ?? '';
       $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
-      $limit = 16;
+      $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16; // Add this line
 
       // Get total count for pagination
       $total_suppliers = count($this->supplierModel->searchSuppliers($search));
 
-      // Initialize pagination
-      $pagination = new Pagination($total_suppliers, $limit);
+      // Initialize pagination with per_page parameter
+      $pagination = new Pagination($total_suppliers, $per_page); // Pass per_page
 
       // Get suppliers with pagination
       $suppliers = $this->supplierModel->searchSuppliers(
@@ -183,10 +183,7 @@ class SupplierController
       ]);
     } catch (Exception $e) {
       http_response_code(400);
-      echo json_encode([
-        'success' => false,
-        'message' => $e->getMessage()
-      ]);
+      echo json_encode(['success' => false, 'message' => $e->getMessage()]);
     }
   }
 }

@@ -154,6 +154,16 @@
     <?php if (isset($pagination)): ?>
       <?php echo $pagination->render(); ?>
     <?php endif; ?>
+    <div class="pagination-controls">
+      <select id="rows-per-page" class="rows-per-page-select">
+        <option value="4" <?php echo ($_GET['per_page'] ?? 16) == 4 ? 'selected' : ''; ?>>4 per page</option>
+        <option value="8" <?php echo ($_GET['per_page'] ?? 16) == 8 ? 'selected' : ''; ?>>8 per page</option>
+        <option value="16" <?php echo ($_GET['per_page'] ?? 16) == 16 ? 'selected' : ''; ?>>16 per page</option>
+        <option value="24" <?php echo ($_GET['per_page'] ?? 16) == 24 ? 'selected' : ''; ?>>24 per page</option>
+        <option value="30" <?php echo ($_GET['per_page'] ?? 16) == 30 ? 'selected' : ''; ?>>30 per page</option>
+      </select>
+      <div class="pagination"></div>
+    </div>
   </div>
 </div>
 
@@ -167,6 +177,7 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 </script>
 <script src="<?php echo $baseUrl; ?>/js/search-handler.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/supplier-search.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/rows-per-page.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/selection-manager.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/toggle-view.js"></script>
 
@@ -184,6 +195,11 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
       idAttribute: 'supplierId',
       tableRowSelector: '.suppliers-table tbody tr',
       cardSelector: '.supplier-card'
+    });
+
+    // Add this initialization
+    new RowsPerPage({
+      storagePrefix: 'supplier'
     });
   });
 </script>
