@@ -5,7 +5,6 @@
   padding: 1rem;
   width: 100%;
   box-sizing: border-box;
-  margin-top: 0.5rem; /* Reduced from 1rem to 0.5rem */
 }
 
 .product-card {
@@ -271,6 +270,19 @@ a {
   justify-self: flex-end;
 }
 
+/* Common button styles */
+.center-actions .btn-primary,
+.view-actions .btn-primary {
+  height: 40px;
+  line-height: 40px;
+  padding: 0 1rem;
+  /* display: inline-flex; */
+  align-items: center;
+  /* justify-content: center; */
+  /* gap: 0.5rem; */
+  white-space: nowrap;
+}
+
 /* Table specific stock cell alignment */
 .products-table td:has(.stock-badge) {
   text-align: center;
@@ -372,10 +384,6 @@ a {
 /* Container adjustments */
 .content-wrapper {
   width: 100%;
-  max-width: 1200px; /* Fixed max-width */
-  margin: 0 auto;
-  padding: 0 1rem; /* Add padding */
-  box-sizing: border-box;
 }
 
 /* Table wrappers */
@@ -412,7 +420,6 @@ a {
 /* Product image in table */
 .products-table .product-image {
   width: 60px;
-  padding: 0.5rem;
 }
 
 .products-table .product-image img {
@@ -540,148 +547,7 @@ a {
   display: block;
 }
 
-/* Selection mode styles */
-.selection-mode .product-card {
-  position: relative;
-  cursor: pointer;
-}
-
-.selection-mode .product-card::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.1);
-  opacity: 0;
-  transition: opacity 0.3s ease;
-}
-
-.selection-mode .product-card.selected::before {
-  opacity: 1;
-}
-
-.selection-mode .product-card.selected {
-  background-color: rgba(52, 152, 219, 0.1);
-  border-color: #3498db;
-}
-
-.selection-mode .product-card .checkmark {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  width: 20px;
-  height: 20px;
-  background: #3498db;
-  border: 2px solid #fff;
-  border-radius: 50%;
-  display: none;
-  transform: scale(0);
-  transition: transform 0.3s ease;
-}
-
-.selection-mode .product-card.selected .checkmark {
-  display: block;
-  transform: scale(1);
-}
-
-/* Selection toolbar */
-.selection-toolbar {
-  position: fixed;
-  bottom: 0;
-  left: 250px; /* Account for sidenav */
-  right: 0;
-  background: white;
-  padding: 1rem;
-  box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1);
-  display: none;
-  justify-content: space-between;
-  align-items: center;
-  z-index: 1050;
-  transform: translateY(100%);
-  opacity: 0;
-  transition: transform 0.3s ease, opacity 0.3s ease;
-}
-
-.selection-toolbar.active {
-  display: flex;
-  animation: toolbarSlideUp 0.3s ease forwards;
-  transform: translateY(0);
-  opacity: 1;
-}
-
-.selection-count {
-  font-size: 1.1rem;
-  font-weight: 500;
-}
-
-/* Selection mode styles for table view */
-.selection-mode tr {
-  cursor: pointer;
-  position: relative;
-}
-
-.selection-mode tr.selected {
-  background-color: rgba(52, 152, 219, 0.1);
-  border-left: 3px solid #3498db;
-}
-
-/* Selection animations */
-/* Removed animation keyframes as they're now in shared-animations.css */
-
-/* Enhanced toolbar animations */
-/* Removed animation keyframes as they're now in shared-animations.css */
-
-/* Delete button animation */
-/* Removed animation keyframes as they're now in shared-animations.css */
-
-#delete-selected {
-  animation: scaleIn 0.3s ease forwards;
-}
-
-/* Checkbox animation */
-/* Removed animation keyframes as they're now in shared-animations.css */
-
-.product-checkbox:checked {
-  animation: checkboxPop 0.3s ease;
-}
-
-/* Selection button transitions */
-#toggle-selection {
-  transition: opacity 0.3s ease;
-}
-
-/* Removed animation keyframes as they're now in shared-animations.css */
-
-.selection-mode .product-card {
-  transition: transform 0.3s ease, background-color 0.3s ease, opacity 0.3s ease;
-}
-
-.selection-mode .product-card.selected {
-  background-color: rgba(52, 152, 219, 0.1);
-  border-color: #3498db;
-  transform: scale(1.02);
-}
-
-/* Removed animation keyframes as they're now in shared-animations.css */
-
-/* Fix selection transitions */
-.selection-mode tr,
-.selection-mode .product-card {
-  transition: background-color 0.3s ease, transform 0.3s ease,
-    border-color 0.3s ease, opacity 0.3s ease;
-}
-
-/* Prevent text selection during selection mode */
-.selection-mode {
-  user-select: none;
-}
-
-/* View actions spacing */
-.view-actions {
-  margin: 1rem 0 1.5rem 0; /* Reduced from 2rem to 1.5rem */
-  display: flex;
-  align-items: center;
-  gap: 1rem;
+/* Ensure table cells don't overlap with indicator */
+.products-table td:first-child {
+  padding-left: 40px;
 }

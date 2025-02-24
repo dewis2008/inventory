@@ -33,10 +33,11 @@
       </div>
 
       <div class="view-toggle">
-        <button class="btn btn-icon" onclick="toggleView('table')" id="table-view-btn">
+        <!-- Remove the inline onclick handlers -->
+        <button class="btn btn-icon" id="table-view-btn">
           <i class="fas fa-table"></i>
         </button>
-        <button class="btn btn-icon" onclick="toggleView('grid')" id="grid-view-btn">
+        <button class="btn btn-icon" id="grid-view-btn">
           <i class="fas fa-th"></i>
         </button>
       </div>
@@ -66,13 +67,11 @@
   </div>
   <div class="content-wrapper">
 
-
     <!-- Table View -->
     <div class="suppliers-table-wrapper" id="table-view">
       <table class="suppliers-table">
         <thead>
           <tr>
-            <th><input type="checkbox" id="select-all"></th>
             <th>Logo</th>
             <th>Name</th>
             <th>Email</th>
@@ -84,11 +83,12 @@
         </thead>
         <tbody>
           <?php foreach ($suppliers as $supplier): ?>
-            <tr class="<?php echo ($supplier['status'] ?? 'active') === 'inactive' ? 'inactive' : ''; ?>" data-supplier-id="<?php echo $supplier['id']; ?>">
-              <td>
-                <input type="checkbox" class="supplier-checkbox" value="<?php echo $supplier['id']; ?>">
-              </td>
+            <tr data-supplier-id="<?php echo $supplier['id']; ?>" class="<?php echo ($supplier['status'] ?? 'active') === 'inactive' ? 'inactive' : ''; ?>">
               <td class="supplier-logo">
+                <!-- Add selection indicator inside first td -->
+                <div class="selection-indicator">
+                  <i class="fas fa-check"></i>
+                </div>
                 <img src="<?php echo htmlspecialchars($supplier['logo'] ?: 'https://placehold.co/300x300'); ?>"
                   alt="<?php echo htmlspecialchars($supplier['name']); ?>">
               </td>
@@ -120,7 +120,10 @@
     <div class="suppliers-grid" id="grid-view" style="display: none;">
       <?php foreach ($suppliers as $supplier): ?>
         <div class="supplier-card <?php echo ($supplier['status'] ?? 'active') === 'inactive' ? 'inactive' : ''; ?>" data-supplier-id="<?php echo $supplier['id']; ?>">
-          <div class="checkmark"></div>
+          <!-- Add selection indicator at top level of card -->
+          <div class="selection-indicator">
+            <i class="fas fa-check"></i>
+          </div>
           <div class="supplier-logo">
             <img src="<?php echo htmlspecialchars($supplier['logo'] ?: 'https://placehold.co/300x300'); ?>"
               alt="<?php echo htmlspecialchars($supplier['name']); ?>">
@@ -154,33 +157,7 @@
   </div>
 </div>
 
-<script>
-  function toggleView(viewType) {
-    const tableView = document.getElementById('table-view');
-    const gridView = document.getElementById('grid-view');
-    const tableBtn = document.getElementById('table-view-btn');
-    const gridBtn = document.getElementById('grid-view-btn');
 
-    if (viewType === 'table') {
-      tableView.style.display = 'block';
-      gridView.style.display = 'none';
-      tableBtn.classList.add('active');
-      gridBtn.classList.remove('active');
-      localStorage.setItem('suppliersPreferredView', 'table');
-    } else {
-      tableView.style.display = 'none';
-      gridView.style.display = 'grid';
-      gridBtn.classList.add('active');
-      tableBtn.classList.remove('active');
-      localStorage.setItem('suppliersPreferredView', 'grid');
-    }
-  }
-
-  document.addEventListener('DOMContentLoaded', function() {
-    const preferredView = localStorage.getItem('suppliersPreferredView') || 'table';
-    toggleView(preferredView);
-  });
-</script>
 
 <?php
 require_once __DIR__ . '/../../Helpers/SweetAlert.php';
@@ -190,6 +167,25 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 </script>
 <script src="<?php echo $baseUrl; ?>/js/search-handler.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/supplier-search.js"></script>
-<script src="<?php echo $baseUrl; ?>/js/supplier-selection.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/selection-manager.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/toggle-view.js"></script>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    // Initialize view controller
+    new ViewController({
+      storagePrefix: 'supplier'
+    });
+
+    // Initialize selection manager
+    new SelectionManager({
+      storagePrefix: 'supplier',
+      deleteEndpoint: '/inventory/public/suppliers/bulk-delete',
+      idAttribute: 'supplierId',
+      tableRowSelector: '.suppliers-table tbody tr',
+      cardSelector: '.supplier-card'
+    });
+  });
+</script>
 
 <?php include __DIR__ . '/../layouts/footer.php'; ?>

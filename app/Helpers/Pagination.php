@@ -49,7 +49,7 @@ class Pagination
     // Previous button
     if ($this->current_page > 1) {
       $html .= sprintf(
-        '<a href="?page=%d%s" class="pagination-button prev-next"><i class="fas fa-chevron-left"></i></a>',
+        '<a href="?page=%d%s" class="pagination-button prev-next" data-pagination><i class="fas fa-chevron-left"></i></a>',
         $this->current_page - 1,
         $search
       );
@@ -57,7 +57,7 @@ class Pagination
 
     // First page
     $html .= sprintf(
-      '<a href="?page=1%s" class="pagination-button%s">1</a>',
+      '<a href="?page=1%s" class="pagination-button%s" data-pagination>1</a>',
       $search,
       $this->current_page === 1 ? ' active' : ''
     );
@@ -69,7 +69,7 @@ class Pagination
       $i++
     ) {
       $html .= sprintf(
-        '<a href="?page=%d%s" class="pagination-button%s">%d</a>',
+        '<a href="?page=%d%s" class="pagination-button%s" data-pagination>%d</a>',
         $i,
         $search,
         $this->current_page === $i ? ' active' : '',
@@ -88,7 +88,7 @@ class Pagination
     // Always show last page if total pages > 1
     if ($this->total_pages > 1) {
       $html .= sprintf(
-        '<a href="?page=%d%s" class="pagination-button%s">%d</a>',
+        '<a href="?page=%d%s" class="pagination-button%s" data-pagination>%d</a>',
         $this->total_pages,
         $search,
         $this->current_page == $this->total_pages ? ' active' : '',
@@ -99,7 +99,7 @@ class Pagination
     // Next button
     if ($this->current_page < $this->total_pages) {
       $html .= sprintf(
-        '<a href="?page=%d%s" class="pagination-button prev-next"><i class="fas fa-chevron-right"></i></a>',
+        '<a href="?page=%d%s" class="pagination-button prev-next" data-pagination><i class="fas fa-chevron-right"></i></a>',
         $this->current_page + 1,
         $search
       );

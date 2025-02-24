@@ -19,9 +19,6 @@ function updateTableView(suppliers) {
     .map(
       (supplier) => `
         <tr class="${supplier.status === "inactive" ? "inactive" : ""}">
-            <td><input type="checkbox" class="supplier-checkbox" value="${SearchHandler.escapeHtml(
-              supplier.id
-            )}"></td>
             <td class="supplier-logo">
                 <img src="${SearchHandler.escapeHtml(
                   supplier.logo || "https://placehold.co/300x300"

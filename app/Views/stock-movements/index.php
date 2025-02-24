@@ -109,34 +109,15 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 </script>
 
 <script>
-  function toggleView(viewType) {
-    const tableView = document.getElementById('table-view');
-    const gridView = document.getElementById('grid-view');
-    const tableBtn = document.getElementById('table-view-btn');
-    const gridBtn = document.getElementById('grid-view-btn');
-
-    if (viewType === 'table') {
-      tableView.style.display = 'block';
-      gridView.style.display = 'none';
-      tableBtn.classList.add('active');
-      gridBtn.classList.remove('active');
-      localStorage.setItem('movementsPreferredView', 'table');
-    } else {
-      tableView.style.display = 'none';
-      gridView.style.display = 'grid';
-      gridBtn.classList.add('active');
-      tableBtn.classList.remove('active');
-      localStorage.setItem('movementsPreferredView', 'grid');
-    }
-  }
-
-  document.addEventListener('DOMContentLoaded', function() {
-    const preferredView = localStorage.getItem('movementsPreferredView') || 'table';
-    toggleView(preferredView);
+  document.addEventListener("DOMContentLoaded", function() {
+    new ViewController({
+      storagePrefix: 'stockMovements'
+    });
   });
 </script>
 
 <script src="<?php echo $baseUrl; ?>/js/search-handler.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/stock-movement-search.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/toggle-view.js"></script>
 
 <?php include __DIR__ . '/../layouts/footer.php'; ?>

@@ -37,10 +37,10 @@ include __DIR__ . '/../layouts/header.php';
       </div>
 
       <div class="view-toggle">
-        <button class="btn btn-icon" onclick="toggleView('table')" id="table-view-btn">
+        <button class="btn btn-icon" id="table-view-btn">
           <i class="fas fa-table"></i>
         </button>
-        <button class="btn btn-icon" onclick="toggleView('grid')" id="grid-view-btn">
+        <button class="btn btn-icon" id="grid-view-btn">
           <i class="fas fa-th"></i>
         </button>
       </div>
@@ -62,7 +62,6 @@ include __DIR__ . '/../layouts/header.php';
       <table class="categories-table">
         <thead>
           <tr>
-            <!-- Remove checkbox column -->
             <th>Image</th>
             <th>Name</th>
             <th>Description</th>
@@ -73,10 +72,12 @@ include __DIR__ . '/../layouts/header.php';
         </thead>
         <tbody>
           <?php foreach ($categories as $category): ?>
-            <tr class="<?php echo ($category['status'] ?? 'active') === 'inactive' ? 'inactive' : ''; ?>"
-              data-category-id="<?php echo $category['id']; ?>">
-              <!-- Remove checkbox cell -->
+            <tr data-category-id="<?php echo $category['id']; ?>" class="<?php echo ($category['status'] ?? 'active') === 'inactive' ? 'inactive' : ''; ?>">
               <td class="category-image">
+                <!-- Move selection indicator inside first td -->
+                <div class="selection-indicator">
+                  <i class="fas fa-check"></i>
+                </div>
                 <img src="<?php echo htmlspecialchars($category['image'] ?: 'https://placehold.co/300x300'); ?>"
                   alt="<?php echo htmlspecialchars($category['name']); ?>">
               </td>
@@ -107,8 +108,10 @@ include __DIR__ . '/../layouts/header.php';
     <div class="categories-grid" id="grid-view" style="display: none;">
       <?php foreach ($categories as $category): ?>
         <div class="category-card <?php echo ($category['status'] ?? 'active') === 'inactive' ? 'inactive' : ''; ?>"
-          data-category-id="<?php echo $category['id']; ?>"> <!-- Add data-category-id attribute -->
-          <div class="checkmark"></div>
+          data-category-id="<?php echo $category['id']; ?>">
+          <div class="selection-indicator">
+            <i class="fas fa-check"></i>
+          </div>
           <div class="category-image">
             <img src="<?php echo htmlspecialchars($category['image'] ?: 'https://placehold.co/300x300'); ?>"
               alt="<?php echo htmlspecialchars($category['name']); ?>">
@@ -153,66 +156,7 @@ include __DIR__ . '/../layouts/header.php';
   </div>
 </div>
 
-<script>
-  function toggleView(viewType) {
-    const tableView = document.getElementById('table-view');
-    const gridView = document.getElementById('grid-view');
-    const tableBtn = document.getElementById('table-view-btn');
-    const gridBtn = document.getElementById('grid-view-btn');
-    const toggleSelectionBtn = document.getElementById('toggle-selection');
-    const selectionToolbar = document.querySelector('.selection-toolbar');
 
-    // Exit selection mode if active
-    if (document.querySelector('.selection-mode')) {
-      // Reset selection mode state
-      document.querySelectorAll('.selected').forEach(el => el.classList.remove('selected'));
-      tableView?.classList.remove('selection-mode');
-      gridView?.classList.remove('selection-mode');
-
-      // Hide toolbar with animation
-      if (selectionToolbar) {
-        selectionToolbar.classList.remove('active');
-        setTimeout(() => {
-          selectionToolbar.style.display = 'none';
-        }, 300);
-      }
-    }
-
-    // Reset toggle selection button visibility
-    requestAnimationFrame(() => {
-      toggleSelectionBtn.style.display = "inline";
-      toggleSelectionBtn.style.opacity = "1";
-    });
-
-    // Rest of toggle view code...
-    if (viewType === 'table') {
-      tableView.style.display = 'block';
-      gridView.style.display = 'none';
-      tableBtn.classList.add('active');
-      gridBtn.classList.remove('active');
-      localStorage.setItem('categoriesPreferredView', 'table');
-    } else {
-      tableView.style.display = 'none';
-      gridView.style.display = 'grid';
-      gridBtn.classList.add('active');
-      tableBtn.classList.remove('active');
-      localStorage.setItem('categoriesPreferredView', 'grid');
-    }
-
-    // Dispatch view change event
-    window.dispatchEvent(new CustomEvent('viewChanged', {
-      detail: {
-        view: viewType
-      }
-    }));
-  }
-
-  // Load preferred view from localStorage
-  document.addEventListener('DOMContentLoaded', function() {
-    const preferredView = localStorage.getItem('categoriesPreferredView') || 'table';
-    toggleView(preferredView);
-  });
-</script>
 
 <?php
 require_once __DIR__ . '/../../Helpers/SweetAlert.php';
@@ -224,8 +168,25 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 <!-- Replace the existing search JavaScript section with these script tags -->
 <script src="<?php echo $baseUrl; ?>/js/search-handler.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/category-search.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/selection-manager.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/toggle-view.js"></script>
 
-<!-- Add script before closing body tag -->
-<script src="<?php echo $baseUrl; ?>/js/category-selection.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    // Initialize view controller
+    new ViewController({
+      storagePrefix: 'category'
+    });
+
+    // Initialize selection manager
+    new SelectionManager({
+      storagePrefix: 'category',
+      deleteEndpoint: '/inventory/public/categories/bulk-delete',
+      idAttribute: 'categoryId',
+      tableRowSelector: '.categories-table tbody tr',
+      cardSelector: '.category-card'
+    });
+  });
+</script>
 
 <?php require_once __DIR__ . '/../layouts/footer.php'; ?>
