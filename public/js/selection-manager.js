@@ -65,21 +65,43 @@ class SelectionManager {
     document.querySelector(".main").classList.toggle("selection-mode");
 
     if (this.state.isSelectionMode) {
+      // Add selection indicators to all items when entering selection mode
+      const items = this.getAllElements();
+      items.forEach((item) => {
+        // Remove existing indicator if any
+        const existingIndicator = item.querySelector(".selection-indicator");
+        if (existingIndicator) {
+          existingIndicator.remove();
+        }
+
+        // Create new indicator
+        const indicator = document.createElement("div");
+        indicator.className = "selection-indicator";
+        indicator.innerHTML = '<i class="fas fa-check"></i>';
+
+        // For table view, add to first td
+        if (this.state.currentView === "table") {
+          const firstCell = item.querySelector("td");
+          if (firstCell) {
+            firstCell.style.position = "relative"; // Ensure proper positioning
+            firstCell.insertBefore(indicator, firstCell.firstChild);
+          }
+        } else {
+          // For grid view, add to card
+          item.style.position = "relative"; // Ensure proper positioning
+          item.insertBefore(indicator, item.firstChild);
+        }
+      });
+
       this.elements.toolbar.style.display = "flex";
       if (this.elements.pagination) {
-        this.elements.pagination.style.display = "none"; // Hide pagination
+        this.elements.pagination.style.display = "none";
       }
       requestAnimationFrame(() => {
         this.elements.toolbar.classList.add("active");
       });
     } else {
-      this.elements.toolbar.classList.remove("active");
-      if (this.elements.pagination) {
-        this.elements.pagination.style.display = "flex"; // Show pagination
-      }
-      setTimeout(() => {
-        this.elements.toolbar.style.display = "none";
-      }, 300);
+      this.handleCancel();
     }
 
     this.updateSelectionCount();
