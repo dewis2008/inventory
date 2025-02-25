@@ -62,6 +62,12 @@
           </button>
         </div>
       </div>
+      <div class="filter-status-indicator" id="filter-status">
+        <span class="filter-badge">Filtered</span>
+        <button class="btn btn-small reset-filter" id="quick-reset-filter">
+          <i class="fas fa-undo"></i> Reset
+        </button>
+      </div>
     </div>
   </div>
 

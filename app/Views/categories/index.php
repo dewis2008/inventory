@@ -65,6 +65,12 @@ include __DIR__ . '/../layouts/header.php';
           </button>
         </div>
       </div>
+      <div class="filter-status-indicator" id="filter-status">
+        <span class="filter-badge">Filtered</span>
+        <button class="btn btn-small reset-filter" id="quick-reset-filter">
+          <i class="fas fa-undo"></i> Reset
+        </button>
+      </div>
     </div>
   </div>
 
@@ -154,10 +160,7 @@ include __DIR__ . '/../layouts/header.php';
       <?php endforeach; ?>
     </div>
 
-    <!-- Pagination -->
-    <?php if (isset($pagination)): ?>
-      <?php echo $pagination->render(); ?>
-    <?php endif; ?>
+
 
     <!-- Selection toolbar -->
     <div class="selection-toolbar">
@@ -183,7 +186,12 @@ include __DIR__ . '/../layouts/header.php';
         <option value="24" <?php echo ($_GET['per_page'] ?? 16) == 24 ? 'selected' : ''; ?>>24 per page</option>
         <option value="30" <?php echo ($_GET['per_page'] ?? 16) == 30 ? 'selected' : ''; ?>>30 per page</option>
       </select>
-      <div class="pagination"></div>
+      <div class="pagination">
+        <?php
+        $paginationHtml = $pagination->render();
+        echo !empty($paginationHtml) ? $paginationHtml : '<span class="pagination-info">All items shown</span>';
+        ?>
+      </div>
     </div>
   </div>
 </div>

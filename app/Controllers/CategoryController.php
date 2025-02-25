@@ -42,6 +42,11 @@ class CategoryController
       ? $this->categoryModel->searchCategories($search, $pagination->getLimit(), $pagination->getOffset())
       : $this->categoryModel->getAllCategories($pagination->getLimit(), $pagination->getOffset());
 
+    // Add product count to each category
+    foreach ($categories as &$category) {
+      $category['product_count'] = $this->categoryModel->getProductCount($category['id']);
+    }
+
     require_once __DIR__ . '/../Views/categories/index.php';
   }
 
@@ -263,6 +268,11 @@ class CategoryController
         $pagination->getOffset(),
         $filter
       );
+
+      // Add product count to each category
+      foreach ($categories as &$category) {
+        $category['product_count'] = $this->categoryModel->getProductCount($category['id']);
+      }
 
       echo json_encode([
         'success'       => true,

@@ -19,7 +19,7 @@ class Product
     $this->imageUploader = new ImageUploader('products');
   }
 
-  public function getAllProducts($limit = null, $offset = null, $filter = null)
+  public function getAllProducts($limit = null, $offset = null, $filter = [])
   {
     $sql = "SELECT p.*, c.name as category_name, s.name as supplier_name
             FROM products p 
@@ -50,6 +50,11 @@ class Product
         $sql .= " AND 1=0"; // Force empty result
       }
       // Show both active and inactive (default) - no additional conditions needed
+
+      // Add stock filter condition
+      if (isset($filter['stock_status']) && $filter['stock_status'] === 'low') {
+        $sql .= " AND p.stock <= 25";
+      }
     }
 
     $sql .= " ORDER BY p.name ASC";

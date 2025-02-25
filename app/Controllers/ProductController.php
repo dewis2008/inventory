@@ -35,6 +35,7 @@ class ProductController
     ];
     $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
     $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
+    $stockStatus = $_GET['stock_status'] ?? null;
 
     // Get total and filtered counts
     $total_products = $this->productModel->count();
@@ -246,6 +247,9 @@ class ProductController
           ? $_GET['show_inactive'] === '1' || strtolower($_GET['show_inactive']) === 'true'
           : true, // Default to true if not set
       ];
+
+      $stockStatus = $_GET['stock_status'] ?? null;
+      $filter['stock_status'] = $stockStatus;
 
       // Get count based on the filtered criteria
       $filtered_count = $this->productModel->getFilteredCount($filter);

@@ -321,4 +321,14 @@ class Category
 
     return (int)$result['count'];
   }
+
+  public function getProductCount($category_id)
+  {
+    // For PDO:
+    $sql = "SELECT COUNT(*) as count FROM products WHERE category_id = ?";
+    $stmt = $this->conn->prepare($sql);
+    $stmt->bindParam(1, $category_id, \PDO::PARAM_INT);
+    $stmt->execute();
+    return $stmt->fetchColumn();
+  }
 }

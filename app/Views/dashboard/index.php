@@ -44,7 +44,7 @@ include __DIR__ . '/../layouts/header.php';
         </div>
       </div>
       <div class="card-footer">
-        <a href="/inventory/public/products?filter=low-stock" class="view-all">View all low stock items →</a>
+        <a href="/inventory/public/products?&stock_status=low" class="view-all">View all low stock items →</a>
       </div>
     </div>
 

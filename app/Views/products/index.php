@@ -44,23 +44,38 @@ require_once __DIR__ . '/../layouts/header.php';
           <i class="fas fa-th"></i>
         </button>
       </div>
-      <div class="filter-dropdown-wrapper">
-        <button class="btn btn-icon" id="filter-toggle">
-          <i class="fas fa-filter"></i>
-        </button>
-        <div class="filter-dropdown" id="filter-dropdown">
-          <div class="filter-options">
-            <label class="checkbox-wrapper">
-              <input type="checkbox" id="show-active" checked>
-              <span class="checkbox-label">Show Active</span>
-            </label>
-            <label class="checkbox-wrapper">
-              <input type="checkbox" id="show-inactive" checked>
-              <span class="checkbox-label">Show Inactive</span>
-            </label>
+      <div class="filter-section">
+        <div class="filter-dropdown-wrapper">
+          <button class="btn btn-icon" id="filter-toggle">
+            <i class="fas fa-filter"></i>
+          </button>
+
+          <div class="filter-dropdown" id="filter-dropdown">
+            <div class="filter-options">
+              <label class="checkbox-wrapper">
+                <!-- Change id from "show-in" to "show-active" -->
+                <input type="checkbox" id="show-active" checked>
+                <span class="checkbox-label">Show Active</span>
+              </label>
+              <label class="checkbox-wrapper">
+                <!-- Change id from "show-out" to "show-inactive" -->
+                <input type="checkbox" id="show-inactive" checked>
+                <span class="checkbox-label">Show Inactive</span>
+              </label>
+              <label class="checkbox-wrapper">
+                <input type="checkbox" id="show-low-stock">
+                <span class="checkbox-label">Show Low Stock</span>
+              </label>
+            </div>
+            <button id="clear-filters" class="btn btn-small">
+              <i class="fas fa-times"></i> Clear Filters
+            </button>
           </div>
-          <button class="btn btn-small" id="clear-filters">
-            <i class="fas fa-times"></i> Clear Filters
+        </div>
+        <div class="filter-status-indicator" id="filter-status">
+          <span class="filter-badge">Filtered</span>
+          <button class="btn btn-small reset-filter" id="quick-reset-filter">
+            <i class="fas fa-undo"></i> Reset
           </button>
         </div>
       </div>
