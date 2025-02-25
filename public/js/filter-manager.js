@@ -53,87 +53,83 @@ class FilterManager {
   }
 
   init() {
-    // Check URL parameters first
     const urlParams = new URLSearchParams(window.location.search);
 
     // Handle different parameter names based on storagePrefix
     let showActive, showInactive;
 
-    if (this.options.storagePrefix === "stockMovements") {
-      showActive = urlParams.get("show_in");
-      showInactive = urlParams.get("show_out");
-    } else {
-      showActive = urlParams.get("show_active");
-      showInactive = urlParams.get("show_inactive");
+    // Handle stock_status parameter first
+    const stockStatus = urlParams.get("stock_status");
+    if (stockStatus === "low") {
+      this.state.showActive = true; // Show all items
+      this.state.showInactive = true; // Show all items
+      this.state.showLowStock = true; // Enable low stock filter
 
-      // Check for stock_status parameter
-      const stockStatus = urlParams.get("stock_status");
-      if (stockStatus !== null) {
-        this.state.showLowStock = stockStatus === "low";
-        if (this.elements.showLowStock) {
-          this.elements.showLowStock.checked = this.state.showLowStock;
+      // Update checkboxes
+      if (this.elements.showActive) this.elements.showActive.checked = true;
+      if (this.elements.showInactive) this.elements.showInactive.checked = true;
+      if (this.elements.showLowStock) this.elements.showLowStock.checked = true;
+    } else {
+      if (this.options.storagePrefix === "stockMovements") {
+        showActive = urlParams.get("show_in");
+        showInactive = urlParams.get("show_out");
+      } else {
+        showActive = urlParams.get("show_active");
+        showInactive = urlParams.get("show_inactive");
+
+        // Check for stock_status parameter
+        const stockStatus = urlParams.get("stock_status");
+        if (stockStatus !== null) {
+          this.state.showLowStock = stockStatus === "low";
+          if (this.elements.showLowStock) {
+            this.elements.showLowStock.checked = this.state.showLowStock;
+          }
         }
       }
-    }
 
-    if (showActive !== null || showInactive !== null) {
-      // Use URL parameters if present
-      this.state.showActive = showActive !== "0";
-      this.state.showInactive = showInactive !== "0";
+      if (showActive !== null || showInactive !== null) {
+        // Use URL parameters if present
+        this.state.showActive = showActive !== "0";
+        this.state.showInactive = showInactive !== "0";
 
-      // Only set checked if elements exist
-      if (this.elements.showActive)
-        this.elements.showActive.checked = this.state.showActive;
-      if (this.elements.showInactive)
-        this.elements.showInactive.checked = this.state.showInactive;
-
-      // Save to localStorage
-      localStorage.setItem(
-        `${this.options.storagePrefix}FilterState`,
-        JSON.stringify(this.state)
-      );
-    } else {
-      // Load from localStorage as fallback
-      const savedState = localStorage.getItem(
-        `${this.options.storagePrefix}FilterState`
-      );
-      if (savedState) {
-        this.state = JSON.parse(savedState);
+        // Only set checked if elements exist
         if (this.elements.showActive)
           this.elements.showActive.checked = this.state.showActive;
         if (this.elements.showInactive)
           this.elements.showInactive.checked = this.state.showInactive;
+
+        // Save to localStorage
+        localStorage.setItem(
+          `${this.options.storagePrefix}FilterState`,
+          JSON.stringify(this.state)
+        );
       } else {
-        // Default state - show everything
-        this.state = {
-          showActive: true,
-          showInactive: true,
-        };
-        if (this.elements.showActive) this.elements.showActive.checked = true;
-        if (this.elements.showInactive)
-          this.elements.showInactive.checked = true;
+        // Load from localStorage as fallback
+        const savedState = localStorage.getItem(
+          `${this.options.storagePrefix}FilterState`
+        );
+        if (savedState) {
+          this.state = JSON.parse(savedState);
+          if (this.elements.showActive)
+            this.elements.showActive.checked = this.state.showActive;
+          if (this.elements.showInactive)
+            this.elements.showInactive.checked = this.state.showInactive;
+        } else {
+          // Default state - show everything
+          this.state = {
+            showActive: true,
+            showInactive: true,
+          };
+          if (this.elements.showActive) this.elements.showActive.checked = true;
+          if (this.elements.showInactive)
+            this.elements.showInactive.checked = true;
+        }
       }
     }
 
     // Apply initial filters
     this.applyFilters();
-
-    // Call the method with 'this'
-    if (typeof this.updateFilterIndicator === "function") {
-      this.updateFilterIndicator();
-    }
-
-    // Check URL params for stock_status filter
-    if (
-      urlParams.has("stock_status") &&
-      urlParams.get("stock_status") === "low"
-    ) {
-      // Auto-check the low stock checkbox
-      if (this.elements.showLowStock) {
-        this.elements.showLowStock.checked = true;
-        this.state.showLowStock = true;
-      }
-    }
+    this.updateFilterIndicator();
   }
 
   bindEvents() {
