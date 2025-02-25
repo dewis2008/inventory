@@ -17,11 +17,39 @@ class Supplier
     $this->imageUploader = new ImageUploader('suppliers');
   }
 
-  public function getAllSuppliers($limit = null, $offset = null)
+  public function getAllSuppliers($limit = null, $offset = null, $filter = [])
   {
     $sql = "SELECT s.*, 
-                (SELECT COUNT(*) FROM products WHERE supplier_id = s.id) as product_count 
-                FROM suppliers s ORDER BY s.name";
+              (SELECT COUNT(*) FROM products WHERE supplier_id = s.id) as product_count 
+              FROM suppliers s WHERE 1=1";
+
+    // Apply filters if provided
+    if (!empty($filter)) {
+      // Show only active suppliers
+      if (
+        isset($filter['show_active']) && $filter['show_active'] === false &&
+        isset($filter['show_inactive']) && $filter['show_inactive'] === true
+      ) {
+        $sql .= " AND s.status = 'inactive'";
+      }
+      // Show only inactive suppliers
+      elseif (
+        isset($filter['show_inactive']) && $filter['show_inactive'] === false &&
+        isset($filter['show_active']) && $filter['show_active'] === true
+      ) {
+        $sql .= " AND s.status = 'active'";
+      }
+      // Show neither (empty result)
+      elseif (
+        isset($filter['show_active']) && $filter['show_active'] === false &&
+        isset($filter['show_inactive']) && $filter['show_inactive'] === false
+      ) {
+        $sql .= " AND 1=0"; // Force empty result
+      }
+      // Show both active and inactive (default) - no additional conditions needed
+    }
+
+    $sql .= " ORDER BY s.name";
 
     if ($limit !== null && $offset !== null) {
       $sql .= " LIMIT ? OFFSET ?";
@@ -237,5 +265,46 @@ class Supplier
       }
       return ['success' => false, 'message' => $e->getMessage()];
     }
+  }
+
+  public function count()
+  {
+    $stmt = $this->conn->prepare("SELECT COUNT(*) FROM suppliers");
+    $stmt->execute();
+    return (int)$stmt->fetchColumn();
+  }
+
+  public function countSearchResults($search)
+  {
+    $sql = "SELECT COUNT(*) FROM suppliers s 
+            WHERE s.name LIKE :search1 
+            OR s.email LIKE :search2 
+            OR s.phone LIKE :search3";
+
+    $stmt = $this->conn->prepare($sql);
+    $searchTerm = "%{$search}%";
+
+    $stmt->bindValue(':search1', $searchTerm, PDO::PARAM_STR);
+    $stmt->bindValue(':search2', $searchTerm, PDO::PARAM_STR);
+    $stmt->bindValue(':search3', $searchTerm, PDO::PARAM_STR);
+
+    $stmt->execute();
+    return (int)$stmt->fetchColumn();
+  }
+
+  public function getFilteredCount($filters)
+  {
+    $sql = "SELECT COUNT(*) as count FROM suppliers WHERE 1=1";
+
+    if (isset($filters['show_active']) && !$filters['show_active']) {
+      $sql .= " AND status = 'inactive'";
+    }
+    if (isset($filters['show_inactive']) && !$filters['show_inactive']) {
+      $sql .= " AND status = 'active'";
+    }
+
+    $stmt = $this->conn->prepare($sql);
+    $stmt->execute();
+    return (int)$stmt->fetch(\PDO::FETCH_ASSOC)['count'];
   }
 }

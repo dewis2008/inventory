@@ -14,12 +14,24 @@ class StockMovement
     $this->conn = $conn;
   }
 
-  public function getAllMovements($limit = null, $offset = null)
+  public function getAllMovements($limit = null, $offset = null, $filter = [])
   {
     $sql = "SELECT sm.*, p.name as product_name 
-                FROM stock_movements sm
-                JOIN products p ON sm.product_id = p.id
-                ORDER BY sm.created_at DESC";
+            FROM stock_movements sm
+            JOIN products p ON sm.product_id = p.id
+            WHERE 1=1";
+
+    // Apply filters if provided
+    if (!empty($filter)) {
+      if (isset($filter['show_in']) && !$filter['show_in']) {
+        $sql .= " AND sm.type != 'in'";
+      }
+      if (isset($filter['show_out']) && !$filter['show_out']) {
+        $sql .= " AND sm.type != 'out'";
+      }
+    }
+
+    $sql .= " ORDER BY sm.created_at DESC";
 
     if ($limit !== null && $offset !== null) {
       $sql .= " LIMIT :limit OFFSET :offset";
@@ -119,5 +131,28 @@ class StockMovement
 
     $stmt->execute();
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
+  }
+
+  public function getFilteredCount($filters)
+  {
+    $sql = "SELECT COUNT(*) as count FROM stock_movements WHERE 1=1";
+
+    if (isset($filters['show_in']) && !$filters['show_in']) {
+      $sql .= " AND type != 'in'";
+    }
+    if (isset($filters['show_out']) && !$filters['show_out']) {
+      $sql .= " AND type != 'out'";
+    }
+
+    $stmt = $this->conn->prepare($sql);
+    $stmt->execute();
+    return (int)$stmt->fetch(\PDO::FETCH_ASSOC)['count'];
+  }
+
+  public function count()
+  {
+    $stmt = $this->conn->prepare("SELECT COUNT(*) FROM stock_movements");
+    $stmt->execute();
+    return (int)$stmt->fetchColumn();
   }
 }

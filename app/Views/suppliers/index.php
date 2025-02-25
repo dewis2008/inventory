@@ -2,6 +2,7 @@
 
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/suppliers.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/shared-animations.css">
+<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/filter.css">
 
 <div class="main">
   <div class="header">
@@ -40,6 +41,26 @@
         <button class="btn btn-icon" id="grid-view-btn">
           <i class="fas fa-th"></i>
         </button>
+      </div>
+      <div class="filter-dropdown-wrapper">
+        <button class="btn btn-icon" id="filter-toggle">
+          <i class="fas fa-filter"></i>
+        </button>
+        <div class="filter-dropdown" id="filter-dropdown">
+          <div class="filter-options">
+            <label class="checkbox-wrapper">
+              <input type="checkbox" id="show-active" checked>
+              <span class="checkbox-label">Show Active</span>
+            </label>
+            <label class="checkbox-wrapper">
+              <input type="checkbox" id="show-inactive" checked>
+              <span class="checkbox-label">Show Inactive</span>
+            </label>
+          </div>
+          <button class="btn btn-small" id="clear-filters">
+            <i class="fas fa-times"></i> Clear Filters
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -180,6 +201,7 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 <script src="<?php echo $baseUrl; ?>/js/rows-per-page.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/selection-manager.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/toggle-view.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/filter-manager.js"></script>
 
 <script>
   document.addEventListener('DOMContentLoaded', function() {
@@ -200,6 +222,13 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
     // Add this initialization
     new RowsPerPage({
       storagePrefix: 'supplier'
+    });
+  });
+
+  document.addEventListener('DOMContentLoaded', function() {
+    new FilterManager({
+      storagePrefix: 'supplier', // or 'category' or 'supplier'
+      itemSelector: '.suppliers-table tbody tr, .suppliers-grid .supplier-card', // adjust selector based on your views
     });
   });
 </script>

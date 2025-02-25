@@ -41,6 +41,9 @@ if ($uri === 'inventory/public' || $uri === 'inventory/public/products') {
 } elseif ($uri === 'inventory/public/products/search-ajax') {
   $controller = new ProductController($conn);
   $controller->searchAjax();
+} elseif ($uri === 'inventory/public/products/filter') {
+  $controller = new ProductController($conn);
+  $controller->filter();
 }
 // Category routes
 elseif ($uri === 'inventory/public/categories') {
@@ -64,6 +67,9 @@ elseif ($uri === 'inventory/public/categories') {
 } elseif ($uri === 'inventory/public/categories/search-ajax') {
   $controller = new CategoryController($conn);
   $controller->searchAjax();
+} elseif ($uri === 'inventory/public/categories/filter') {
+  $controller = new CategoryController($conn);
+  $controller->filter();
 }
 // Supplier routes and dashboard
 elseif ($uri === 'inventory/public/suppliers') {
@@ -87,6 +93,9 @@ elseif ($uri === 'inventory/public/suppliers') {
 } elseif ($uri === 'inventory/public/suppliers/search-ajax') {
   $controller = new SupplierController($conn);
   $controller->searchAjax();
+} elseif ($uri === 'inventory/public/suppliers/filter') {
+  $controller = new SupplierController($conn);
+  $controller->filter();
 }
 // Stock Movement routes
 elseif ($uri === 'inventory/public/stock-movements') {
@@ -101,6 +110,9 @@ elseif ($uri === 'inventory/public/stock-movements') {
 } elseif ($uri === 'inventory/public/stock-movements/search-ajax') {
   $controller = new StockMovementController($conn);
   $controller->searchAjax();
+} elseif ($uri === 'inventory/public/stock-movements/filter') {
+  $controller = new StockMovementController($conn);
+  $controller->filter();
 } elseif ($uri === 'inventory/public' || $uri === 'inventory/public/dashboard') {
   $controller = new DashboardController($conn);
   $controller->index();

@@ -5,18 +5,24 @@ namespace App\Helpers;
 class Pagination
 {
   private $total_records;
+  private $filtered_records;
   private $records_per_page;
   private $current_page;
   private $total_pages;
   private $offset;
 
-  public function __construct($total_records, $records_per_page = null)
+  public function __construct($total_records, $filtered_records = null, $records_per_page = null)
   {
-    $this->total_records = $total_records;
-    // Get per_page from URL or use default
-    $this->records_per_page = $records_per_page ?? (isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16);
-    $this->current_page = isset($_GET['page']) ? max(1, intval($_GET['page'])) : 1;
-    $this->total_pages = ceil($this->total_records / $this->records_per_page);
+    $this->total_records = max(0, (int)$total_records);
+    $this->filtered_records = max(0, (int)($filtered_records ?? $total_records));
+    $this->records_per_page = max(1, (int)($records_per_page ?? ($_GET['per_page'] ?? 16)));
+
+    // Calculate total pages based on filtered records, not total records
+    $this->total_pages = max(1, ceil($this->filtered_records / $this->records_per_page));
+
+    // Ensure current page is within valid range based on filtered pages
+    $this->current_page = min(max(1, (int)($_GET['page'] ?? 1)), $this->total_pages);
+
     $this->offset = ($this->current_page - 1) * $this->records_per_page;
   }
 
@@ -42,13 +48,34 @@ class Pagination
 
   public function render()
   {
+    // Don't render pagination if filtered records are less than or equal to per page items
+    if ($this->filtered_records <= $this->records_per_page) {
+      return '';
+    }
+
+    // Don't render pagination if there's only one page
+    if ($this->total_pages <= 1) {
+      return '';
+    }
+
     $html = '<div class="pagination">';
 
-    // Add per_page to pagination links
-    $per_page = isset($_GET['per_page']) ? '&per_page=' . (int)$_GET['per_page'] : '';
-    $search = (isset($_GET['search']) ? '&search=' . urlencode($_GET['search']) : '') . $per_page;
+    // Preserve all existing URL parameters
+    $params = $_GET;
+    unset($params['page']); // Remove page param as we'll set it explicitly
+    $query = http_build_query($params);
+    $search = $query ? '&' . $query : '';
 
-    if ($this->total_pages <= 1) return '';
+    // Helper function to render page button
+    $renderPageButton = function ($pageNum) use ($search) {
+      return sprintf(
+        '<a href="?page=%d%s" class="pagination-button%s" data-pagination>%d</a>',
+        $pageNum,
+        $search,
+        $this->current_page == $pageNum ? ' active' : '',
+        $pageNum
+      );
+    };
 
     // Previous button
     if ($this->current_page > 1) {
@@ -60,44 +87,30 @@ class Pagination
     }
 
     // First page
-    $html .= sprintf(
-      '<a href="?page=1%s" class="pagination-button%s" data-pagination>1</a>',
-      $search,
-      $this->current_page === 1 ? ' active' : ''
-    );
+    $html .= $renderPageButton(1);
+
+    // Calculate range of pages to show
+    $startPage = max(2, $this->current_page - 2);
+    $endPage = min($this->total_pages - 1, $this->current_page + 2);
+
+    // Add first ellipsis if needed
+    if ($startPage > 2) {
+      $html .= '<span class="pagination-gap">...</span>';
+    }
 
     // Middle pages
-    for (
-      $i = max(2, $this->current_page - 1);
-      $i <= min($this->total_pages - 1, $this->current_page + 1);
-      $i++
-    ) {
-      $html .= sprintf(
-        '<a href="?page=%d%s" class="pagination-button%s" data-pagination>%d</a>',
-        $i,
-        $search,
-        $this->current_page === $i ? ' active' : '',
-        $i
-      );
+    for ($i = $startPage; $i <= $endPage; $i++) {
+      $html .= $renderPageButton($i);
     }
 
-    // Last page if not already included and if there's more than one page
-    if ($this->total_pages > 1 && $this->current_page + 1 < $this->total_pages) {
-      // Show gap if there are pages in between
-      if ($this->current_page + 2 < $this->total_pages) {
-        $html .= '<span class="pagination-gap">...</span>';
-      }
+    // Add last ellipsis if needed
+    if ($endPage < $this->total_pages - 1) {
+      $html .= '<span class="pagination-gap">...</span>';
     }
 
-    // Always show last page if total pages > 1
+    // Last page if not first
     if ($this->total_pages > 1) {
-      $html .= sprintf(
-        '<a href="?page=%d%s" class="pagination-button%s" data-pagination>%d</a>',
-        $this->total_pages,
-        $search,
-        $this->current_page == $this->total_pages ? ' active' : '',
-        $this->total_pages
-      );
+      $html .= $renderPageButton($this->total_pages);
     }
 
     // Next button

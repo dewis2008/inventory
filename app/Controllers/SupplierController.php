@@ -20,15 +20,22 @@ class SupplierController
   {
     $search = $_GET['search'] ?? '';
     $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
-    $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16; // Add this line
+    $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
 
-    // Get total count for pagination
-    $total_suppliers = $search ?
-      count($this->supplierModel->searchSuppliers($search)) :
-      count($this->supplierModel->getAllSuppliers());
+    // Get total unfiltered count
+    $total_suppliers = $this->supplierModel->count();
 
-    // Initialize pagination with per_page parameter
-    $pagination = new Pagination($total_suppliers, $per_page); // Pass per_page
+    // Get filtered count for search
+    $filtered_suppliers = $search ?
+      $this->supplierModel->countSearchResults($search) :
+      $total_suppliers;
+
+    // Initialize pagination with both counts
+    $pagination = new Pagination(
+      $total_suppliers,     // Total unfiltered count
+      $filtered_suppliers,  // Filtered count
+      $per_page            // Records per page
+    );
 
     // Get suppliers with pagination
     $suppliers = $search ?
@@ -161,19 +168,66 @@ class SupplierController
     try {
       $search = $_GET['q'] ?? '';
       $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
-      $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16; // Add this line
+      $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
 
-      // Get total count for pagination
-      $total_suppliers = count($this->supplierModel->searchSuppliers($search));
+      // Get total and filtered counts
+      $total_suppliers = $this->supplierModel->count();
+      $filtered_suppliers = $this->supplierModel->countSearchResults($search);
 
-      // Initialize pagination with per_page parameter
-      $pagination = new Pagination($total_suppliers, $per_page); // Pass per_page
+      // Initialize pagination
+      $pagination = new Pagination(
+        $total_suppliers,
+        $filtered_suppliers,
+        $per_page
+      );
 
-      // Get suppliers with pagination
+      // Get paginated search results
       $suppliers = $this->supplierModel->searchSuppliers(
         $search,
         $pagination->getLimit(),
         $pagination->getOffset()
+      );
+
+      echo json_encode([
+        'success' => true,
+        'suppliers' => $suppliers,
+        'pagination' => $pagination->render()
+      ]);
+    } catch (Exception $e) {
+      http_response_code(400);
+      echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+    }
+  }
+
+  public function filter()
+  {
+    try {
+      $filter = [
+        'show_active' => isset($_GET['show_active']) ? $_GET['show_active'] !== '0' : true,
+        'show_inactive' => isset($_GET['show_inactive']) ? $_GET['show_inactive'] !== '0' : true
+      ];
+
+      $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
+      $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
+
+      // Get total unfiltered count
+      $total_suppliers = $this->supplierModel->count();
+
+      // Get filtered count
+      $filtered_suppliers = $this->supplierModel->getFilteredCount($filter);
+
+      // Initialize pagination with both counts
+      $pagination = new Pagination(
+        $total_suppliers,    // Total unfiltered count
+        $filtered_suppliers, // Filtered count
+        $per_page           // Records per page
+      );
+
+      // Get filtered and paginated results
+      $suppliers = $this->supplierModel->getAllSuppliers(
+        $pagination->getLimit(),
+        $pagination->getOffset(),
+        $filter
       );
 
       echo json_encode([

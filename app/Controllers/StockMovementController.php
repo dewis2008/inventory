@@ -110,4 +110,49 @@ class StockMovementController
     ]);
     exit();
   }
+
+  public function filter()
+  {
+    try {
+      $filter = [
+        'show_in' => isset($_GET['show_in']) ? $_GET['show_in'] !== '0' : true,
+        'show_out' => isset($_GET['show_out']) ? $_GET['show_out'] !== '0' : true
+      ];
+
+      $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
+      $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
+
+      // Get total unfiltered count
+      $total_movements = $this->stockMovementModel->count();
+
+      // Get filtered count
+      $filtered_movements = $this->stockMovementModel->getFilteredCount($filter);
+
+      // Initialize pagination with both counts
+      $pagination = new Pagination(
+        $total_movements,    // Total unfiltered count
+        $filtered_movements, // Filtered count
+        $per_page           // Records per page
+      );
+
+      // Get filtered and paginated results
+      $movements = $this->stockMovementModel->getAllMovements(
+        $pagination->getLimit(),
+        $pagination->getOffset(),
+        $filter
+      );
+
+      echo json_encode([
+        'success' => true,
+        'movements' => $movements,
+        'pagination' => $pagination->render()
+      ]);
+    } catch (Exception $e) {
+      http_response_code(400);
+      echo json_encode([
+        'success' => false,
+        'message' => $e->getMessage()
+      ]);
+    }
+  }
 }

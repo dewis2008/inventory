@@ -1,6 +1,7 @@
 <?php include __DIR__ . '/../layouts/header.php'; ?>
 
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/stock-movements.css">
+<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/filter.css">
 
 <div class="main">
   <h1>Stock Movements</h1>
@@ -35,6 +36,27 @@
       <button class="btn btn-icon" onclick="toggleView('grid')" id="grid-view-btn">
         <i class="fas fa-th"></i>
       </button>
+    </div>
+
+    <div class="filter-dropdown-wrapper">
+      <button class="btn btn-icon" id="filter-toggle">
+        <i class="fas fa-filter"></i>
+      </button>
+      <div class="filter-dropdown" id="filter-dropdown">
+        <div class="filter-options">
+          <label class="checkbox-wrapper">
+            <input type="checkbox" id="show-in" checked>
+            <span class="checkbox-label">Show In</span>
+          </label>
+          <label class="checkbox-wrapper">
+            <input type="checkbox" id="show-out" checked>
+            <span class="checkbox-label">Show Out</span>
+          </label>
+        </div>
+        <button id="clear-filters" class="btn btn-small">
+          <i class="fas fa-times"></i> Clear Filters
+        </button>
+      </div>
     </div>
   </div>
 
@@ -119,18 +141,12 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
   <?php echo SweetAlert::render(); ?>
 </script>
 
-<script>
-  document.addEventListener("DOMContentLoaded", function() {
-    new ViewController({
-      storagePrefix: 'stockMovements'
-    });
-  });
-</script>
-
 <script src="<?php echo $baseUrl; ?>/js/search-handler.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/stock-movement-search.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/toggle-view.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/rows-per-page.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/filter-manager.js"></script>
+
 <script>
   document.addEventListener('DOMContentLoaded', function() {
     // Initialize rows per page
@@ -139,6 +155,18 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
     });
 
     // Other existing initializations...
+  });
+
+  document.addEventListener('DOMContentLoaded', function() {
+    // Initialize filter manager
+    new FilterManager({
+      storagePrefix: 'stockMovements',
+      itemSelector: '.movement-card, tbody tr',
+      customFilters: {
+        showActive: 'show-in',
+        showInactive: 'show-out'
+      }
+    });
   });
 </script>
 

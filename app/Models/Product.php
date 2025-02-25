@@ -22,12 +22,34 @@ class Product
   public function getAllProducts($limit = null, $offset = null, $filter = null)
   {
     $sql = "SELECT p.*, c.name as category_name, s.name as supplier_name
-                    FROM products p 
-                    LEFT JOIN categories c ON p.category_id = c.id 
-                    LEFT JOIN suppliers s ON p.supplier_id = s.id";
+            FROM products p 
+            LEFT JOIN categories c ON p.category_id = c.id 
+            LEFT JOIN suppliers s ON p.supplier_id = s.id
+            WHERE 1=1";
 
-    if ($filter === 'low-stock') {
-      $sql .= " WHERE p.stock <= " . \LOW_STOCK_THRESHOLD;
+    if (is_array($filter)) {
+      // Show only active products
+      if (
+        isset($filter['show_active']) && $filter['show_active'] === true &&
+        isset($filter['show_inactive']) && $filter['show_inactive'] === false
+      ) {
+        $sql .= " AND p.status = 'active'";
+      }
+      // Show only inactive products
+      elseif (
+        isset($filter['show_active']) && $filter['show_active'] === false &&
+        isset($filter['show_inactive']) && $filter['show_inactive'] === true
+      ) {
+        $sql .= " AND p.status = 'inactive'";
+      }
+      // Show neither (empty result)
+      elseif (
+        isset($filter['show_active']) && $filter['show_active'] === false &&
+        isset($filter['show_inactive']) && $filter['show_inactive'] === false
+      ) {
+        $sql .= " AND 1=0"; // Force empty result
+      }
+      // Show both active and inactive (default) - no additional conditions needed
     }
 
     $sql .= " ORDER BY p.name ASC";
@@ -38,7 +60,7 @@ class Product
 
     $stmt = $this->conn->prepare($sql);
 
-    if ($limit !== null) {
+    if ($limit !== null && $offset !== null) {
       $stmt->bindValue(1, $limit, \PDO::PARAM_INT);
       $stmt->bindValue(2, $offset, \PDO::PARAM_INT);
     }
@@ -339,5 +361,44 @@ class Product
       error_log("Database error: " . $e->getMessage());
       return [];
     }
+  }
+  public function count()
+  {
+    $stmt = $this->conn->prepare("SELECT COUNT(*) FROM products");
+    $stmt->execute();
+    return $stmt->fetchColumn();
+  }
+  public function getFilteredCount($filters)
+  {
+    $sql = "SELECT COUNT(*) as count FROM products WHERE 1=1";
+
+    if (is_array($filters)) {
+      // Show only active products
+      if (
+        isset($filters['show_active']) && $filters['show_active'] === true &&
+        isset($filters['show_inactive']) && $filters['show_inactive'] === false
+      ) {
+        $sql .= " AND status = 'active'";
+      }
+      // Show only inactive products
+      elseif (
+        isset($filters['show_active']) && $filters['show_active'] === false &&
+        isset($filters['show_inactive']) && $filters['show_inactive'] === true
+      ) {
+        $sql .= " AND status = 'inactive'";
+      }
+      // Show neither (empty result)
+      elseif (
+        isset($filters['show_active']) && $filters['show_active'] === false &&
+        isset($filters['show_inactive']) && $filters['show_inactive'] === false
+      ) {
+        $sql .= " AND 1=0"; // Force empty result
+      }
+      // Show both active and inactive (default) - no additional conditions needed
+    }
+
+    $stmt = $this->conn->prepare($sql);
+    $stmt->execute();
+    return (int)$stmt->fetch(\PDO::FETCH_ASSOC)['count'];
   }
 }

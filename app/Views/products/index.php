@@ -5,6 +5,7 @@ require_once __DIR__ . '/../layouts/header.php';
 
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/products.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/shared-animations.css">
+<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/filter.css">
 
 <div class="main">
   <div class="header">
@@ -43,11 +44,33 @@ require_once __DIR__ . '/../layouts/header.php';
           <i class="fas fa-th"></i>
         </button>
       </div>
+      <div class="filter-dropdown-wrapper">
+        <button class="btn btn-icon" id="filter-toggle">
+          <i class="fas fa-filter"></i>
+        </button>
+        <div class="filter-dropdown" id="filter-dropdown">
+          <div class="filter-options">
+            <label class="checkbox-wrapper">
+              <input type="checkbox" id="show-active" checked>
+              <span class="checkbox-label">Show Active</span>
+            </label>
+            <label class="checkbox-wrapper">
+              <input type="checkbox" id="show-inactive" checked>
+              <span class="checkbox-label">Show Inactive</span>
+            </label>
+          </div>
+          <button class="btn btn-small" id="clear-filters">
+            <i class="fas fa-times"></i> Clear Filters
+          </button>
+        </div>
+      </div>
     </div>
+
   </div>
 
   <!-- Add content-wrapper here -->
   <div class="content-wrapper">
+
     <!-- Table View -->
     <div class="products-table-wrapper" id="table-view">
       <table class="products-table">
@@ -186,6 +209,7 @@ require_once __DIR__ . '/../layouts/header.php';
 <script src="<?php echo $baseUrl; ?>/js/rows-per-page.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/selection-manager.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/toggle-view.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/filter-manager.js"></script>
 
 <?php
 require_once __DIR__ . '/../../Helpers/SweetAlert.php';
@@ -220,6 +244,17 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
           const event = new Event('input');
           searchInput.dispatchEvent(event);
         }
+      }
+    });
+  });
+
+  document.addEventListener('DOMContentLoaded', function() {
+    new FilterManager({
+      storagePrefix: 'product', // or 'category' or 'supplier'
+      itemSelector: '.products-table tbody tr, .products-grid .product-card', // adjust selector based on your views
+      onFilterChange: (state) => {
+        // Optional callback when filters change
+        console.log('Filter state:', state);
       }
     });
   });

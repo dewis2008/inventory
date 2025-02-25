@@ -22,13 +22,20 @@ class CategoryController
     $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
     $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
 
-    // Get total count for pagination
-    $total_categories = $search
-      ? count($this->categoryModel->searchCategories($search))
-      : count($this->categoryModel->getAllCategories());
+    // Get total unfiltered count
+    $total_categories = $this->categoryModel->count();
 
-    // Initialize pagination with per_page parameter
-    $pagination = new Pagination($total_categories, $per_page);
+    // Get filtered count (for search)
+    $filtered_categories = $search
+      ? count($this->categoryModel->searchCategories($search))
+      : $total_categories;
+
+    // Initialize pagination with both counts
+    $pagination = new Pagination(
+      $total_categories,    // Total unfiltered count
+      $filtered_categories, // Filtered count
+      $per_page            // Records per page
+    );
 
     // Get categories with pagination
     $categories = $search
@@ -226,6 +233,49 @@ class CategoryController
     } catch (Exception $e) {
       http_response_code(400);
       echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+    }
+  }
+
+  public function filter()
+  {
+    try {
+      // Parse boolean values correctly
+      $filter = [
+        'show_active' => isset($_GET['show_active'])
+          ? $_GET['show_active'] === '1' || strtolower($_GET['show_active']) === 'true'
+          : true,
+        'show_inactive' => isset($_GET['show_inactive'])
+          ? $_GET['show_inactive'] === '1' || strtolower($_GET['show_inactive']) === 'true'
+          : true,
+      ];
+
+      // Get count based on the filtered criteria
+      $filtered_count = $this->categoryModel->getFilteredCount($filter);
+
+      // Get paginated items
+      $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
+      $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
+      $pagination = new Pagination($filtered_count, $filtered_count, $per_page);
+
+      // Get filtered results according to the pagination
+      $categories = $this->categoryModel->getAllCategories(
+        $pagination->getLimit(),
+        $pagination->getOffset(),
+        $filter
+      );
+
+      echo json_encode([
+        'success'       => true,
+        'categories'    => $categories,
+        'pagination'    => $pagination->render(),
+        'total_records' => $filtered_count
+      ]);
+    } catch (Exception $e) {
+      http_response_code(400);
+      echo json_encode([
+        'success' => false,
+        'message' => $e->getMessage()
+      ]);
     }
   }
 }

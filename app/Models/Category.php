@@ -17,33 +17,47 @@ class Category
     $this->imageUploader = new ImageUploader('categories');
   }
 
-  public function getAllCategories($limit = null, $offset = null)
+  public function getAllCategories($limit = null, $offset = null, $filter = [])
   {
-    $sql = "SELECT c.*, COUNT(p.id) as product_count 
-                FROM categories c 
-                LEFT JOIN products p ON c.id = p.category_id 
-                GROUP BY c.id, c.name, c.description, c.image, c.status
-                ORDER BY c.name ASC";
+    // Default filter values
+    $showActive = $filter['show_active'] ?? true;
+    $showInactive = $filter['show_inactive'] ?? true;
 
-    if ($limit !== null && $offset !== null) {
-      $sql .= " LIMIT ? OFFSET ?";
+    // Start building the query
+    $sql = "SELECT * FROM categories WHERE 1=1";
+
+    // Add status filter conditions
+    if ($showActive && !$showInactive) {
+      $sql .= " AND status = 'active'";
+    } else if (!$showActive && $showInactive) {
+      $sql .= " AND status = 'inactive'";
+    } else if (!$showActive && !$showInactive) {
+      // No records should be returned if both filters are off
+      return [];
+    }
+
+    $sql .= " ORDER BY name ASC";
+
+    // Add pagination if provided
+    if ($limit !== null) {
+      $sql .= " LIMIT :limit";
+      if ($offset !== null) {
+        $sql .= " OFFSET :offset";
+      }
     }
 
     $stmt = $this->conn->prepare($sql);
-    if ($limit !== null && $offset !== null) {
-      $stmt->bindValue(1, $limit, \PDO::PARAM_INT);
-      $stmt->bindValue(2, $offset, \PDO::PARAM_INT);
+
+    // Bind pagination parameters if provided
+    if ($limit !== null) {
+      $stmt->bindParam(':limit', $limit, \PDO::PARAM_INT);
+      if ($offset !== null) {
+        $stmt->bindParam(':offset', $offset, \PDO::PARAM_INT);
+      }
     }
 
     $stmt->execute();
-    $categories = [];
-
-    while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
-      $row['status'] = $row['status'] ?? 'active';
-      $categories[] = $row;
-    }
-
-    return $categories;
+    return $stmt->fetchAll(\PDO::FETCH_ASSOC);
   }
 
   public function addCategory($name, $description, $image = null, $status = 'active')
@@ -273,5 +287,38 @@ class Category
       }
       return ['success' => false, 'message' => $e->getMessage()];
     }
+  }
+
+  public function count()
+  {
+    $stmt = $this->conn->prepare("SELECT COUNT(*) FROM categories");
+    $stmt->execute();
+    return (int)$stmt->fetchColumn();
+  }
+
+  public function getFilteredCount($filter = [])
+  {
+    // Default filter values
+    $showActive = $filter['show_active'] ?? true;
+    $showInactive = $filter['show_inactive'] ?? true;
+
+    // Start building the query
+    $sql = "SELECT COUNT(*) as count FROM categories WHERE 1=1";
+
+    // Add status filter conditions
+    if ($showActive && !$showInactive) {
+      $sql .= " AND status = 'active'";
+    } else if (!$showActive && $showInactive) {
+      $sql .= " AND status = 'inactive'";
+    } else if (!$showActive && !$showInactive) {
+      // No records should be returned if both filters are off
+      return 0;
+    }
+
+    $stmt = $this->conn->prepare($sql);
+    $stmt->execute();
+    $result = $stmt->fetch(\PDO::FETCH_ASSOC);
+
+    return (int)$result['count'];
   }
 }

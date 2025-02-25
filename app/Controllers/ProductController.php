@@ -25,15 +25,25 @@ class ProductController
   public function index()
   {
     $search = $_GET['search'] ?? '';
-    $filter = $_GET['filter'] ?? null;
+    $filter = [
+      'show_active' => isset($_GET['show_active'])
+        ? $_GET['show_active'] === '1' || strtolower($_GET['show_active']) === 'true'
+        : true,
+      'show_inactive' => isset($_GET['show_inactive'])
+        ? $_GET['show_inactive'] === '1' || strtolower($_GET['show_inactive']) === 'true'
+        : true
+    ];
     $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
     $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
 
-    // Get total count based on whether we're searching or not
-    $total_products = $this->productModel->getTotalProducts($filter, $search);
+    // Get total and filtered counts
+    $total_products = $this->productModel->count();
+    $filtered_products = $search ?
+      count($this->productModel->searchProducts($search)) :
+      $this->productModel->getFilteredCount($filter);
 
-    // Initialize pagination with per_page parameter
-    $pagination = new Pagination($total_products, $per_page);
+    // Initialize pagination with both counts
+    $pagination = new Pagination($total_products, $filtered_products, $per_page);
 
     // Get paginated results
     $products = $search ?
@@ -188,13 +198,20 @@ class ProductController
     try {
       $search = $_GET['q'] ?? '';
       $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
-      $limit = 16;
+      $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
 
-      // Get total count for pagination
-      $total_products = $this->productModel->getTotalProducts(null, $search);
+      // Get total unfiltered count
+      $total_products = $this->productModel->count();
 
-      // Initialize pagination
-      $pagination = new Pagination($total_products, $limit);
+      // Get filtered count for search
+      $filtered_products = $this->productModel->getTotalProducts(null, $search);
+
+      // Initialize pagination with both counts
+      $pagination = new Pagination(
+        $total_products,    // Total unfiltered count
+        $filtered_products, // Filtered count
+        $per_page          // Records per page
+      );
 
       // Get paginated search results
       $products = $this->productModel->searchProducts(
@@ -207,6 +224,49 @@ class ProductController
         'success' => true,
         'products' => $products,
         'pagination' => $pagination->render()
+      ]);
+    } catch (Exception $e) {
+      http_response_code(400);
+      echo json_encode([
+        'success' => false,
+        'message' => $e->getMessage()
+      ]);
+    }
+  }
+
+  public function filter()
+  {
+    try {
+      // Parse boolean values correctly
+      $filter = [
+        'show_active' => isset($_GET['show_active'])
+          ? $_GET['show_active'] === '1' || strtolower($_GET['show_active']) === 'true'
+          : true, // Default to true if not set
+        'show_inactive' => isset($_GET['show_inactive'])
+          ? $_GET['show_inactive'] === '1' || strtolower($_GET['show_inactive']) === 'true'
+          : true, // Default to true if not set
+      ];
+
+      // Get count based on the filtered criteria
+      $filtered_count = $this->productModel->getFilteredCount($filter);
+
+      // Get paginated items
+      $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
+      $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
+      $pagination = new Pagination($filtered_count, $filtered_count, $per_page);
+
+      // Get filtered results according to the pagination
+      $products = $this->productModel->getAllProducts(
+        $pagination->getLimit(),
+        $pagination->getOffset(),
+        $filter
+      );
+
+      echo json_encode([
+        'success'       => true,
+        'products'      => $products,
+        'pagination'    => $pagination->render(),
+        'total_records' => $filtered_count
       ]);
     } catch (Exception $e) {
       http_response_code(400);
