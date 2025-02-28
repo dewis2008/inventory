@@ -107,6 +107,11 @@ class SelectionManager {
       requestAnimationFrame(() => {
         this.elements.toolbar.classList.add("active");
       });
+
+      // Tell the filter manager that selection mode is active and force refresh
+      if (window.filterManager) {
+        window.filterManager.setSelectionMode(true, true); // Added second parameter to force refresh
+      }
     } else {
       this.handleCancel();
     }
@@ -129,14 +134,26 @@ class SelectionManager {
 
     if (!element || e.target.closest("a, button")) return;
 
+    // Toggle selection with forced reflow
     element.classList.toggle("selected");
+    void element.offsetWidth; // Force reflow
+
+    // Update UI immediately
     this.updateSelectionCount();
-    this.updateSelectAllButton(); // Add this line
+    this.updateSelectAllButton();
+
+    // Notify FilterManager with a slight delay to ensure DOM updates
+    setTimeout(() => {
+      if (window.filterManager) {
+        window.filterManager.onSelectionChanged(element);
+      }
+    }, 0);
   }
 
   handleSelectAll() {
-    const elements = Array.from(this.getAllElements());
-    this.state.allSelected = !this.state.allSelected; // Toggle state
+    // Get fresh list of visible elements
+    const elements = Array.from(this.getVisibleElements());
+    this.state.allSelected = !this.state.allSelected;
 
     elements.forEach((el) => {
       el.classList.toggle("selected", this.state.allSelected);
@@ -154,11 +171,20 @@ class SelectionManager {
     }
 
     this.updateSelectionCount();
+
+    // Notify FilterManager about bulk selection change
+    if (window.filterManager) {
+      window.filterManager.refreshFilters();
+    }
   }
 
   updateSelectionCount() {
-    const selectedCount = this.getSelectedElements().length;
-    const totalCount = this.getAllElements().length;
+    // Get the counts from filtered functions
+    const visibleElements = this.getVisibleElements();
+    const selectedElements = this.getSelectedElements();
+
+    const selectedCount = selectedElements.length;
+    const totalCount = visibleElements.length;
 
     // Add animation class
     this.elements.counter.classList.add("updating");
@@ -181,11 +207,37 @@ class SelectionManager {
     );
   }
 
-  getSelectedElements() {
-    return document.querySelectorAll(
+  // Remove duplicate getVisibleElements method
+  getVisibleElements() {
+    const selector =
       this.state.currentView === "table"
-        ? `${this.options.tableRowSelector}.selected`
-        : `${this.options.cardSelector}.selected`
+        ? this.options.tableRowSelector
+        : this.options.cardSelector;
+
+    // Use the most reliable method to check visibility:
+    // 1. Get all elements that match our selector
+    // 2. Filter to only those that are actually visible
+    return Array.from(document.querySelectorAll(selector)).filter((el) => {
+      // Most reliable visibility check - checks all possible ways an element could be hidden
+      const style = window.getComputedStyle(el);
+      const isVisible =
+        style.display !== "none" &&
+        style.visibility !== "hidden" &&
+        style.opacity !== "0";
+
+      // Additional check for table rows with zero height (sometimes happens)
+      if (el.tagName === "TR") {
+        return isVisible && el.offsetHeight > 0;
+      }
+
+      return isVisible;
+    });
+  }
+
+  getSelectedElements() {
+    // Get only visible AND selected elements
+    return this.getVisibleElements().filter((el) =>
+      el.classList.contains("selected")
     );
   }
 
@@ -281,17 +333,21 @@ class SelectionManager {
     }
     this.state.allSelected = false;
 
+    // Tell the filter manager that selection mode is inactive
+    if (window.filterManager) {
+      window.filterManager.setSelectionMode(false);
+    }
+
     localStorage.removeItem(`${this.options.storagePrefix}SelectionMode`);
   }
 
-  // Add this new method
   updateSelectAllButton() {
     if (!this.elements.selectAllBtn) return;
 
-    const elements = Array.from(this.getAllElements());
-    const allSelected = elements.every((el) =>
-      el.classList.contains("selected")
-    );
+    const elements = Array.from(this.getVisibleElements()); // Changed to only check visible elements
+    const allSelected =
+      elements.length > 0 &&
+      elements.every((el) => el.classList.contains("selected"));
 
     this.state.allSelected = allSelected;
     this.elements.selectAllBtn.innerHTML = allSelected
@@ -321,5 +377,41 @@ class SelectionManager {
         localStorage.removeItem(`${this.options.storagePrefix}SelectionMode`);
       }
     }
+  }
+
+  // Keep only one implementation of refreshSelectionUI
+  refreshSelectionUI() {
+    if (!this.state.isSelectionMode) return;
+
+    // Force DOM updates to complete
+    document.body.classList.add("force-repaint");
+    void document.body.offsetWidth;
+    document.body.classList.remove("force-repaint");
+
+    // Update counts with fresh DOM state
+    this.updateSelectionCount();
+    this.updateSelectAllButton();
+
+    // Force selection indicators to update based on actual computed visibility
+    const allElements = this.getAllElements();
+    allElements.forEach((item) => {
+      const indicator = item.querySelector(".selection-indicator");
+      if (indicator) {
+        const computedStyle = window.getComputedStyle(item);
+        const isVisible = computedStyle.display !== "none";
+
+        // Use more direct approach to ensure visibility updates
+        if (isVisible) {
+          indicator.style.visibility = "visible";
+          indicator.style.opacity = "1";
+        } else {
+          indicator.style.visibility = "hidden";
+          indicator.style.opacity = "0";
+        }
+      }
+    });
+
+    // Dispatch custom event that filter manager can listen for
+    document.dispatchEvent(new CustomEvent("selectionUIRefreshed"));
   }
 }

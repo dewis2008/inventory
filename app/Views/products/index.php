@@ -6,6 +6,7 @@ require_once __DIR__ . '/../layouts/header.php';
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/products.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/shared-animations.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/filter.css">
+<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/dom-refresh.css">
 
 <div class="main">
   <div class="header">
@@ -225,6 +226,8 @@ require_once __DIR__ . '/../layouts/header.php';
 <script src="<?php echo $baseUrl; ?>/js/selection-manager.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/toggle-view.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/filter-manager.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/selection-debug.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/auto-sync-manager.js"></script>
 
 <?php
 require_once __DIR__ . '/../../Helpers/SweetAlert.php';
@@ -232,7 +235,6 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 <script>
   <?php echo SweetAlert::render(); ?>
 </script>
-
 
 <script>
   document.addEventListener('DOMContentLoaded', function() {
@@ -261,19 +263,13 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
         }
       }
     });
-  });
 
-  document.addEventListener('DOMContentLoaded', function() {
+    // Initialize filter manager
     new FilterManager({
-      storagePrefix: 'product', // or 'category' or 'supplier'
-      itemSelector: '.products-table tbody tr, .products-grid .product-card', // adjust selector based on your views
-      onFilterChange: (state) => {
-        // Optional callback when filters change
-        console.log('Filter state:', state);
-      }
+      storagePrefix: 'product',
+      itemSelector: '.products-table tbody tr, .products-grid .product-card'
     });
   });
 </script>
-
 
 <?php require_once __DIR__ . '/../layouts/footer.php'; ?>

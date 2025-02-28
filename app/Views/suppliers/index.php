@@ -1,8 +1,12 @@
-<?php include __DIR__ . '/../layouts/header.php'; ?>
+<?php
+$pageTitle = "Suppliers";
+require_once __DIR__ . '/../layouts/header.php';
+?>
 
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/suppliers.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/shared-animations.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/filter.css">
+<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/dom-refresh.css">
 
 <div class="main">
   <div class="header">
@@ -203,11 +207,11 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
   <?php echo SweetAlert::render(); ?>
 </script>
 <script src="<?php echo $baseUrl; ?>/js/search-handler.js"></script>
-<script src="<?php echo $baseUrl; ?>/js/supplier-search.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/rows-per-page.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/selection-manager.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/toggle-view.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/filter-manager.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/auto-sync-manager.js"></script>
 
 <script>
   document.addEventListener('DOMContentLoaded', function() {
@@ -216,7 +220,7 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
       storagePrefix: 'supplier'
     });
 
-    // Initialize selection manager
+    // Initialize selection manager with supplier-specific settings
     new SelectionManager({
       storagePrefix: 'supplier',
       deleteEndpoint: '/inventory/public/suppliers/bulk-delete',
@@ -225,18 +229,27 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
       cardSelector: '.supplier-card'
     });
 
-    // Add this initialization
+    // Initialize rows per page
     new RowsPerPage({
-      storagePrefix: 'supplier'
+      storagePrefix: 'supplier',
+      onChange: function() {
+        const searchInput = document.getElementById('searchSuppliers');
+        if (searchInput) {
+          const event = new Event('input');
+          searchInput.dispatchEvent(event);
+        }
+      }
     });
-  });
 
-  document.addEventListener('DOMContentLoaded', function() {
+    // Initialize filter manager with supplier-specific settings
     new FilterManager({
-      storagePrefix: 'supplier', // or 'category' or 'supplier'
-      itemSelector: '.suppliers-table tbody tr, .suppliers-grid .supplier-card', // adjust selector based on your views
+      storagePrefix: 'supplier',
+      itemSelector: '.suppliers-table tbody tr, .suppliers-grid .supplier-card',
+      // If suppliers have specific filter options, add them here
+      activeId: 'show-active',
+      inactiveId: 'show-inactive'
     });
   });
 </script>
 
-<?php include __DIR__ . '/../layouts/footer.php'; ?>
+<?php require_once __DIR__ . '/../layouts/footer.php'; ?>

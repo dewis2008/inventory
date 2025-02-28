@@ -14,8 +14,8 @@ class FilterManager {
     };
 
     // Define constants for consistent ID references
-    const activeId = options.activeId || "show-active";
-    const inactiveId = options.inactiveId || "show-inactive";
+    const activeId = this.options.customFilters?.showActive || options.activeId || "show-active";
+    const inactiveId = this.options.customFilters?.showInactive || options.inactiveId || "show-inactive";
     const lowStockId = options.lowStockId || "show-low-stock"; // Make sure this is defined
 
     this.elements = {
@@ -29,15 +29,16 @@ class FilterManager {
       quickResetFilter: document.getElementById("quick-reset-filter"),
     };
 
-    // Debug to check if elements are found
-    console.log("Low stock element:", this.elements.showLowStock);
-
     // Initialize state
     this.state = {
       showActive: true,
       showInactive: true,
       showLowStock: false,
+      selectionModeActive: false, // Add this line
     };
+
+    // Add new property to control cache invalidation
+    this._cacheInvalidated = true;
 
     // Add this to the constructor after initializing elements
     if (!this.elements.filterStatus || !this.elements.quickResetFilter) {
@@ -50,6 +51,14 @@ class FilterManager {
     this.bindEvents();
     this.updateFilterIndicator();
     this.handlePaginationClick = this.handlePaginationClick.bind(this);
+
+    // Add direct DOM observation
+    this.setupMutationObserver();
+
+    // Listen for selection UI refreshed events
+    document.addEventListener("selectionUIRefreshed", () => {
+      this.updateFilterIndicator();
+    });
   }
 
   init() {
@@ -188,11 +197,24 @@ class FilterManager {
   }
 
   handleFilterChange() {
-    if (!this.elements.showActive || !this.elements.showInactive) return;
+    // Add null checks before accessing checkbox elements
+    const showActive = this.elements.showActive
+      ? this.elements.showActive.checked
+      : true;
+    const showInactive = this.elements.showInactive
+      ? this.elements.showInactive.checked
+      : true;
+    const showLowStock = this.elements.showLowStock
+      ? this.elements.showLowStock.checked
+      : false;
 
-    this.state.showActive = this.elements.showActive.checked;
-    this.state.showInactive = this.elements.showInactive.checked;
-    this.state.showLowStock = this.elements.showLowStock?.checked || false;
+    // Update state
+    this.state.showActive = showActive;
+    this.state.showInactive = showInactive;
+    this.state.showLowStock = showLowStock;
+
+    // Invalidate cache since filter state changed
+    this._cacheInvalidated = true;
 
     // Update filter indicator
     this.updateFilterIndicator();
@@ -205,6 +227,21 @@ class FilterManager {
 
     // Apply filters immediately without page reload
     this.applyFilters();
+
+    // Add automatic sync after filters change
+    if (this.state.selectionModeActive && window.selectionManager) {
+      setTimeout(() => {
+        // Use the fixSelection function if available
+        if (typeof window.fixSelection === "function") {
+          window.fixSelection();
+        } else if (typeof window.fixSelectionCounter === "function") {
+          window.fixSelectionCounter();
+        } else {
+          // Fallback to direct method calls
+          window.selectionManager.refreshSelectionUI();
+        }
+      }, 50); // Short delay to ensure DOM updates
+    }
 
     // Update URL without page reload using History API
     const url = new URL(window.location.href);
@@ -249,12 +286,18 @@ class FilterManager {
     const isDefaultState =
       this.state.showActive &&
       this.state.showInactive &&
-      !this.state.showLowStock; // Include low stock in default state check
+      !this.state.showLowStock;
 
-    if (isDefaultState) {
-      this.elements.filterStatus.classList.remove("active");
-    } else {
+    // Show active filter indicator when:
+    // 1. Selection mode is active AND filters are not in default state, OR
+    // 2. Filters are not in default state (original behavior)
+    if (
+      (this.state.selectionModeActive && !isDefaultState) ||
+      !isDefaultState
+    ) {
       this.elements.filterStatus.classList.add("active");
+    } else {
+      this.elements.filterStatus.classList.remove("active");
     }
 
     // Update quick reset filter visibility
@@ -270,10 +313,16 @@ class FilterManager {
     this.state.showInactive = true;
     this.state.showLowStock = false; // Reset low stock state
 
-    this.elements.showActive.checked = true;
-    this.elements.showInactive.checked = true;
+    // Add null checks before accessing elements
+    if (this.elements.showActive) {
+      this.elements.showActive.checked = true;
+    }
 
-    // Reset low stock checkbox if it exists
+    if (this.elements.showInactive) {
+      this.elements.showInactive.checked = true;
+    }
+
+    // Reset low stock checkbox if it exists (already has a null check)
     if (this.elements.showLowStock) {
       this.elements.showLowStock.checked = false;
     }
@@ -291,108 +340,194 @@ class FilterManager {
   applyFilters() {
     if (!this.options.itemSelector) return;
 
-    // At the beginning of applyFilters()
-    if (
-      this._cachedItems === undefined ||
-      this._lastItemSelector !== this.options.itemSelector
-    ) {
+    // Always refresh cache if invalidated
+    if (this._cacheInvalidated || !this._cachedItems) {
       this._cachedItems = document.querySelectorAll(this.options.itemSelector);
       this._lastItemSelector = this.options.itemSelector;
+      this._cacheInvalidated = false;
     }
 
     const items = this._cachedItems;
+    let visibilityChanged = false;
+    let visibleCount = 0;
 
     items.forEach((item) => {
+      const previousDisplay = item.style.display;
       let shouldShow = true;
 
-      // Handle active/inactive filters (or in/out for stock movements)
-      if (this.options.storagePrefix === "stockMovements") {
-        // Stock movement logic - unchanged
-        const isIn =
-          item.classList.contains("movement-in") || item.dataset.type === "in";
-        const isOut =
-          item.classList.contains("movement-out") ||
-          item.dataset.type === "out";
-
-        if (!this.state.showActive && isIn) shouldShow = false;
-        if (!this.state.showInactive && isOut) shouldShow = false;
+      // Special handling for selected items in selection mode
+      if (
+        this.state.selectionModeActive &&
+        item.classList.contains("selected")
+      ) {
+        // Always show selected items when in selection mode
+        shouldShow = true;
       } else {
-        // Products logic
-        const isActive =
-          item.classList.contains("active") ||
-          item.dataset.status === "active" ||
-          !item.classList.contains("inactive"); // Default to active if not marked inactive
+        // Your existing filter logic
+        if (this.options.storagePrefix === "stockMovements") {
+          // Updated stock movement logic to handle both table rows and grid cards
+          const isIn = 
+            item.classList.contains("movement-in") || 
+            item.dataset.type === "in" || 
+            (item.querySelector && item.querySelector(".movement-type.in")) || 
+            (item.querySelector && item.querySelector(".movement-header.in"));
+            
+          const isOut = 
+            item.classList.contains("movement-out") || 
+            item.dataset.type === "out" || 
+            (item.querySelector && item.querySelector(".movement-type.out")) || 
+            (item.querySelector && item.querySelector(".movement-header.out"));
 
-        const isInactive =
-          item.classList.contains("inactive") ||
-          item.dataset.status === "inactive";
+          if (!this.state.showActive && isIn) shouldShow = false;
+          if (!this.state.showInactive && isOut) shouldShow = false;
+        } else {
+          // Existing products logic
+          const isActive =
+            item.classList.contains("active") ||
+            item.dataset.status === "active" ||
+            !item.classList.contains("inactive"); // Default to active if not marked inactive
 
-        if (!this.state.showActive && isActive) shouldShow = false;
-        if (!this.state.showInactive && isInactive) shouldShow = false;
+          const isInactive =
+            item.classList.contains("inactive") ||
+            item.dataset.status === "inactive";
 
-        // Improved low stock filtering with more selector options
-        if (this.state.showLowStock) {
-          // Try multiple selectors to find stock info with more thorough search
-          let stock = null;
+          if (!this.state.showActive && isActive) shouldShow = false;
+          if (!this.state.showInactive && isInactive) shouldShow = false;
 
-          // First check for the inventory-status pattern from stock-bars.js
-          const inventoryStatus = item.querySelector(".inventory-status");
-          if (inventoryStatus) {
-            const stockCountEl = inventoryStatus.querySelector(".stock-count");
-            if (stockCountEl) {
-              stock = parseInt(stockCountEl.textContent.trim(), 10);
-            }
-          }
+          // Improved low stock filtering with more selector options
+          if (this.state.showLowStock) {
+            // Try multiple selectors to find stock info with more thorough search
+            let stock = null;
 
-          // If not found, try other common selectors
-          if (stock === null) {
-            const stockEl =
-              item.querySelector(".stock-level") ||
-              item.querySelector("[data-stock]") ||
-              item.querySelector(".stock") ||
-              item.querySelector(".quantity");
-
-            if (stockEl) {
-              if (stockEl.dataset.stock) {
-                stock = parseInt(stockEl.dataset.stock, 10);
-              } else {
-                const stockText = stockEl.textContent.trim();
-                // More aggressive number extraction - get any digits
-                const matches = stockText.match(/\d+/);
-                stock = matches ? parseInt(matches[0], 10) : null;
+            // First check for the inventory-status pattern from stock-bars.js
+            const inventoryStatus = item.querySelector(".inventory-status");
+            if (inventoryStatus) {
+              const stockCountEl =
+                inventoryStatus.querySelector(".stock-count");
+              if (stockCountEl) {
+                stock = parseInt(stockCountEl.textContent.trim(), 10);
               }
-            } else if (item.dataset.stock) {
-              stock = parseInt(item.dataset.stock, 10);
             }
-          }
 
-          // Also check for stock information in spans with reorder-warning class
-          if (stock === null) {
-            const lowStockSpan = item.querySelector(".reorder-warning");
-            if (lowStockSpan) {
-              // If we found a "Low Stock" warning, assume it's below threshold
-              stock = 25; // Force it to be considered low stock
+            // If not found, try other common selectors
+            if (stock === null) {
+              const stockEl =
+                item.querySelector(".stock-level") ||
+                item.querySelector("[data-stock]") ||
+                item.querySelector(".stock") ||
+                item.querySelector(".quantity");
+
+              if (stockEl) {
+                if (stockEl.dataset.stock) {
+                  stock = parseInt(stockEl.dataset.stock, 10);
+                } else {
+                  const stockText = stockEl.textContent.trim();
+                  // More aggressive number extraction - get any digits
+                  const matches = stockText.match(/\d+/);
+                  stock = matches ? parseInt(matches[0], 10) : null;
+                }
+              } else if (item.dataset.stock) {
+                stock = parseInt(item.dataset.stock, 10);
+              }
             }
-          }
 
-          const lowStockThreshold = this.options.lowStockThreshold || 25;
+            // Also check for stock information in spans with reorder-warning class
+            if (stock === null) {
+              const lowStockSpan = item.querySelector(".reorder-warning");
+              if (lowStockSpan) {
+                // If we found a "Low Stock" warning, assume it's below threshold
+                stock = 25; // Force it to be considered low stock
+              }
+            }
 
-          // Only apply stock filter if we found a valid stock number
-          if (!isNaN(stock) && stock !== null) {
-            shouldShow = shouldShow && stock <= lowStockThreshold;
-          } else {
-            shouldShow = false;
+            const lowStockThreshold = this.options.lowStockThreshold || 25;
+
+            // Only apply stock filter if we found a valid stock number
+            if (!isNaN(stock) && stock !== null) {
+              shouldShow = shouldShow && stock <= lowStockThreshold;
+            } else {
+              shouldShow = false;
+            }
           }
         }
       }
 
-      // Apply visibility
-      item.style.display = shouldShow ? "" : "none";
+      if (shouldShow) {
+        item.style.display = "";
+        visibleCount++;
+      } else {
+        item.style.display = "none";
+      }
+
+      // Check if visibility changed
+      if (previousDisplay !== item.style.display) {
+        visibilityChanged = true;
+      }
     });
 
-    // Keep these functional parts
+    // Force a browser repaint to ensure styles are applied
+    document.body.classList.add("force-repaint");
+    void document.body.offsetWidth;
+    document.body.classList.remove("force-repaint");
+
     this.updateFilterIndicator();
     this.handleNoResults();
+
+    // Always notify SelectionManager to update when in selection mode
+    // This ensures the count always reflects the current filter state
+    if (this.state.selectionModeActive && window.selectionManager) {
+      // Use timeout to ensure DOM updates have completed
+      setTimeout(() => {
+        window.selectionManager.updateSelectionCount();
+        window.selectionManager.updateSelectAllButton();
+      }, 10);
+
+      // Also refresh the full UI with a slightly longer delay
+      setTimeout(() => {
+        window.selectionManager.refreshSelectionUI();
+      }, 50);
+    }
+
+    // Notify selection manager with a delay to ensure DOM updates are complete
+    if (
+      visibilityChanged &&
+      this.state.selectionModeActive &&
+      window.selectionManager
+    ) {
+      // Using our notification method (will be added by coordinator)
+      setTimeout(() => {
+        if (typeof this.notifySelectionManager === "function") {
+          this.notifySelectionManager("visibility-changed", {
+            timestamp: Date.now(),
+            visibleCount: visibleCount,
+          });
+        } else {
+          // Fallback to direct call
+          window.selectionManager.refreshSelectionUI();
+        }
+      }, 50);
+    }
+
+    // After filter application, always ensure selection is in sync
+    if (this.state.selectionModeActive && window.selectionManager) {
+      // Use timeout to ensure DOM updates have completed
+      setTimeout(() => {
+        window.selectionManager.updateSelectionCount();
+        window.selectionManager.updateSelectAllButton();
+
+        // Full UI refresh after a slightly longer delay
+        setTimeout(() => {
+          window.selectionManager.refreshSelectionUI();
+
+          // Dispatch an event that other components can listen for
+          document.dispatchEvent(
+            new CustomEvent("filtersApplied", {
+              detail: { visibleCount: visibleCount },
+            })
+          );
+        }, 50);
+      }, 10);
+    }
   }
 
   handleNoResults() {
@@ -589,5 +724,199 @@ class FilterManager {
       default:
         return "items";
     }
+  }
+
+  // Method to toggle selection mode
+  setSelectionMode(active, forceRefresh = false) {
+    const changed = this.state.selectionModeActive !== active;
+    this.state.selectionModeActive = active;
+
+    // Always invalidate cache when selection mode changes
+    if (changed || forceRefresh) {
+      this._cacheInvalidated = true;
+    }
+
+    this.updateFilterIndicator();
+
+    // Re-apply filters when selection mode changes to ensure proper visibility
+    if (changed || forceRefresh) {
+      setTimeout(() => {
+        requestAnimationFrame(() => {
+          this.applyFilters();
+        });
+      }, 0);
+    }
+  }
+
+  // New method to handle selection changes
+  onSelectionChanged(element) {
+    if (this.state.selectionModeActive) {
+      // Invalidate cache to ensure fresh DOM state
+      this._cacheInvalidated = true;
+
+      // Force refresh element visibility immediately if it's a deselection
+      // This ensures immediate feedback when deselecting
+      if (!element.classList.contains("selected")) {
+        const shouldBeVisible = this.shouldElementBeVisible(element);
+        element.style.display = shouldBeVisible ? "" : "none";
+      }
+
+      // Re-apply filters completely
+      setTimeout(() => {
+        this.applyFilters();
+      }, 0);
+    }
+  }
+
+  // Helper method to check if an element should be visible based on current filters
+  shouldElementBeVisible(element) {
+    // If selected and in selection mode, always show
+    if (
+      this.state.selectionModeActive &&
+      element.classList.contains("selected")
+    ) {
+      return true;
+    }
+
+    // Otherwise check filters
+    if (this.options.storagePrefix === "stockMovements") {
+      // For stock movements, 'showActive' controls 'in' movements
+      // and 'showInactive' controls 'out' movements
+      const isIn =
+        element.classList.contains("movement-in") ||
+        element.dataset.type === "in";
+      const isOut =
+        element.classList.contains("movement-out") ||
+        element.dataset.type === "out";
+
+      // Handle the case where a movement might be both in and out
+      // (this would be unusual but we should handle it)
+      if (isIn && isOut) {
+        return this.state.showActive || this.state.showInactive;
+      }
+      // Handle regular in/out movements
+      if (isIn && !this.state.showActive) return false;
+      if (isOut && !this.state.showInactive) return false;
+    } else {
+      const isActive =
+        element.classList.contains("active") ||
+        element.dataset.status === "active" ||
+        !element.classList.contains("inactive");
+
+      const isInactive =
+        element.classList.contains("inactive") ||
+        element.dataset.status === "inactive";
+
+      if (!this.state.showActive && isActive) return false;
+      if (!this.state.showInactive && isInactive) return false;
+
+      // Low stock filtering happens separately
+      if (this.state.showLowStock) {
+        return this.isLowStock(element);
+      }
+    }
+
+    return true;
+  }
+
+  // New method to force refresh filters
+  refreshFilters() {
+    this._cacheInvalidated = true;
+
+    // Use requestAnimationFrame to ensure DOM is ready
+    requestAnimationFrame(() => {
+      this.applyFilters();
+    });
+  }
+
+  // Add new method to observe DOM changes
+  setupMutationObserver() {
+    // Create observer to watch for class changes on filtered items
+    this.observer = new MutationObserver((mutations) => {
+      let selectionChanged = false;
+
+      mutations.forEach((mutation) => {
+        if (
+          mutation.type === "attributes" &&
+          mutation.attributeName === "class" &&
+          mutation.target.classList.contains("selected")
+        ) {
+          selectionChanged = true;
+        }
+      });
+
+      if (selectionChanged && this.state.selectionModeActive) {
+        this._cacheInvalidated = true;
+        this.applyFilters();
+      }
+    });
+
+    // Start observing with a delay to ensure DOM is ready
+    setTimeout(() => {
+      const items = document.querySelectorAll(this.options.itemSelector);
+      items.forEach((item) => {
+        this.observer.observe(item, { attributes: true });
+      });
+    }, 500);
+  }
+
+  // Add CSS to help with repainting
+  addForceRepaintStyles() {
+    const styleEl = document.createElement("style");
+    styleEl.textContent = `
+      .force-repaint {
+        transform: translateZ(0);
+      }
+      
+      .force-repaint * {
+        transform: translateZ(0);
+      }
+    `;
+    document.head.appendChild(styleEl);
+  }
+
+  // Add a helper method to determine low stock status
+  isLowStock(element) {
+    // Extract stock level using the same logic from applyFilters
+    let stock = null;
+
+    const inventoryStatus = element.querySelector(".inventory-status");
+    if (inventoryStatus) {
+      const stockCountEl = inventoryStatus.querySelector(".stock-count");
+      if (stockCountEl) {
+        stock = parseInt(stockCountEl.textContent.trim(), 10);
+      }
+    }
+
+    if (stock === null) {
+      const stockEl =
+        element.querySelector(".stock-level") ||
+        element.querySelector("[data-stock]") ||
+        element.querySelector(".stock") ||
+        element.querySelector(".quantity");
+
+      if (stockEl) {
+        if (stockEl.dataset.stock) {
+          stock = parseInt(stockEl.dataset.stock, 10);
+        } else {
+          const stockText = stockEl.textContent.trim();
+          const matches = stockText.match(/\d+/);
+          stock = matches ? parseInt(matches[0], 10) : null;
+        }
+      } else if (element.dataset.stock) {
+        stock = parseInt(element.dataset.stock, 10);
+      }
+    }
+
+    if (stock === null) {
+      const lowStockSpan = element.querySelector(".reorder-warning");
+      if (lowStockSpan) {
+        return true; // Has low stock warning
+      }
+      return false; // No stock info found
+    }
+
+    const lowStockThreshold = this.options.lowStockThreshold || 25;
+    return stock <= lowStockThreshold;
   }
 }

@@ -1,11 +1,12 @@
 <?php
 $pageTitle = "Categories";
-include __DIR__ . '/../layouts/header.php';
+require_once __DIR__ . '/../layouts/header.php';
 ?>
 
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/categories.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/shared-animations.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/filter.css">
+<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/dom-refresh.css">
 
 <div class="main">
   <div class="header">
@@ -203,13 +204,14 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
   <?php echo SweetAlert::render(); ?>
 </script>
 
-<!-- Replace the existing search JavaScript section with these script tags -->
+<!-- Include the required scripts in the correct order -->
 <script src="<?php echo $baseUrl; ?>/js/search-handler.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/category-search.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/rows-per-page.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/selection-manager.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/toggle-view.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/filter-manager.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/auto-sync-manager.js"></script>
 
 <script>
   document.addEventListener('DOMContentLoaded', function() {

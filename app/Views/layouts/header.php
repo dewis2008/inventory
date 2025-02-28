@@ -13,6 +13,7 @@ $baseUrl = '/inventory/public';
   <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/sidenav.css">
   <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/pagination.css">
   <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/buttons.css">
+  <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/dom-refresh.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 </head>
 

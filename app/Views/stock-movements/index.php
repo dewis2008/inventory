@@ -81,7 +81,7 @@
       </thead>
       <tbody>
         <?php foreach ($movements as $movement): ?>
-          <tr>
+          <tr class="filterable-item movement-<?php echo $movement['type']; ?>" data-type="<?php echo $movement['type']; ?>">
             <td><?php echo htmlspecialchars($movement['product_name']); ?></td>
             <td>
               <span class="movement-type <?php echo $movement['type']; ?>">
@@ -101,7 +101,7 @@
   <!-- Grid View -->
   <div class="movements-grid" id="grid-view" style="display: none;">
     <?php foreach ($movements as $movement): ?>
-      <div class="movement-card">
+      <div class="movement-card filterable-item movement-<?php echo $movement['type']; ?>" data-type="<?php echo $movement['type']; ?>">
         <div class="movement-header <?php echo $movement['type']; ?>">
           <span class="movement-type">
             <i class="fas fa-<?php echo $movement['type'] === 'in' ? 'arrow-down' : 'arrow-up'; ?>"></i>
@@ -160,10 +160,6 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
       storagePrefix: 'stockMovements'
     });
 
-    // Other existing initializations...
-  });
-
-  document.addEventListener('DOMContentLoaded', function() {
     // Initialize filter manager
     new FilterManager({
       storagePrefix: 'stockMovements',
@@ -173,6 +169,14 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
         showInactive: 'show-out'
       }
     });
+
+    // Initialize search handler if needed
+    if (typeof SearchHandler !== 'undefined') {
+      new SearchHandler({
+        searchInputId: 'searchMovements',
+        storagePrefix: 'stockMovements'
+      });
+    }
   });
 </script>
 
