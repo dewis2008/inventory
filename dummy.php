@@ -56,7 +56,7 @@ function createDummyData($conn)
       $suppliers[] = $conn->lastInsertId();
     }
 
-    // Create 10 products
+    // Create 30 products
     $productNames = [
       'Premium Laptop',
       'Wireless Mouse',
@@ -67,7 +67,27 @@ function createDummyData($conn)
       'Webcam Pro',
       'Gaming Headset',
       'Bluetooth Earbuds',
-      'Power Bank'
+      'Power Bank',
+      'Mechanical Keyboard',
+      '4K Monitor',
+      'Graphics Card',
+      'Wi-Fi Router',
+      'Tablet Pro',
+      'Smartphone X',
+      'Desktop PC',
+      'Noise-Cancelling Headphones',
+      'Wireless Charger',
+      'Portable Projector',
+      'Network Switch',
+      'USB Flash Drive',
+      'Smart Watch',
+      'HDMI Cable',
+      'Security Camera',
+      'Surround Sound System',
+      'LED Monitor',
+      'Laser Printer',
+      'Digital Camera',
+      'VR Headset'
     ];
 
     foreach ($productNames as $name) {
@@ -97,7 +117,7 @@ function createDummyData($conn)
     echo "Successfully created dummy data!\n";
     echo "- 10 categories\n";
     echo "- 10 suppliers\n";
-    echo "- 10 products\n";
+    echo "- 30 products\n";
   } catch (PDOException $e) {
     echo "Error creating dummy data: " . $e->getMessage() . "\n";
   }
