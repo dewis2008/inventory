@@ -185,6 +185,11 @@ require_once __DIR__ . '/../layouts/header.php';
       <?php endforeach; ?>
     </div>
 
+    <!-- Pagination -->
+    <?php if (isset($pagination)): ?>
+      <?php echo $pagination->render(); ?>
+    <?php endif; ?>
+
     <div class="pagination-controls">
       <select id="rows-per-page" class="rows-per-page-select">
         <option value="4" <?php echo ($_GET['per_page'] ?? 16) == 4 ? 'selected' : ''; ?>>4 per page</option>
@@ -227,6 +232,7 @@ require_once __DIR__ . '/../layouts/header.php';
 <script src="<?php echo $baseUrl; ?>/js/selection-manager.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/toggle-view.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/filter-manager.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/selection-debug.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/auto-sync-manager.js"></script>
 
 <?php
