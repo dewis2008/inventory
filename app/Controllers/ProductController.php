@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Supplier;
 use App\Helpers\Pagination;
 use App\Helpers\ActivityLogger;
+use App\Helpers\FilteredPagination;
 use Exception;
 
 class ProductController
@@ -238,46 +239,38 @@ class ProductController
   public function filter()
   {
     try {
-      // Parse boolean values correctly
-      $filter = [
-        'show_active' => isset($_GET['show_active'])
-          ? $_GET['show_active'] === '1' || strtolower($_GET['show_active']) === 'true'
-          : true, // Default to true if not set
-        'show_inactive' => isset($_GET['show_inactive'])
-          ? $_GET['show_inactive'] === '1' || strtolower($_GET['show_inactive']) === 'true'
-          : true, // Default to true if not set
+      // Get all products (no pagination or filtering at DB level)
+      $allProducts = $this->productModel->getAllProducts(null, null);
+
+      // Parse filter parameters
+      $params = [
+        'show_active' => $_GET['show_active'] ?? '1',
+        'show_inactive' => $_GET['show_inactive'] ?? '0',
+        'stock_status' => $_GET['stock_status'] ?? null
       ];
 
-      $stockStatus = $_GET['stock_status'] ?? null;
-      $filter['stock_status'] = $stockStatus;
+      $perPage = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
+      $currentPage = isset($_GET['page']) ? (int)$_GET['page'] : 1;
 
-      // Get count based on the filtered criteria
-      $filtered_count = $this->productModel->getFilteredCount($filter);
+      // Use FilteredPagination helper
+      $result = FilteredPagination::getFilteredItems($allProducts, $params, $perPage, $currentPage);
 
-      // Get paginated items
-      $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
-      $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
-      $pagination = new Pagination($filtered_count, $filtered_count, $per_page);
-
-      // Get filtered results according to the pagination
-      $products = $this->productModel->getAllProducts(
-        $pagination->getLimit(),
-        $pagination->getOffset(),
-        $filter
+      // Generate pagination HTML
+      $paginationHtml = FilteredPagination::renderPagination(
+        $result['totalPages'],
+        $result['currentPage'],
+        $params
       );
 
       echo json_encode([
-        'success'       => true,
-        'products'      => $products,
-        'pagination'    => $pagination->render(),
-        'total_records' => $filtered_count
+        'success' => true,
+        'products' => $result['items'],
+        'pagination' => $paginationHtml,
+        'total_records' => $result['total']
       ]);
     } catch (Exception $e) {
       http_response_code(400);
-      echo json_encode([
-        'success' => false,
-        'message' => $e->getMessage()
-      ]);
+      echo json_encode(['success' => false, 'message' => $e->getMessage()]);
     }
   }
 }
