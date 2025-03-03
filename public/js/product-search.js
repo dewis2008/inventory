@@ -1,14 +1,40 @@
 document.addEventListener("DOMContentLoaded", function () {
-  new SearchHandler({
+  // Initialize the search handler
+  window.searchHandler = new SearchHandler({
     formId: "searchForm",
     inputId: "searchProducts",
-    searchEndpoint: "products/search-ajax",
+    // Fix the search endpoint to use the full path:
+    searchEndpoint: "/inventory/public/products/search-ajax", // Use full path
     updateCallback: function (data) {
-      updateTableView(data.products);
-      updateGridView(data.products);
-      updatePagination(data.pagination);
+      // Update the table view with search results
+      if (typeof updateTableView === "function") {
+        updateTableView(data.products);
+      }
+
+      // Update the grid view with search results
+      if (typeof updateGridView === "function") {
+        updateGridView(data.products);
+      }
+
+      // Update pagination
+      if (data.pagination) {
+        const paginationContainer = document.querySelector(".pagination");
+        if (paginationContainer) {
+          paginationContainer.innerHTML = data.pagination;
+          // Rebind pagination events after updating
+          if (window.filterManager) {
+            window.filterManager.bindPaginationEvents();
+          }
+        }
+      }
     },
-    preserveParams: ["per_page"],
+    // Preserve these parameters in search queries
+    preserveParams: [
+      "per_page",
+      "show_active",
+      "show_inactive",
+      "stock_status",
+    ],
   });
 });
 

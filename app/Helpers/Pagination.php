@@ -10,6 +10,7 @@ class Pagination
   private $current_page;
   private $total_pages;
   private $offset;
+  private $custom_params = []; // Add this new property
 
   public function __construct($total_records, $filtered_records = null, $records_per_page = null)
   {
@@ -24,6 +25,24 @@ class Pagination
     $this->current_page = min(max(1, (int)($_GET['page'] ?? 1)), $this->total_pages);
 
     $this->offset = ($this->current_page - 1) * $this->records_per_page;
+
+    // Copy filter parameters
+    if (isset($_GET['show_active'])) {
+      $this->custom_params['show_active'] = $_GET['show_active'];
+    }
+    if (isset($_GET['show_inactive'])) {
+      $this->custom_params['show_inactive'] = $_GET['show_inactive'];
+    }
+    if (isset($_GET['stock_status'])) {
+      $this->custom_params['stock_status'] = $_GET['stock_status'];
+    }
+  }
+
+  // Add a method to set custom parameters
+  public function setCustomParams($params)
+  {
+    $this->custom_params = $params;
+    return $this;
   }
 
   public function getOffset()
@@ -63,6 +82,12 @@ class Pagination
     // Preserve all existing URL parameters
     $params = $_GET;
     unset($params['page']); // Remove page param as we'll set it explicitly
+
+    // Add custom parameters if set
+    if (!empty($this->custom_params)) {
+      $params = array_merge($params, $this->custom_params);
+    }
+
     $query = http_build_query($params);
     $search = $query ? '&' . $query : '';
 

@@ -210,18 +210,26 @@ class SupplierController
       $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
       $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
 
+      // Debug information
+      error_log("Filter request - Page: $page, Per Page: $per_page");
+
       // Get total unfiltered count
       $total_suppliers = $this->supplierModel->count();
 
       // Get filtered count
       $filtered_suppliers = $this->supplierModel->getFilteredCount($filter);
 
+      error_log("Total suppliers: $total_suppliers, Filtered: $filtered_suppliers");
+
       // Initialize pagination with both counts
       $pagination = new Pagination(
-        $total_suppliers,    // Total unfiltered count
-        $filtered_suppliers, // Filtered count
-        $per_page           // Records per page
+        $total_suppliers,
+        $filtered_suppliers,
+        $per_page
       );
+
+      // Debug the pagination values
+      error_log("Pagination - Page: {$pagination->getCurrentPage()}, Offset: {$pagination->getOffset()}, Limit: {$pagination->getLimit()}");
 
       // Get filtered and paginated results
       $suppliers = $this->supplierModel->getAllSuppliers(
@@ -230,12 +238,23 @@ class SupplierController
         $filter
       );
 
+      error_log("Returning " . count($suppliers) . " suppliers for page $page");
+
       echo json_encode([
         'success' => true,
         'suppliers' => $suppliers,
-        'pagination' => $pagination->render()
+        'pagination' => $pagination->render(),
+        'debug_info' => [
+          'page' => $page,
+          'per_page' => $per_page,
+          'offset' => $pagination->getOffset(),
+          'limit' => $pagination->getLimit(),
+          'total' => $total_suppliers,
+          'filtered' => $filtered_suppliers
+        ]
       ]);
     } catch (Exception $e) {
+      error_log("Filter error: " . $e->getMessage());
       http_response_code(400);
       echo json_encode(['success' => false, 'message' => $e->getMessage()]);
     }

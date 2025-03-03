@@ -2,7 +2,7 @@ document.addEventListener("DOMContentLoaded", function () {
   new SearchHandler({
     formId: "searchForm",
     inputId: "searchSuppliers",
-    searchEndpoint: "suppliers/search-ajax",
+    searchEndpoint: "/inventory/public/suppliers/search-ajax", // Use full path
     updateCallback: function (data) {
       updateTableView(data.suppliers);
       updateGridView(data.suppliers);

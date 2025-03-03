@@ -242,12 +242,15 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
     });
   });
 
-  document.addEventListener('DOMContentLoaded', function() {
-    new FilterManager({
-      storagePrefix: 'category', // or 'category' or 'supplier'
-      itemSelector: '.categories-table tbody tr, .categories-grid .category-card', // adjust selector based on your views
-    });
+  window.filterManager = new FilterManager({
+    storagePrefix: 'category',
+    itemSelector: '.categories-table tbody tr, .categories-grid .category-card',
+    containerSelector: '.content-wrapper',
+    baseUrl: '<?php echo $baseUrl; ?>' // Add base URL from PHP
   });
+
+  // Bind pagination events on initial load
+  window.filterManager.bindPaginationEvents();
 </script>
 
 <?php require_once __DIR__ . '/../layouts/footer.php'; ?>

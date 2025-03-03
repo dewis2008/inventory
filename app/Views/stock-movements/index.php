@@ -161,22 +161,15 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
     });
 
     // Initialize filter manager
-    new FilterManager({
+    window.filterManager = new FilterManager({
       storagePrefix: 'stockMovements',
       itemSelector: '.movement-card, tbody tr',
       customFilters: {
         showActive: 'show-in',
         showInactive: 'show-out'
-      }
+      },
+      baseUrl: '<?php echo $baseUrl; ?>'
     });
-
-    // Initialize search handler if needed
-    if (typeof SearchHandler !== 'undefined') {
-      new SearchHandler({
-        searchInputId: 'searchMovements',
-        storagePrefix: 'stockMovements'
-      });
-    }
   });
 </script>
 

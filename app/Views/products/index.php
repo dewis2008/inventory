@@ -223,6 +223,7 @@ require_once __DIR__ . '/../layouts/header.php';
 <script src="<?php echo $baseUrl; ?>/js/search-handler.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/product-search.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/rows-per-page.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/table-view-updater.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/selection-manager.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/toggle-view.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/filter-manager.js"></script>
@@ -233,41 +234,92 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 ?>
 <script>
   <?php echo SweetAlert::render(); ?>
+
+  // Add global error handler for debugging
+  window.addEventListener('error', function(e) {
+    console.error('Global error:', e.message, 'at', e.filename, ':', e.lineno);
+  });
 </script>
 
 <script>
   document.addEventListener('DOMContentLoaded', function() {
-    // Initialize view controller
-    new ViewController({
-      storagePrefix: 'product'
-    });
+    try {
+      // Initialize view controller
+      new ViewController({
+        storagePrefix: 'product'
+      });
 
-    // Initialize selection manager
-    new SelectionManager({
-      storagePrefix: 'product',
-      deleteEndpoint: '/inventory/public/products/bulk-delete',
-      idAttribute: 'productId',
-      tableRowSelector: '.products-table tbody tr',
-      cardSelector: '.product-card'
-    });
+      // Initialize selection manager
+      window.selectionManager = new SelectionManager({
+        storagePrefix: 'product',
+        deleteEndpoint: '/inventory/public/products/bulk-delete',
+        idAttribute: 'productId',
+        tableRowSelector: '.products-table tbody tr',
+        cardSelector: '.product-card'
+      });
 
-    // Initialize rows per page
-    new RowsPerPage({
-      storagePrefix: 'product',
-      onChange: function() {
-        const searchInput = document.getElementById('searchProducts');
-        if (searchInput) {
-          const event = new Event('input');
-          searchInput.dispatchEvent(event);
+      // Initialize rows per page with a callback that triggers search or filter
+      new RowsPerPage({
+        storagePrefix: 'product',
+        onChange: function() {
+          // If there's an active search, trigger the search handler
+          const searchInput = document.getElementById('searchProducts');
+          if (searchInput && searchInput.value.trim()) {
+            const event = new Event('input');
+            searchInput.dispatchEvent(event);
+          } else {
+            // Otherwise, trigger filter refresh
+            if (window.filterManager) {
+              window.filterManager.fetchFilteredData();
+            }
+          }
         }
-      }
-    });
+      });
 
-    // Initialize filter manager
-    new FilterManager({
-      storagePrefix: 'product',
-      itemSelector: '.products-table tbody tr, .products-grid .product-card'
-    });
+      // Initialize filter manager
+      window.filterManager = new FilterManager({
+        storagePrefix: 'product',
+        itemSelector: '.products-table tbody tr, .products-grid .product-card',
+        containerSelector: '.content-wrapper',
+        baseUrl: '<?php echo $baseUrl; ?>'
+      });
+
+      // Bind pagination events
+      window.filterManager.bindPaginationEvents();
+
+      // Make sure the SearchHandler's pagination events don't conflict with FilterManager
+      // by using a centralized pagination handler
+      document.addEventListener('click', function(e) {
+        if (e.target.closest('.pagination a')) {
+          e.preventDefault();
+          const url = e.target.closest('.pagination a').getAttribute('href');
+          const searchInput = document.getElementById('searchProducts');
+
+          if (searchInput && searchInput.value.trim()) {
+            // If there's an active search, let SearchHandler handle pagination
+            const urlObj = new URL(url, window.location.origin);
+            const page = urlObj.searchParams.get('page') || 1;
+            const searchTerm = searchInput.value.trim();
+            const rowsPerPage = document.getElementById('rows-per-page')?.value || 16;
+
+            // Find the SearchHandler instance and call its method
+            const searchHandler = window.searchHandler;
+            if (searchHandler && searchHandler.performSearch) {
+              searchHandler.performSearch(searchTerm, page, rowsPerPage);
+            }
+          } else {
+            // Otherwise, let FilterManager handle pagination
+            window.filterManager.handlePaginationClick(url);
+          }
+        }
+      }, {
+        capture: true
+      });
+
+      console.log('All components initialized successfully');
+    } catch (error) {
+      console.error('Error initializing components:', error);
+    }
   });
 </script>
 

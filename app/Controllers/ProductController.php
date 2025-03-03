@@ -239,36 +239,84 @@ class ProductController
   public function filter()
   {
     try {
-      // Get all products (no pagination or filtering at DB level)
-      $allProducts = $this->productModel->getAllProducts(null, null);
+      // Log request for debugging
+      error_log("Filter request received: " . json_encode($_GET));
 
-      // Parse filter parameters
+      // Get query parameters
+      $search = $_GET['search'] ?? '';
+      $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
+      $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
+
+      // Get filter parameters, defaulting to show both if not specified
       $params = [
-        'show_active' => $_GET['show_active'] ?? '1',
-        'show_inactive' => $_GET['show_inactive'] ?? '0',
+        'show_active' => isset($_GET['show_active']) ? $_GET['show_active'] : '1',
+        'show_inactive' => isset($_GET['show_inactive']) ? $_GET['show_inactive'] : '1',
         'stock_status' => $_GET['stock_status'] ?? null
       ];
 
-      $perPage = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
-      $currentPage = isset($_GET['page']) ? (int)$_GET['page'] : 1;
+      // First get base products query (with search if provided)
+      if (!empty($search)) {
+        $allProducts = $this->productModel->searchProducts($search, null, null);
+      } else {
+        $allProducts = $this->productModel->getAllProducts(null, null);
+      }
 
-      // Use FilteredPagination helper
-      $result = FilteredPagination::getFilteredItems($allProducts, $params, $perPage, $currentPage);
+      // Apply filtering in PHP (this is more flexible than doing it in SQL)
+      $filteredProducts = [];
 
-      // Generate pagination HTML
-      $paginationHtml = FilteredPagination::renderPagination(
-        $result['totalPages'],
-        $result['currentPage'],
-        $params
-      );
+      foreach ($allProducts as $product) {
+        $isActive = ($product['status'] ?? 'active') === 'active';
+        $showActive = $params['show_active'] !== '0';
+        $showInactive = $params['show_inactive'] !== '0';
+        $showLowStock = $params['stock_status'] === 'low';
 
+        // Check if product should be included based on active/inactive filters
+        $includeProduct = ($isActive && $showActive) || (!$isActive && $showInactive);
+
+        // Apply low stock filter if needed
+        if ($includeProduct && $showLowStock) {
+          $stock = (int)($product['stock'] ?? 0);
+          $includeProduct = $stock <= 25; // Low stock threshold
+        }
+
+        if ($includeProduct) {
+          $filteredProducts[] = $product;
+        }
+      }
+
+      // Calculate total counts
+      $totalCount = count($allProducts);
+      $filteredCount = count($filteredProducts);
+
+      // Apply pagination to filtered results
+      $totalPages = ceil($filteredCount / $per_page);
+
+      // Validate current page
+      if ($page > $totalPages && $totalPages > 0) {
+        $page = $totalPages;
+      }
+
+      $offset = ($page - 1) * $per_page;
+      $pagedProducts = array_slice($filteredProducts, $offset, $per_page);
+
+      // Initialize custom pagination with the current parameters
+      $pagination = new Pagination($totalCount, $filteredCount, $per_page);
+
+      // Ensure these parameters are preserved in pagination links
+      $paginationHtml = $pagination->render();
+
+      // Success response with all needed data
       echo json_encode([
         'success' => true,
-        'products' => $result['items'],
+        'products' => $pagedProducts,
+        'total' => $totalCount,
+        'filtered' => $filteredCount,
         'pagination' => $paginationHtml,
-        'total_records' => $result['total']
+        'current_page' => $page,
+        'total_pages' => $totalPages
       ]);
     } catch (Exception $e) {
+      error_log("Filter error: " . $e->getMessage());
       http_response_code(400);
       echo json_encode(['success' => false, 'message' => $e->getMessage()]);
     }

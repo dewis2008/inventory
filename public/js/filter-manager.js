@@ -14,8 +14,14 @@ class FilterManager {
     };
 
     // Define constants for consistent ID references
-    const activeId = this.options.customFilters?.showActive || options.activeId || "show-active";
-    const inactiveId = this.options.customFilters?.showInactive || options.inactiveId || "show-inactive";
+    const activeId =
+      this.options.customFilters?.showActive ||
+      options.activeId ||
+      "show-active";
+    const inactiveId =
+      this.options.customFilters?.showInactive ||
+      options.inactiveId ||
+      "show-inactive";
     const lowStockId = options.lowStockId || "show-low-stock"; // Make sure this is defined
 
     this.elements = {
@@ -27,6 +33,8 @@ class FilterManager {
       clearFilters: document.getElementById("clear-filters"),
       filterStatus: document.getElementById("filter-status"),
       quickResetFilter: document.getElementById("quick-reset-filter"),
+      paginationWrapper: document.querySelector(".pagination"),
+      rowsPerPageSelect: document.getElementById("rows-per-page"),
     };
 
     // Initialize state
@@ -277,6 +285,86 @@ class FilterManager {
         this.options.itemSelector + ':not([style*="none"])'
       ).length
     );
+
+    // After applying filters, fetch new data from server
+    this.fetchFilteredData();
+  }
+
+  fetchFilteredData() {
+    // Build URL with current filter parameters
+    const url = new URL(window.location.href);
+    const path = url.pathname;
+
+    // Get search parameters
+    const searchParams = new URLSearchParams(window.location.search);
+
+    // Add filter parameters
+    if (this.options.storagePrefix === "stockMovements") {
+      searchParams.set("show_in", this.state.showActive ? "1" : "0");
+      searchParams.set("show_out", this.state.showInactive ? "1" : "0");
+    } else {
+      searchParams.set("show_active", this.state.showActive ? "1" : "0");
+      searchParams.set("show_inactive", this.state.showInactive ? "1" : "0");
+
+      if (this.state.showLowStock) {
+        searchParams.set("stock_status", "low");
+      } else {
+        searchParams.delete("stock_status");
+      }
+    }
+
+    // Get current page and per_page
+    const perPage = this.elements.rowsPerPageSelect
+      ? this.elements.rowsPerPageSelect.value
+      : searchParams.get("per_page") || 16;
+
+    searchParams.set("per_page", perPage);
+    searchParams.set("page", "1");
+
+    // IMPORTANT: Fix the URL construction to ensure there's a slash between the path and "filter"
+    let processedPath = path.replace(/^\/inventory\/public\/?/, "");
+
+    // Add trailing slash if needed
+    if (processedPath && !processedPath.endsWith("/")) {
+      processedPath += "/";
+    }
+
+    const endpoint = `/inventory/public/${processedPath}filter?${searchParams.toString()}`;
+
+    // Make the AJAX request with the full URL path
+    fetch(endpoint)
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(`HTTP error! Status: ${response.status}`);
+        }
+        return response.json();
+      })
+      .then((data) => {
+        if (data.success) {
+          const itemsKey = this.getItemsKey();
+
+          // Update the view
+          if (typeof updateTableView === "function" && data[itemsKey]) {
+            updateTableView(data[itemsKey]);
+          }
+
+          if (typeof updateGridView === "function" && data[itemsKey]) {
+            updateGridView(data[itemsKey]);
+          }
+
+          // Update pagination
+          if (data.pagination && this.elements.paginationWrapper) {
+            this.elements.paginationWrapper.innerHTML = data.pagination;
+            this.bindPaginationEvents();
+          }
+
+          // Update URL without refreshing
+          window.history.pushState({}, "", `?${searchParams.toString()}`);
+        }
+      })
+      .catch((error) => {
+        console.error("Error fetching filtered data:", error);
+      });
   }
 
   updateFilterIndicator() {
@@ -366,16 +454,16 @@ class FilterManager {
         // Your existing filter logic
         if (this.options.storagePrefix === "stockMovements") {
           // Updated stock movement logic to handle both table rows and grid cards
-          const isIn = 
-            item.classList.contains("movement-in") || 
-            item.dataset.type === "in" || 
-            (item.querySelector && item.querySelector(".movement-type.in")) || 
+          const isIn =
+            item.classList.contains("movement-in") ||
+            item.dataset.type === "in" ||
+            (item.querySelector && item.querySelector(".movement-type.in")) ||
             (item.querySelector && item.querySelector(".movement-header.in"));
-            
-          const isOut = 
-            item.classList.contains("movement-out") || 
-            item.dataset.type === "out" || 
-            (item.querySelector && item.querySelector(".movement-type.out")) || 
+
+          const isOut =
+            item.classList.contains("movement-out") ||
+            item.dataset.type === "out" ||
+            (item.querySelector && item.querySelector(".movement-type.out")) ||
             (item.querySelector && item.querySelector(".movement-header.out"));
 
           if (!this.state.showActive && isIn) shouldShow = false;
@@ -559,48 +647,122 @@ class FilterManager {
   }
 
   handlePaginationClick(url) {
-    // Extract just the pathname and search parts (remove origin)
-    const urlObj = new URL(url);
+    // Reset cache when changing pages
+    this._cacheInvalidated = true;
+    this._cachedItems = null;
+
+    // Extract pathname and search parts
+    const urlObj = new URL(url, window.location.origin);
     const path = urlObj.pathname;
     const search = urlObj.search;
+    const searchParams = new URLSearchParams(search);
 
-    // Update URL without reload
-    history.pushState({}, "", url);
+    // Ensure current filter parameters are set
+    if (this.options.storagePrefix === "stockMovements") {
+      searchParams.set("show_in", this.state.showActive ? "1" : "0");
+      searchParams.set("show_out", this.state.showInactive ? "1" : "0");
+    } else {
+      searchParams.set("show_active", this.state.showActive ? "1" : "0");
+      searchParams.set("show_inactive", this.state.showInactive ? "1" : "0");
+      if (this.state.showLowStock) {
+        searchParams.set("stock_status", "low");
+      } else {
+        searchParams.delete("stock_status");
+      }
+    }
 
-    // Fetch the data for the new page
-    fetch(`${path}/filter${search}`)
+    // Update URL without page reload
+    window.history.pushState({}, "", `${path}?${searchParams.toString()}`);
+
+    // Improved route detection logic
+    let route = "";
+    if (this.options.storagePrefix) {
+      switch (this.options.storagePrefix) {
+        case "product":
+          route = "products";
+          break;
+        case "category":
+          route = "categories";
+          break;
+        case "supplier":
+          route = "suppliers";
+          break;
+        case "stockMovement":
+          route = "stock-movements";
+          break;
+        default:
+          route = this.options.storagePrefix + "s";
+      }
+    }
+
+    // Fallback: if no route is detected, extract from the current URL
+    if (!route) {
+      const currentPath = window.location.pathname;
+      const pathMatch = currentPath.match(/\/inventory\/public\/([^\/]+)/);
+      if (pathMatch && pathMatch[1]) {
+        route = pathMatch[1];
+      }
+    }
+
+    // Remove any trailing slash from the route
+    route = route.replace(/\/$/, "");
+
+    console.log("Route detected:", route);
+    const endpoint = `/inventory/public/${route}/filter?${searchParams.toString()}`;
+    console.log("Fetching page with endpoint:", endpoint);
+
+    // Show loading indicator
+    if (this.elements.paginationWrapper) {
+      this.elements.paginationWrapper.innerHTML =
+        '<div class="loading">Loading...</div>';
+    }
+
+    // Fetch new pagination data
+    fetch(endpoint)
       .then((response) => {
-        if (!response.ok) {
+        if (!response.ok)
           throw new Error(`HTTP error! Status: ${response.status}`);
-        }
         return response.json();
       })
       .then((data) => {
         if (data.success) {
-          // Update the view with the new data
-          const items = data[this.getItemsKey()];
-          if (items) {
-            // Update the appropriate view
-            if (typeof updateTableView === "function") {
-              updateTableView(items);
-            }
-            if (typeof updateGridView === "function") {
-              updateGridView(items);
-            }
+          const itemsKey = this.getItemsKey();
+          console.log("Using items key:", itemsKey);
 
-            // Update pagination if available
-            if (data.pagination) {
-              const paginationContainer = document.querySelector(".pagination");
-              if (paginationContainer) {
-                paginationContainer.innerHTML = data.pagination;
-                this.bindPaginationEvents(); // This is crucial
-              }
-            }
+          if (typeof updateTableView === "function" && data[itemsKey]) {
+            updateTableView(data[itemsKey]);
           }
+          if (typeof updateGridView === "function" && data[itemsKey]) {
+            updateGridView(data[itemsKey]);
+          }
+          if (data.pagination && this.elements.paginationWrapper) {
+            console.log("Pagination HTML received, updating...");
+            this.elements.paginationWrapper.innerHTML = data.pagination;
+            setTimeout(() => this.bindPaginationEvents(), 50);
+          } else {
+            console.warn("No pagination HTML received from server");
+          }
+
+          document.dispatchEvent(new CustomEvent("paginationUpdated"));
+        } else {
+          console.error("Server returned success:false", data);
+          if (this.elements.paginationWrapper) this.bindPaginationEvents();
         }
       })
       .catch((error) => {
         console.error("Pagination error:", error);
+        console.log("Failed endpoint:", endpoint);
+        if (this.elements.paginationWrapper) {
+          this.elements.paginationWrapper.innerHTML =
+            '<div class="error">Error loading pagination. <button class="retry-btn">Retry</button></div>';
+          const retryBtn =
+            this.elements.paginationWrapper.querySelector(".retry-btn");
+          if (retryBtn) {
+            retryBtn.addEventListener("click", () =>
+              this.handlePaginationClick(url)
+            );
+          }
+        }
       });
   }
 
@@ -635,8 +797,22 @@ class FilterManager {
     const buildQueryString = (page) => {
       const params = new URLSearchParams(urlParams);
       params.set("page", page);
-      if (!this.state.showActive) params.set("show_active", "0");
-      if (!this.state.showInactive) params.set("show_inactive", "0");
+
+      // Ensure filter parameters are always included
+      if (this.options.storagePrefix === "stockMovements") {
+        params.set("show_in", this.state.showActive ? "1" : "0");
+        params.set("show_out", this.state.showInactive ? "1" : "0");
+      } else {
+        params.set("show_active", this.state.showActive ? "1" : "0");
+        params.set("show_inactive", this.state.showInactive ? "1" : "0");
+
+        if (this.state.showLowStock) {
+          params.set("stock_status", "low");
+        } else {
+          params.delete("stock_status");
+        }
+      }
+
       return "?" + params.toString();
     };
 
@@ -697,32 +873,37 @@ class FilterManager {
     return html;
   }
 
-  // Add method to bind pagination events after updating pagination HTML
+  // Improved method to bind pagination events
   bindPaginationEvents() {
-    const paginationLinks = document.querySelectorAll(".pagination a");
-    paginationLinks.forEach((link) => {
-      link.addEventListener("click", (e) => {
-        e.preventDefault();
+    document.addEventListener("click", (e) => {
+      const link = e.target.closest(".pagination a");
+      if (link) {
+        e.preventDefault(); // Prevent full page reload
         const url = link.getAttribute("href");
         if (url) {
           this.handlePaginationClick(url);
         }
-      });
+      }
     });
+    console.log("Pagination events bound successfully");
   }
 
   getItemsKey() {
+    // Enhanced to explicitly handle category case
+    if (this.options.storagePrefix === "category") {
+      return "categories";
+    }
+
     switch (this.options.storagePrefix) {
       case "product":
         return "products";
-      case "category":
-        return "categories";
       case "supplier":
         return "suppliers";
       case "stockMovements":
         return "movements";
       default:
-        return "items";
+        // Try to pluralize the storage prefix
+        return this.options.storagePrefix + "s";
     }
   }
 
@@ -752,6 +933,7 @@ class FilterManager {
   onSelectionChanged(element) {
     if (this.state.selectionModeActive) {
       // Invalidate cache to ensure fresh DOM state
+
       this._cacheInvalidated = true;
 
       // Force refresh element visibility immediately if it's a deselection
