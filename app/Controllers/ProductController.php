@@ -239,6 +239,7 @@ class ProductController
   {
     try {
 <<<<<<< HEAD
+<<<<<<< HEAD
       // Log request for debugging
       error_log("Filter request received: " . json_encode($_GET));
 
@@ -286,6 +287,24 @@ class ProductController
       // Get count based on the filtered criteria
       $filtered_count = $this->productModel->getFilteredCount($filter);
 
+=======
+      // Parse boolean values correctly
+      $filter = [
+        'show_active' => isset($_GET['show_active'])
+          ? $_GET['show_active'] === '1' || strtolower($_GET['show_active']) === 'true'
+          : true, // Default to true if not set
+        'show_inactive' => isset($_GET['show_inactive'])
+          ? $_GET['show_inactive'] === '1' || strtolower($_GET['show_inactive']) === 'true'
+          : true, // Default to true if not set
+      ];
+
+      $stockStatus = $_GET['stock_status'] ?? null;
+      $filter['stock_status'] = $stockStatus;
+
+      // Get count based on the filtered criteria
+      $filtered_count = $this->productModel->getFilteredCount($filter);
+
+>>>>>>> parent of 2dd7227 (selection and filtering sync)
       // Get paginated items
       $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
       $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
@@ -337,6 +356,7 @@ class ProductController
       // Success response with all needed data
       echo json_encode([
 <<<<<<< HEAD
+<<<<<<< HEAD
         'success' => true,
         'products' => $pagedProducts,
         'total' => $totalCount,
@@ -345,10 +365,15 @@ class ProductController
         'current_page' => $page,
         'total_pages' => $totalPages
 =======
+=======
+>>>>>>> parent of 2dd7227 (selection and filtering sync)
         'success'       => true,
         'products'      => $products,
         'pagination'    => $pagination->render(),
         'total_records' => $filtered_count
+<<<<<<< HEAD
+>>>>>>> parent of 2dd7227 (selection and filtering sync)
+=======
 >>>>>>> parent of 2dd7227 (selection and filtering sync)
       ]);
     } catch (Exception $e) {
