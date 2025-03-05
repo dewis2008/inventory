@@ -25,18 +25,45 @@ class StockMovementController
     $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
     $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
 
-    // Get total count for pagination
-    $total_movements = $search ?
-      count($this->stockMovementModel->searchMovements($search)) :
-      count($this->stockMovementModel->getAllMovements());
+    // Parse filter parameters if present
+    $filter = [
+      'show_in' => isset($_GET['show_in']) ? $_GET['show_in'] !== '0' : true,
+      'show_out' => isset($_GET['show_out']) ? $_GET['show_out'] !== '0' : true
+    ];
 
-    // Initialize pagination with per_page parameter
-    $pagination = new Pagination($total_movements, $per_page);
+    // Get total unfiltered count
+    $total_movements = $this->stockMovementModel->count();
+
+    // Get filtered count for search or filters
+    if (!empty($search)) {
+      $filtered_movements = count($this->stockMovementModel->searchMovements($search));
+    } else if ($filter['show_in'] !== true || $filter['show_out'] !== true) {
+      $filtered_movements = $this->stockMovementModel->getFilteredCount($filter);
+    } else {
+      $filtered_movements = $total_movements;
+    }
+
+    // Initialize pagination with both counts
+    $pagination = new Pagination(
+      $total_movements,    // Total unfiltered count
+      $filtered_movements, // Filtered count
+      $per_page           // Records per page
+    );
 
     // Get movements with pagination
-    $movements = $search ?
-      $this->stockMovementModel->searchMovements($search, $pagination->getLimit(), $pagination->getOffset()) :
-      $this->stockMovementModel->getAllMovements($pagination->getLimit(), $pagination->getOffset());
+    if (!empty($search)) {
+      $movements = $this->stockMovementModel->searchMovements(
+        $search,
+        $pagination->getLimit(),
+        $pagination->getOffset()
+      );
+    } else {
+      $movements = $this->stockMovementModel->getAllMovements(
+        $pagination->getLimit(),
+        $pagination->getOffset(),
+        $filter
+      );
+    }
 
     require_once __DIR__ . '/../Views/stock-movements/index.php';
   }
@@ -85,30 +112,58 @@ class StockMovementController
 
   public function searchAjax()
   {
-    $search = $_GET['q'] ?? '';
-    $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
-    $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
+    try {
+      $search = $_GET['q'] ?? '';
+      $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
+      $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
 
-    // Get total count for pagination
-    $total_movements = count($this->stockMovementModel->searchMovements($search));
+      // Get movement type filter if set
+      $type = isset($_GET['type']) ? $_GET['type'] : null;
 
-    // Initialize pagination with per_page parameter
-    $pagination = new Pagination($total_movements, $per_page);
+      // Get filtered count
+      $filtered_count = $this->stockMovementModel->getFilteredCount($type, $search);
 
-    // Get movements with pagination
-    $movements = $this->stockMovementModel->searchMovements(
-      $search,
-      $pagination->getLimit(),
-      $pagination->getOffset()
-    );
+      // Calculate total pages
+      $total_pages = ceil($filtered_count / $per_page);
 
-    header('Content-Type: application/json');
-    echo json_encode([
-      'success' => true,
-      'movements' => $movements,
-      'pagination' => $pagination->render()
-    ]);
-    exit();
+      // Create pagination params
+      $paginationParams = [
+        'per_page' => $per_page
+      ];
+
+      // Add search and filter parameters to pagination links if present
+      if (!empty($search)) {
+        $paginationParams['q'] = $search;
+      }
+
+      if ($type) {
+        $paginationParams['type'] = $type;
+      }
+
+      // Initialize pagination
+      $pagination = new Pagination(
+        $page,
+        $total_pages,
+        $per_page,
+        $paginationParams
+      );
+
+      // Get movements for current page
+      $movements = $this->stockMovementModel->getAllMovements($per_page, ($page - 1) * $per_page, $type, $search);
+
+      // Return JSON response
+      header('Content-Type: application/json');
+      echo json_encode([
+        'success' => true,
+        'movements' => $movements,
+        'total' => $filtered_count,
+        'pagination' => $pagination->render()
+      ]);
+    } catch (Exception $e) {
+      header('Content-Type: application/json');
+      http_response_code(400);
+      echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+    }
   }
 
   public function filter()
@@ -142,17 +197,24 @@ class StockMovementController
         $filter
       );
 
-      echo json_encode([
-        'success' => true,
-        'movements' => $movements,
-        'pagination' => $pagination->render()
-      ]);
+      // Instead of returning JSON, render the view directly
+      require_once __DIR__ . '/../Views/stock-movements/index.php';
     } catch (Exception $e) {
-      http_response_code(400);
-      echo json_encode([
-        'success' => false,
-        'message' => $e->getMessage()
-      ]);
+      $_SESSION['swal_error'] = true;
+      $_SESSION['swal_message'] = $e->getMessage();
+      header('Location: /inventory/public/stock-movements');
+      exit();
     }
+  }
+
+  public function search()
+  {
+    // Redirect to index with search parameter
+    $search = $_GET['q'] ?? '';
+    $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
+    $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
+
+    header("Location: /inventory/public/stock-movements?search=" . urlencode($search) . "&page=$page&per_page=$per_page");
+    exit();
   }
 }

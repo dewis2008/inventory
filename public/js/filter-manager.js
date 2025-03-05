@@ -33,8 +33,8 @@ class FilterManager {
       clearFilters: document.getElementById("clear-filters"),
       filterStatus: document.getElementById("filter-status"),
       quickResetFilter: document.getElementById("quick-reset-filter"),
-      paginationWrapper: document.querySelector(".pagination"),
       rowsPerPageSelect: document.getElementById("rows-per-page"),
+      applyFilters: document.getElementById("apply-filters"),
     };
 
     // Initialize state
@@ -48,7 +48,7 @@ class FilterManager {
     // Add new property to control cache invalidation
     this._cacheInvalidated = true;
 
-    // Add this to the constructor after initializing elements
+    // Remove debug logging
     if (!this.elements.filterStatus || !this.elements.quickResetFilter) {
       console.warn(
         "Filter status elements not found. Status indicator will be disabled."
@@ -58,15 +58,14 @@ class FilterManager {
     this.init();
     this.bindEvents();
     this.updateFilterIndicator();
-    this.handlePaginationClick = this.handlePaginationClick.bind(this);
-
-    // Add direct DOM observation
-    this.setupMutationObserver();
 
     // Listen for selection UI refreshed events
     document.addEventListener("selectionUIRefreshed", () => {
       this.updateFilterIndicator();
     });
+
+    // Setup filter indicator observer
+    this.setupFilterIndicatorObserver();
   }
 
   init() {
@@ -174,30 +173,30 @@ class FilterManager {
     });
 
     // Handle checkbox changes
-    if (this.elements.showActive) {
-      this.elements.showActive.addEventListener("change", () =>
-        this.handleFilterChange()
-      );
-    }
+    const checkboxes = [
+      this.elements.showActive,
+      this.elements.showInactive,
+      this.elements.showLowStock,
+    ].filter((el) => el); // Filter out null elements
 
-    if (this.elements.showInactive) {
-      this.elements.showInactive.addEventListener("change", () =>
-        this.handleFilterChange()
-      );
-    }
+    checkboxes.forEach((checkbox) => {
+      checkbox.addEventListener("change", () => {
+        this.updateApplyButtonStatus();
+      });
+    });
 
-    // Add listener for low stock checkbox
-    if (this.elements.showLowStock) {
-      this.elements.showLowStock.addEventListener("change", () =>
-        this.handleFilterChange()
-      );
+    // Add apply button event handler
+    if (this.elements.applyFilters) {
+      this.elements.applyFilters.addEventListener("click", () => {
+        this.applyFilterChanges();
+      });
     }
 
     // Clear filters
     if (this.elements.clearFilters) {
-      this.elements.clearFilters.addEventListener("click", () =>
-        this.clearFilters()
-      );
+      this.elements.clearFilters.addEventListener("click", () => {
+        this.clearFilters();
+      });
     }
 
     // Bind quick reset filter event
@@ -208,93 +207,7 @@ class FilterManager {
     }
   }
 
-  handleFilterChange() {
-    // Add null checks before accessing checkbox elements
-    const showActive = this.elements.showActive
-      ? this.elements.showActive.checked
-      : true;
-    const showInactive = this.elements.showInactive
-      ? this.elements.showInactive.checked
-      : true;
-    const showLowStock = this.elements.showLowStock
-      ? this.elements.showLowStock.checked
-      : false;
-
-    // Update state
-    this.state.showActive = showActive;
-    this.state.showInactive = showInactive;
-    this.state.showLowStock = showLowStock;
-
-    // Invalidate cache since filter state changed
-    this._cacheInvalidated = true;
-
-    // Update filter indicator
-    this.updateFilterIndicator();
-
-    // Save state to localStorage
-    localStorage.setItem(
-      `${this.options.storagePrefix}FilterState`,
-      JSON.stringify(this.state)
-    );
-
-    // Apply filters immediately without page reload
-    this.applyFilters();
-
-    // Add automatic sync after filters change
-    if (this.state.selectionModeActive && window.selectionManager) {
-      setTimeout(() => {
-        // Use the fixSelection function if available
-        if (typeof window.fixSelection === "function") {
-          window.fixSelection();
-        } else if (typeof window.fixSelectionCounter === "function") {
-          window.fixSelectionCounter();
-        } else {
-          // Fallback to direct method calls
-          window.selectionManager.refreshSelectionUI();
-        }
-      }, 50); // Short delay to ensure DOM updates
-    }
-
-    // Update URL without page reload using History API
-    const url = new URL(window.location.href);
-
-    // Use different parameter names based on storagePrefix
-    if (this.options.storagePrefix === "stockMovements") {
-      url.searchParams.set("show_in", this.state.showActive ? "1" : "0");
-      url.searchParams.set("show_out", this.state.showInactive ? "1" : "0");
-    } else {
-      url.searchParams.set("show_active", this.state.showActive ? "1" : "0");
-      url.searchParams.set(
-        "show_inactive",
-        this.state.showInactive ? "1" : "0"
-      );
-
-      // Add stock_status parameter when low stock is checked
-      if (this.state.showLowStock) {
-        url.searchParams.set("stock_status", "low");
-      } else {
-        url.searchParams.delete("stock_status");
-      }
-    }
-
-    // Reset to page 1 when filters change
-    url.searchParams.set("page", "1");
-
-    // Update URL without refreshing
-    window.history.pushState({}, "", url.toString());
-
-    // Update pagination if needed
-    this.updatePagination(
-      document.querySelectorAll(
-        this.options.itemSelector + ':not([style*="none"])'
-      ).length
-    );
-
-    // After applying filters, fetch new data from server
-    this.fetchFilteredData();
-  }
-
-  fetchFilteredData() {
+  fetchFilteredDataViaRedirect() {
     // Build URL with current filter parameters
     const url = new URL(window.location.href);
     const path = url.pathname;
@@ -317,58 +230,311 @@ class FilterManager {
       }
     }
 
-    // Get current page and per_page
-    const perPage = this.elements.rowsPerPageSelect
-      ? this.elements.rowsPerPageSelect.value
-      : searchParams.get("per_page") || 16;
-
-    searchParams.set("per_page", perPage);
-    searchParams.set("page", "1");
-
-    // IMPORTANT: Fix the URL construction to ensure there's a slash between the path and "filter"
-    let processedPath = path.replace(/^\/inventory\/public\/?/, "");
-
-    // Add trailing slash if needed
-    if (processedPath && !processedPath.endsWith("/")) {
-      processedPath += "/";
+    // Add search query if present
+    const searchInput = document.getElementById("searchProducts");
+    if (searchInput && searchInput.value.trim()) {
+      searchParams.set("q", searchInput.value.trim());
     }
 
-    const endpoint = `/inventory/public/${processedPath}filter?${searchParams.toString()}`;
+    // Instead of AJAX, redirect to the filtered URL
+    window.location.href = `${path}?${searchParams.toString()}`;
+  }
 
-    // Make the AJAX request with the full URL path
-    fetch(endpoint)
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error(`HTTP error! Status: ${response.status}`);
+  showLoadingIndicator() {
+    let loadingIndicator = document.querySelector(".loading-indicator");
+    if (!loadingIndicator) {
+      loadingIndicator = document.createElement("div");
+      loadingIndicator.className = "loading-indicator";
+      loadingIndicator.innerHTML =
+        '<i class="fas fa-spinner fa-spin"></i> Loading...';
+
+      const container = document.querySelector(this.options.containerSelector);
+      if (container) {
+        container.appendChild(loadingIndicator);
+      }
+    }
+  }
+
+  hideLoadingIndicator() {
+    const loadingIndicator = document.querySelector(".loading-indicator");
+    if (loadingIndicator && loadingIndicator.parentNode) {
+      loadingIndicator.parentNode.removeChild(loadingIndicator);
+    }
+  }
+
+  showErrorMessage(message) {
+    const errorMsg = document.createElement("div");
+    errorMsg.className = "alert alert-danger filter-error";
+    errorMsg.textContent = message;
+
+    const container = document.querySelector(this.options.containerSelector);
+    if (container) {
+      container.appendChild(errorMsg);
+
+      // Auto-remove after 3 seconds
+      setTimeout(() => {
+        if (errorMsg.parentNode) {
+          errorMsg.parentNode.removeChild(errorMsg);
         }
-        return response.json();
-      })
-      .then((data) => {
-        if (data.success) {
-          const itemsKey = this.getItemsKey();
+      }, 3000);
+    }
+  }
 
-          // Update the view
-          if (typeof updateTableView === "function" && data[itemsKey]) {
-            updateTableView(data[itemsKey]);
-          }
+  updateUIWithFilteredData(data) {
+    // Update table and grid views
+    if (data.products) {
+      this.updateTableView(data.products);
+      this.updateGridView(data.products);
+    }
 
-          if (typeof updateGridView === "function" && data[itemsKey]) {
-            updateGridView(data[itemsKey]);
-          }
+    // Update pagination with metadata
+    if (data.paginationMeta) {
+      this.renderPagination(data.paginationMeta);
+    }
 
-          // Update pagination
-          if (data.pagination && this.elements.paginationWrapper) {
-            this.elements.paginationWrapper.innerHTML = data.pagination;
-            this.bindPaginationEvents();
-          }
+    // Get URL params from the data object or create new instance
+    const urlParams =
+      data.urlParams || new URLSearchParams(window.location.search);
 
-          // Update URL without refreshing
-          window.history.pushState({}, "", `?${searchParams.toString()}`);
+    // Update state from URL parameters if present
+    if (urlParams.has("show_active")) {
+      this.state.showActive = urlParams.get("show_active") !== "0";
+      if (this.elements.showActive) {
+        this.elements.showActive.checked = this.state.showActive;
+      }
+    }
+
+    if (urlParams.has("show_inactive")) {
+      this.state.showInactive = urlParams.get("show_inactive") !== "0";
+      if (this.elements.showInactive) {
+        this.elements.showInactive.checked = this.state.showInactive;
+      }
+    }
+
+    // Update low stock state
+    if (
+      urlParams.has("stock_status") &&
+      urlParams.get("stock_status") === "low"
+    ) {
+      this.state.showLowStock = true;
+      if (this.elements.showLowStock) {
+        this.elements.showLowStock.checked = true;
+      }
+    } else {
+      this.state.showLowStock = false;
+      if (this.elements.showLowStock) {
+        this.elements.showLowStock.checked = false;
+      }
+    }
+
+    // Update filter indicator
+    this.updateFilterIndicator();
+
+    // Update pagination and handle when data.pagination is provided directly
+    if (data.pagination) {
+      this.updatePagination(data.pagination);
+    }
+  }
+
+  updateTableView(products) {
+    const tableBody = document.querySelector(".products-table tbody");
+    if (!tableBody) return;
+
+    tableBody.innerHTML = products
+      .map(
+        (product) => `
+      <tr data-product-id="${product.id}" class="${
+          (product.status || "active") === "inactive" ? "inactive" : ""
+        }">
+        <td class="product-image">
+          <div class="selection-indicator">
+            <i class="fas fa-check"></i>
+          </div>
+          <img src="${product.image || "https://placehold.co/300x300"}" 
+            alt="${this.escapeHtml(product.name)}">
+        </td>
+        <td>${this.escapeHtml(product.name)}</td>
+        <td>${this.escapeHtml(product.category_name)}</td>
+        <td><span class="sku">${this.escapeHtml(product.sku)}</span></td>
+        <td>${this.escapeHtml(product.supplier_name || "No Supplier")}</td>
+        <td class="price">$${Number(product.price).toFixed(2)}</td>
+        <td class="stock-cell">
+          <span class="stock-badge ${
+            product.stock <= 25
+              ? "low-stock"
+              : product.stock <= 50
+              ? "medium-stock"
+              : ""
+          }">
+            <i class="fas fa-box"></i> ${this.escapeHtml(product.stock || 0)}
+            ${
+              product.stock <= 25
+                ? '<span class="reorder-warning">Low Stock</span>'
+                : product.stock <= 50
+                ? '<span class="medium-warning">Medium Stock</span>'
+                : '<span class="instock-warning">In Stock</span>'
+            }
+          </span>
+        </td>
+        <td>
+          <span class="status-badge ${this.escapeHtml(product.status)}">
+            ${this.capitalizeFirst(this.escapeHtml(product.status))}
+          </span>
+        </td>
+        <td>
+          <a href="/inventory/public/products/edit/${
+            product.id
+          }" class="btn btn-small">
+            <i class="fas fa-edit"></i> Edit
+          </a>
+        </td>
+      </tr>
+    `
+      )
+      .join("");
+  }
+
+  updateGridView(products) {
+    const gridContainer = document.querySelector(".products-grid");
+    if (!gridContainer) return;
+
+    gridContainer.innerHTML = products
+      .map(
+        (product) => `
+      <div class="product-card ${
+        (product.status || "active") === "inactive" ? "inactive" : ""
+      }"
+        data-product-id="${product.id}">
+        <div class="selection-indicator">
+          <i class="fas fa-check"></i>
+        </div>
+        <div class="product-image">
+          <img src="${product.image || "https://placehold.co/300x300"}" 
+            alt="${this.escapeHtml(product.name)}">
+        </div>
+        <div class="product-info">
+          <span class="product-category">${this.escapeHtml(
+            product.category_name
+          )}</span>
+          <h3>${this.escapeHtml(product.name)}</h3>
+          <div class="product-meta">
+            <span class="sku">SKU: ${this.escapeHtml(product.sku)}</span>
+            <span class="price">$${Number(product.price).toFixed(2)}</span>
+          </div>
+          <p>${this.escapeHtml(product.description || "")}</p>
+          <div class="inventory-status">
+            <div class="stock-bar">
+              <div class="stock-level" data-stock="${product.stock}"></div>
+            </div>
+            <div class="stock-info">
+              <span class="stock-count">${product.stock} in stock</span>
+              <span class="stock-status-text"></span>
+            </div>
+          </div>
+          <a href="/inventory/public/products/edit/${
+            product.id
+          }" class="btn btn-small">
+            <i class="fas fa-edit"></i> Edit Product
+          </a>
+        </div>
+      </div>
+    `
+      )
+      .join("");
+  }
+
+  updatePagination(paginationHtml) {
+    const paginationContainer = document.querySelector(".pagination");
+    if (paginationContainer) {
+      paginationContainer.innerHTML = paginationHtml;
+      this.bindPaginationEvents();
+    }
+  }
+
+  escapeHtml(unsafe) {
+    if (unsafe === null || unsafe === undefined) return "";
+    return String(unsafe)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+
+  capitalizeFirst(string) {
+    if (!string) return "";
+    return string.charAt(0).toUpperCase() + string.slice(1);
+  }
+
+  updateBrowserURL(params) {
+    const url = new URL(window.location.href);
+    url.search = params.toString();
+    window.history.pushState(
+      { filters: this.state },
+      document.title,
+      url.toString()
+    );
+  }
+
+  // Update the bindPaginationEvents method to set flags for pagination clicks
+  bindPaginationEvents() {
+    const paginationLinks = document.querySelectorAll(
+      ".pagination a[data-pagination]"
+    );
+
+    paginationLinks.forEach((link) => {
+      // Remove existing event listeners by cloning
+      const newLink = link.cloneNode(true);
+      link.parentNode.replaceChild(newLink, link);
+
+      // Add new event listener for pagination
+      newLink.addEventListener("click", (e) => {
+        e.preventDefault();
+
+        // Get page from data attribute
+        const page = newLink.dataset.page || "1";
+
+        // Get search term if present
+        const searchInput = document.querySelector(".search-input");
+        const searchTerm = searchInput ? searchInput.value.trim() : "";
+
+        // Build the URL with current filters and search term
+        const url = new URL(window.location.href);
+        const searchParams = new URLSearchParams(window.location.search);
+
+        searchParams.set("page", page);
+
+        // Add search term if present
+        if (searchTerm) {
+          searchParams.set("q", searchTerm);
         }
-      })
-      .catch((error) => {
-        console.error("Error fetching filtered data:", error);
+
+        // Preserve filter parameters
+        if (this.options.storagePrefix === "stockMovements") {
+          searchParams.set("show_in", this.state.showActive ? "1" : "0");
+          searchParams.set("show_out", this.state.showInactive ? "1" : "0");
+        } else {
+          searchParams.set("show_active", this.state.showActive ? "1" : "0");
+          searchParams.set(
+            "show_inactive",
+            this.state.showInactive ? "1" : "0"
+          );
+
+          if (this.state.showLowStock) {
+            searchParams.set("stock_status", "low");
+          }
+        }
+
+        // Preserve per_page parameter
+        const rowsPerPage = document.getElementById("rows-per-page");
+        if (rowsPerPage) {
+          searchParams.set("per_page", rowsPerPage.value);
+        }
+
+        // Redirect to the new page
+        window.location.href = `${url.pathname}?${searchParams.toString()}`;
       });
+    });
   }
 
   updateFilterIndicator() {
@@ -380,17 +546,8 @@ class FilterManager {
       this.state.showInactive &&
       !this.state.showLowStock;
 
-    // Show active filter indicator when:
-    // 1. Selection mode is active AND filters are not in default state, OR
-    // 2. Filters are not in default state (original behavior)
-    if (
-      (this.state.selectionModeActive && !isDefaultState) ||
-      !isDefaultState
-    ) {
-      this.elements.filterStatus.classList.add("active");
-    } else {
-      this.elements.filterStatus.classList.remove("active");
-    }
+    // Update filter indicator visibility
+    this.elements.filterStatus.classList.toggle("active", !isDefaultState);
 
     // Update quick reset filter visibility
     if (this.elements.quickResetFilter) {
@@ -425,8 +582,8 @@ class FilterManager {
     // Clear stored state from localStorage
     localStorage.removeItem(`${this.options.storagePrefix}FilterState`);
 
-    // Apply filters
-    this.handleFilterChange();
+    // Immediately redirect with cleared filters
+    this.fetchFilteredDataViaRedirect();
   }
 
   applyFilters() {
@@ -464,6 +621,7 @@ class FilterManager {
             (item.querySelector && item.querySelector(".movement-type.in")) ||
             (item.querySelector && item.querySelector(".movement-header.in"));
 
+          // FIX: Don't redeclare isOut - we're updating the variable reference instead
           const isOut =
             item.classList.contains("movement-out") ||
             item.dataset.type === "out" ||
@@ -563,546 +721,239 @@ class FilterManager {
     document.body.classList.remove("force-repaint");
 
     this.updateFilterIndicator();
-    this.handleNoResults();
-
-    // Always notify SelectionManager to update when in selection mode
-    // This ensures the count always reflects the current filter state
-    if (this.state.selectionModeActive && window.selectionManager) {
-      // Use timeout to ensure DOM updates have completed
-      setTimeout(() => {
-        window.selectionManager.updateSelectionCount();
-        window.selectionManager.updateSelectAllButton();
-      }, 10);
-
-      // Also refresh the full UI with a slightly longer delay
-      setTimeout(() => {
-        window.selectionManager.refreshSelectionUI();
-      }, 50);
-    }
-
-    // Notify selection manager with a delay to ensure DOM updates are complete
-    if (
-      visibilityChanged &&
-      this.state.selectionModeActive &&
-      window.selectionManager
-    ) {
-      // Using our notification method (will be added by coordinator)
-      setTimeout(() => {
-        if (typeof this.notifySelectionManager === "function") {
-          this.notifySelectionManager("visibility-changed", {
-            timestamp: Date.now(),
-            visibleCount: visibleCount,
-          });
-        } else {
-          // Fallback to direct call
-          window.selectionManager.refreshSelectionUI();
-        }
-      }, 50);
-    }
-
-    // After filter application, always ensure selection is in sync
-    if (this.state.selectionModeActive && window.selectionManager) {
-      // Use timeout to ensure DOM updates have completed
-      setTimeout(() => {
-        window.selectionManager.updateSelectionCount();
-        window.selectionManager.updateSelectAllButton();
-
-        // Full UI refresh after a slightly longer delay
-        setTimeout(() => {
-          window.selectionManager.refreshSelectionUI();
-
-          // Dispatch an event that other components can listen for
-          document.dispatchEvent(
-            new CustomEvent("filtersApplied", {
-              detail: { visibleCount: visibleCount },
-            })
-          );
-        }, 50);
-      }, 10);
-    }
-  }
-
-  handleNoResults() {
-    // Get container where we might show a "no results" message
-    const container = document.querySelector(
-      this.options.containerSelector || ".table-container"
-    );
-    let noResultsEl = document.querySelector(".no-results-message");
-
-    // Check if we have any visible items after filtering
-    const hasVisibleItems =
-      document.querySelectorAll(
-        `${this.options.itemSelector}:not([style*="none"])`
-      ).length > 0;
-
-    // Create or show "no results" message if needed
-    if (!hasVisibleItems) {
-      if (!noResultsEl) {
-        noResultsEl = document.createElement("div");
-        noResultsEl.className = "no-results-message alert alert-info mt-3";
-        noResultsEl.textContent = "No items match the selected filters";
-        container?.appendChild(noResultsEl);
-      } else {
-        noResultsEl.style.display = "";
-      }
-    } else if (noResultsEl) {
-      noResultsEl.style.display = "none";
-    }
-  }
-
-  handlePaginationClick(url) {
-    // Reset cache when changing pages
-    this._cacheInvalidated = true;
-    this._cachedItems = null;
-
-    // Extract pathname and search parts
-    const urlObj = new URL(url, window.location.origin);
-    const path = urlObj.pathname;
-    const search = urlObj.search;
-    const searchParams = new URLSearchParams(search);
-
-    // Ensure current filter parameters are set
-    if (this.options.storagePrefix === "stockMovements") {
-      searchParams.set("show_in", this.state.showActive ? "1" : "0");
-      searchParams.set("show_out", this.state.showInactive ? "1" : "0");
-    } else {
-      searchParams.set("show_active", this.state.showActive ? "1" : "0");
-      searchParams.set("show_inactive", this.state.showInactive ? "1" : "0");
-      if (this.state.showLowStock) {
-        searchParams.set("stock_status", "low");
-      } else {
-        searchParams.delete("stock_status");
-      }
-    }
-
-    // Update URL without page reload
-    window.history.pushState({}, "", `${path}?${searchParams.toString()}`);
-
-    // Improved route detection logic
-    let route = "";
-    if (this.options.storagePrefix) {
-      switch (this.options.storagePrefix) {
-        case "product":
-          route = "products";
-          break;
-        case "category":
-          route = "categories";
-          break;
-        case "supplier":
-          route = "suppliers";
-          break;
-        case "stockMovement":
-          route = "stock-movements";
-          break;
-        default:
-          route = this.options.storagePrefix + "s";
-      }
-    }
-
-    // Fallback: if no route is detected, extract from the current URL
-    if (!route) {
-      const currentPath = window.location.pathname;
-      const pathMatch = currentPath.match(/\/inventory\/public\/([^\/]+)/);
-      if (pathMatch && pathMatch[1]) {
-        route = pathMatch[1];
-      }
-    }
-
-    // Remove any trailing slash from the route
-    route = route.replace(/\/$/, "");
-
-    console.log("Route detected:", route);
-    const endpoint = `/inventory/public/${route}/filter?${searchParams.toString()}`;
-    console.log("Fetching page with endpoint:", endpoint);
-
-    // Show loading indicator
-    if (this.elements.paginationWrapper) {
-      this.elements.paginationWrapper.innerHTML =
-        '<div class="loading">Loading...</div>';
-    }
-
-    // Fetch new pagination data
-    fetch(endpoint)
-      .then((response) => {
-        if (!response.ok)
-          throw new Error(`HTTP error! Status: ${response.status}`);
-        return response.json();
-      })
-      .then((data) => {
-        if (data.success) {
-          const itemsKey = this.getItemsKey();
-          console.log("Using items key:", itemsKey);
-
-          if (typeof updateTableView === "function" && data[itemsKey]) {
-            updateTableView(data[itemsKey]);
-          }
-          if (typeof updateGridView === "function" && data[itemsKey]) {
-            updateGridView(data[itemsKey]);
-          }
-          if (data.pagination && this.elements.paginationWrapper) {
-            console.log("Pagination HTML received, updating...");
-            this.elements.paginationWrapper.innerHTML = data.pagination;
-            setTimeout(() => this.bindPaginationEvents(), 50);
-          } else {
-            console.warn("No pagination HTML received from server");
-          }
-
-          document.dispatchEvent(new CustomEvent("paginationUpdated"));
-        } else {
-          console.error("Server returned success:false", data);
-          if (this.elements.paginationWrapper) this.bindPaginationEvents();
-        }
-      })
-      .catch((error) => {
-        console.error("Pagination error:", error);
-        console.log("Failed endpoint:", endpoint);
-        if (this.elements.paginationWrapper) {
-          this.elements.paginationWrapper.innerHTML =
-            '<div class="error">Error loading pagination. <button class="retry-btn">Retry</button></div>';
-          const retryBtn =
-            this.elements.paginationWrapper.querySelector(".retry-btn");
-          if (retryBtn) {
-            retryBtn.addEventListener("click", () =>
-              this.handlePaginationClick(url)
-            );
-          }
-        }
-      });
-  }
-
-  updatePagination(visibleCount) {
-    if (!this.elements.paginationWrapper) {
-      this.elements.paginationWrapper = document.querySelector(".pagination");
-    }
-    if (!this.elements.paginationWrapper) return;
-
-    const perPage = parseInt(this.elements.rowsPerPageSelect?.value || 16);
-    const totalPages = Math.ceil(visibleCount / perPage);
-    const currentPage = parseInt(
-      new URLSearchParams(window.location.search).get("page") || "1"
-    );
-
-    let paginationHtml = this.generatePaginationHtml(
-      totalPages,
-      currentPage,
-      perPage
-    );
-    this.elements.paginationWrapper.innerHTML = paginationHtml;
-
-    // Add this line to rebind pagination events after updating HTML
-    this.bindPaginationEvents();
-  }
-
-  generatePaginationHtml(totalPages, currentPage, perPage) {
-    if (totalPages <= 1) return "";
-
-    const urlParams = new URLSearchParams(window.location.search);
-
-    const buildQueryString = (page) => {
-      const params = new URLSearchParams(urlParams);
-      params.set("page", page);
-
-      // Ensure filter parameters are always included
-      if (this.options.storagePrefix === "stockMovements") {
-        params.set("show_in", this.state.showActive ? "1" : "0");
-        params.set("show_out", this.state.showInactive ? "1" : "0");
-      } else {
-        params.set("show_active", this.state.showActive ? "1" : "0");
-        params.set("show_inactive", this.state.showInactive ? "1" : "0");
-
-        if (this.state.showLowStock) {
-          params.set("stock_status", "low");
-        } else {
-          params.delete("stock_status");
-        }
-      }
-
-      return "?" + params.toString();
-    };
-
-    let html = '<div class="pagination">';
-
-    // Previous button
-    if (currentPage > 1) {
-      html += `<a href="${buildQueryString(
-        currentPage - 1
-      )}" class="pagination-button prev-next" data-pagination>
-        <i class="fas fa-chevron-left"></i>
-      </a>`;
-    }
-
-    const renderPageButton = (pageNum) => {
-      return `<a href="${buildQueryString(pageNum)}" class="pagination-button${
-        currentPage === pageNum ? " active" : ""
-      }" data-pagination>${pageNum}</a>`;
-    };
-
-    // First page
-    html += renderPageButton(1);
-
-    // Calculate range of pages to show
-    let startPage = Math.max(2, currentPage - 2);
-    let endPage = Math.min(totalPages - 1, currentPage + 2);
-
-    // Add first ellipsis if needed
-    if (startPage > 2) {
-      html += '<span class="pagination-gap">...</span>';
-    }
-
-    // Middle pages
-    for (let i = startPage; i <= endPage; i++) {
-      html += renderPageButton(i);
-    }
-
-    // Add last ellipsis if needed
-    if (endPage < totalPages - 1) {
-      html += '<span class="pagination-gap">...</span>';
-    }
-
-    // Last page if not first
-    if (totalPages > 1) {
-      html += renderPageButton(totalPages);
-    }
-
-    // Next button
-    if (currentPage < totalPages) {
-      html += `<a href="${buildQueryString(
-        currentPage + 1
-      )}" class="pagination-button prev-next" data-pagination>
-        <i class="fas fa-chevron-right"></i>
-      </a>`;
-    }
-
-    html += "</div>";
-    return html;
-  }
-
-  // Improved method to bind pagination events
-  bindPaginationEvents() {
-    document.addEventListener("click", (e) => {
-      const link = e.target.closest(".pagination a");
-      if (link) {
-        e.preventDefault(); // Prevent full page reload
-        const url = link.getAttribute("href");
-        if (url) {
-          this.handlePaginationClick(url);
-        }
-      }
-    });
-    console.log("Pagination events bound successfully");
-  }
-
-  getItemsKey() {
-    // Enhanced to explicitly handle category case
-    if (this.options.storagePrefix === "category") {
-      return "categories";
-    }
-
-    switch (this.options.storagePrefix) {
-      case "product":
-        return "products";
-      case "supplier":
-        return "suppliers";
-      case "stockMovements":
-        return "movements";
-      default:
-        // Try to pluralize the storage prefix
-        return this.options.storagePrefix + "s";
-    }
-  }
-
-  // Method to toggle selection mode
-  setSelectionMode(active, forceRefresh = false) {
-    const changed = this.state.selectionModeActive !== active;
-    this.state.selectionModeActive = active;
-
-    // Always invalidate cache when selection mode changes
-    if (changed || forceRefresh) {
-      this._cacheInvalidated = true;
-    }
-
-    this.updateFilterIndicator();
-
-    // Re-apply filters when selection mode changes to ensure proper visibility
-    if (changed || forceRefresh) {
-      setTimeout(() => {
-        requestAnimationFrame(() => {
-          this.applyFilters();
-        });
-      }, 0);
-    }
-  }
-
-  // New method to handle selection changes
-  onSelectionChanged(element) {
-    if (this.state.selectionModeActive) {
-      // Invalidate cache to ensure fresh DOM state
-
-      this._cacheInvalidated = true;
-
-      // Force refresh element visibility immediately if it's a deselection
-      // This ensures immediate feedback when deselecting
-      if (!element.classList.contains("selected")) {
-        const shouldBeVisible = this.shouldElementBeVisible(element);
-        element.style.display = shouldBeVisible ? "" : "none";
-      }
-
-      // Re-apply filters completely
-      setTimeout(() => {
-        this.applyFilters();
-      }, 0);
-    }
-  }
-
-  // Helper method to check if an element should be visible based on current filters
-  shouldElementBeVisible(element) {
-    // If selected and in selection mode, always show
-    if (
-      this.state.selectionModeActive &&
-      element.classList.contains("selected")
-    ) {
-      return true;
-    }
-
-    // Otherwise check filters
-    if (this.options.storagePrefix === "stockMovements") {
-      // For stock movements, 'showActive' controls 'in' movements
-      // and 'showInactive' controls 'out' movements
-      const isIn =
-        element.classList.contains("movement-in") ||
-        element.dataset.type === "in";
-      const isOut =
-        element.classList.contains("movement-out") ||
-        element.dataset.type === "out";
-
-      // Handle the case where a movement might be both in and out
-      // (this would be unusual but we should handle it)
-      if (isIn && isOut) {
-        return this.state.showActive || this.state.showInactive;
-      }
-      // Handle regular in/out movements
-      if (isIn && !this.state.showActive) return false;
-      if (isOut && !this.state.showInactive) return false;
-    } else {
-      const isActive =
-        element.classList.contains("active") ||
-        element.dataset.status === "active" ||
-        !element.classList.contains("inactive");
-
-      const isInactive =
-        element.classList.contains("inactive") ||
-        element.dataset.status === "inactive";
-
-      if (!this.state.showActive && isActive) return false;
-      if (!this.state.showInactive && isInactive) return false;
-
-      // Low stock filtering happens separately
-      if (this.state.showLowStock) {
-        return this.isLowStock(element);
-      }
-    }
-
-    return true;
+    this.handleNoResults(visibleCount);
   }
 
   // New method to force refresh filters
   refreshFilters() {
+    // Invalidate the cache to force refresh
     this._cacheInvalidated = true;
 
-    // Use requestAnimationFrame to ensure DOM is ready
-    requestAnimationFrame(() => {
+    // Re-apply filters to all items
+    this.applyFilters();
+
+    // Update the filter indicator
+    this.updateFilterIndicator();
+  }
+
+  // Add the missing handleNoResults method
+  handleNoResults(visibleCount) {
+    const container = document.querySelector(this.options.containerSelector);
+    if (!container) return;
+
+    let noResultsMessage = container.querySelector(".no-results-message");
+
+    if (visibleCount === 0) {
+      if (!noResultsMessage) {
+        noResultsMessage = document.createElement("div");
+        noResultsMessage.className = "no-results-message";
+        noResultsMessage.innerHTML = `
+          <div class="empty-state">
+            <i class="fas fa-search"></i>
+            <p>No items match the current filters</p>
+            <button class="btn btn-primary" id="reset-filters">
+              <i class="fas fa-undo"></i> Reset Filters
+            </button>
+          </div>
+        `;
+        container.appendChild(noResultsMessage);
+
+        const resetButton = noResultsMessage.querySelector("#reset-filters");
+        if (resetButton) {
+          resetButton.addEventListener("click", () => this.clearFilters());
+        }
+      }
+    } else if (noResultsMessage) {
+      noResultsMessage.remove();
+    }
+  }
+
+  // Add this method to your FilterManager class
+  setupFilterIndicatorObserver() {
+    if (!this.elements.filterStatus) return;
+
+    const container =
+      document.querySelector(".filter-section") || document.body;
+    const observer = new MutationObserver((mutations) => {
+      const filterStatus = document.getElementById("filter-status");
+      if (!filterStatus) {
+        // If the filter status indicator is missing, re-create it
+        const filterSection = document.querySelector(".filter-section");
+        if (filterSection) {
+          const indicator = document.createElement("div");
+          indicator.id = "filter-status";
+          indicator.className = "filter-status-indicator";
+          indicator.innerHTML = `
+            <span class="filter-badge">Filtered</span>
+            <button class="btn btn-small reset-filter" id="quick-reset-filter">
+              <i class="fas fa-undo"></i> Reset
+            </button>
+          `;
+          filterSection.appendChild(indicator);
+          this.elements.filterStatus = indicator;
+          this.elements.quickResetFilter = indicator.querySelector(
+            "#quick-reset-filter"
+          );
+
+          // Re-attach event listener
+          if (this.elements.quickResetFilter) {
+            this.elements.quickResetFilter.addEventListener("click", () =>
+              this.clearFilters()
+            );
+          }
+
+          // Update indicator state
+          this.updateFilterIndicator();
+        }
+      }
+    });
+
+    observer.observe(container, {
+      childList: true,
+      subtree: true,
+    });
+  }
+
+  // New method to update Apply button status
+  updateApplyButtonStatus() {
+    // Get current checkbox states
+    const showActive = this.elements.showActive
+      ? this.elements.showActive.checked
+      : true;
+    const showInactive = this.elements.showInactive
+      ? this.elements.showInactive.checked
+      : true;
+    const showLowStock = this.elements.showLowStock
+      ? this.elements.showLowStock.checked
+      : false;
+
+    // Check if they differ from the current state
+    const stateChanged =
+      showActive !== this.state.showActive ||
+      showInactive !== this.state.showInactive ||
+      showLowStock !== this.state.showLowStock;
+
+    // Highlight the Apply button if changes are pending
+    if (this.elements.applyFilters) {
+      this.elements.applyFilters.classList.toggle("highlight", stateChanged);
+
+      // Optional: Add disabled attribute when no changes
+      this.elements.applyFilters.disabled = !stateChanged;
+    }
+  }
+
+  // New method to apply filter changes
+  applyFilterChanges() {
+    // Get checkbox states
+    const showActive = this.elements.showActive
+      ? this.elements.showActive.checked
+      : true;
+    const showInactive = this.elements.showInactive
+      ? this.elements.showInactive.checked
+      : true;
+    const showLowStock = this.elements.showLowStock
+      ? this.elements.showLowStock.checked
+      : false;
+
+    // Update state
+    this.state.showActive = showActive;
+    this.state.showInactive = showInactive;
+    this.state.showLowStock = showLowStock;
+
+    // Save to localStorage
+    localStorage.setItem(
+      `${this.options.storagePrefix}FilterState`,
+      JSON.stringify(this.state)
+    );
+
+    // Submit the form instead of using redirects
+    const filterForm = document.getElementById("filter-form");
+    if (filterForm) {
+      // Update hidden inputs
+      document.getElementById("show_active_input").value = showActive
+        ? "1"
+        : "0";
+      document.getElementById("show_inactive_input").value = showInactive
+        ? "1"
+        : "0";
+
+      // Handle low stock filter
+      const stockStatusInput = document.getElementById("stock_status_input");
+      if (stockStatusInput) {
+        stockStatusInput.value = showLowStock ? "low" : "";
+      } else if (showLowStock) {
+        // Create the input if it doesn't exist
+        const input = document.createElement("input");
+        input.type = "hidden";
+        input.name = "stock_status";
+        input.id = "stock_status_input";
+        input.value = "low";
+        filterForm.appendChild(input);
+      }
+
+      // Submit the form
+      filterForm.submit();
+    }
+  }
+
+  /**
+   * Set selection mode state and update UI accordingly
+   * @param {boolean} isActive - Whether selection mode is active or not
+   * @param {boolean} forceRefresh - Whether to force refresh the filters
+   */
+  setSelectionMode(isActive, forceRefresh = false) {
+    console.log(
+      `FilterManager: Setting selection mode to ${
+        isActive ? "active" : "inactive"
+      }`
+    );
+
+    // Store selection mode state
+    this.state.selectionModeActive = isActive;
+
+    // Force cache invalidation to ensure we get fresh elements on next filter
+    this._cacheInvalidated = true;
+
+    // Apply filters immediately if requested
+    if (forceRefresh) {
+      this.refreshFilters();
+    }
+  }
+
+  /**
+   * Handles selection changes in items
+   * @param {HTMLElement} element - The element that was selected/deselected
+   */
+  onSelectionChanged(element) {
+    // If element was just selected or deselected, we might need to update visibility
+    if (this.state.selectionModeActive) {
+      this._cacheInvalidated = true;
       this.applyFilters();
-    });
-  }
-
-  // Add new method to observe DOM changes
-  setupMutationObserver() {
-    // Create observer to watch for class changes on filtered items
-    this.observer = new MutationObserver((mutations) => {
-      let selectionChanged = false;
-
-      mutations.forEach((mutation) => {
-        if (
-          mutation.type === "attributes" &&
-          mutation.attributeName === "class" &&
-          mutation.target.classList.contains("selected")
-        ) {
-          selectionChanged = true;
-        }
-      });
-
-      if (selectionChanged && this.state.selectionModeActive) {
-        this._cacheInvalidated = true;
-        this.applyFilters();
-      }
-    });
-
-    // Start observing with a delay to ensure DOM is ready
-    setTimeout(() => {
-      const items = document.querySelectorAll(this.options.itemSelector);
-      items.forEach((item) => {
-        this.observer.observe(item, { attributes: true });
-      });
-    }, 500);
-  }
-
-  // Add CSS to help with repainting
-  addForceRepaintStyles() {
-    const styleEl = document.createElement("style");
-    styleEl.textContent = `
-      .force-repaint {
-        transform: translateZ(0);
-      }
-      
-      .force-repaint * {
-        transform: translateZ(0);
-      }
-    `;
-    document.head.appendChild(styleEl);
-  }
-
-  // Add a helper method to determine low stock status
-  isLowStock(element) {
-    // Extract stock level using the same logic from applyFilters
-    let stock = null;
-
-    const inventoryStatus = element.querySelector(".inventory-status");
-    if (inventoryStatus) {
-      const stockCountEl = inventoryStatus.querySelector(".stock-count");
-      if (stockCountEl) {
-        stock = parseInt(stockCountEl.textContent.trim(), 10);
-      }
     }
-
-    if (stock === null) {
-      const stockEl =
-        element.querySelector(".stock-level") ||
-        element.querySelector("[data-stock]") ||
-        element.querySelector(".stock") ||
-        element.querySelector(".quantity");
-
-      if (stockEl) {
-        if (stockEl.dataset.stock) {
-          stock = parseInt(stockEl.dataset.stock, 10);
-        } else {
-          const stockText = stockEl.textContent.trim();
-          const matches = stockText.match(/\d+/);
-          stock = matches ? parseInt(matches[0], 10) : null;
-        }
-      } else if (element.dataset.stock) {
-        stock = parseInt(element.dataset.stock, 10);
-      }
-    }
-
-    if (stock === null) {
-      const lowStockSpan = element.querySelector(".reorder-warning");
-      if (lowStockSpan) {
-        return true; // Has low stock warning
-      }
-      return false; // No stock info found
-    }
-
-    const lowStockThreshold = this.options.lowStockThreshold || 25;
-    return stock <= lowStockThreshold;
   }
 }
+
+// Option 2: Use document querySelector to find the indicator directly
+document.addEventListener("filtersApplied", () => {
+  setTimeout(() => {
+    const filterStatus = document.getElementById("filter-status");
+    if (filterStatus) {
+      const isDefaultState =
+        (!document.getElementById("show-active") ||
+          document.getElementById("show-active").checked) &&
+        (!document.getElementById("show-inactive") ||
+          document.getElementById("show-inactive").checked) &&
+        (!document.getElementById("show-low-stock") ||
+          !document.getElementById("show-low-stock").checked);
+
+      filterStatus.classList.toggle("active", !isDefaultState);
+
+      const quickResetFilter = document.getElementById("quick-reset-filter");
+      if (quickResetFilter) {
+        quickResetFilter.style.display = isDefaultState
+          ? "none"
+          : "inline-flex";
+      }
+    }
+  }, 100);
+});

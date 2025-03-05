@@ -1,8 +1,7 @@
 class ViewController {
-  constructor(options) {
+  constructor(options = {}) {
     this.options = {
-      storagePrefix: "items",
-      updateCallback: null,
+      storagePrefix: "default",
       ...options,
     };
 
@@ -17,27 +16,65 @@ class ViewController {
       selectionCount: document.querySelector(".selection-count"),
     };
 
+    if (!this.elements.tableBtn || !this.elements.gridBtn) {
+      console.error("View toggle buttons not found");
+      return;
+    }
+
+    // Define global helper functions BEFORE init() is called
+    this.defineGlobalHelpers();
+
+    // Now initialize the component
     this.init();
   }
 
+  // Add this new method to define global helper functions
+  defineGlobalHelpers() {
+    // Add a global method to check if we're displaying empty results
+    window.isShowingNoResults = () => {
+      return document.querySelector(".no-results-message") !== null;
+    };
+
+    // Add a global method to toggle view while respecting empty results
+    window.toggleViewRespectingResults = (view) => {
+      if (window.isShowingNoResults()) {
+        // If showing "no results" message, don't show the actual content views
+        if (this.elements.tableView)
+          this.elements.tableView.style.display = "none";
+        if (this.elements.gridView)
+          this.elements.gridView.style.display = "none";
+
+        // Still update the active toggle button
+        this.elements.tableBtn.classList.toggle("active", view === "table");
+        this.elements.gridBtn.classList.toggle("active", view === "grid");
+
+        // Save preference
+        localStorage.setItem(
+          `${this.options.storagePrefix}PreferredView`,
+          view
+        );
+        return;
+      }
+
+      // Normal toggle behavior if we have results
+      this.setView(view);
+    };
+  }
+
   init() {
-    // Load preferred view on startup
+    // Get stored preference
     const preferredView =
       localStorage.getItem(`${this.options.storagePrefix}PreferredView`) ||
       "table";
-    this.toggleView(preferredView);
+
+    // Initialize view based on preference
+    this.setView(preferredView, false);
 
     // Bind events
-    if (this.elements.tableBtn) {
-      this.elements.tableBtn.addEventListener("click", () =>
-        this.toggleView("table")
-      );
-    }
-    if (this.elements.gridBtn) {
-      this.elements.gridBtn.addEventListener("click", () =>
-        this.toggleView("grid")
-      );
-    }
+    this.elements.tableBtn.addEventListener("click", () =>
+      this.setView("table")
+    );
+    this.elements.gridBtn.addEventListener("click", () => this.setView("grid"));
   }
 
   cancelSelectionMode() {
@@ -48,60 +85,54 @@ class ViewController {
     }
   }
 
-  toggleView(viewType) {
-    const { elements } = this;
+  setView(view, savePreference = true) {
+    // Check if we're showing "no results" message safely
+    const isNoResults =
+      (window.isShowingNoResults && window.isShowingNoResults()) ||
+      document.querySelector(".no-results-message") !== null;
 
-    // Store currently selected items before switching views
-    const selectedItems = new Set();
-    if (window.selectionManager?.state.isSelectionMode) {
-      const currentItems = window.selectionManager.getSelectedElements();
-      currentItems.forEach((item) => {
-        const itemId =
-          item.dataset[`${this.options.storagePrefix}Id`] ||
-          item.dataset.id ||
-          item.dataset.supplierId ||
-          item.dataset.categoryId ||
-          item.dataset.productId;
-        if (itemId) {
-          selectedItems.add(itemId);
-        }
-      });
-    }
-
-    // Switch view
-    if (viewType === "table") {
-      elements.tableView.style.display = "block";
-      elements.gridView.style.display = "none";
-      elements.tableBtn?.classList.add("active");
-      elements.gridBtn?.classList.remove("active");
+    if (isNoResults) {
+      // If showing "no results" message, don't show either view
+      if (this.elements.tableView)
+        this.elements.tableView.style.display = "none";
+      if (this.elements.gridView) this.elements.gridView.style.display = "none";
     } else {
-      elements.tableView.style.display = "none";
-      elements.gridView.style.display = "grid";
-      elements.gridBtn?.classList.add("active");
-      elements.tableBtn?.classList.remove("active");
+      // Normal behavior when we have results
+      if (this.elements.tableView) {
+        this.elements.tableView.style.display = view === "table" ? "" : "none";
+      }
+      if (this.elements.gridView) {
+        this.elements.gridView.style.display =
+          view === "grid" ? "grid" : "none";
+      }
     }
 
-    // Save preference
-    localStorage.setItem(
-      `${this.options.storagePrefix}PreferredView`,
-      viewType
-    );
+    // Always update the toggle buttons
+    if (this.elements.tableBtn) {
+      this.elements.tableBtn.classList.toggle("active", view === "table");
+    }
+    if (this.elements.gridBtn) {
+      this.elements.gridBtn.classList.toggle("active", view === "grid");
+    }
+
+    // Save preference if requested
+    if (savePreference) {
+      localStorage.setItem(`${this.options.storagePrefix}PreferredView`, view);
+    }
 
     // Update selection manager's current view
     if (window.selectionManager) {
-      window.selectionManager.state.currentView = viewType;
+      window.selectionManager.state.currentView = view;
     }
 
     // Restore selection state if in selection mode
     if (window.selectionManager?.state.isSelectionMode) {
       // Re-apply selection-mode class to main container
-      elements.mainContainer?.classList.add("selection-mode");
+      this.elements.mainContainer?.classList.add("selection-mode");
 
       // Get all items in new view
       const items = document.querySelectorAll(
-        viewType === "table"
-          ? "tbody tr"
-          : `.${this.options.storagePrefix}-card`
+        view === "table" ? "tbody tr" : `.${this.options.storagePrefix}-card`
       );
 
       // Re-apply selections and indicators
@@ -134,7 +165,7 @@ class ViewController {
     // Dispatch view change event
     window.dispatchEvent(
       new CustomEvent("viewChanged", {
-        detail: { view: viewType },
+        detail: { view: view },
       })
     );
   }

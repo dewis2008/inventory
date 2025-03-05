@@ -17,47 +17,71 @@ class Category
     $this->imageUploader = new ImageUploader('categories');
   }
 
-  public function getAllCategories($limit = null, $offset = null, $filter = [])
+  public function getAllCategories($limit = null, $offset = 0, $filter = null, $search = '')
   {
-    // Default filter values
-    $showActive = $filter['show_active'] ?? true;
-    $showInactive = $filter['show_inactive'] ?? true;
+    try {
+      // Start building the SQL query with placeholders
+      $sql = "SELECT id, name, description, image, status, created_at FROM categories";
+      $whereConditions = [];
+      $params = [];
 
-    // Start building the query
-    $sql = "SELECT * FROM categories WHERE 1=1";
+      // Add status filter
+      if ($filter) {
+        $statusConditions = [];
+        if (!empty($filter['show_active'])) {
+          $statusConditions[] = "status = 'active'";
+        }
+        if (!empty($filter['show_inactive'])) {
+          $statusConditions[] = "status = 'inactive'";
+        }
 
-    // Add status filter conditions
-    if ($showActive && !$showInactive) {
-      $sql .= " AND status = 'active'";
-    } else if (!$showActive && $showInactive) {
-      $sql .= " AND status = 'inactive'";
-    } else if (!$showActive && !$showInactive) {
-      // No records should be returned if both filters are off
+        if (!empty($statusConditions)) {
+          $whereConditions[] = '(' . implode(' OR ', $statusConditions) . ')';
+        }
+      }
+
+      // Add search condition with proper parameter placeholders
+      if (!empty($search)) {
+        // Use question mark placeholders for proper parameter binding
+        $whereConditions[] = "(name LIKE ? OR description LIKE ?)";
+        $params[] = "%" . $search . "%";
+        $params[] = "%" . $search . "%";
+      }
+
+      // Add WHERE clause if there are conditions
+      if (!empty($whereConditions)) {
+        $sql .= " WHERE " . implode(' AND ', $whereConditions);
+      }
+
+      // Add sorting
+      $sql .= " ORDER BY name ASC";
+
+      // Add LIMIT and OFFSET directly
+      if ($limit !== null) {
+        $sql .= " LIMIT " . intval($limit) . " OFFSET " . intval($offset);
+      }
+
+      error_log("Category search SQL: " . $sql);
+      error_log("Category search params: " . json_encode($params));
+
+      $stmt = $this->conn->prepare($sql);
+
+      // Bind parameters using positional placeholders
+      if (!empty($params)) {
+        for ($i = 0; $i < count($params); $i++) {
+          $stmt->bindValue($i + 1, $params[$i]);
+        }
+      }
+
+      $stmt->execute();
+      $categories = $stmt->fetchAll(PDO::FETCH_ASSOC);
+      error_log("Categories found: " . count($categories));
+
+      return $categories;
+    } catch (Exception $e) {
+      error_log("Error in getAllCategories: " . $e->getMessage() . "\nStack trace: " . $e->getTraceAsString());
       return [];
     }
-
-    $sql .= " ORDER BY name ASC";
-
-    // Add pagination if provided
-    if ($limit !== null) {
-      $sql .= " LIMIT :limit";
-      if ($offset !== null) {
-        $sql .= " OFFSET :offset";
-      }
-    }
-
-    $stmt = $this->conn->prepare($sql);
-
-    // Bind pagination parameters if provided
-    if ($limit !== null) {
-      $stmt->bindParam(':limit', $limit, \PDO::PARAM_INT);
-      if ($offset !== null) {
-        $stmt->bindParam(':offset', $offset, \PDO::PARAM_INT);
-      }
-    }
-
-    $stmt->execute();
-    return $stmt->fetchAll(\PDO::FETCH_ASSOC);
   }
 
   public function addCategory($name, $description, $image = null, $status = 'active')
@@ -115,9 +139,8 @@ class Category
           $this->imageUploader->delete($current_category['image']);
         }
         $image_to_update = '';
-      }
-      // Handle new image upload 
-      elseif ($new_image && is_array($new_image) && $new_image['error'] === 0) {
+        // Handle new image upload 
+      } elseif ($new_image && is_array($new_image) && $new_image['error'] === 0) {
         // Delete old image if exists
         if ($current_category['image']) {
           $this->imageUploader->delete($current_category['image']);
@@ -195,27 +218,20 @@ class Category
     return $stmt->fetch(\PDO::FETCH_ASSOC);
   }
 
-  public function searchCategories($search, $limit = null, $offset = null)
+  public function searchCategories($search, $limit = null, $offset = 0)
   {
-    $sql = "SELECT c.*, 
-            (SELECT COUNT(*) FROM products WHERE category_id = c.id) as product_count 
-            FROM categories c 
-            WHERE c.name LIKE :search1 
-            OR c.description LIKE :search2
-            ORDER BY c.name ASC";
+    $sql = "SELECT id, name, description, image, status, created_at FROM categories 
+            WHERE name LIKE :search OR description LIKE :search 
+            ORDER BY name ASC";
 
-    if ($limit !== null && $offset !== null) {
+    if ($limit !== null) {
       $sql .= " LIMIT :limit OFFSET :offset";
     }
 
     $stmt = $this->conn->prepare($sql);
-    $searchTerm = "%{$search}%";
+    $stmt->bindValue(':search', "%$search%");
 
-    // Bind search parameters separately
-    $stmt->bindValue(':search1', $searchTerm, PDO::PARAM_STR);
-    $stmt->bindValue(':search2', $searchTerm, PDO::PARAM_STR);
-
-    if ($limit !== null && $offset !== null) {
+    if ($limit !== null) {
       $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
       $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
     }
@@ -296,39 +312,76 @@ class Category
     return (int)$stmt->fetchColumn();
   }
 
-  public function getFilteredCount($filter = [])
+  public function getFilteredCount($filter = null, $search = '')
   {
-    // Default filter values
-    $showActive = $filter['show_active'] ?? true;
-    $showInactive = $filter['show_inactive'] ?? true;
+    try {
+      // Start building the SQL query with placeholders
+      $sql = "SELECT COUNT(*) FROM categories";
+      $whereConditions = [];
+      $params = [];
 
-    // Start building the query
-    $sql = "SELECT COUNT(*) as count FROM categories WHERE 1=1";
+      // Add status filter
+      if ($filter) {
+        $statusConditions = [];
+        if (!empty($filter['show_active'])) {
+          $statusConditions[] = "status = 'active'";
+        }
+        if (!empty($filter['show_inactive'])) {
+          $statusConditions[] = "status = 'inactive'";
+        }
 
-    // Add status filter conditions
-    if ($showActive && !$showInactive) {
-      $sql .= " AND status = 'active'";
-    } else if (!$showActive && $showInactive) {
-      $sql .= " AND status = 'inactive'";
-    } else if (!$showActive && !$showInactive) {
-      // No records should be returned if both filters are off
+        if (!empty($statusConditions)) {
+          $whereConditions[] = '(' . implode(' OR ', $statusConditions) . ')';
+        }
+      }
+
+      // Add search condition with proper parameter placeholders
+      if (!empty($search)) {
+        // Use question mark placeholders for proper parameter binding
+        $whereConditions[] = "(name LIKE ? OR description LIKE ?)";
+        $params[] = "%" . $search . "%";
+        $params[] = "%" . $search . "%";
+      }
+
+      // Add WHERE clause if there are conditions
+      if (!empty($whereConditions)) {
+        $sql .= " WHERE " . implode(' AND ', $whereConditions);
+      }
+
+      error_log("Category count SQL: " . $sql);
+      error_log("Category count params: " . json_encode($params));
+
+      $stmt = $this->conn->prepare($sql);
+
+      // Bind parameters using positional placeholders
+      if (!empty($params)) {
+        for ($i = 0; $i < count($params); $i++) {
+          $stmt->bindValue($i + 1, $params[$i]);
+        }
+      }
+
+      $stmt->execute();
+      $count = (int)$stmt->fetchColumn();
+      error_log("Total count: " . $count);
+
+      return $count;
+    } catch (Exception $e) {
+      error_log("Error in getFilteredCount: " . $e->getMessage() . "\nStack trace: " . $e->getTraceAsString());
       return 0;
     }
-
-    $stmt = $this->conn->prepare($sql);
-    $stmt->execute();
-    $result = $stmt->fetch(\PDO::FETCH_ASSOC);
-
-    return (int)$result['count'];
   }
 
   public function getProductCount($category_id)
   {
-    // For PDO:
-    $sql = "SELECT COUNT(*) as count FROM products WHERE category_id = ?";
-    $stmt = $this->conn->prepare($sql);
-    $stmt->bindParam(1, $category_id, \PDO::PARAM_INT);
-    $stmt->execute();
-    return $stmt->fetchColumn();
+    try {
+      $sql = "SELECT COUNT(*) as count FROM products WHERE category_id = :category_id";
+      $stmt = $this->conn->prepare($sql);
+      $stmt->bindValue(':category_id', $category_id, PDO::PARAM_INT);
+      $stmt->execute();
+      return (int)$stmt->fetchColumn();
+    } catch (Exception $e) {
+      error_log("Error in getProductCount: " . $e->getMessage());
+      return 0;
+    }
   }
 }

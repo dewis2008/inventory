@@ -23,7 +23,17 @@ include __DIR__ . '/../layouts/header.php';
         </div>
       </div>
       <div class="card-footer">
-        <a href="/inventory/public/products" class="view-all">View all products →</a>
+        <?php
+        // Get current filter state from session or default values
+        $filterParams = [
+          'show_active' => '1',
+          'show_inactive' => '1'
+        ];
+
+        // Build the products link with filter parameters
+        $productsLink = "/inventory/public/products?" . http_build_query($filterParams);
+        ?>
+        <a href="<?php echo htmlspecialchars($productsLink); ?>" class="view-all">View all products →</a>
       </div>
       <div class="card-footer">
         <span class="trend-<?php echo $percentageChange >= 0 ? 'up' : 'down'; ?> text-<?php echo $percentageChange >= 0 ? 'success' : 'danger'; ?>">
@@ -44,7 +54,21 @@ include __DIR__ . '/../layouts/header.php';
         </div>
       </div>
       <div class="card-footer">
-        <a href="/inventory/public/products?&stock_status=low" class="view-all">View all low stock items →</a>
+        <?php
+        // Create URL that specifically shows low stock items
+        $lowStockLink = "/inventory/public/products";
+        $filterParams = [
+          'stock_status' => 'low',
+          'show_active' => '1',
+          'show_inactive' => '1'
+        ];
+
+        // Add page=1 to ensure we start at the first page
+        $filterParams['page'] = '1';
+
+        $lowStockLink .= '?' . http_build_query($filterParams);
+        ?>
+        <a href="<?php echo $lowStockLink; ?>" class="view-all">View all low stock items →</a>
       </div>
     </div>
 

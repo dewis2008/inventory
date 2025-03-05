@@ -93,3 +93,79 @@
   background-color: #6c757d;
   cursor: pointer;
 }
+
+#apply-filters {
+  width: 100%;
+  justify-content: center;
+  margin-top: 10px;
+  padding: 8px 16px;
+  background-color: #0d6efd;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 0.3s ease, transform 0.2s ease;
+}
+
+#apply-filters:hover {
+  background-color: #0b5ed7;
+}
+
+#apply-filters.highlight {
+  background-color: #28a745;
+  transform: scale(1.05);
+  box-shadow: 0 0 8px rgba(40, 167, 69, 0.5);
+}
+
+#apply-filters:disabled {
+  background-color: #6c757d;
+  cursor: not-allowed;
+}
+
+.no-results-message {
+  width: 100%;
+  padding: 2rem;
+  text-align: center;
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  padding: 2rem;
+}
+
+.empty-state i {
+  font-size: 3rem;
+  color: #6c757d;
+}
+
+.empty-state p {
+  color: #6c757d;
+  font-size: 1.1rem;
+  margin: 0;
+}
+
+/* Search loading indicator */
+.search-wrapper {
+  position: relative;
+}
+
+.search-loader {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #6c757d;
+  display: none;
+  z-index: 5;
+}
+
+input.search-input.loading {
+  padding-right: 40px; /* Make room for the spinner */
+}
+
+.search-input.loading + .search-icon {
+  opacity: 0.3;
+}

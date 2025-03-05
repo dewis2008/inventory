@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use App\Models\Category;
 use App\Helpers\Pagination;
+use App\Helpers\FilteredPagination;
 use App\Helpers\ActivityLogger;
 use Exception;
 
@@ -18,29 +19,56 @@ class CategoryController
 
   public function index()
   {
-    $search = $_GET['search'] ?? '';
+    $search = $_GET['q'] ?? ($_GET['search'] ?? '');
+    $filter = [
+      'show_active' => isset($_GET['show_active'])
+        ? $_GET['show_active'] === '1' || strtolower($_GET['show_active']) === 'true'
+        : true,
+      'show_inactive' => isset($_GET['show_inactive'])
+        ? $_GET['show_inactive'] === '1' || strtolower($_GET['show_inactive']) === 'true'
+        : true
+    ];
     $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
     $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
 
-    // Get total unfiltered count
+    // Get total and filtered counts
     $total_categories = $this->categoryModel->count();
+    $filtered_categories = $this->categoryModel->getFilteredCount($filter, $search);
 
-    // Get filtered count (for search)
-    $filtered_categories = $search
-      ? count($this->categoryModel->searchCategories($search))
-      : $total_categories;
+    // Calculate total pages
+    $total_pages = ceil($filtered_categories / $per_page);
 
-    // Initialize pagination with both counts
-    $pagination = new Pagination(
-      $total_categories,    // Total unfiltered count
-      $filtered_categories, // Filtered count
-      $per_page            // Records per page
+    // Create filter parameters for pagination links
+    $paginationParams = [
+      'show_active' => $filter['show_active'] ? '1' : '0',
+      'show_inactive' => $filter['show_inactive'] ? '1' : '0',
+      'per_page' => $per_page
+    ];
+
+    // Add optional parameters only if they exist
+    if (!empty($search)) {
+      $paginationParams['q'] = $search;
+    }
+
+    // Create pagination with filter parameters
+    $pagination = new FilteredPagination(
+      $page,
+      $total_pages,
+      $filtered_categories,
+      $per_page,
+      $paginationParams
     );
 
-    // Get categories with pagination
-    $categories = $search
-      ? $this->categoryModel->searchCategories($search, $pagination->getLimit(), $pagination->getOffset())
-      : $this->categoryModel->getAllCategories($pagination->getLimit(), $pagination->getOffset());
+    // Calculate offset
+    $offset = ($page - 1) * $per_page;
+
+    // Get paginated results
+    $categories = $this->categoryModel->getAllCategories(
+      $per_page,
+      $offset,
+      $filter,
+      $search
+    );
 
     // Add product count to each category
     foreach ($categories as &$category) {
@@ -59,7 +87,7 @@ class CategoryController
       $image = $_FILES['image'] ?? null;
 
       if (empty($name)) {
-        $_SESSION['swal_error'] = true; // Changed from $_SESSION['error']
+        $_SESSION['swal_error'] = true;
         $_SESSION['swal_message'] = 'Category name is required';
         header('Location: /inventory/public/categories/new');
         exit();
@@ -70,15 +98,15 @@ class CategoryController
       if ($result['success']) {
         ActivityLogger::log('category', $_POST['name'], 'created');
         ActivityLogger::broadcastDashboardUpdate();
-        $_SESSION['swal_success'] = true; // Changed from $_SESSION['success']
+        $_SESSION['swal_success'] = true;
         $_SESSION['swal_message'] = 'Category created successfully';
         header('Location: /inventory/public/categories');
-        exit(); // Add this line
+        exit();
       } else {
-        $_SESSION['swal_error'] = true; // Changed from $_SESSION['error']
+        $_SESSION['swal_error'] = true;
         $_SESSION['swal_message'] = $result['message'];
         header('Location: /inventory/public/categories/new');
-        exit(); // Add this line
+        exit();
       }
     }
 
@@ -171,18 +199,6 @@ class CategoryController
     exit();
   }
 
-  public function search()
-  {
-    $search = $_GET['q'] ?? '';
-    $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
-    $limit = 16;
-    $offset = ($page - 1) * $limit;
-
-    $categories = $this->categoryModel->searchCategories($search, $limit, $offset);
-
-    require_once __DIR__ . '/../Views/categories/index.php';
-  }
-
   public function bulkDelete()
   {
     try {
@@ -213,31 +229,74 @@ class CategoryController
   public function searchAjax()
   {
     try {
-      $search = $_GET['q'] ?? '';
-      $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
-      $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
+      $search = isset($_GET['q']) ? trim($_GET['q']) : '';
+      $page = isset($_GET['page']) ? max(1, intval($_GET['page'])) : 1;
+      $per_page = isset($_GET['per_page']) ? max(1, intval($_GET['per_page'])) : 16;
 
-      // Get total count for pagination
-      $total_categories = count($this->categoryModel->searchCategories($search));
+      error_log("Category search AJAX request - search: '$search', page: $page, per_page: $per_page");
 
-      // Initialize pagination with per_page parameter
-      $pagination = new Pagination($total_categories, $per_page);
+      // Build filter array with defaults
+      $filter = [
+        'show_active' => isset($_GET['show_active']) ? $_GET['show_active'] === '1' : true,
+        'show_inactive' => isset($_GET['show_inactive']) ? $_GET['show_inactive'] === '1' : true
+      ];
 
-      // Get categories with pagination
-      $categories = $this->categoryModel->searchCategories(
-        $search,
-        $pagination->getLimit(),
-        $pagination->getOffset()
+      error_log("Filter settings: " . json_encode($filter));
+
+      // Get filtered count
+      $filtered_count = $this->categoryModel->getFilteredCount($filter, $search);
+      error_log("Filtered count returned: $filtered_count");
+
+      // Calculate total pages
+      $total_pages = ceil($filtered_count / $per_page);
+
+      // Create pagination params
+      $paginationParams = [
+        'per_page' => $per_page,
+        'show_active' => $filter['show_active'] ? '1' : '0',
+        'show_inactive' => $filter['show_inactive'] ? '1' : '0'
+      ];
+
+      // Add search parameter to pagination links if present
+      if (!empty($search)) {
+        $paginationParams['q'] = $search;
+      }
+
+      // Initialize pagination
+      $pagination = new \App\Helpers\FilteredPagination(
+        $page,
+        $total_pages,
+        $filtered_count,
+        $per_page,
+        $paginationParams
       );
 
+      // Get categories for current page
+      $categories = $this->categoryModel->getAllCategories($per_page, ($page - 1) * $per_page, $filter, $search);
+      error_log("Categories returned: " . count($categories));
+
+      // Add product count to each category
+      if (!empty($categories)) {
+        foreach ($categories as &$category) {
+          $category['product_count'] = $this->categoryModel->getProductCount($category['id']);
+        }
+      }
+
+      // Return JSON response
+      header('Content-Type: application/json');
       echo json_encode([
         'success' => true,
         'categories' => $categories,
+        'total' => $filtered_count,
         'pagination' => $pagination->render()
       ]);
+      exit;
     } catch (Exception $e) {
+      error_log("Error in searchAjax: " . $e->getMessage() . "\n" . $e->getTraceAsString());
+      header('Content-Type: application/json');
       http_response_code(400);
       echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+      exit;
     }
   }
 
@@ -254,13 +313,17 @@ class CategoryController
           : true,
       ];
 
+      $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
+      $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
+
+      // Get total unfiltered count
+      $total_categories = $this->categoryModel->count();
+
       // Get count based on the filtered criteria
       $filtered_count = $this->categoryModel->getFilteredCount($filter);
 
-      // Get paginated items
-      $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
-      $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
-      $pagination = new Pagination($filtered_count, $filtered_count, $per_page);
+      // Initialize pagination
+      $pagination = new Pagination($total_categories, $filtered_count, $per_page);
 
       // Get filtered results according to the pagination
       $categories = $this->categoryModel->getAllCategories(
@@ -274,18 +337,13 @@ class CategoryController
         $category['product_count'] = $this->categoryModel->getProductCount($category['id']);
       }
 
-      echo json_encode([
-        'success'       => true,
-        'categories'    => $categories,
-        'pagination'    => $pagination->render(),
-        'total_records' => $filtered_count
-      ]);
+      // Instead of returning JSON, render the view
+      require_once __DIR__ . '/../Views/categories/index.php';
     } catch (Exception $e) {
-      http_response_code(400);
-      echo json_encode([
-        'success' => false,
-        'message' => $e->getMessage()
-      ]);
+      $_SESSION['swal_error'] = true;
+      $_SESSION['swal_message'] = $e->getMessage();
+      header('Location: /inventory/public/categories');
+      exit();
     }
   }
 }

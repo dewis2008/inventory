@@ -41,20 +41,59 @@ class SelectionManager {
   }
 
   bindEvents() {
-    this.elements.toggleBtn?.addEventListener("click", () =>
-      this.toggleSelectionMode()
-    );
-    this.elements.cancelBtn?.addEventListener("click", () =>
-      this.handleCancel()
-    );
-    this.elements.selectAllBtn?.addEventListener("click", () =>
-      this.handleSelectAll()
-    );
-    this.elements.deleteBtn?.addEventListener("click", () =>
-      this.handleBulkDelete()
-    );
+    // First, remove existing event listeners
+    if (this.elements.toggleBtn) {
+      const toggleBtn = this.elements.toggleBtn;
+      const newToggleBtn = toggleBtn.cloneNode(true);
+      toggleBtn.parentNode.replaceChild(newToggleBtn, toggleBtn);
+      this.elements.toggleBtn = newToggleBtn;
 
-    document.addEventListener("click", (e) => this.handleItemClick(e));
+      // Add new event listener
+      newToggleBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        this.toggleSelectionMode();
+      });
+    }
+
+    // Do the same for other buttons
+    if (this.elements.cancelBtn) {
+      const cancelBtn = this.elements.cancelBtn;
+      const newCancelBtn = cancelBtn.cloneNode(true);
+      cancelBtn.parentNode.replaceChild(newCancelBtn, cancelBtn);
+      this.elements.cancelBtn = newCancelBtn;
+
+      newCancelBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        this.handleCancel();
+      });
+    }
+
+    if (this.elements.selectAllBtn) {
+      const selectAllBtn = this.elements.selectAllBtn;
+      const newSelectAllBtn = selectAllBtn.cloneNode(true);
+      selectAllBtn.parentNode.replaceChild(newSelectAllBtn, selectAllBtn);
+      this.elements.selectAllBtn = newSelectAllBtn;
+
+      newSelectAllBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        this.handleSelectAll();
+      });
+    }
+
+    if (this.elements.deleteBtn) {
+      const deleteBtn = this.elements.deleteBtn;
+      const newDeleteBtn = deleteBtn.cloneNode(true);
+      deleteBtn.parentNode.replaceChild(newDeleteBtn, deleteBtn);
+      this.elements.deleteBtn = newDeleteBtn;
+
+      newDeleteBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        this.handleBulkDelete();
+      });
+    }
+
+    // Use event delegation for item clicks to prevent duplicates
+    this._onItemClick = (e) => this.handleItemClick(e);
   }
 
   listenToViewChanges() {
@@ -104,22 +143,32 @@ class SelectionManager {
         this.elements.rowsPerPage.style.display = "none";
       }
 
-      requestAnimationFrame(() => {
+      // Add animation class after display is set
+      setTimeout(() => {
         this.elements.toolbar.classList.add("active");
-      });
+      }, 10);
 
-      // Tell the filter manager that selection mode is active and force refresh
-      if (window.filterManager) {
-        window.filterManager.setSelectionMode(true, true); // Added second parameter to force refresh
+      // Tell the filter manager that selection mode is active
+      if (
+        window.filterManager &&
+        typeof window.filterManager.setSelectionMode === "function"
+      ) {
+        try {
+          window.filterManager.setSelectionMode(true, true);
+        } catch (error) {
+          console.error("Error in filterManager.setSelectionMode:", error);
+        }
       }
     } else {
+      // Let handleCancel take care of cleanup
       this.handleCancel();
+      return; // Exit early to prevent double calls
     }
 
     this.updateSelectionCount();
     localStorage.setItem(
       `${this.options.storagePrefix}SelectionMode`,
-      this.state.isSelectionMode
+      this.state.isSelectionMode ? "true" : "false"
     );
   }
 
@@ -413,5 +462,45 @@ class SelectionManager {
 
     // Dispatch custom event that filter manager can listen for
     document.dispatchEvent(new CustomEvent("selectionUIRefreshed"));
+  }
+
+  /**
+   * Reapplies selection mode after content changes (search, pagination, etc)
+   */
+  reapplySelectionMode() {
+    console.log("SelectionManager: Reapplying selection mode");
+
+    // Update state
+    this.state.isSelectionMode = true;
+
+    // Apply to UI
+    document.querySelector(".main").classList.add("selection-mode");
+
+    // Make toolbar visible
+    this.elements.toolbar.style.display = "flex";
+    this.elements.toolbar.classList.add("active");
+
+    // Hide pagination components
+    if (this.elements.pagination) {
+      this.elements.pagination.style.display = "none";
+    }
+    if (this.elements.rowsPerPage) {
+      this.elements.rowsPerPage.style.display = "none";
+    }
+
+    // Tell the filter manager we're in selection mode
+    if (
+      window.filterManager &&
+      typeof window.filterManager.setSelectionMode === "function"
+    ) {
+      window.filterManager.setSelectionMode(true, true);
+    }
+
+    // Rebind all events
+    this.bindEvents();
+
+    // Update UI state
+    this.updateSelectionCount();
+    this.updateSelectAllButton();
   }
 }

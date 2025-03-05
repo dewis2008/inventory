@@ -17,10 +17,48 @@
     <a href="/inventory/public/dashboard" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/dashboard') !== false) ? 'class="active"' : ''; ?>>
         <i class="fas fa-tachometer-alt"></i> Dashboard
     </a>
-    <a href="/inventory/public/products" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/products') !== false && strpos($_SERVER['REQUEST_URI'], '/new') === false) ? 'class="active"' : ''; ?>>
+    <!-- Replace the existing Products link with this code -->
+    <?php
+    // Build products link that preserves current filter state
+    $productsLink = "/inventory/public/products";
+
+    // Check if we're already on a products page and extract filter parameters
+    if (strpos($_SERVER['REQUEST_URI'], '/inventory/public/products') !== false && strpos($_SERVER['REQUEST_URI'], '/new') === false) {
+        $currentUrl = parse_url($_SERVER['REQUEST_URI']);
+        if (isset($currentUrl['query'])) {
+            $productsLink .= "?" . $currentUrl['query'];
+        } else {
+            // Default parameters if no query string
+            $productsLink .= "?show_active=1&show_inactive=1";
+        }
+    } else {
+        // Default parameters when coming from other pages
+        $productsLink .= "?show_active=1&show_inactive=1";
+    }
+    ?>
+    <a href="<?php echo $productsLink; ?>" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/products') !== false && strpos($_SERVER['REQUEST_URI'], '/new') === false) ? 'class="active"' : ''; ?>>
         <i class="fas fa-box"></i> Products
     </a>
-    <a href="/inventory/public/categories" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/categories') !== false && strpos($_SERVER['REQUEST_URI'], '/new') === false) ? 'class="active"' : ''; ?>>
+    <!-- Replace the existing Categories link with this code -->
+    <?php
+    // Build categories link that preserves current filter state
+    $categoriesLink = "/inventory/public/categories";
+
+    // Check if we're already on a categories page and extract filter parameters
+    if (strpos($_SERVER['REQUEST_URI'], '/inventory/public/categories') !== false && strpos($_SERVER['REQUEST_URI'], '/new') === false) {
+        $currentUrl = parse_url($_SERVER['REQUEST_URI']);
+        if (isset($currentUrl['query'])) {
+            $categoriesLink .= "?" . $currentUrl['query'];
+        } else {
+            // Default parameters if no query string
+            $categoriesLink .= "?show_active=1&show_inactive=1";
+        }
+    } else {
+        // Default parameters when coming from other pages
+        $categoriesLink .= "?show_active=1&show_inactive=1";
+    }
+    ?>
+    <a href="<?php echo $categoriesLink; ?>" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/categories') !== false && strpos($_SERVER['REQUEST_URI'], '/new') === false) ? 'class="active"' : ''; ?>>
         <i class="fas fa-tags"></i> Categories
     </a>
     <a href="/inventory/public/suppliers" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/suppliers') !== false && strpos($_SERVER['REQUEST_URI'], '/new') === false) ? 'class="active"' : ''; ?>>

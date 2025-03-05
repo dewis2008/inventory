@@ -6,7 +6,9 @@ require_once __DIR__ . '/../layouts/header.php';
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/products.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/shared-animations.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/filter.css">
-<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/dom-refresh.css">
+<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/pagination.css">
+
+
 
 <div class="main">
   <div class="header">
@@ -17,10 +19,11 @@ require_once __DIR__ . '/../layouts/header.php';
         <form id="searchForm" method="GET" class="search-form">
           <div class="search-wrapper">
             <input type="text"
-              name="search"
+              name="q"
               id="searchProducts"
               value="<?php echo htmlspecialchars($search ?? ''); ?>"
               placeholder="Search products..."
+              autocomplete="off"
               class="search-input">
             <i class="fas fa-search search-icon"></i>
           </div>
@@ -38,10 +41,10 @@ require_once __DIR__ . '/../layouts/header.php';
       </div>
 
       <div class="view-toggle">
-        <button class="btn btn-icon" id="table-view-btn">
+        <button class="btn btn-icon" id="table-view-btn" onclick="window.toggleViewRespectingResults('table')">
           <i class="fas fa-table"></i>
         </button>
-        <button class="btn btn-icon" id="grid-view-btn">
+        <button class="btn btn-icon" id="grid-view-btn" onclick="window.toggleViewRespectingResults('grid')">
           <i class="fas fa-th"></i>
         </button>
       </div>
@@ -53,24 +56,34 @@ require_once __DIR__ . '/../layouts/header.php';
 
           <div class="filter-dropdown" id="filter-dropdown">
             <div class="filter-options">
+              <!-- Active checkbox -->
               <label class="checkbox-wrapper">
-                <!-- Change id from "show-in" to "show-active" -->
                 <input type="checkbox" id="show-active" checked>
-                <span class="checkbox-label">Show Active</span>
+                Show Active Products
               </label>
+
+              <!-- Inactive checkbox -->
               <label class="checkbox-wrapper">
-                <!-- Change id from "show-out" to "show-inactive" -->
                 <input type="checkbox" id="show-inactive" checked>
-                <span class="checkbox-label">Show Inactive</span>
+                Show Inactive Products
               </label>
+
+              <!-- Low stock checkbox -->
               <label class="checkbox-wrapper">
                 <input type="checkbox" id="show-low-stock">
-                <span class="checkbox-label">Show Low Stock</span>
+                Show Low Stock Only
               </label>
+
+              <!-- Apply button -->
+              <button id="apply-filters" class="btn btn-primary" disabled>
+                <i class="fas fa-check"></i> Apply Filters
+              </button>
+
+              <!-- Clear button -->
+              <button id="clear-filters" class="btn btn-small">
+                <i class="fas fa-times"></i> Clear Filters
+              </button>
             </div>
-            <button id="clear-filters" class="btn btn-small">
-              <i class="fas fa-times"></i> Clear Filters
-            </button>
           </div>
         </div>
         <div class="filter-status-indicator" id="filter-status">
@@ -186,17 +199,13 @@ require_once __DIR__ . '/../layouts/header.php';
     </div>
 
     <!-- Pagination -->
-    <?php if (isset($pagination)): ?>
-      <?php echo $pagination->render(); ?>
-    <?php endif; ?>
-
     <div class="pagination-controls">
       <select id="rows-per-page" class="rows-per-page-select">
-        <option value="4" <?php echo ($_GET['per_page'] ?? 16) == 4 ? 'selected' : ''; ?>>4 per page</option>
-        <option value="8" <?php echo ($_GET['per_page'] ?? 16) == 8 ? 'selected' : ''; ?>>8 per page</option>
-        <option value="16" <?php echo ($_GET['per_page'] ?? 16) == 16 ? 'selected' : ''; ?>>16 per page</option>
-        <option value="24" <?php echo ($_GET['per_page'] ?? 16) == 24 ? 'selected' : ''; ?>>24 per page</option>
-        <option value="30" <?php echo ($_GET['per_page'] ?? 16) == 30 ? 'selected' : ''; ?>>30 per page</option>
+        <option value="4" <?php echo ($per_page == 4) ? 'selected' : ''; ?>>4 per page</option>
+        <option value="8" <?php echo ($per_page == 8) ? 'selected' : ''; ?>>8 per page</option>
+        <option value="16" <?php echo ($per_page == 16) ? 'selected' : ''; ?>>16 per page</option>
+        <option value="24" <?php echo ($per_page == 24) ? 'selected' : ''; ?>>24 per page</option>
+        <option value="30" <?php echo ($per_page == 30) ? 'selected' : ''; ?>>30 per page</option>
       </select>
       <div class="pagination">
         <?php
@@ -224,32 +233,41 @@ require_once __DIR__ . '/../layouts/header.php';
   </div>
 </div>
 
+<form action="/inventory/public/products" method="GET" id="filter-form">
+  <input type="hidden" name="show_active" id="show_active_input" value="<?= $filter['show_active'] ? '1' : '0' ?>">
+  <input type="hidden" name="show_inactive" id="show_inactive_input" value="<?= $filter['show_inactive'] ? '1' : '0' ?>">
+
+  <!-- Add this if you're using the low stock filter -->
+  <input type="hidden" name="stock_status" id="stock_status_input" value="<?= $filter['stock_status'] ?? '' ?>">
+
+  <?php if (!empty($search)): ?>
+    <input type="hidden" name="q" value="<?= htmlspecialchars($search) ?>">
+  <?php endif; ?>
+
+  <input type="hidden" name="per_page" id="per_page_input" value="<?= $per_page ?>">
+</form>
+
 <script src="<?php echo $baseUrl; ?>/js/stock-bars.js"></script>
-<script src="<?php echo $baseUrl; ?>/js/search-handler.js"></script>
-<script src="<?php echo $baseUrl; ?>/js/product-search.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/rows-per-page.js"></script>
-<script src="<?php echo $baseUrl; ?>/js/table-view-updater.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/selection-manager.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/toggle-view.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/filter-manager.js"></script>
-<script src="<?php echo $baseUrl; ?>/js/selection-debug.js"></script>
-<script src="<?php echo $baseUrl; ?>/js/auto-sync-manager.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/ajax-search-handler.js"></script>
 
 <?php
 require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 ?>
 <script>
   <?php echo SweetAlert::render(); ?>
-
-  // Add global error handler for debugging
-  window.addEventListener('error', function(e) {
-    console.error('Global error:', e.message, 'at', e.filename, ':', e.lineno);
-  });
 </script>
 
 <script>
   document.addEventListener('DOMContentLoaded', function() {
     try {
+      // Track the current view (declare at top level)
+      let currentView = localStorage.getItem('productPreferredView') || 'table';
+      let wasInSelectionMode = false;
+
       // Initialize view controller
       new ViewController({
         storagePrefix: 'product'
@@ -266,7 +284,7 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 
       // Initialize rows per page with a callback that triggers search or filter
       new RowsPerPage({
-        storagePrefix: 'product',
+        storagePrefix: 'products',
         onChange: function() {
           // If there's an active search, trigger the search handler
           const searchInput = document.getElementById('searchProducts');
@@ -282,49 +300,231 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
         }
       });
 
-      // Initialize filter manager
-      window.filterManager = new FilterManager({
+      // Initialize AJAX search handler
+      new AjaxSearchHandler({
+        searchInputSelector: '#searchProducts',
+        searchEndpoint: '/inventory/public/products/search-ajax',
         storagePrefix: 'product',
-        itemSelector: '.products-table tbody tr, .products-grid .product-card',
-        containerSelector: '.content-wrapper',
-        baseUrl: '<?php echo $baseUrl; ?>'
-      });
+        paginationSelector: '.pagination',
+        onBeforeSearch: function() {
+          // Capture the current selection mode state before search
+          wasInSelectionMode = document.querySelector(".main").classList.contains("selection-mode");
+          // Store current view
+          currentView = localStorage.getItem('productPreferredView') || 'table';
+        },
+        onResultsReceived: function(data) {
+          // Update the products
+          const tableBody = document.querySelector('.products-table tbody');
+          const gridContainer = document.querySelector('.products-grid');
+          const tableWrapper = document.querySelector('.products-table-wrapper');
+          const contentWrapper = document.querySelector('.content-wrapper');
 
-      // Bind pagination events
-      window.filterManager.bindPaginationEvents();
-
-      // Make sure the SearchHandler's pagination events don't conflict with FilterManager
-      // by using a centralized pagination handler
-      document.addEventListener('click', function(e) {
-        if (e.target.closest('.pagination a')) {
-          e.preventDefault();
-          const url = e.target.closest('.pagination a').getAttribute('href');
-          const searchInput = document.getElementById('searchProducts');
-
-          if (searchInput && searchInput.value.trim()) {
-            // If there's an active search, let SearchHandler handle pagination
-            const urlObj = new URL(url, window.location.origin);
-            const page = urlObj.searchParams.get('page') || 1;
-            const searchTerm = searchInput.value.trim();
-            const rowsPerPage = document.getElementById('rows-per-page')?.value || 16;
-
-            // Find the SearchHandler instance and call its method
-            const searchHandler = window.searchHandler;
-            if (searchHandler && searchHandler.performSearch) {
-              searchHandler.performSearch(searchTerm, page, rowsPerPage);
-            }
-          } else {
-            // Otherwise, let FilterManager handle pagination
-            window.filterManager.handlePaginationClick(url);
+          // First, remove any existing no-results message
+          const existingMessage = document.querySelector('.no-results-message');
+          if (existingMessage) {
+            existingMessage.remove();
           }
-        }
-      }, {
-        capture: true
-      });
 
-      console.log('All components initialized successfully');
+          // Check if we have products
+          if (!data.products || data.products.length === 0) {
+            // Hide both table and grid views
+            if (tableWrapper) tableWrapper.style.display = 'none';
+            if (gridContainer) gridContainer.style.display = 'none';
+
+            // Create and insert the no-results message
+            const noResultsMessage = document.createElement('div');
+            noResultsMessage.className = 'no-results-message';
+            noResultsMessage.innerHTML = `
+              <div class="empty-state-centered">
+                <i class="fas fa-search"></i>
+                <p>No products found matching your search.</p>
+              </div>
+            `;
+
+            // Ensure the content wrapper exists and insert the message
+            if (contentWrapper) {
+              // Remove any existing content except pagination
+              Array.from(contentWrapper.children).forEach(child => {
+                if (!child.classList.contains('pagination-controls') &&
+                  !child.classList.contains('products-table-wrapper') &&
+                  !child.classList.contains('products-grid')) {
+                  child.style.display = 'none';
+                }
+              });
+
+              // Insert the no results message at the beginning
+              contentWrapper.insertBefore(noResultsMessage, contentWrapper.firstChild);
+            }
+
+            // Set the flag for no results
+            window.noSearchResults = true;
+            return;
+          }
+
+          // Clear the flag since we have results
+          window.noSearchResults = false;
+
+          // If we have results, respect the current view preference
+          if (tableWrapper) {
+            tableWrapper.style.display = currentView === 'table' ? '' : 'none';
+          }
+
+          if (gridContainer) {
+            gridContainer.style.display = currentView === 'grid' ? 'grid' : 'none';
+          }
+
+          // Update the product list
+          if (window.filterManager) {
+            window.filterManager.updateUIWithFilteredData(data);
+          }
+
+          // Make sure we re-initialize any stock bars or other dynamic elements
+          if (window.updateStockBars) {
+            setTimeout(() => window.updateStockBars(), 100);
+          }
+
+          // Add a delay to ensure DOM is fully updated
+          setTimeout(() => {
+            // Update the view toggle buttons to show active state
+            const tableViewBtn = document.getElementById('table-view-btn');
+            const gridViewBtn = document.getElementById('grid-view-btn');
+            if (tableViewBtn) tableViewBtn.classList.toggle('active', currentView === 'table');
+            if (gridViewBtn) gridViewBtn.classList.toggle('active', currentView === 'grid');
+
+            // Rebind selection manager events safely
+            if (window.selectionManager) {
+              window.selectionManager.bindEvents();
+            }
+
+            // Restore selection mode if it was active
+            if (wasInSelectionMode && window.selectionManager) {
+              console.log("Restoring selection mode after search");
+              if (typeof window.selectionManager.reapplySelectionMode === 'function') {
+                window.selectionManager.reapplySelectionMode();
+              } else {
+                // Manual restoration for older versions without reapplySelectionMode
+                document.querySelector(".main").classList.add("selection-mode");
+
+                const toolbar = document.querySelector(".selection-toolbar");
+                if (toolbar) {
+                  toolbar.style.display = "flex";
+                  toolbar.classList.add("active");
+                }
+
+                const pagination = document.querySelector(".pagination");
+                const rowsPerPage = document.getElementById("rows-per-page");
+                if (pagination) pagination.style.display = "none";
+                if (rowsPerPage) rowsPerPage.style.display = "none";
+
+                // Make sure filter manager knows we're in selection mode
+                if (window.filterManager && typeof window.filterManager.setSelectionMode === 'function') {
+                  window.filterManager.setSelectionMode(true, true);
+                }
+              }
+
+              // Update selection count and UI
+              if (window.selectionManager) {
+                window.selectionManager.updateSelectionCount();
+                window.selectionManager.updateSelectAllButton();
+              }
+            }
+          }, 150); // Slightly longer delay to ensure everything is ready
+        }
+      });
     } catch (error) {
-      console.error('Error initializing components:', error);
+      console.error('Error initializing product components:', error);
+    }
+  });
+
+  // Add this function to make view toggling respect no results
+  window.toggleViewRespectingResults = function(view) {
+    const tableWrapper = document.querySelector('.products-table-wrapper');
+    const gridContainer = document.querySelector('.products-grid');
+
+    // Update current view
+    window.currentView = view;
+
+    // Check if we're showing no results
+    if (window.noSearchResults) {
+      // If showing "no results" message, don't show either view
+      if (tableWrapper) tableWrapper.style.display = 'none';
+      if (gridContainer) gridContainer.style.display = 'none';
+
+      // Still update localStorage for future use
+      localStorage.setItem('productPreferredView', view);
+
+      // Update active button state
+      const tableViewBtn = document.getElementById('table-view-btn');
+      const gridViewBtn = document.getElementById('grid-view-btn');
+      if (tableViewBtn) tableViewBtn.classList.toggle('active', view === 'table');
+      if (gridViewBtn) gridViewBtn.classList.toggle('active', view === 'grid');
+
+      return;
+    }
+
+    // Normal behavior when we have results
+    if (tableWrapper) {
+      tableWrapper.style.display = view === 'table' ? '' : 'none';
+    }
+    if (gridContainer) {
+      gridContainer.style.display = view === 'grid' ? 'grid' : 'none';
+    }
+
+    // Save preference
+    localStorage.setItem('productPreferredView', view);
+
+    // Update active button state
+    const tableViewBtn = document.getElementById('table-view-btn');
+    const gridViewBtn = document.getElementById('grid-view-btn');
+    if (tableViewBtn) tableViewBtn.classList.toggle('active', view === 'table');
+    if (gridViewBtn) gridViewBtn.classList.toggle('active', view === 'grid');
+  };
+</script>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    // Initialize filter manager
+    window.filterManager = new FilterManager({
+      storagePrefix: 'product',
+      itemSelector: '.products-table tbody tr, .product-card',
+      containerSelector: '.content-wrapper',
+      lowStockThreshold: 25,
+      baseUrl: '<?php echo $baseUrl; ?>',
+      paginationSelector: '.pagination',
+      useFormSubmission: true
+    });
+
+    // Make sure pagination links work right away
+    window.filterManager.bindPaginationEvents();
+
+    // Update hidden form fields when Apply button is clicked
+    const applyFiltersButton = document.getElementById('apply-filters');
+    if (applyFiltersButton) {
+      applyFiltersButton.addEventListener('click', function() {
+        // Get current checkbox states
+        const showActive = document.getElementById('show-active').checked;
+        const showInactive = document.getElementById('show-inactive').checked;
+        const showLowStock = document.getElementById('show-low-stock').checked;
+
+        // Update form values
+        document.getElementById('show_active_input').value = showActive ? '1' : '0';
+        document.getElementById('show_inactive_input').value = showInactive ? '1' : '0';
+
+        const stockStatusInput = document.getElementById('stock_status_input');
+        if (stockStatusInput) {
+          stockStatusInput.value = showLowStock ? 'low' : '';
+        } else if (showLowStock) {
+          const input = document.createElement('input');
+          input.type = 'hidden';
+          input.name = 'stock_status';
+          input.id = 'stock_status_input';
+          input.value = 'low';
+          document.getElementById('filter-form').appendChild(input);
+        }
+
+        // Submit the form
+        document.getElementById('filter-form').submit();
+      });
     }
   });
 </script>

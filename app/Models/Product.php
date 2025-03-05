@@ -19,39 +19,49 @@ class Product
     $this->imageUploader = new ImageUploader('products');
   }
 
-  public function getAllProducts($limit = null, $offset = null, $filter = [])
+  public function getAllProducts($limit = null, $offset = null, $filter = [], $search = '')
   {
-    $sql = "SELECT p.*, c.name as category_name, s.name as supplier_name
-            FROM products p 
-            LEFT JOIN categories c ON p.category_id = c.id 
+    $sql = "SELECT p.*, c.name AS category_name, s.name AS supplier_name 
+            FROM products p
+            LEFT JOIN categories c ON p.category_id = c.id
             LEFT JOIN suppliers s ON p.supplier_id = s.id
             WHERE 1=1";
 
-    if (is_array($filter)) {
-      // Show only active products
-      if (
-        isset($filter['show_active']) && $filter['show_active'] === true &&
-        isset($filter['show_inactive']) && $filter['show_inactive'] === false
-      ) {
-        $sql .= " AND p.status = 'active'";
-      }
-      // Show only inactive products
-      elseif (
-        isset($filter['show_active']) && $filter['show_active'] === false &&
-        isset($filter['show_inactive']) && $filter['show_inactive'] === true
-      ) {
-        $sql .= " AND p.status = 'inactive'";
-      }
-      // Show neither (empty result)
-      elseif (
-        isset($filter['show_active']) && $filter['show_active'] === false &&
-        isset($filter['show_inactive']) && $filter['show_inactive'] === false
-      ) {
-        $sql .= " AND 1=0"; // Force empty result
-      }
-      // Show both active and inactive (default) - no additional conditions needed
+    $params = [];
 
-      // Add stock filter condition
+    // Apply search condition if provided
+    if ($search) {
+      $sql .= " AND (
+            p.name LIKE ? OR 
+            p.sku LIKE ? OR 
+            p.description LIKE ? OR
+            c.name LIKE ? OR
+            s.name LIKE ?
+        )";
+      $searchTerm = '%' . $search . '%';
+      // Add all search parameters
+      $params[] = $searchTerm;
+      $params[] = $searchTerm;
+      $params[] = $searchTerm;
+      $params[] = $searchTerm;
+      $params[] = $searchTerm;
+    }
+
+    // Apply filters
+    if ($filter) {
+      if (isset($filter['show_active']) || isset($filter['show_inactive'])) {
+        $conditions = [];
+        if (!empty($filter['show_active'])) {
+          $conditions[] = "p.status = 'active'";
+        }
+        if (!empty($filter['show_inactive'])) {
+          $conditions[] = "p.status = 'inactive'";
+        }
+        if ($conditions) {
+          $sql .= " AND (" . implode(" OR ", $conditions) . ")";
+        }
+      }
+
       if (isset($filter['stock_status']) && $filter['stock_status'] === 'low') {
         $sql .= " AND p.stock <= 25";
       }
@@ -59,50 +69,21 @@ class Product
 
     $sql .= " ORDER BY p.name ASC";
 
-    if ($limit !== null && $offset !== null) {
-      $sql .= " LIMIT ? OFFSET ?";
+    if ($limit !== null) {
+      $sql .= " LIMIT ?";
+      $params[] = (int)$limit;
+
+      if ($offset !== null) {
+        $sql .= " OFFSET ?";
+        $params[] = (int)$offset;
+      }
     }
 
     $stmt = $this->conn->prepare($sql);
 
-    if ($limit !== null && $offset !== null) {
-      $stmt->bindValue(1, $limit, \PDO::PARAM_INT);
-      $stmt->bindValue(2, $offset, \PDO::PARAM_INT);
-    }
-
-    return $this->executeAndFetch($stmt);
-  }
-
-  public function searchProducts($search, $limit = null, $offset = null)
-  {
-    $sql = "SELECT p.*, c.name as category_name, s.name as supplier_name
-            FROM products p 
-            LEFT JOIN categories c ON p.category_id = c.id 
-            LEFT JOIN suppliers s ON p.supplier_id = s.id
-            WHERE p.name LIKE :search1 
-            OR p.sku LIKE :search2 
-            OR c.name LIKE :search3
-            OR s.name LIKE :search4
-            OR p.description LIKE :search5
-            ORDER BY p.name ASC";
-
-    if ($limit !== null && $offset !== null) {
-      $sql .= " LIMIT :limit OFFSET :offset";
-    }
-
-    $stmt = $this->conn->prepare($sql);
-    $searchTerm = "%{$search}%";
-
-    // Bind each search parameter uniquely
-    $stmt->bindValue(':search1', $searchTerm, \PDO::PARAM_STR);
-    $stmt->bindValue(':search2', $searchTerm, \PDO::PARAM_STR);
-    $stmt->bindValue(':search3', $searchTerm, \PDO::PARAM_STR);
-    $stmt->bindValue(':search4', $searchTerm, \PDO::PARAM_STR);
-    $stmt->bindValue(':search5', $searchTerm, \PDO::PARAM_STR);
-
-    if ($limit !== null && $offset !== null) {
-      $stmt->bindValue(':limit', $limit, \PDO::PARAM_INT);
-      $stmt->bindValue(':offset', $offset, \PDO::PARAM_INT);
+    // Bind all parameters
+    foreach ($params as $i => $param) {
+      $stmt->bindValue($i + 1, $param);
     }
 
     return $this->executeAndFetch($stmt);
@@ -216,9 +197,8 @@ class Product
           $this->imageUploader->delete($current_product['image']);
         }
         $image_path = '';
-      }
-      // Handle new image upload
-      elseif ($new_image && is_array($new_image) && $new_image['error'] === 0) {
+      } elseif ($new_image && is_array($new_image) && $new_image['error'] === 0) {
+        // Handle new image upload
         // Delete old image if exists
         if ($current_product['image']) {
           $this->imageUploader->delete($current_product['image']);
@@ -373,37 +353,44 @@ class Product
     $stmt->execute();
     return $stmt->fetchColumn();
   }
-  public function getFilteredCount($filters)
+  public function getFilteredCount($filter = null, $search = null)
   {
-    $sql = "SELECT COUNT(*) as count FROM products WHERE 1=1";
+    if ($search) {
+      // If there's a search query, use countSearchResults
+      return $this->countSearchResults($search);
+    }
 
-    if (is_array($filters)) {
-      // Show only active products
-      if (
-        isset($filters['show_active']) && $filters['show_active'] === true &&
-        isset($filters['show_inactive']) && $filters['show_inactive'] === false
-      ) {
-        $sql .= " AND status = 'active'";
+    // Similar to getAllProducts but returns count
+    $sql = "SELECT COUNT(*) FROM products p
+            LEFT JOIN categories c ON p.category_id = c.id
+            LEFT JOIN suppliers s ON p.supplier_id = s.id
+            WHERE 1=1";
+
+    // Apply filters
+    if ($filter) {
+      $activeCondition = $filter['show_active'] ? "p.status = 'active'" : "0=1";
+      $inactiveCondition = $filter['show_inactive'] ? "p.status = 'inactive'" : "0=1";
+
+      $sql .= " AND (($activeCondition) OR ($inactiveCondition))";
+
+      // Apply stock filter
+      if (isset($filter['stock_status']) && $filter['stock_status'] === 'low') {
+        $sql .= " AND p.stock <= 25";
       }
-      // Show only inactive products
-      elseif (
-        isset($filters['show_active']) && $filters['show_active'] === false &&
-        isset($filters['show_inactive']) && $filters['show_inactive'] === true
-      ) {
-        $sql .= " AND status = 'inactive'";
-      }
-      // Show neither (empty result)
-      elseif (
-        isset($filters['show_active']) && $filters['show_active'] === false &&
-        isset($filters['show_inactive']) && $filters['show_inactive'] === false
-      ) {
-        $sql .= " AND 1=0"; // Force empty result
-      }
-      // Show both active and inactive (default) - no additional conditions needed
     }
 
     $stmt = $this->conn->prepare($sql);
+
+    // Bind search parameters if needed
+    $paramIndex = 1;
+    if ($search) {
+      $search = '%' . $search . '%';
+      $stmt->bindParam($paramIndex++, $search);
+      $stmt->bindParam($paramIndex++, $search);
+      $stmt->bindParam($paramIndex++, $search);
+    }
+
     $stmt->execute();
-    return (int)$stmt->fetch(\PDO::FETCH_ASSOC)['count'];
+    return $stmt->fetchColumn();
   }
 }

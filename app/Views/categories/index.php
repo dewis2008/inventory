@@ -6,7 +6,6 @@ require_once __DIR__ . '/../layouts/header.php';
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/categories.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/shared-animations.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/filter.css">
-<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/dom-refresh.css">
 
 <div class="main">
   <div class="header">
@@ -14,10 +13,10 @@ require_once __DIR__ . '/../layouts/header.php';
     <p>Manage your categories here</p>
     <div class="header-actions">
       <div class="search-wrapper">
-        <form id="searchForm" class="search-form">
+        <form id="searchForm" method="GET" class="search-form">
           <div class="search-wrapper">
             <input type="text"
-              name="search"
+              name="q"
               id="searchCategories"
               value="<?php echo htmlspecialchars($search ?? ''); ?>"
               placeholder="Search categories..."
@@ -39,43 +38,54 @@ require_once __DIR__ . '/../layouts/header.php';
       </div>
 
       <div class="view-toggle">
-        <button class="btn btn-icon" id="table-view-btn">
+        <button class="btn btn-icon" id="table-view-btn" onclick="window.toggleViewRespectingResults('table')">
           <i class="fas fa-table"></i>
         </button>
-        <button class="btn btn-icon" id="grid-view-btn">
+        <button class="btn btn-icon" id="grid-view-btn" onclick="window.toggleViewRespectingResults('grid')">
           <i class="fas fa-th"></i>
         </button>
       </div>
-      <div class="filter-dropdown-wrapper">
-        <button class="btn btn-icon" id="filter-toggle">
-          <i class="fas fa-filter"></i>
-        </button>
-        <div class="filter-dropdown" id="filter-dropdown">
-          <div class="filter-options">
-            <label class="checkbox-wrapper">
-              <input type="checkbox" id="show-active" checked>
-              <span class="checkbox-label">Show Active</span>
-            </label>
-            <label class="checkbox-wrapper">
-              <input type="checkbox" id="show-inactive" checked>
-              <span class="checkbox-label">Show Inactive</span>
-            </label>
+      <div class="filter-section">
+        <div class="filter-dropdown-wrapper">
+          <button class="btn btn-icon" id="filter-toggle">
+            <i class="fas fa-filter"></i>
+          </button>
+
+          <div class="filter-dropdown" id="filter-dropdown">
+            <div class="filter-options">
+              <!-- Active checkbox -->
+              <label class="checkbox-wrapper">
+                <input type="checkbox" id="show-active" <?= $filter['show_active'] ? 'checked' : '' ?>>
+                Show Active Categories
+              </label>
+
+              <!-- Inactive checkbox -->
+              <label class="checkbox-wrapper">
+                <input type="checkbox" id="show-inactive" <?= $filter['show_inactive'] ? 'checked' : '' ?>>
+                Show Inactive Categories
+              </label>
+
+              <!-- Apply button -->
+              <button id="apply-filters" class="btn btn-primary" disabled>
+                <i class="fas fa-check"></i> Apply Filters
+              </button>
+
+              <!-- Clear button -->
+              <button id="clear-filters" class="btn btn-small">
+                <i class="fas fa-times"></i> Clear Filters
+              </button>
+            </div>
           </div>
-          <button class="btn btn-small" id="clear-filters">
-            <i class="fas fa-times"></i> Clear Filters
+        </div>
+        <div class="filter-status-indicator" id="filter-status">
+          <span class="filter-badge">Filtered</span>
+          <button class="btn btn-small reset-filter" id="quick-reset-filter">
+            <i class="fas fa-undo"></i> Reset
           </button>
         </div>
       </div>
-      <div class="filter-status-indicator" id="filter-status">
-        <span class="filter-badge">Filtered</span>
-        <button class="btn btn-small reset-filter" id="quick-reset-filter">
-          <i class="fas fa-undo"></i> Reset
-        </button>
-      </div>
     </div>
   </div>
-
-
 
   <div class="table-actions">
     <button id="bulk-delete" class="btn btn-secondary" style="display: none;">
@@ -181,21 +191,34 @@ require_once __DIR__ . '/../layouts/header.php';
 
     <div class="pagination-controls">
       <select id="rows-per-page" class="rows-per-page-select">
-        <option value="4" <?php echo ($_GET['per_page'] ?? 16) == 4 ? 'selected' : ''; ?>>4 per page</option>
-        <option value="8" <?php echo ($_GET['per_page'] ?? 16) == 8 ? 'selected' : ''; ?>>8 per page</option>
-        <option value="16" <?php echo ($_GET['per_page'] ?? 16) == 16 ? 'selected' : ''; ?>>16 per page</option>
-        <option value="24" <?php echo ($_GET['per_page'] ?? 16) == 24 ? 'selected' : ''; ?>>24 per page</option>
-        <option value="30" <?php echo ($_GET['per_page'] ?? 16) == 30 ? 'selected' : ''; ?>>30 per page</option>
+        <option value="4" <?php echo ($per_page == 4) ? 'selected' : ''; ?>>4 per page</option>
+        <option value="8" <?php echo ($per_page == 8) ? 'selected' : ''; ?>>8 per page</option>
+        <option value="16" <?php echo ($per_page == 16) ? 'selected' : ''; ?>>16 per page</option>
+        <option value="24" <?php echo ($per_page == 24) ? 'selected' : ''; ?>>24 per page</option>
+        <option value="30" <?php echo ($per_page == 30) ? 'selected' : ''; ?>>30 per page</option>
       </select>
       <div class="pagination">
         <?php
-        $paginationHtml = $pagination->render();
-        echo !empty($paginationHtml) ? $paginationHtml : '<span class="pagination-info">All items shown</span>';
+        if (isset($pagination)) {
+          echo $pagination->render();
+        }
         ?>
       </div>
     </div>
   </div>
 </div>
+
+<!-- Add form for filter submission, similar to products page -->
+<form action="/inventory/public/categories" method="GET" id="filter-form">
+  <input type="hidden" name="show_active" id="show_active_input" value="<?= $filter['show_active'] ? '1' : '0' ?>">
+  <input type="hidden" name="show_inactive" id="show_inactive_input" value="<?= $filter['show_inactive'] ? '1' : '0' ?>">
+
+  <?php if (!empty($search)): ?>
+    <input type="hidden" name="q" value="<?= htmlspecialchars($search) ?>">
+  <?php endif; ?>
+
+  <input type="hidden" name="per_page" id="per_page_input" value="<?= $per_page ?>">
+</form>
 
 <?php
 require_once __DIR__ . '/../../Helpers/SweetAlert.php';
@@ -205,52 +228,276 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 </script>
 
 <!-- Include the required scripts in the correct order -->
-<script src="<?php echo $baseUrl; ?>/js/search-handler.js"></script>
-<script src="<?php echo $baseUrl; ?>/js/category-search.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/rows-per-page.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/selection-manager.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/toggle-view.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/filter-manager.js"></script>
-<script src="<?php echo $baseUrl; ?>/js/auto-sync-manager.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/ajax-search-handler.js"></script>
 
 <script>
   document.addEventListener('DOMContentLoaded', function() {
-    // Initialize view controller
-    new ViewController({
-      storagePrefix: 'category'
-    });
+    try {
+      // Initialize view controller
+      new ViewController({
+        storagePrefix: 'category'
+      });
 
-    // Initialize selection manager
-    new SelectionManager({
-      storagePrefix: 'category',
-      deleteEndpoint: '/inventory/public/categories/bulk-delete',
-      idAttribute: 'categoryId',
-      tableRowSelector: '.categories-table tbody tr',
-      cardSelector: '.category-card'
-    });
+      // Initialize selection manager
+      window.selectionManager = new SelectionManager({
+        storagePrefix: 'category',
+        deleteEndpoint: '/inventory/public/categories/bulk-delete',
+        idAttribute: 'categoryId',
+        tableRowSelector: '.categories-table tbody tr',
+        cardSelector: '.category-card'
+      });
 
-    // Initialize rows per page
-    new RowsPerPage({
-      storagePrefix: 'category',
-      onChange: function() {
-        const searchInput = document.getElementById('searchCategories');
-        if (searchInput) {
-          const event = new Event('input');
-          searchInput.dispatchEvent(event);
+      // Initialize rows per page with a callback that triggers search or filter
+      new RowsPerPage({
+        storagePrefix: 'category',
+        onChange: function() {
+          // Update the hidden per_page input
+          document.getElementById('per_page_input').value = this.getRowsPerPage();
+
+          // If there's an active search, trigger the search handler
+          const searchInput = document.getElementById('searchCategories');
+          if (searchInput && searchInput.value.trim() && window.categorySearchHandler) {
+            window.categorySearchHandler.performSearch(searchInput.value.trim());
+          } else {
+            // Otherwise submit the filter form
+            document.getElementById('filter-form').submit();
+          }
         }
-      }
+      });
+
+      // Initialize filter manager
+      window.filterManager = new FilterManager({
+        storagePrefix: 'category',
+        itemSelector: '.categories-table tbody tr, .category-card',
+        containerSelector: '.content-wrapper',
+        baseUrl: '<?php echo $baseUrl; ?>',
+        useFormSubmission: true
+      });
+
+      // Initialize AJAX search handler
+      window.categorySearchHandler = new AjaxSearchHandler({
+        searchInputSelector: '#searchCategories',
+        searchEndpoint: '/inventory/public/categories/search-ajax',
+        storagePrefix: 'category',
+        paginationSelector: '.pagination',
+        onResultsReceived: function(data) {
+          console.log("Categories search results received:", data);
+
+          // Update the categories
+          const tableBody = document.querySelector('.categories-table tbody');
+          const gridContainer = document.querySelector('.categories-grid');
+          const tableWrapper = document.querySelector('.categories-table-wrapper');
+          const contentWrapper = document.querySelector('.content-wrapper');
+
+          // IMPORTANT: Check if we're in selection mode before replacing content
+          // This is where the bug is - wasInSelectionMode needs to be defined here
+          const wasInSelectionMode = document.querySelector('.main')?.classList.contains('selection-mode');
+          console.log("Selection mode was:", wasInSelectionMode ? "active" : "inactive");
+
+          // First, remove any existing no-results message
+          const existingMessage = document.querySelector('.no-results-message');
+          if (existingMessage) {
+            existingMessage.remove();
+          }
+
+          // Get current view preference
+          const currentView = localStorage.getItem('categoryPreferredView') || 'table';
+
+          // Check if we have categories
+          if (!data.categories || data.categories.length === 0) {
+            // Create centered no-results message
+            const noResultsMessage = document.createElement('div');
+            noResultsMessage.className = 'no-results-message';
+            noResultsMessage.innerHTML = `
+              <div class="empty-state-centered">
+                <i class="fas fa-search"></i>
+                <p>No categories found matching your search.</p>
+              </div>
+            `;
+
+            // Insert message at the beginning of content-wrapper
+            contentWrapper.insertBefore(noResultsMessage, contentWrapper.firstChild);
+
+            // Hide both views when no results
+            if (tableWrapper) tableWrapper.style.display = 'none';
+            if (gridContainer) gridContainer.style.display = 'none';
+
+            // Set a flag that we're showing no results
+            window.noSearchResults = true;
+
+            return; // Exit early, no need to update tables
+          }
+
+          // Clear the flag since we have results
+          window.noSearchResults = false;
+
+          // If we have results, respect the current view preference
+          if (tableWrapper) {
+            tableWrapper.style.display = currentView === 'table' ? '' : 'none';
+          }
+
+          if (gridContainer) {
+            gridContainer.style.display = currentView === 'grid' ? 'grid' : 'none';
+          }
+
+          // Update table view content
+          if (tableBody) {
+            tableBody.innerHTML = data.categories.map(category => `
+              <tr data-category-id="${category.id}" class="${category.status === 'inactive' ? 'inactive' : ''}">
+                <td class="category-image">
+                  <div class="selection-indicator">
+                    <i class="fas fa-check"></i>
+                  </div>
+                  <img src="${category.image || 'https://placehold.co/300x300'}" alt="${category.name}">
+                </td>
+                <td>${category.name}</td>
+                <td class="description">${category.description || 'No description'}</td>
+                <td class="product-count-cell">
+                  <span class="product-count">
+                    <i class="fas fa-box"></i> ${category.product_count}
+                  </span>
+                </td>
+                <td>
+                  <span class="status-badge ${category.status}">
+                    ${category.status.charAt(0).toUpperCase() + category.status.slice(1)}
+                  </span>
+                </td>
+                <td>
+                  <a href="/inventory/public/categories/edit/${category.id}" class="btn btn-small">
+                    <i class="fas fa-edit"></i> Edit
+                  </a>
+                </td>
+              </tr>
+            `).join('');
+          }
+
+          // Update grid view content
+          if (gridContainer) {
+            gridContainer.innerHTML = data.categories.map(category => `
+        <div class="category-card ${category.status === 'inactive' ? 'inactive' : ''}" data-category-id="${category.id}">
+          <div class="selection-indicator">
+            <i class="fas fa-check"></i>
+          </div>
+          <div class="category-image">
+            <img src="${category.image || 'https://placehold.co/300x300'}" alt="${category.name}">
+          </div>
+          <div class="category-info">
+            <h3>${category.name}</h3>
+            <p>${category.description || 'No description'}</p>
+            <div class="category-meta">
+              <span class="status-badge ${category.status}">
+                ${category.status.charAt(0).toUpperCase() + category.status.slice(1)}
+              </span>
+            </div>
+            <p class="product-count"><i class="fas fa-box"></i> ${category.product_count} products</p>
+            <a href="/inventory/public/categories/edit/${category.id}" class="btn btn-small">
+              <i class="fas fa-edit"></i> Edit Category
+            </a>
+          </div>
+          
+        </div>
+        
+      `).join('');
+          }
+
+          // Add a delay to ensure DOM is fully updated
+          setTimeout(() => {
+            // Rebind selection manager events safely
+            if (window.selectionManager) {
+              window.selectionManager.bindEvents();
+            }
+
+            // Restore selection mode if it was active
+            if (wasInSelectionMode && window.selectionManager) {
+console.log("Restoring selection mode after search");
+              
+              if (typeof window.selectionManager.reapplySelectionMode === 'function') {
+                window.selectionManager.reapplySelectionMode();
+              } else {
+                // Handle older versions that don't have the reapplySelectionMode method
+                console.log("Manual restoration of selection mode");
+                document.querySelector(".main").classList.add("selection-mode");
+
+                const toolbar = document.querySelector(".selection-toolbar");
+                if (toolbar) {
+                  toolbar.style.display = "flex";
+                  toolbar.classList.add("active");
+                }
+
+                const pagination = document.querySelector(".pagination");
+                const rowsPerPage = document.getElementById("rows-per-page");
+                if (pagination) pagination.style.display = "none";
+                if (rowsPerPage) rowsPerPage.style.display = "none";
+
+                // Make sure filter manager knows we're in selection mode
+                if (window.filterManager && typeof window.filterManager.setSelectionMode === 'function') {
+                  window.filterManager.setSelectionMode(true, true);
+                }
+              }
+            }
+          }, 100);
+        }
+      });
+    } catch (error) {
+      console.error('Error initializing components:', error);
+    }
+  });
+</script>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    // Update hidden form fields when checkbox states change
+    const applyFiltersButton = document.getElementById('apply-filters');
+    if (applyFiltersButton) {
+      applyFiltersButton.addEventListener('click', function() {
+        // Get current checkbox states
+        const showActive = document.getElementById('show-active').checked;
+        const showInactive = document.getElementById('show-inactive').checked;
+
+        // Update form values
+        document.getElementById('show_active_input').value = showActive ? '1' : '0';
+        document.getElementById('show_inactive_input').value = showInactive ? '1' : '0';
+
+        // Submit the form
+        document.getElementById('filter-form').submit();
+      });
+    }
+
+    // Monitor changes to filter checkboxes
+    const filterCheckboxes = document.querySelectorAll('#show-active, #show-inactive');
+    filterCheckboxes.forEach(checkbox => {
+      checkbox.addEventListener('change', function() {
+        // Enable apply button when changes are made
+        if (applyFiltersButton) {
+          applyFiltersButton.disabled = false;
+        }
+      });
     });
-  });
 
-  window.filterManager = new FilterManager({
-    storagePrefix: 'category',
-    itemSelector: '.categories-table tbody tr, .categories-grid .category-card',
-    containerSelector: '.content-wrapper',
-    baseUrl: '<?php echo $baseUrl; ?>' // Add base URL from PHP
-  });
+    // Clear filters button handler
+    const clearFiltersButton = document.getElementById('clear-filters');
+    if (clearFiltersButton) {
+      clearFiltersButton.addEventListener('click', function() {
+        document.getElementById('show_active_input').value = '1';
+        document.getElementById('show_inactive_input').value = '1';
+        document.getElementById('filter-form').submit();
+      });
+    }
 
-  // Bind pagination events on initial load
-  window.filterManager.bindPaginationEvents();
+    // Quick reset filter button handler
+    const quickResetButton = document.getElementById('quick-reset-filter');
+    if (quickResetButton) {
+      quickResetButton.addEventListener('click', function() {
+        document.getElementById('show_active_input').value = '1';
+        document.getElementById('show_inactive_input').value = '1';
+        document.getElementById('filter-form').submit();
+      });
+    }
+  });
 </script>
 
 <?php require_once __DIR__ . '/../layouts/footer.php'; ?>

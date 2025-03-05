@@ -7,6 +7,7 @@ require_once __DIR__ . '/../layouts/header.php';
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/shared-animations.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/filter.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/dom-refresh.css">
+<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/pagination.css">
 
 <div class="main">
   <div class="header">
@@ -213,6 +214,7 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 <script src="<?php echo $baseUrl; ?>/js/toggle-view.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/filter-manager.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/auto-sync-manager.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/ajax-search-handler.js"></script>
 
 <script>
   document.addEventListener('DOMContentLoaded', function() {
@@ -254,6 +256,84 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 
     // Move this line INSIDE the DOMContentLoaded event handler
     window.filterManager.bindPaginationEvents();
+
+    // Initialize AJAX search handler
+    new AjaxSearchHandler({
+      searchInputSelector: '#searchSuppliers',
+      searchEndpoint: '/inventory/public/suppliers/search-ajax',
+      storagePrefix: 'supplier',
+      paginationSelector: '.pagination',
+      onResultsReceived: function(data) {
+        // Update suppliers
+        if (data.suppliers) {
+          // Update table view
+          const tableBody = document.querySelector('.suppliers-table tbody');
+          if (tableBody) {
+            tableBody.innerHTML = data.suppliers.map(supplier => `
+              <tr>
+                <td class="supplier-logo">
+                  <div class="selection-indicator">
+                    <i class="fas fa-check"></i>
+                  </div>
+                  <img src="${supplier.logo || 'https://placehold.co/300x300'}" alt="${supplier.name}">
+                </td>
+                <td>${supplier.name}</td>
+                <td>${supplier.email}</td>
+                <td>${supplier.phone}</td>
+                <td>${supplier.product_count}</td>
+                <td>
+                  <span class="status-badge ${supplier.status}">
+                    ${supplier.status.charAt(0).toUpperCase() + supplier.status.slice(1)}
+                  </span>
+                </td>
+                <td>
+                  <a href="/inventory/public/suppliers/edit/${supplier.id}" class="btn btn-small">
+                    <i class="fas fa-edit"></i> Edit
+                  </a>
+                </td>
+              </tr>
+            `).join('');
+          }
+
+          // Update grid view
+          const gridContainer = document.querySelector('.suppliers-grid');
+          if (gridContainer) {
+            gridContainer.innerHTML = data.suppliers.map(supplier => `
+              <div class="supplier-card ${supplier.status === 'inactive' ? 'inactive' : ''}" data-supplier-id="${supplier.id}">
+                <div class="selection-indicator">
+                  <i class="fas fa-check"></i>
+                </div>
+                <div class="supplier-logo">
+                  <img src="${supplier.logo || 'https://placehold.co/300x300'}" alt="${supplier.name}">
+                </div>
+                <div class="supplier-info">
+                  <h3>${supplier.name}</h3>
+                  <p class="supplier-email">${supplier.email}</p>
+                  <p class="supplier-phone">${supplier.phone}</p>
+                  <div class="supplier-meta">
+                    <span class="product-count">${supplier.product_count} products</span>
+                    <span class="status-badge ${supplier.status}">${supplier.status.charAt(0).toUpperCase() + supplier.status.slice(1)}</span>
+                  </div>
+                </div>
+                <a href="/inventory/public/suppliers/edit/${supplier.id}" class="btn btn-small">
+                  <i class="fas fa-edit"></i> Edit Supplier
+                </a>
+              </div>
+            `).join('');
+          }
+
+          // Update pagination if available
+          if (data.pagination) {
+            const paginationContainer = document.querySelector('.pagination');
+            if (paginationContainer) {
+              paginationContainer.innerHTML = data.pagination;
+            }
+          }
+        }
+      }
+    });
+
+    // Existing code...
   });
 </script>
 

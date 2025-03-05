@@ -67,27 +67,29 @@ class Pagination
 
   public function render()
   {
-    // Don't render pagination if filtered records are less than or equal to per page items
-    if ($this->filtered_records <= $this->records_per_page) {
-      return '';
-    }
-
-    // Don't render pagination if there's only one page
-    if ($this->total_pages <= 1) {
+    if ($this->filtered_records <= $this->records_per_page || $this->total_pages <= 1) {
       return '';
     }
 
     $html = '<div class="pagination">';
 
-    // Preserve all existing URL parameters
+    // Preserve all current GET parameters except 'page'
     $params = $_GET;
-    unset($params['page']); // Remove page param as we'll set it explicitly
+    unset($params['page']);
 
-    // Add custom parameters if set
+    // Merge custom parameters with GET parameters
     if (!empty($this->custom_params)) {
       $params = array_merge($params, $this->custom_params);
     }
 
+    // Ensure filter parameters are preserved
+    foreach (['show_active', 'show_inactive', 'stock_status'] as $param) {
+      if (isset($_GET[$param])) {
+        $params[$param] = $_GET[$param];
+      }
+    }
+
+    // Build query string
     $query = http_build_query($params);
     $search = $query ? '&' . $query : '';
 

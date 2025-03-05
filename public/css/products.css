@@ -551,3 +551,87 @@ a {
 .products-table td:first-child {
   padding-left: 40px;
 }
+
+.loading-indicator {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 1rem 2rem;
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1rem;
+  z-index: 100;
+}
+
+.loading-indicator .fa-spinner {
+  color: #007bff;
+}
+
+.filter-error {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 1000;
+  max-width: 300px;
+}
+
+.no-results-message {
+  padding: 2rem;
+  text-align: center;
+  font-size: 1.2rem;
+  color: #666;
+  background: #f8f8f8;
+  border-radius: 4px;
+  margin: 1rem 0;
+  display: none;
+  width: 100%;
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  margin: 1rem 0;
+}
+
+/* No Results Message */
+.no-results-message {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 30px 0;
+}
+
+.empty-state-centered {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background-color: #f8f9fa;
+  border-radius: 8px;
+  padding: 40px 20px;
+  text-align: center;
+  margin: 0 auto;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  padding: 3rem;
+  text-align: center;
+}
+
+.empty-state-centered i {
+  font-size: 3rem;
+  color: #adb5bd;
+  margin-bottom: 1rem;
+  font-size: 3rem;
+  color: #ccc;
+  margin-bottom: 1rem;
+}
+
+.empty-state-centered p {
+  font-size: 1.1rem;
+  color: #6c757d;
+  margin: 0;
+  font-size: 1.2rem;
+  color: #666;
+  margin: 0;
+}

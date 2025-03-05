@@ -18,17 +18,32 @@ class SupplierController
 
   public function index()
   {
+    // Get parameters from URL
     $search = $_GET['search'] ?? '';
     $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
     $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
 
+    // Parse filter parameters if present
+    $filter = [
+      'show_active' => isset($_GET['show_active'])
+        ? $_GET['show_active'] !== '0'
+        : true,
+      'show_inactive' => isset($_GET['show_inactive'])
+        ? $_GET['show_inactive'] !== '0'
+        : true
+    ];
+
     // Get total unfiltered count
     $total_suppliers = $this->supplierModel->count();
 
-    // Get filtered count for search
-    $filtered_suppliers = $search ?
-      $this->supplierModel->countSearchResults($search) :
-      $total_suppliers;
+    // Get filtered count based on search or filter
+    if (!empty($search)) {
+      $filtered_suppliers = $this->supplierModel->countSearchResults($search);
+    } else if ($filter['show_active'] !== true || $filter['show_inactive'] !== true) {
+      $filtered_suppliers = $this->supplierModel->getFilteredCount($filter);
+    } else {
+      $filtered_suppliers = $total_suppliers;
+    }
 
     // Initialize pagination with both counts
     $pagination = new Pagination(
@@ -38,10 +53,21 @@ class SupplierController
     );
 
     // Get suppliers with pagination
-    $suppliers = $search ?
-      $this->supplierModel->searchSuppliers($search, $pagination->getLimit(), $pagination->getOffset()) :
-      $this->supplierModel->getAllSuppliers($pagination->getLimit(), $pagination->getOffset());
+    if (!empty($search)) {
+      $suppliers = $this->supplierModel->searchSuppliers(
+        $search,
+        $pagination->getLimit(),
+        $pagination->getOffset()
+      );
+    } else {
+      $suppliers = $this->supplierModel->getAllSuppliers(
+        $pagination->getLimit(),
+        $pagination->getOffset(),
+        $filter
+      );
+    }
 
+    // Render the view
     require_once __DIR__ . '/../Views/suppliers/index.php';
   }
 
@@ -163,6 +189,17 @@ class SupplierController
     }
   }
 
+  public function search()
+  {
+    // Redirect to index with search parameter
+    $search = $_GET['q'] ?? '';
+    $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
+    $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
+
+    header("Location: /inventory/public/suppliers?search=" . urlencode($search) . "&page=$page&per_page=$per_page");
+    exit();
+  }
+
   public function searchAjax()
   {
     try {
@@ -170,30 +207,43 @@ class SupplierController
       $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
       $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
 
-      // Get total and filtered counts
-      $total_suppliers = $this->supplierModel->count();
-      $filtered_suppliers = $this->supplierModel->countSearchResults($search);
+      // Get filtered count
+      $filtered_count = $this->supplierModel->getFilteredCount(null, $search);
+
+      // Calculate total pages
+      $total_pages = ceil($filtered_count / $per_page);
+
+      // Create pagination params
+      $paginationParams = [
+        'per_page' => $per_page
+      ];
+
+      // Add search parameter to pagination links if present
+      if (!empty($search)) {
+        $paginationParams['q'] = $search;
+      }
 
       // Initialize pagination
       $pagination = new Pagination(
-        $total_suppliers,
-        $filtered_suppliers,
-        $per_page
+        $page,
+        $total_pages,
+        $per_page,
+        $paginationParams
       );
 
-      // Get paginated search results
-      $suppliers = $this->supplierModel->searchSuppliers(
-        $search,
-        $pagination->getLimit(),
-        $pagination->getOffset()
-      );
+      // Get suppliers for current page
+      $suppliers = $this->supplierModel->getAllSuppliers($per_page, ($page - 1) * $per_page, null, $search);
 
+      // Return JSON response
+      header('Content-Type: application/json');
       echo json_encode([
         'success' => true,
         'suppliers' => $suppliers,
+        'total' => $filtered_count,
         'pagination' => $pagination->render()
       ]);
     } catch (Exception $e) {
+      header('Content-Type: application/json');
       http_response_code(400);
       echo json_encode(['success' => false, 'message' => $e->getMessage()]);
     }
@@ -210,16 +260,11 @@ class SupplierController
       $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
       $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
 
-      // Debug information
-      error_log("Filter request - Page: $page, Per Page: $per_page");
-
       // Get total unfiltered count
       $total_suppliers = $this->supplierModel->count();
 
       // Get filtered count
       $filtered_suppliers = $this->supplierModel->getFilteredCount($filter);
-
-      error_log("Total suppliers: $total_suppliers, Filtered: $filtered_suppliers");
 
       // Initialize pagination with both counts
       $pagination = new Pagination(
@@ -228,9 +273,6 @@ class SupplierController
         $per_page
       );
 
-      // Debug the pagination values
-      error_log("Pagination - Page: {$pagination->getCurrentPage()}, Offset: {$pagination->getOffset()}, Limit: {$pagination->getLimit()}");
-
       // Get filtered and paginated results
       $suppliers = $this->supplierModel->getAllSuppliers(
         $pagination->getLimit(),
@@ -238,25 +280,13 @@ class SupplierController
         $filter
       );
 
-      error_log("Returning " . count($suppliers) . " suppliers for page $page");
-
-      echo json_encode([
-        'success' => true,
-        'suppliers' => $suppliers,
-        'pagination' => $pagination->render(),
-        'debug_info' => [
-          'page' => $page,
-          'per_page' => $per_page,
-          'offset' => $pagination->getOffset(),
-          'limit' => $pagination->getLimit(),
-          'total' => $total_suppliers,
-          'filtered' => $filtered_suppliers
-        ]
-      ]);
+      // Instead of returning JSON, render the view
+      require_once __DIR__ . '/../Views/suppliers/index.php';
     } catch (Exception $e) {
-      error_log("Filter error: " . $e->getMessage());
-      http_response_code(400);
-      echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+      $_SESSION['swal_error'] = true;
+      $_SESSION['swal_message'] = $e->getMessage();
+      header('Location: /inventory/public/suppliers');
+      exit();
     }
   }
 }

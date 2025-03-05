@@ -41,9 +41,6 @@ if ($uri === 'inventory/public' || $uri === 'inventory/public/products') {
 } elseif ($uri === 'inventory/public/products/search-ajax') {
   $controller = new ProductController($conn);
   $controller->searchAjax();
-} elseif ($uri === 'inventory/public/products/filter') {
-  $controller = new ProductController($conn);
-  $controller->filter();
 }
 // Category routes
 elseif ($uri === 'inventory/public/categories') {

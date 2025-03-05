@@ -3,8 +3,7 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 0.5rem;
-  /* margin: 2rem 0; */
+  gap: 5px;
 }
 
 .pagination-button {
@@ -45,34 +44,61 @@
 
 .pagination-controls {
   display: flex;
+  justify-content: space-between;
   align-items: center;
-  justify-content: center; /* This centers the content horizontally */
-  gap: 1rem;
-  margin: 0.5rem 0;
-  width: 100%; /* Ensure full width */
-  flex-direction: column-reverse;
+  margin-top: 20px;
+  padding: 10px 0;
 }
 
-.pagination-controls .rows-per-page-select {
-  padding: 0.5rem;
-  border: 1px solid #dee2e6;
-  border-radius: 4px;
-  background-color: white;
-  color: #495057;
-}
-
-/* Ensure pagination container is centered */
-.pagination-controls .pagination {
-  display: flex;
+.pagination a,
+.pagination .pagination-button {
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
-  align-items: center;
-  gap: 0.5rem;
+  min-width: 35px;
+  height: 35px;
+  padding: 0 8px;
+  background-color: #f8f9fa;
+  border: 1px solid #dee2e6;
+  border-radius: 4px;
+  color: #333;
+  text-decoration: none;
+  font-size: 14px;
+  transition: all 0.2s ease;
 }
 
+.pagination a:hover {
+  background-color: #e9ecef;
+  border-color: #dee2e6;
+  z-index: 1;
+}
+
+.pagination a.active {
+  background-color: #4c6ef5;
+  color: #fff;
+  border-color: #4c6ef5;
+  z-index: 2;
+}
+
+.pagination .pagination-gap {
+  padding: 0 5px;
+  color: #6c757d;
+}
+
+.pagination .prev-next {
+  padding: 0 12px;
+}
+
+.pagination-info {
+  color: #6c757d;
+  font-size: 14px;
+}
+
+/* Rows per page select styling */
 .rows-per-page-select {
-  padding: 0.5rem;
+  padding: 5px 10px;
   border: 1px solid #dee2e6;
   border-radius: 4px;
   background-color: white;
-  color: #495057;
+  font-size: 14px;
 }

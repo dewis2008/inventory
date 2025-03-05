@@ -152,6 +152,7 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 <script src="<?php echo $baseUrl; ?>/js/toggle-view.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/rows-per-page.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/filter-manager.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/ajax-search-handler.js"></script>
 
 <script>
   document.addEventListener('DOMContentLoaded', function() {
@@ -170,6 +171,84 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
       },
       baseUrl: '<?php echo $baseUrl; ?>'
     });
+
+    // Initialize AJAX search handler
+    new AjaxSearchHandler({
+      searchInputSelector: '#searchMovements',
+      searchEndpoint: '/inventory/public/stock-movements/search-ajax',
+      storagePrefix: 'stockMovements',
+      paginationSelector: '.pagination',
+      onResultsReceived: function(data) {
+        // Update stock movements
+        if (data.movements) {
+          // Update table view
+          const tableBody = document.querySelector('.movements-table tbody');
+          if (tableBody) {
+            tableBody.innerHTML = data.movements.map(movement => `
+              <tr class="filterable-item movement-${movement.type}" data-type="${movement.type}">
+                <td>${movement.product_name}</td>
+                <td>
+                  <span class="movement-type ${movement.type}">
+                    ${movement.type.charAt(0).toUpperCase() + movement.type.slice(1)}
+                  </span>
+                </td>
+                <td>${movement.quantity}</td>
+                <td>${movement.reference || ''}</td>
+                <td>${new Date(movement.created_at).toLocaleDateString('en-US', { 
+                  month: 'short', 
+                  day: 'numeric', 
+                  year: 'numeric',
+                  hour: 'numeric',
+                  minute: 'numeric',
+                  hour12: true
+                })}</td>
+                <td>${movement.notes || ''}</td>
+              </tr>
+            `).join('');
+          }
+
+          // Update grid view
+          const gridContainer = document.querySelector('.movements-grid');
+          if (gridContainer) {
+            gridContainer.innerHTML = data.movements.map(movement => `
+              <div class="movement-card filterable-item movement-${movement.type}" data-type="${movement.type}">
+                <div class="movement-header ${movement.type}">
+                  <span class="movement-type">
+                    <i class="fas fa-${movement.type === 'in' ? 'arrow-down' : 'arrow-up'}"></i>
+                    ${movement.type.charAt(0).toUpperCase() + movement.type.slice(1)}
+                  </span>
+                  <span class="movement-date">
+                    ${new Date(movement.created_at).toLocaleDateString('en-US', { 
+                      month: 'short', 
+                      day: 'numeric', 
+                      year: 'numeric'
+                    })}
+                  </span>
+                </div>
+                <div class="movement-content">
+                  <h3>${movement.product_name}</h3>
+                  <p class="movement-quantity">
+                    ${movement.type === 'in' ? '+' : '-'}${movement.quantity} units
+                  </p>
+                  <p class="movement-reference">${movement.reference || ''}</p>
+                  <p class="movement-notes">${movement.notes || ''}</p>
+                </div>
+              </div>
+            `).join('');
+          }
+
+          // Update pagination if available
+          if (data.pagination) {
+            const paginationContainer = document.querySelector('.pagination');
+            if (paginationContainer) {
+              paginationContainer.innerHTML = data.pagination;
+            }
+          }
+        }
+      }
+    });
+
+    // Existing code...
   });
 </script>
 
