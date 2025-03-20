@@ -212,15 +212,6 @@ class Supplier
     }
   }
 
-  private function getSupplierProductCount($id)
-  {
-    $sql = "SELECT COUNT(*) as count FROM products WHERE supplier_id = ?";
-    $stmt = $this->conn->prepare($sql);
-    $stmt->bindValue(1, $id, \PDO::PARAM_INT);
-    $stmt->execute();
-    return $stmt->fetchColumn();
-  }
-
   public function bulkDelete($ids)
   {
     try {
@@ -276,20 +267,22 @@ class Supplier
 
   public function countSearchResults($search)
   {
-    $sql = "SELECT COUNT(*) FROM suppliers s 
+    $sql = "SELECT COUNT(*) as count 
+            FROM suppliers s 
             WHERE s.name LIKE :search1 
             OR s.email LIKE :search2 
             OR s.phone LIKE :search3";
 
     $stmt = $this->conn->prepare($sql);
-    $searchTerm = "%{$search}%";
 
+    $searchTerm = "%{$search}%";
     $stmt->bindValue(':search1', $searchTerm, PDO::PARAM_STR);
     $stmt->bindValue(':search2', $searchTerm, PDO::PARAM_STR);
     $stmt->bindValue(':search3', $searchTerm, PDO::PARAM_STR);
 
     $stmt->execute();
-    return (int)$stmt->fetchColumn();
+    $result = $stmt->fetch(PDO::FETCH_ASSOC);
+    return $result['count'];
   }
 
   public function getFilteredCount($filters)
@@ -306,5 +299,14 @@ class Supplier
     $stmt = $this->conn->prepare($sql);
     $stmt->execute();
     return (int)$stmt->fetch(\PDO::FETCH_ASSOC)['count'];
+  }
+
+  private function getSupplierProductCount($id)
+  {
+    $sql = "SELECT COUNT(*) as count FROM products WHERE supplier_id = ?";
+    $stmt = $this->conn->prepare($sql);
+    $stmt->bindValue(1, $id, \PDO::PARAM_INT);
+    $stmt->execute();
+    return $stmt->fetchColumn();
   }
 }

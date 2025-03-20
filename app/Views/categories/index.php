@@ -93,7 +93,21 @@ require_once __DIR__ . '/../layouts/header.php';
     </button>
   </div>
   <div class="content-wrapper">
+    <!-- Empty state message containers (initially hidden) -->
+    <div class="no-results-message" style="display: none;">
+      <div class="empty-state-centered">
+        <i class="fas fa-filter"></i>
+        <p>No categories match the current filters</p>
+      </div>
+    </div>
 
+    <!-- Search no results message container (initially hidden) -->
+    <div class="search-no-results-message" style="display: none;">
+      <div class="empty-state-centered">
+        <i class="fas fa-search"></i>
+        <p>No categories found matching your search</p>
+      </div>
+    </div>
 
     <!-- Table View -->
     <div class="categories-table-wrapper" id="table-view">
@@ -199,9 +213,8 @@ require_once __DIR__ . '/../layouts/header.php';
       </select>
       <div class="pagination">
         <?php
-        if (isset($pagination)) {
-          echo $pagination->render();
-        }
+        $paginationHtml = $pagination->render();
+        echo !empty($paginationHtml) ? $paginationHtml : '<span class="pagination-info">All items shown</span>';
         ?>
       </div>
     </div>
@@ -294,37 +307,30 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
           const contentWrapper = document.querySelector('.content-wrapper');
 
           // IMPORTANT: Check if we're in selection mode before replacing content
-          // This is where the bug is - wasInSelectionMode needs to be defined here
           const wasInSelectionMode = document.querySelector('.main')?.classList.contains('selection-mode');
           console.log("Selection mode was:", wasInSelectionMode ? "active" : "inactive");
 
-          // First, remove any existing no-results message
-          const existingMessage = document.querySelector('.no-results-message');
-          if (existingMessage) {
-            existingMessage.remove();
-          }
+          // Get references to both no-results messages
+          const filterNoResultsMessage = document.querySelector('.no-results-message');
+          const searchNoResultsMessage = document.querySelector('.search-no-results-message');
+
+          // Hide both no-results messages first
+          if (filterNoResultsMessage) filterNoResultsMessage.style.display = 'none';
+          if (searchNoResultsMessage) searchNoResultsMessage.style.display = 'none';
 
           // Get current view preference
           const currentView = localStorage.getItem('categoryPreferredView') || 'table';
 
           // Check if we have categories
           if (!data.categories || data.categories.length === 0) {
-            // Create centered no-results message
-            const noResultsMessage = document.createElement('div');
-            noResultsMessage.className = 'no-results-message';
-            noResultsMessage.innerHTML = `
-              <div class="empty-state-centered">
-                <i class="fas fa-search"></i>
-                <p>No categories found matching your search.</p>
-              </div>
-            `;
-
-            // Insert message at the beginning of content-wrapper
-            contentWrapper.insertBefore(noResultsMessage, contentWrapper.firstChild);
-
             // Hide both views when no results
             if (tableWrapper) tableWrapper.style.display = 'none';
             if (gridContainer) gridContainer.style.display = 'none';
+
+            // Show the search-specific no results message
+            if (searchNoResultsMessage) {
+              searchNoResultsMessage.style.display = 'block';
+            }
 
             // Set a flag that we're showing no results
             window.noSearchResults = true;
@@ -413,8 +419,8 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 
             // Restore selection mode if it was active
             if (wasInSelectionMode && window.selectionManager) {
-console.log("Restoring selection mode after search");
-              
+              console.log("Restoring selection mode after search");
+
               if (typeof window.selectionManager.reapplySelectionMode === 'function') {
                 window.selectionManager.reapplySelectionMode();
               } else {

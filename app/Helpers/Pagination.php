@@ -67,9 +67,13 @@ class Pagination
 
   public function render()
   {
-    if ($this->filtered_records <= $this->records_per_page || $this->total_pages <= 1) {
+    // Don't show pagination if there are no records or only one page
+    if ($this->filtered_records <= 0 || $this->total_pages <= 1) {
       return '';
     }
+
+    // Calculate current page bounds
+    $current_page = max(1, min($this->current_page, $this->total_pages));
 
     $html = '<div class="pagination">';
 
@@ -82,69 +86,67 @@ class Pagination
       $params = array_merge($params, $this->custom_params);
     }
 
-    // Ensure filter parameters are preserved
-    foreach (['show_active', 'show_inactive', 'stock_status'] as $param) {
-      if (isset($_GET[$param])) {
-        $params[$param] = $_GET[$param];
-      }
-    }
-
     // Build query string
     $query = http_build_query($params);
     $search = $query ? '&' . $query : '';
 
-    // Helper function to render page button
-    $renderPageButton = function ($pageNum) use ($search) {
-      return sprintf(
-        '<a href="?page=%d%s" class="pagination-button%s" data-pagination>%d</a>',
-        $pageNum,
-        $search,
-        $this->current_page == $pageNum ? ' active' : '',
-        $pageNum
-      );
-    };
-
     // Previous button
-    if ($this->current_page > 1) {
+    if ($current_page > 1) {
       $html .= sprintf(
-        '<a href="?page=%d%s" class="pagination-button prev-next" data-pagination><i class="fas fa-chevron-left"></i></a>',
-        $this->current_page - 1,
+        '<a href="?page=%d%s" class="page-link" data-pagination><i class="fas fa-chevron-left"></i></a>',
+        $current_page - 1,
         $search
       );
     }
 
-    // First page
-    $html .= $renderPageButton(1);
+    // Calculate page range
+    $range = 2;
+    $start_page = max(1, $current_page - $range);
+    $end_page = min($this->total_pages, $current_page + $range);
 
-    // Calculate range of pages to show
-    $startPage = max(2, $this->current_page - 2);
-    $endPage = min($this->total_pages - 1, $this->current_page + 2);
-
-    // Add first ellipsis if needed
-    if ($startPage > 2) {
-      $html .= '<span class="pagination-gap">...</span>';
+    // First page if not in range
+    if ($start_page > 1) {
+      $html .= sprintf(
+        '<a href="?page=1%s" class="page-link" data-pagination>1</a>',
+        $search
+      );
+      if ($start_page > 2) {
+        $html .= '<span class="page-ellipsis">...</span>';
+      }
     }
 
-    // Middle pages
-    for ($i = $startPage; $i <= $endPage; $i++) {
-      $html .= $renderPageButton($i);
+    // Page numbers
+    for ($i = $start_page; $i <= $end_page; $i++) {
+      if ($i == $current_page) {
+        $html .= sprintf('<span class="page-link current">%d</span>', $i);
+      } else {
+        $html .= sprintf(
+          '<a href="?page=%d%s" class="page-link" data-pagination>%d</a>',
+          $i,
+          $search,
+          $i
+        );
+      }
     }
 
-    // Add last ellipsis if needed
-    if ($endPage < $this->total_pages - 1) {
-      $html .= '<span class="pagination-gap">...</span>';
-    }
-
-    // Last page if not first
-    if ($this->total_pages > 1) {
-      $html .= $renderPageButton($this->total_pages);
+    // Last page if not in range
+    if ($end_page < $this->total_pages) {
+      if ($end_page < $this->total_pages - 1) {
+        $html .= '<span class="page-ellipsis">...</span>';
+      }
+      $html .= sprintf(
+        '<a href="?page=%d%s" class="page-link" data-pagination>%d</a>',
+        $this->total_pages,
+        $search,
+        $this->total_pages
+      );
     }
 
     // Next button
-    if ($this->current_page < $this->total_pages) {
+    if ($current_page < $this->total_pages) {
       $html .= sprintf(
-        '<a href="?page=%d%s" class="pagination-button prev-next" data-pagination><i class="fas fa-chevron-right"></i></a>',
-        $this->current_page + 1,
+        '<a href="?page=%d%s" class="page-link" data-pagination><i class="fas fa-chevron-right"></i></a>',
+        $current_page + 1,
         $search
       );
     }

@@ -8,8 +8,6 @@ require_once __DIR__ . '/../layouts/header.php';
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/filter.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/pagination.css">
 
-
-
 <div class="main">
   <div class="header">
     <h1>Products</h1>
@@ -99,6 +97,21 @@ require_once __DIR__ . '/../layouts/header.php';
 
   <!-- Add content-wrapper here -->
   <div class="content-wrapper">
+    <!-- Empty state message container (initially hidden) -->
+    <div class="no-results-message" style="display: none;">
+      <div class="empty-state-centered">
+        <i class="fas fa-filter"></i>
+        <p>No products match the current filters</p>
+      </div>
+    </div>
+
+    <!-- Search no results message container (initially hidden) -->
+    <div class="search-no-results-message" style="display: none;">
+      <div class="empty-state-centered">
+        <i class="fas fa-search"></i>
+        <p>No products found matching your search</p>
+      </div>
+    </div>
 
     <!-- Table View -->
     <div class="products-table-wrapper" id="table-view">
@@ -268,6 +281,19 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
       let currentView = localStorage.getItem('productPreferredView') || 'table';
       let wasInSelectionMode = false;
 
+      // Create a reference to the no results message
+      window.noResultsMessage = document.querySelector('.no-results-message');
+
+      // Bind reset filters button
+      const resetFiltersBtn = document.getElementById('reset-filters-btn');
+      if (resetFiltersBtn) {
+        resetFiltersBtn.addEventListener('click', function() {
+          if (window.filterManager) {
+            window.filterManager.clearFilters();
+          }
+        });
+      }
+
       // Initialize view controller
       new ViewController({
         storagePrefix: 'product'
@@ -318,12 +344,15 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
           const gridContainer = document.querySelector('.products-grid');
           const tableWrapper = document.querySelector('.products-table-wrapper');
           const contentWrapper = document.querySelector('.content-wrapper');
+          const paginationContainer = document.querySelector('.pagination-controls');
 
-          // First, remove any existing no-results message
-          const existingMessage = document.querySelector('.no-results-message');
-          if (existingMessage) {
-            existingMessage.remove();
-          }
+          // Get references to both no-results messages
+          const filterNoResultsMessage = document.querySelector('.no-results-message');
+          const searchNoResultsMessage = document.querySelector('.search-no-results-message');
+
+          // Hide both no-results messages first
+          if (filterNoResultsMessage) filterNoResultsMessage.style.display = 'none';
+          if (searchNoResultsMessage) searchNoResultsMessage.style.display = 'none';
 
           // Check if we have products
           if (!data.products || data.products.length === 0) {
@@ -331,29 +360,9 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
             if (tableWrapper) tableWrapper.style.display = 'none';
             if (gridContainer) gridContainer.style.display = 'none';
 
-            // Create and insert the no-results message
-            const noResultsMessage = document.createElement('div');
-            noResultsMessage.className = 'no-results-message';
-            noResultsMessage.innerHTML = `
-              <div class="empty-state-centered">
-                <i class="fas fa-search"></i>
-                <p>No products found matching your search.</p>
-              </div>
-            `;
-
-            // Ensure the content wrapper exists and insert the message
-            if (contentWrapper) {
-              // Remove any existing content except pagination
-              Array.from(contentWrapper.children).forEach(child => {
-                if (!child.classList.contains('pagination-controls') &&
-                  !child.classList.contains('products-table-wrapper') &&
-                  !child.classList.contains('products-grid')) {
-                  child.style.display = 'none';
-                }
-              });
-
-              // Insert the no results message at the beginning
-              contentWrapper.insertBefore(noResultsMessage, contentWrapper.firstChild);
+            // Show the search-specific no results message
+            if (searchNoResultsMessage) {
+              searchNoResultsMessage.style.display = 'block';
             }
 
             // Set the flag for no results
@@ -491,7 +500,8 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
       lowStockThreshold: 25,
       baseUrl: '<?php echo $baseUrl; ?>',
       paginationSelector: '.pagination',
-      useFormSubmission: true
+      useFormSubmission: true,
+      noResultsSelector: '.no-results-message' // Add reference to the no results message
     });
 
     // Make sure pagination links work right away
@@ -525,6 +535,20 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
         // Submit the form
         document.getElementById('filter-form').submit();
       });
+    }
+
+    // Check if we need to show the empty state immediately (if there are no products)
+    if (document.querySelectorAll('.products-table tbody tr, .product-card').length === 0) {
+      const noResultsMsg = document.querySelector('.no-results-message');
+      if (noResultsMsg) {
+        noResultsMsg.style.display = 'block';
+
+        // Hide both table and grid views
+        const tableView = document.getElementById('table-view');
+        const gridView = document.getElementById('grid-view');
+        if (tableView) tableView.style.display = 'none';
+        if (gridView) gridView.style.display = 'none';
+      }
     }
   });
 </script>

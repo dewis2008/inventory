@@ -86,6 +86,11 @@ class ViewController {
   }
 
   setView(view, savePreference = true) {
+    // Cancel selection mode before changing view
+    if (window.selectionManager?.state.isSelectionMode) {
+      this.cancelSelectionMode();
+    }
+
     // Check if we're showing "no results" message safely
     const isNoResults =
       (window.isShowingNoResults && window.isShowingNoResults()) ||
@@ -160,6 +165,11 @@ class ViewController {
       // Update selection count
       window.selectionManager.updateSelectionCount();
       window.selectionManager.updateSelectAllButton();
+    }
+
+    // Update stock bars after view change
+    if (typeof window.updateStockBars === "function") {
+      setTimeout(() => window.updateStockBars(), 0);
     }
 
     // Dispatch view change event

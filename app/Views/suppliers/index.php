@@ -6,7 +6,6 @@ require_once __DIR__ . '/../layouts/header.php';
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/suppliers.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/shared-animations.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/filter.css">
-<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/dom-refresh.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/pagination.css">
 
 <div class="main">
@@ -18,7 +17,7 @@ require_once __DIR__ . '/../layouts/header.php';
         <form method="GET" id="searchForm" class="search-form">
           <div class="search-wrapper">
             <input type="text"
-              name="search"
+              name="q"
               id="searchSuppliers"
               value="<?php echo htmlspecialchars($search ?? ''); ?>"
               placeholder="Search suppliers..."
@@ -53,18 +52,28 @@ require_once __DIR__ . '/../layouts/header.php';
         </button>
         <div class="filter-dropdown" id="filter-dropdown">
           <div class="filter-options">
+            <!-- Active checkbox -->
             <label class="checkbox-wrapper">
-              <input type="checkbox" id="show-active" checked>
-              <span class="checkbox-label">Show Active</span>
+              <input type="checkbox" id="show-active" <?= $filter['show_active'] ? 'checked' : '' ?>>
+              Show Active Suppliers
             </label>
+
+            <!-- Inactive checkbox -->
             <label class="checkbox-wrapper">
-              <input type="checkbox" id="show-inactive" checked>
-              <span class="checkbox-label">Show Inactive</span>
+              <input type="checkbox" id="show-inactive" <?= $filter['show_inactive'] ? 'checked' : '' ?>>
+              Show Inactive Suppliers
             </label>
+
+            <!-- Apply button -->
+            <button id="apply-filters" class="btn btn-primary" disabled>
+              <i class="fas fa-check"></i> Apply Filters
+            </button>
+
+            <!-- Clear button -->
+            <button id="clear-filters" class="btn btn-small">
+              <i class="fas fa-times"></i> Clear Filters
+            </button>
           </div>
-          <button class="btn btn-small" id="clear-filters">
-            <i class="fas fa-times"></i> Clear Filters
-          </button>
         </div>
       </div>
       <div class="filter-status-indicator" id="filter-status">
@@ -98,6 +107,21 @@ require_once __DIR__ . '/../layouts/header.php';
     </button>
   </div>
   <div class="content-wrapper">
+    <!-- Empty state message containers (initially hidden) -->
+    <div class="no-results-message" style="display: none;">
+      <div class="empty-state-centered">
+        <i class="fas fa-filter"></i>
+        <p>No suppliers match the current filters</p>
+      </div>
+    </div>
+
+    <!-- Search no results message container (initially hidden) -->
+    <div class="search-no-results-message" style="display: none;">
+      <div class="empty-state-centered">
+        <i class="fas fa-search"></i>
+        <p>No suppliers found matching your search</p>
+      </div>
+    </div>
 
     <!-- Table View -->
     <div class="suppliers-table-wrapper" id="table-view">
@@ -200,7 +224,17 @@ require_once __DIR__ . '/../layouts/header.php';
   </div>
 </div>
 
+<!-- Add form for filter submission -->
+<form action="/inventory/public/suppliers" method="GET" id="filter-form">
+  <input type="hidden" name="show_active" id="show_active_input" value="<?= $filter['show_active'] ? '1' : '0' ?>">
+  <input type="hidden" name="show_inactive" id="show_inactive_input" value="<?= $filter['show_inactive'] ? '1' : '0' ?>">
 
+  <?php if (!empty($search)): ?>
+    <input type="hidden" name="q" value="<?= htmlspecialchars($search) ?>">
+  <?php endif; ?>
+
+  <input type="hidden" name="per_page" id="per_page_input" value="<?= $_GET['per_page'] ?? 16 ?>">
+</form>
 
 <?php
 require_once __DIR__ . '/../../Helpers/SweetAlert.php';
@@ -208,12 +242,10 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 <script>
   <?php echo SweetAlert::render(); ?>
 </script>
-<script src="<?php echo $baseUrl; ?>/js/search-handler.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/rows-per-page.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/selection-manager.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/toggle-view.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/filter-manager.js"></script>
-<script src="<?php echo $baseUrl; ?>/js/auto-sync-manager.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/ajax-search-handler.js"></script>
 
 <script>
@@ -236,11 +268,8 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
     new RowsPerPage({
       storagePrefix: 'supplier',
       onChange: function() {
-        const searchInput = document.getElementById('searchSuppliers');
-        if (searchInput) {
-          const event = new Event('input');
-          searchInput.dispatchEvent(event);
-        }
+        document.getElementById('per_page_input').value = this.getRowsPerPage();
+        document.getElementById('filter-form').submit();
       }
     });
 
@@ -251,11 +280,29 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
       containerSelector: '.content-wrapper',
       activeId: 'show-active',
       inactiveId: 'show-inactive',
-      baseUrl: '<?php echo $baseUrl; ?>'
+      baseUrl: '<?php echo $baseUrl; ?>',
+      noResultsSelector: '.no-results-message'
     });
 
-    // Move this line INSIDE the DOMContentLoaded event handler
-    window.filterManager.bindPaginationEvents();
+    // Bind pagination events
+    document.querySelectorAll('.pagination a[data-pagination]').forEach(function(link) {
+      link.addEventListener('click', function(e) {
+        e.preventDefault();
+
+        const url = new URL(this.href);
+        const page = url.searchParams.get('page');
+
+        // Add the page parameter to the filter form
+        const pageInput = document.createElement('input');
+        pageInput.type = 'hidden';
+        pageInput.name = 'page';
+        pageInput.value = page;
+
+        const filterForm = document.getElementById('filter-form');
+        filterForm.appendChild(pageInput);
+        filterForm.submit();
+      });
+    });
 
     // Initialize AJAX search handler
     new AjaxSearchHandler({
@@ -263,14 +310,67 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
       searchEndpoint: '/inventory/public/suppliers/search-ajax',
       storagePrefix: 'supplier',
       paginationSelector: '.pagination',
+      onBeforeSearch: function() {
+        // Store current view
+        currentView = localStorage.getItem('supplierPreferredView') || 'table';
+      },
       onResultsReceived: function(data) {
         // Update suppliers
         if (data.suppliers) {
-          // Update table view
+          // Get references to both no-results messages
+          const filterNoResultsMessage = document.querySelector('.no-results-message');
+          const searchNoResultsMessage = document.querySelector('.search-no-results-message');
+
+          // Hide both no-results messages first
+          if (filterNoResultsMessage) filterNoResultsMessage.style.display = 'none';
+          if (searchNoResultsMessage) searchNoResultsMessage.style.display = 'none';
+
           const tableBody = document.querySelector('.suppliers-table tbody');
+          const gridContainer = document.querySelector('.suppliers-grid');
+          const tableWrapper = document.querySelector('.suppliers-table-wrapper');
+          const contentWrapper = document.querySelector('.content-wrapper');
+          const paginationControls = document.querySelector('.pagination-controls');
+
+          // Check if we have suppliers
+          if (!data.suppliers.length) {
+            // Hide both table and grid views
+            if (tableWrapper) tableWrapper.style.display = 'none';
+            if (gridContainer) gridContainer.style.display = 'none';
+
+            // Show "All items shown" when pagination is hidden
+            const paginationLinks = document.querySelector('.pagination');
+            if (paginationLinks) {
+              paginationLinks.innerHTML = '<span class="pagination-info">All items shown</span>';
+            }
+
+            // Show the search-specific no results message
+            if (searchNoResultsMessage) {
+              searchNoResultsMessage.style.display = 'block';
+            }
+
+            // Set the flag for no results
+            window.noSearchResults = true;
+            return;
+          }
+
+          // Clear the flag since we have results
+          window.noSearchResults = false;
+
+          // If we have results, respect the current view preference
+          const currentView = localStorage.getItem('supplierPreferredView') || 'table';
+
+          if (tableWrapper) {
+            tableWrapper.style.display = currentView === 'table' ? '' : 'none';
+          }
+
+          if (gridContainer) {
+            gridContainer.style.display = currentView === 'grid' ? 'grid' : 'none';
+          }
+
+          // Update table view
           if (tableBody) {
             tableBody.innerHTML = data.suppliers.map(supplier => `
-              <tr>
+              <tr data-supplier-id="${supplier.id}" class="${supplier.status === 'inactive' ? 'inactive' : ''}">
                 <td class="supplier-logo">
                   <div class="selection-indicator">
                     <i class="fas fa-check"></i>
@@ -280,7 +380,11 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
                 <td>${supplier.name}</td>
                 <td>${supplier.email}</td>
                 <td>${supplier.phone}</td>
-                <td>${supplier.product_count}</td>
+                <td class="product-count-cell">
+                  <span class="product-count">
+                    <i class="fas fa-box"></i> ${supplier.product_count}
+                  </span>
+                </td>
                 <td>
                   <span class="status-badge ${supplier.status}">
                     ${supplier.status.charAt(0).toUpperCase() + supplier.status.slice(1)}
@@ -296,7 +400,6 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
           }
 
           // Update grid view
-          const gridContainer = document.querySelector('.suppliers-grid');
           if (gridContainer) {
             gridContainer.innerHTML = data.suppliers.map(supplier => `
               <div class="supplier-card ${supplier.status === 'inactive' ? 'inactive' : ''}" data-supplier-id="${supplier.id}">
@@ -308,16 +411,22 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
                 </div>
                 <div class="supplier-info">
                   <h3>${supplier.name}</h3>
-                  <p class="supplier-email">${supplier.email}</p>
-                  <p class="supplier-phone">${supplier.phone}</p>
-                  <div class="supplier-meta">
-                    <span class="product-count">${supplier.product_count} products</span>
-                    <span class="status-badge ${supplier.status}">${supplier.status.charAt(0).toUpperCase() + supplier.status.slice(1)}</span>
+                  <div class="supplier-details">
+                    <p><i class="fas fa-envelope"></i> ${supplier.email}</p>
+                    <p><i class="fas fa-phone"></i> ${supplier.phone}</p>
                   </div>
+                  <div class="supplier-meta">
+                    <span class="product-count">
+                      <i class="fas fa-box"></i> ${supplier.product_count}
+                    </span>
+                    <span class="status-badge ${supplier.status}">
+                      ${supplier.status.charAt(0).toUpperCase() + supplier.status.slice(1)}
+                    </span>
+                  </div>
+                  <a href="/inventory/public/suppliers/edit/${supplier.id}" class="btn btn-small suppliers-btn">
+                    <i class="fas fa-edit"></i> Edit Supplier
+                  </a>
                 </div>
-                <a href="/inventory/public/suppliers/edit/${supplier.id}" class="btn btn-small">
-                  <i class="fas fa-edit"></i> Edit Supplier
-                </a>
               </div>
             `).join('');
           }
@@ -327,13 +436,81 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
             const paginationContainer = document.querySelector('.pagination');
             if (paginationContainer) {
               paginationContainer.innerHTML = data.pagination;
+
+              // Rebind pagination events for the newly added pagination links
+              setTimeout(function() {
+                document.querySelectorAll('.pagination a[data-pagination]').forEach(function(link) {
+                  link.addEventListener('click', function(e) {
+                    e.preventDefault();
+
+                    const url = new URL(this.href);
+                    const page = url.searchParams.get('page');
+
+                    // Add the page parameter to the search input
+                    const searchInput = document.getElementById('searchSuppliers');
+                    const currentValue = searchInput.value;
+
+                    // Trigger a search with the page parameter
+                    const ajaxHandler = document.querySelector('#searchSuppliers').__ajaxHandler;
+                    if (ajaxHandler) {
+                      ajaxHandler.performSearch(currentValue, page);
+                    }
+                  });
+                });
+              }, 0);
             }
           }
         }
       }
     });
 
-    // Existing code...
+    // Update hidden form fields when checkbox states change
+    const applyFiltersButton = document.getElementById('apply-filters');
+    if (applyFiltersButton) {
+      applyFiltersButton.addEventListener('click', function() {
+        // Get current checkbox states
+        const showActive = document.getElementById('show-active').checked;
+        const showInactive = document.getElementById('show-inactive').checked;
+
+        // Update form values
+        document.getElementById('show_active_input').value = showActive ? '1' : '0';
+        document.getElementById('show_inactive_input').value = showInactive ? '1' : '0';
+
+        // Submit the form
+        document.getElementById('filter-form').submit();
+      });
+    }
+
+    // Monitor changes to filter checkboxes
+    const filterCheckboxes = document.querySelectorAll('#show-active, #show-inactive');
+    filterCheckboxes.forEach(checkbox => {
+      checkbox.addEventListener('change', function() {
+        // Enable apply button when changes are made
+        if (applyFiltersButton) {
+          applyFiltersButton.disabled = false;
+        }
+      });
+    });
+
+    // Clear filters button handler
+    const clearFiltersButton = document.getElementById('clear-filters');
+    if (clearFiltersButton) {
+      clearFiltersButton.addEventListener('click', function() {
+        document.getElementById('show_active_input').value = '1';
+        document.getElementById('show_inactive_input').value = '1';
+        document.getElementById('filter-form').submit();
+      });
+    }
+
+    // Quick reset filter button handler
+    const quickResetButton = document.getElementById('quick-reset-filter');
+    if (quickResetButton) {
+      quickResetButton.addEventListener('click', function() {
+        document.getElementById('show_active_input').value = '1';
+        document.getElementById('show_inactive_input').value = '1';
+        document.getElementById('filter-form').submit();
+      });
+    }
   });
 </script>
 

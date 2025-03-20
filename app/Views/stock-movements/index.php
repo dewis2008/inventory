@@ -14,7 +14,7 @@
           <input type="text"
             id="searchMovements"
             name="search"
-            data-current-page="<?php echo $pagination->getCurrentPage(); ?>"
+            data-current-page="<?php echo $pagination ? $pagination->getCurrentPage() : 1; ?>"
             value="<?php echo htmlspecialchars($search ?? ''); ?>"
             placeholder="Search movements..."
             class="search-input">
@@ -30,10 +30,10 @@
     </div>
 
     <div class="view-toggle">
-      <button class="btn btn-icon active" onclick="toggleView('table')" id="table-view-btn">
+      <button class="btn btn-icon active" id="table-view-btn">
         <i class="fas fa-table"></i>
       </button>
-      <button class="btn btn-icon" onclick="toggleView('grid')" id="grid-view-btn">
+      <button class="btn btn-icon" id="grid-view-btn">
         <i class="fas fa-th"></i>
       </button>
     </div>
@@ -45,17 +45,24 @@
       <div class="filter-dropdown" id="filter-dropdown">
         <div class="filter-options">
           <label class="checkbox-wrapper">
-            <input type="checkbox" id="show-in" checked>
+            <input type="checkbox" id="show-in" <?= $filter['show_in'] ? 'checked' : '' ?>>
             <span class="checkbox-label">Show In</span>
           </label>
           <label class="checkbox-wrapper">
-            <input type="checkbox" id="show-out" checked>
+            <input type="checkbox" id="show-out" <?= $filter['show_out'] ? 'checked' : '' ?>>
             <span class="checkbox-label">Show Out</span>
           </label>
+
+          <!-- Apply button -->
+          <button id="apply-filters" class="btn btn-primary" disabled>
+            <i class="fas fa-check"></i> Apply Filters
+          </button>
+
+          <!-- Clear button -->
+          <button id="clear-filters" class="btn btn-small">
+            <i class="fas fa-times"></i> Clear Filters
+          </button>
         </div>
-        <button id="clear-filters" class="btn btn-small">
-          <i class="fas fa-times"></i> Clear Filters
-        </button>
       </div>
     </div>
     <div class="filter-status-indicator" id="filter-status">
@@ -66,125 +73,352 @@
     </div>
   </div>
 
-  <!-- Table View -->
-  <div class="movements-table-wrapper" id="table-view">
-    <table class="movements-table">
-      <thead>
-        <tr>
-          <th>Product</th>
-          <th>Type</th>
-          <th>Quantity</th>
-          <th>Reference</th>
-          <th>Date</th>
-          <th>Notes</th>
-        </tr>
-      </thead>
-      <tbody>
-        <?php foreach ($movements as $movement): ?>
-          <tr class="filterable-item movement-<?php echo $movement['type']; ?>" data-type="<?php echo $movement['type']; ?>">
-            <td><?php echo htmlspecialchars($movement['product_name']); ?></td>
-            <td>
-              <span class="movement-type <?php echo $movement['type']; ?>">
-                <?php echo ucfirst($movement['type']); ?>
-              </span>
-            </td>
-            <td><?php echo $movement['quantity']; ?></td>
-            <td><?php echo htmlspecialchars($movement['reference']); ?></td>
-            <td><?php echo date('M j, Y g:i A', strtotime($movement['created_at'])); ?></td>
-            <td><?php echo htmlspecialchars($movement['notes']); ?></td>
-          </tr>
-        <?php endforeach; ?>
-      </tbody>
-    </table>
-  </div>
+  <!-- Add form for filter submission -->
+  <form action="/inventory/public/stock-movements" method="GET" id="filter-form">
+    <input type="hidden" name="show_in" id="show_in_input" value="<?= $filter['show_in'] ? '1' : '0' ?>">
+    <input type="hidden" name="show_out" id="show_out_input" value="<?= $filter['show_out'] ? '1' : '0' ?>">
 
-  <!-- Grid View -->
-  <div class="movements-grid" id="grid-view" style="display: none;">
-    <?php foreach ($movements as $movement): ?>
-      <div class="movement-card filterable-item movement-<?php echo $movement['type']; ?>" data-type="<?php echo $movement['type']; ?>">
-        <div class="movement-header <?php echo $movement['type']; ?>">
-          <span class="movement-type">
-            <i class="fas fa-<?php echo $movement['type'] === 'in' ? 'arrow-down' : 'arrow-up'; ?>"></i>
-            <?php echo ucfirst($movement['type']); ?>
-          </span>
-          <span class="movement-date">
-            <?php echo date('M j, Y', strtotime($movement['created_at'])); ?>
-          </span>
-        </div>
-        <div class="movement-content">
-          <h3><?php echo htmlspecialchars($movement['product_name']); ?></h3>
-          <p class="movement-quantity">
-            <?php echo $movement['type'] === 'in' ? '+' : '-'; ?><?php echo $movement['quantity']; ?> units
-          </p>
-          <p class="movement-reference"><?php echo htmlspecialchars($movement['reference']); ?></p>
-          <p class="movement-notes"><?php echo htmlspecialchars($movement['notes']); ?></p>
-        </div>
+    <?php if (!empty($search)): ?>
+      <input type="hidden" name="q" value="<?= htmlspecialchars($search) ?>">
+    <?php endif; ?>
+
+    <input type="hidden" name="per_page" id="per_page_input" value="<?= $per_page ?>">
+  </form>
+
+  <!-- Add content-wrapper here -->
+  <div class="content-wrapper">
+    <!-- Empty state message containers -->
+    <div class="no-results-message" style="display: none;">
+      <div class="empty-state-centered">
+        <i class="fas fa-filter"></i>
+        <p>No movements match the current filters</p>
       </div>
-    <?php endforeach; ?>
+    </div>
+
+    <!-- Search no results message container -->
+    <div class="search-no-results-message" style="display: none;">
+      <div class="empty-state-centered">
+        <i class="fas fa-search"></i>
+        <p>No movements found matching your search</p>
+      </div>
+    </div>
+
+    <!-- Table View -->
+    <div class="movements-table-wrapper" id="table-view">
+      <table class="movements-table">
+        <thead>
+          <tr>
+            <th>Product</th>
+            <th>Type</th>
+            <th>Quantity</th>
+            <th>Reference</th>
+            <th>Date</th>
+            <th>Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          <?php if (isset($movements) && !empty($movements)): ?>
+            <?php foreach ($movements as $movement): ?>
+              <tr class="filterable-item movement-<?php echo htmlspecialchars($movement['type']); ?>" data-type="<?php echo htmlspecialchars($movement['type']); ?>">
+                <td><?php echo htmlspecialchars($movement['product_name'] ?? 'Unknown Product'); ?></td>
+                <td>
+                  <span class="movement-type <?php echo htmlspecialchars($movement['type']); ?>">
+                    <?php echo ucfirst(htmlspecialchars($movement['type'])); ?>
+                  </span>
+                </td>
+                <td><?php echo htmlspecialchars($movement['quantity']); ?></td>
+                <td><?php echo htmlspecialchars($movement['reference'] ?? ''); ?></td>
+                <td><?php echo date('M j, Y g:i A', strtotime($movement['created_at'])); ?></td>
+                <td><?php echo htmlspecialchars($movement['notes'] ?? ''); ?></td>
+              </tr>
+            <?php endforeach; ?>
+          <?php else: ?>
+            <tr>
+              <td colspan="6" class="no-data">
+                <div class="empty-state-centered">
+                  <i class="fas fa-exchange-alt"></i>
+                  <p>No stock movements found</p>
+                </div>
+              </td>
+            </tr>
+          <?php endif; ?>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Grid View -->
+    <div class="movements-grid" id="grid-view" style="display: none;">
+      <?php if (isset($movements) && !empty($movements)): ?>
+        <?php foreach ($movements as $movement): ?>
+          <div class="movement-card filterable-item movement-<?php echo htmlspecialchars($movement['type']); ?>" data-type="<?php echo htmlspecialchars($movement['type']); ?>">
+            <div class="movement-header <?php echo htmlspecialchars($movement['type']); ?>">
+              <span class="movement-type">
+                <i class="fas fa-<?php echo $movement['type'] === 'in' ? 'arrow-down' : 'arrow-up'; ?>"></i>
+                <?php echo ucfirst(htmlspecialchars($movement['type'])); ?>
+              </span>
+              <span class="movement-date">
+                <?php echo date('M j, Y', strtotime($movement['created_at'])); ?>
+              </span>
+            </div>
+            <div class="movement-content">
+              <h3><?php echo htmlspecialchars($movement['product_name'] ?? 'Unknown Product'); ?></h3>
+              <p class="movement-quantity">
+                <?php echo $movement['type'] === 'in' ? '+' : '-'; ?><?php echo htmlspecialchars($movement['quantity']); ?> units
+              </p>
+              <p class="movement-reference"><?php echo htmlspecialchars($movement['reference'] ?? ''); ?></p>
+              <p class="movement-notes"><?php echo htmlspecialchars($movement['notes'] ?? ''); ?></p>
+            </div>
+          </div>
+        <?php endforeach; ?>
+      <?php else: ?>
+        <div class="no-data">
+          <div class="empty-state-centered">
+            <i class="fas fa-exchange-alt"></i>
+            <p>No stock movements found</p>
+          </div>
+        </div>
+      <?php endif; ?>
+    </div>
+
+    <!-- Pagination -->
+    <div class="pagination-controls">
+      <select id="rows-per-page" class="rows-per-page-select">
+        <option value="4" <?php echo ($per_page == 4) ? 'selected' : ''; ?>>4 per page</option>
+        <option value="8" <?php echo ($per_page == 8) ? 'selected' : ''; ?>>8 per page</option>
+        <option value="16" <?php echo ($per_page == 16) ? 'selected' : ''; ?>>16 per page</option>
+        <option value="24" <?php echo ($per_page == 24) ? 'selected' : ''; ?>>24 per page</option>
+        <option value="30" <?php echo ($per_page == 30) ? 'selected' : ''; ?>>30 per page</option>
+      </select>
+      <div class="pagination">
+        <?php
+        if (!isset($movements) || empty($movements)) {
+          echo '<span class="pagination-info">No items to show</span>';
+        } else if ($filtered_count <= $per_page) {
+          echo '<span class="pagination-info">All items shown</span>';
+        } else if (isset($pagination)) {
+          // Add data attribute for AJAX pagination handling
+          $paginationHtml = str_replace(
+            '<a href="',
+            '<a data-pagination href="',
+            $pagination->render()
+          );
+          echo $paginationHtml;
+        }
+        ?>
+      </div>
+    </div>
   </div>
 
-  <!-- Pagination -->
-  <?php if (isset($pagination)): ?>
-    <?php echo $pagination->render(); ?>
-  <?php endif; ?>
+  <?php
+  require_once __DIR__ . '/../../Helpers/SweetAlert.php';
+  ?>
+  <script>
+    <?php echo SweetAlert::render(); ?>
+  </script>
 
-  <div class="pagination-controls">
-    <select id="rows-per-page" class="rows-per-page-select">
-      <option value="4">4 per page</option>
-      <option value="8">8 per page</option>
-      <option value="16" selected>16 per page</option>
-      <option value="24">24 per page</option>
-      <option value="30">30 per page</option>
-    </select>
-    <div class="pagination"></div>
-  </div>
-</div>
+  <script src="<?php echo $baseUrl; ?>/js/toggle-view.js"></script>
+  <script src="<?php echo $baseUrl; ?>/js/rows-per-page.js"></script>
+  <script src="<?php echo $baseUrl; ?>/js/filter-manager.js"></script>
+  <script src="<?php echo $baseUrl; ?>/js/ajax-search-handler.js"></script>
 
-<?php
-require_once __DIR__ . '/../../Helpers/SweetAlert.php';
-?>
-<script>
-  <?php echo SweetAlert::render(); ?>
-</script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      // Handle view toggling
+      window.toggleView = function(view) {
+        const tableWrapper = document.querySelector('.movements-table-wrapper');
+        const gridContainer = document.querySelector('.movements-grid');
+        const tableViewBtn = document.getElementById('table-view-btn');
+        const gridViewBtn = document.getElementById('grid-view-btn');
 
-<script src="<?php echo $baseUrl; ?>/js/search-handler.js"></script>
-<script src="<?php echo $baseUrl; ?>/js/stock-movement-search.js"></script>
-<script src="<?php echo $baseUrl; ?>/js/toggle-view.js"></script>
-<script src="<?php echo $baseUrl; ?>/js/rows-per-page.js"></script>
-<script src="<?php echo $baseUrl; ?>/js/filter-manager.js"></script>
-<script src="<?php echo $baseUrl; ?>/js/ajax-search-handler.js"></script>
+        // Store the current view preference
+        localStorage.setItem('stockMovementsPreferredView', view);
+        window.currentView = view;
 
-<script>
-  document.addEventListener('DOMContentLoaded', function() {
-    // Initialize rows per page
-    new RowsPerPage({
-      storagePrefix: 'stockMovements'
-    });
+        // Don't toggle views if we're showing no results
+        if (window.noSearchResults) {
+          // Just update button states
+          if (tableViewBtn) tableViewBtn.classList.toggle('active', view === 'table');
+          if (gridViewBtn) gridViewBtn.classList.toggle('active', view === 'grid');
+          return;
+        }
 
-    // Initialize filter manager
-    window.filterManager = new FilterManager({
-      storagePrefix: 'stockMovements',
-      itemSelector: '.movement-card, tbody tr',
-      customFilters: {
-        showActive: 'show-in',
-        showInactive: 'show-out'
-      },
-      baseUrl: '<?php echo $baseUrl; ?>'
-    });
+        // Toggle visibility based on selected view
+        if (tableWrapper) {
+          tableWrapper.style.display = view === 'table' ? '' : 'none';
+        }
+        if (gridContainer) {
+          gridContainer.style.display = view === 'grid' ? 'grid' : 'none';
+        }
 
-    // Initialize AJAX search handler
-    new AjaxSearchHandler({
-      searchInputSelector: '#searchMovements',
-      searchEndpoint: '/inventory/public/stock-movements/search-ajax',
-      storagePrefix: 'stockMovements',
-      paginationSelector: '.pagination',
-      onResultsReceived: function(data) {
-        // Update stock movements
-        if (data.movements) {
-          // Update table view
-          const tableBody = document.querySelector('.movements-table tbody');
-          if (tableBody) {
-            tableBody.innerHTML = data.movements.map(movement => `
+        // Update button states
+        if (tableViewBtn) tableViewBtn.classList.toggle('active', view === 'table');
+        if (gridViewBtn) gridViewBtn.classList.toggle('active', view === 'grid');
+      };
+
+      // Add click handlers for view toggle buttons
+      document.getElementById('table-view-btn').addEventListener('click', () => toggleView('table'));
+      document.getElementById('grid-view-btn').addEventListener('click', () => toggleView('grid'));
+
+      // Set initial view from localStorage or default to table
+      const savedView = localStorage.getItem('stockMovementsPreferredView') || 'table';
+      toggleView(savedView);
+
+      // Initialize rows per page
+      new RowsPerPage({
+        storagePrefix: 'stockMovements'
+      });
+
+      // Initialize filter manager
+      window.filterManager = new FilterManager({
+        storagePrefix: 'stockMovements',
+        itemSelector: '.movement-card, tbody tr',
+        customFilters: {
+          showActive: 'show-in',
+          showInactive: 'show-out'
+        },
+        baseUrl: '<?php echo $baseUrl; ?>'
+      });
+
+      // Update hidden form fields when checkbox states change
+      const applyFiltersButton = document.getElementById('apply-filters');
+      if (applyFiltersButton) {
+        applyFiltersButton.addEventListener('click', function() {
+          // Get current checkbox states
+          const showIn = document.getElementById('show-in').checked;
+          const showOut = document.getElementById('show-out').checked;
+
+          // Update form values
+          document.getElementById('show_in_input').value = showIn ? '1' : '0';
+          document.getElementById('show_out_input').value = showOut ? '1' : '0';
+
+          // Submit the form
+          document.getElementById('filter-form').submit();
+        });
+      }
+
+      // Monitor changes to filter checkboxes
+      const filterCheckboxes = document.querySelectorAll('#show-in, #show-out');
+      filterCheckboxes.forEach(checkbox => {
+        checkbox.addEventListener('change', function() {
+          // Enable apply button when changes are made
+          if (applyFiltersButton) {
+            applyFiltersButton.disabled = false;
+          }
+        });
+      });
+
+      // Clear filters button handler
+      const clearFiltersButton = document.getElementById('clear-filters');
+      if (clearFiltersButton) {
+        clearFiltersButton.addEventListener('click', function() {
+          document.getElementById('show_in_input').value = '1';
+          document.getElementById('show_out_input').value = '1';
+          document.getElementById('filter-form').submit();
+        });
+      }
+
+      // Quick reset filter button handler
+      const quickResetButton = document.getElementById('quick-reset-filter');
+      if (quickResetButton) {
+        quickResetButton.addEventListener('click', function() {
+          document.getElementById('show_in_input').value = '1';
+          document.getElementById('show_out_input').value = '1';
+          document.getElementById('filter-form').submit();
+        });
+      }
+
+      // Initialize AJAX search handler
+      new AjaxSearchHandler({
+        searchInputSelector: '#searchMovements',
+        searchEndpoint: '/inventory/public/stock-movements/search-ajax',
+        storagePrefix: 'stockMovements',
+        paginationSelector: '.pagination',
+        onBeforeSearch: function() {
+          window.currentView = localStorage.getItem('stockMovementsPreferredView') || 'table';
+        },
+        onResultsReceived: function(data) {
+          if (data.movements) {
+            const existingMessage = document.querySelector('.no-results-message');
+            if (existingMessage) {
+              existingMessage.remove();
+            }
+
+            const tableBody = document.querySelector('.movements-table tbody');
+            const gridContainer = document.querySelector('.movements-grid');
+            const tableWrapper = document.querySelector('.movements-table-wrapper');
+            const paginationContainer = document.querySelector('.pagination-container');
+            const paginationControls = document.querySelector('.pagination-controls');
+            const rowsPerPage = document.querySelector('.rows-per-page-select');
+            const pagination = document.querySelector('.pagination');
+
+            if (!data.movements.length) {
+              if (tableWrapper) tableWrapper.style.display = 'none';
+              if (gridContainer) gridContainer.style.display = 'none';
+
+              if (pagination) {
+                pagination.innerHTML = '<span class="pagination-info">All items shown</span>';
+              }
+
+              const noResultsMessage = document.createElement('div');
+              noResultsMessage.className = 'no-results-message';
+              noResultsMessage.innerHTML = `
+                <div class="empty-state-centered">
+                  <i class="fas fa-search"></i>
+                  <p>No movements found matching your search.</p>
+                </div>
+              `;
+
+              if (paginationContainer) {
+                paginationContainer.parentNode.insertBefore(noResultsMessage, paginationContainer);
+              }
+
+              window.noSearchResults = true;
+              return;
+            }
+
+            window.noSearchResults = false;
+
+            // Update pagination based on total results
+            if (pagination) {
+              if (data.total <= data.movements.length) {
+                pagination.innerHTML = '<span class="pagination-info">All items shown</span>';
+              } else if (data.pagination) {
+                pagination.innerHTML = data.pagination;
+                // Bind pagination events
+                pagination.querySelectorAll('[data-pagination]').forEach(link => {
+                  link.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    const url = new URL(this.href);
+                    const page = url.searchParams.get('page');
+                    const params = new URLSearchParams(window.location.search);
+                    params.set('page', page);
+                    window.ajaxSearchHandler.performSearch(
+                      params.get('q') || '',
+                      parseInt(page),
+                      parseInt(params.get('per_page') || 16)
+                    );
+                  });
+                });
+              }
+            }
+
+            // Rest of the existing view update logic...
+            const currentView = window.currentView || 'table';
+
+            if (tableWrapper) {
+              tableWrapper.style.display = currentView === 'table' ? '' : 'none';
+            }
+            if (gridContainer) {
+              gridContainer.style.display = currentView === 'grid' ? 'grid' : 'none';
+            }
+
+            const tableViewBtn = document.getElementById('table-view-btn');
+            const gridViewBtn = document.getElementById('grid-view-btn');
+            if (tableViewBtn) tableViewBtn.classList.toggle('active', currentView === 'table');
+            if (gridViewBtn) gridViewBtn.classList.toggle('active', currentView === 'grid');
+
+            if (tableBody) {
+              tableBody.innerHTML = data.movements.map(movement => `
               <tr class="filterable-item movement-${movement.type}" data-type="${movement.type}">
                 <td>${movement.product_name}</td>
                 <td>
@@ -205,12 +439,10 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
                 <td>${movement.notes || ''}</td>
               </tr>
             `).join('');
-          }
+            }
 
-          // Update grid view
-          const gridContainer = document.querySelector('.movements-grid');
-          if (gridContainer) {
-            gridContainer.innerHTML = data.movements.map(movement => `
+            if (gridContainer) {
+              gridContainer.innerHTML = data.movements.map(movement => `
               <div class="movement-card filterable-item movement-${movement.type}" data-type="${movement.type}">
                 <div class="movement-header ${movement.type}">
                   <span class="movement-type">
@@ -235,21 +467,60 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
                 </div>
               </div>
             `).join('');
-          }
+            }
 
-          // Update pagination if available
-          if (data.pagination) {
-            const paginationContainer = document.querySelector('.pagination');
-            if (paginationContainer) {
-              paginationContainer.innerHTML = data.pagination;
+            if (data.pagination) {
+              const paginationElement = document.querySelector('.pagination');
+              if (paginationElement) {
+                paginationElement.innerHTML = data.pagination;
+
+                const paginationLinks = paginationElement.querySelectorAll('[data-pagination]');
+                paginationLinks.forEach(link => {
+                  link.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    const url = new URL(this.href);
+                    const page = url.searchParams.get('page');
+
+                    const params = new URLSearchParams(window.location.search);
+                    params.set('page', page);
+
+                    window.ajaxSearchHandler.performSearch(
+                      params.get('q') || '',
+                      parseInt(page),
+                      parseInt(params.get('per_page') || 16)
+                    );
+                  });
+                });
+              }
             }
           }
         }
-      }
+      });
+
+      // Add unified pagination event handler
+      document.querySelector('.pagination').addEventListener('click', function(e) {
+        const paginationLink = e.target.closest('[data-pagination]');
+        if (!paginationLink) return;
+
+        e.preventDefault();
+        const url = new URL(paginationLink.href);
+        const page = url.searchParams.get('page');
+        const searchQuery = document.getElementById('searchMovements').value;
+
+        if (searchQuery) {
+          // Handle search pagination
+          window.ajaxSearchHandler.performSearch(
+            searchQuery,
+            parseInt(page),
+            parseInt(document.getElementById('rows-per-page').value)
+          );
+        } else {
+          // Handle regular pagination
+          url.searchParams.set('per_page', document.getElementById('rows-per-page').value);
+          window.location.href = url.toString();
+        }
+      });
     });
+  </script>
 
-    // Existing code...
-  });
-</script>
-
-<?php include __DIR__ . '/../layouts/footer.php'; ?>
+  <?php include __DIR__ . '/../layouts/footer.php'; ?>

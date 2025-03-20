@@ -722,6 +722,11 @@ class FilterManager {
 
     this.updateFilterIndicator();
     this.handleNoResults(visibleCount);
+
+    // Update stock bars after filters are applied
+    if (typeof window.updateStockBars === "function") {
+      setTimeout(() => window.updateStockBars(), 0);
+    }
   }
 
   // New method to force refresh filters
@@ -738,33 +743,74 @@ class FilterManager {
 
   // Add the missing handleNoResults method
   handleNoResults(visibleCount) {
-    const container = document.querySelector(this.options.containerSelector);
-    if (!container) return;
+    // Get references to the message containers
+    const filterNoResultsMessage = document.querySelector(
+      this.options.noResultsSelector || ".no-results-message"
+    );
+    const searchNoResultsMessage = document.querySelector(
+      ".search-no-results-message"
+    );
 
-    let noResultsMessage = container.querySelector(".no-results-message");
+    // Get references to the views - support both products and categories
+    const tableView =
+      document.getElementById("table-view") ||
+      document.querySelector(".products-table-wrapper") ||
+      document.querySelector(".categories-table-wrapper");
+    const gridView =
+      document.getElementById("grid-view") ||
+      document.querySelector(".products-grid") ||
+      document.querySelector(".categories-grid");
+
+    // References to pagination components
+    const paginationControls = document.querySelector(".pagination-controls");
+    const paginationLinks = document.querySelector(".pagination");
+    const rowsPerPage = document.getElementById("rows-per-page");
+
+    // Check if there's an active search query
+    const searchInput =
+      document.getElementById("searchProducts") ||
+      document.getElementById("searchCategories");
+    const isSearchActive = searchInput && searchInput.value.trim() !== "";
 
     if (visibleCount === 0) {
-      if (!noResultsMessage) {
-        noResultsMessage = document.createElement("div");
-        noResultsMessage.className = "no-results-message";
-        noResultsMessage.innerHTML = `
-          <div class="empty-state">
-            <i class="fas fa-search"></i>
-            <p>No items match the current filters</p>
-            <button class="btn btn-primary" id="reset-filters">
-              <i class="fas fa-undo"></i> Reset Filters
-            </button>
-          </div>
-        `;
-        container.appendChild(noResultsMessage);
+      // Hide both views when there are no results
+      if (tableView) tableView.style.display = "none";
+      if (gridView) gridView.style.display = "none";
 
-        const resetButton = noResultsMessage.querySelector("#reset-filters");
-        if (resetButton) {
-          resetButton.addEventListener("click", () => this.clearFilters());
-        }
+      // Show "All items shown" when pagination is hidden
+      if (paginationLinks) {
+        paginationLinks.innerHTML =
+          '<span class="pagination-info">All items shown</span>';
       }
-    } else if (noResultsMessage) {
-      noResultsMessage.remove();
+
+      // Show the appropriate message based on whether we're searching or filtering
+      if (isSearchActive) {
+        // This is a search with no results
+        if (searchNoResultsMessage)
+          searchNoResultsMessage.style.display = "block";
+        if (filterNoResultsMessage)
+          filterNoResultsMessage.style.display = "none";
+      } else {
+        // This is a filter with no results
+        if (filterNoResultsMessage)
+          filterNoResultsMessage.style.display = "block";
+        if (searchNoResultsMessage)
+          searchNoResultsMessage.style.display = "none";
+      }
+    } else {
+      // Show the appropriate view when there are results
+      const storagePrefix = this.options.storagePrefix || "default";
+      const currentView =
+        localStorage.getItem(`${storagePrefix}PreferredView`) || "table";
+
+      if (tableView)
+        tableView.style.display = currentView === "table" ? "" : "none";
+      if (gridView)
+        gridView.style.display = currentView === "grid" ? "grid" : "none";
+
+      // Hide both "no results" messages
+      if (filterNoResultsMessage) filterNoResultsMessage.style.display = "none";
+      if (searchNoResultsMessage) searchNoResultsMessage.style.display = "none";
     }
   }
 

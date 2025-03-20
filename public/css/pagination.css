@@ -50,6 +50,15 @@
   padding: 10px 0;
 }
 
+/* Rows per page select styling */
+.rows-per-page-select {
+  padding: 5px 10px;
+  border: 1px solid #dee2e6;
+  border-radius: 4px;
+  background-color: white;
+  font-size: 14px;
+}
+
 .pagination a,
 .pagination .pagination-button {
   display: inline-flex;
@@ -85,20 +94,7 @@
   color: #6c757d;
 }
 
-.pagination .prev-next {
-  padding: 0 12px;
-}
-
 .pagination-info {
   color: #6c757d;
-  font-size: 14px;
-}
-
-/* Rows per page select styling */
-.rows-per-page-select {
-  padding: 5px 10px;
-  border: 1px solid #dee2e6;
-  border-radius: 4px;
-  background-color: white;
   font-size: 14px;
 }

@@ -581,23 +581,6 @@ a {
 }
 
 .no-results-message {
-  padding: 2rem;
-  text-align: center;
-  font-size: 1.2rem;
-  color: #666;
-  background: #f8f8f8;
-  border-radius: 4px;
-  margin: 1rem 0;
-  display: none;
-  width: 100%;
-  background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-  margin: 1rem 0;
-}
-
-/* No Results Message */
-.no-results-message {
   width: 100%;
   box-sizing: border-box;
   margin: 30px 0;
@@ -614,24 +597,16 @@ a {
   text-align: center;
   margin: 0 auto;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-  padding: 3rem;
-  text-align: center;
 }
 
 .empty-state-centered i {
   font-size: 3rem;
   color: #adb5bd;
   margin-bottom: 1rem;
-  font-size: 3rem;
-  color: #ccc;
-  margin-bottom: 1rem;
 }
 
 .empty-state-centered p {
   font-size: 1.1rem;
   color: #6c757d;
-  margin: 0;
-  font-size: 1.2rem;
-  color: #666;
   margin: 0;
 }

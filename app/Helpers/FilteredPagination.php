@@ -21,7 +21,8 @@ class FilteredPagination
 
   public function render()
   {
-    if ($this->totalPages <= 1) {
+    // If there are fewer items than items per page, don't show pagination
+    if ($this->totalItems <= $this->itemsPerPage) {
       return '';
     }
 

@@ -104,15 +104,26 @@ class StockMovement
     }
   }
 
-  public function searchMovements($search, $limit = null, $offset = null)
+  public function searchMovements($search, $limit = null, $offset = null, $filter = [])
   {
     $sql = "SELECT sm.*, p.name as product_name 
-                FROM stock_movements sm
-                JOIN products p ON sm.product_id = p.id
-                WHERE p.name LIKE :search1 
-                OR sm.reference LIKE :search2 
-                OR sm.notes LIKE :search3
-                ORDER BY sm.created_at DESC";
+            FROM stock_movements sm
+            JOIN products p ON sm.product_id = p.id
+            WHERE (p.name LIKE :search1 
+            OR sm.reference LIKE :search2 
+            OR sm.notes LIKE :search3)";
+
+    // Apply filters if provided
+    if (!empty($filter)) {
+      if (isset($filter['show_in']) && !$filter['show_in']) {
+        $sql .= " AND sm.type != 'in'";
+      }
+      if (isset($filter['show_out']) && !$filter['show_out']) {
+        $sql .= " AND sm.type != 'out'";
+      }
+    }
+
+    $sql .= " ORDER BY sm.created_at DESC";
 
     if ($limit !== null && $offset !== null) {
       $sql .= " LIMIT :limit OFFSET :offset";
@@ -133,15 +144,52 @@ class StockMovement
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
   }
 
+  /**
+   * Get the count of stock movements matching a search term
+   * 
+   * @param string $search The search term to look for
+   * @return int The count of matching movements
+   */
+  public function getSearchCount($search, $filter = [])
+  {
+    $sql = "SELECT COUNT(*) as count
+            FROM stock_movements sm
+            JOIN products p ON sm.product_id = p.id
+            WHERE (p.name LIKE :search1 
+            OR sm.reference LIKE :search2 
+            OR sm.notes LIKE :search3)";
+
+    // Apply filters if provided
+    if (!empty($filter)) {
+      if (isset($filter['show_in']) && !$filter['show_in']) {
+        $sql .= " AND sm.type != 'in'";
+      }
+      if (isset($filter['show_out']) && !$filter['show_out']) {
+        $sql .= " AND sm.type != 'out'";
+      }
+    }
+
+    $stmt = $this->conn->prepare($sql);
+    $searchTerm = "%{$search}%";
+    $stmt->bindValue(':search1', $searchTerm, PDO::PARAM_STR);
+    $stmt->bindValue(':search2', $searchTerm, PDO::PARAM_STR);
+    $stmt->bindValue(':search3', $searchTerm, PDO::PARAM_STR);
+    $stmt->execute();
+    return (int)$stmt->fetch(PDO::FETCH_ASSOC)['count'];
+  }
+
   public function getFilteredCount($filters)
   {
-    $sql = "SELECT COUNT(*) as count FROM stock_movements WHERE 1=1";
+    $sql = "SELECT COUNT(*) as count 
+            FROM stock_movements sm
+            JOIN products p ON sm.product_id = p.id 
+            WHERE 1=1";
 
     if (isset($filters['show_in']) && !$filters['show_in']) {
-      $sql .= " AND type != 'in'";
+      $sql .= " AND sm.type != 'in'";
     }
     if (isset($filters['show_out']) && !$filters['show_out']) {
-      $sql .= " AND type != 'out'";
+      $sql .= " AND sm.type != 'out'";
     }
 
     $stmt = $this->conn->prepare($sql);
