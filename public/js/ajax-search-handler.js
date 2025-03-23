@@ -109,6 +109,7 @@ class AjaxSearchHandler {
     let perPage = 16; // Default
     const perPageSelect = document.getElementById("rows-per-page");
     const perPageInput = document.getElementById("per_page_input");
+    const urlParams = new URLSearchParams(window.location.search);
 
     if (perPageSelect) {
       perPage = perPageSelect.value;

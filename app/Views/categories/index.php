@@ -340,6 +340,7 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 
           // Clear the flag since we have results
           window.noSearchResults = false;
+          window.skipTableUpdate = false;
 
           // If we have results, respect the current view preference
           if (tableWrapper) {

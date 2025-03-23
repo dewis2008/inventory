@@ -38,7 +38,7 @@ class SelectionManager {
     window.selectionManager = this;
 
     // Important: Check if this is a page refresh to exit selection mode
-    this._checkForPageRefresh();
+    this._checkForPageRefreshed();
 
     // Only restore selection if not a page refresh
     const wasInSelectionMode =
