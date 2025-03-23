@@ -218,3 +218,44 @@
     padding-bottom: 140px; /* Even more padding for mobile */
   }
 }
+
+.loading-message {
+  text-align: center;
+  margin: 1em 0;
+}
+
+.loading-message small {
+  display: block;
+  margin-top: 0.5em;
+  color: #666;
+}
+
+.delete-confirmation {
+  text-align: center;
+  margin: 1em 0;
+}
+
+.delete-confirmation .warning {
+  color: #d33;
+  font-weight: 500;
+  margin-top: 0.5em;
+}
+
+/* Customize SweetAlert loading spinner */
+.swal2-popup.swal2-loading {
+  padding: 2em;
+}
+
+.swal2-popup .swal2-title {
+  margin: 1em 0;
+}
+
+.swal2-popup .swal2-loader {
+  border-color: #3085d6 transparent #3085d6 transparent;
+}
+
+/* Add animation for timer progress bar */
+.swal2-timer-progress-bar {
+  background: #3085d6;
+  transition: width 0.3s ease;
+}

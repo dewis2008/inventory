@@ -189,6 +189,24 @@ class Product
   {
     try {
       $current_product = $this->getProductById($id);
+      if (!$current_product) {
+        throw new Exception('Product not found');
+      }
+
+      // Validate required fields
+      if (empty($name)) {
+        throw new Exception('Product name is required');
+      }
+      if (empty($sku)) {
+        throw new Exception('SKU is required');
+      }
+      if ($price < 0) {
+        throw new Exception('Price cannot be negative');
+      }
+      if ($stock < 0) {
+        throw new Exception('Stock cannot be negative');
+      }
+
       $image_path = $current_product['image'];
 
       // Handle image removal if checkbox is checked
@@ -211,9 +229,9 @@ class Product
       }
 
       $sql = "UPDATE products 
-                SET name = ?, sku = ?, category_id = ?, supplier_id = ?, 
-                    price = ?, stock = ?, description = ?, image = ?, status = ? 
-                WHERE id = ?";
+              SET name = ?, sku = ?, category_id = ?, supplier_id = ?, 
+                  price = ?, stock = ?, description = ?, image = ?, status = ? 
+              WHERE id = ?";
 
       $stmt = $this->conn->prepare($sql);
 
@@ -233,7 +251,7 @@ class Product
         return ['success' => true, 'message' => 'Product updated successfully'];
       }
 
-      return ['success' => false, 'message' => $stmt->errorInfo()[2]];
+      throw new Exception($stmt->errorInfo()[2] ?? 'Failed to update product');
     } catch (Exception $e) {
       return ['success' => false, 'message' => $e->getMessage()];
     }

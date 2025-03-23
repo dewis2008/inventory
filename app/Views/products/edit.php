@@ -4,7 +4,7 @@
 
 <div class="main">
   <h1>Edit Product</h1>
-  <form method="POST" action="/inventory/public/products/edit/<?php echo $product['id']; ?>" enctype="multipart/form-data">
+  <form method="POST" action="/inventory/public/products/edit/<?php echo $product['id']; ?>" enctype="multipart/form-data" onsubmit="return handleFormSubmit(event)">
     <input type="hidden" name="product_id" value="<?php echo htmlspecialchars($product['id']); ?>">
 
     <div class="form-group">
@@ -110,6 +110,87 @@
       redirectUrl: '/inventory/public/products',
       customErrorMessage: 'Failed to delete product'
     });
+  }
+
+  function handleFormSubmit(e) {
+    e.preventDefault();
+    const form = e.target;
+    const formData = new FormData(form);
+
+    // Show loading state
+    Swal.fire({
+      title: 'Processing...',
+      html: '<div class="loading-message">Please wait while we save your changes<br><small>This may take a few moments</small></div>',
+      allowOutsideClick: false,
+      allowEscapeKey: false,
+      didOpen: () => {
+        Swal.showLoading();
+        const popup = Swal.getPopup();
+        popup.style.padding = '2em';
+      }
+    });
+
+    fetch(form.action, {
+        method: 'POST',
+        body: formData,
+        headers: {
+          'X-Requested-With': 'XMLHttpRequest'
+        }
+      })
+      .then(response => {
+        const contentType = response.headers.get('content-type');
+        if (contentType && contentType.includes('application/json')) {
+          return response.json().then(data => {
+            if (!response.ok) throw data;
+            return data;
+          });
+        }
+        return response.text().then(text => {
+          const successMatch = text.match(/swal_success.*?message.*?([^']+)/);
+          const errorMatch = text.match(/swal_error.*?message.*?([^']+)/);
+          if (successMatch) {
+            return {
+              success: true,
+              message: successMatch[1]
+            };
+          } else if (errorMatch) {
+            throw {
+              success: false,
+              message: errorMatch[1]
+            };
+          } else {
+            throw {
+              success: false,
+              message: 'Unexpected response from server'
+            };
+          }
+        });
+      })
+      .then(data => {
+        Swal.fire({
+          icon: 'success',
+          title: 'Success',
+          text: data.message,
+          timer: 8000,
+          timerProgressBar: true,
+          showConfirmButton: true,
+          allowOutsideClick: false
+        }).then(() => {
+          sessionStorage.setItem('suppressNextAlert', 'true');
+          window.location.href = '/inventory/public/products';
+        });
+      })
+      .catch(error => {
+        console.error('Error:', error);
+        Swal.fire({
+          icon: 'error',
+          title: 'Error',
+          text: error.message || 'An error occurred while saving. Please try again.',
+          showConfirmButton: true
+        });
+      });
+
+    return false;
   }
 </script>
 

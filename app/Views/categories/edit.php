@@ -4,7 +4,7 @@
 
 <div class="main">
   <h1>Edit Category</h1>
-  <form method="POST" action="/inventory/public/categories/edit/<?php echo htmlspecialchars($category['id']); ?>" enctype="multipart/form-data">
+  <form method="POST" action="/inventory/public/categories/edit/<?php echo htmlspecialchars($category['id']); ?>" enctype="multipart/form-data" onsubmit="return handleFormSubmit(event)">
     <input type="hidden" name="category_id" value="<?php echo htmlspecialchars($category['id']); ?>">
 
     <div class="form-group">
@@ -68,6 +68,69 @@
       redirectUrl: '/inventory/public/categories',
       customErrorMessage: 'Cannot delete category with associated products'
     });
+  }
+
+  function handleFormSubmit(e) {
+    e.preventDefault();
+    const form = e.target;
+    const formData = new FormData(form);
+
+    // Show loading state
+    Swal.fire({
+      title: 'Processing...',
+      text: 'Please wait while we save your changes',
+      allowOutsideClick: false,
+      allowEscapeKey: false,
+      showConfirmButton: false,
+      willOpen: () => {
+        Swal.showLoading();
+      }
+    });
+
+    fetch(form.action, {
+        method: 'POST',
+        body: formData
+      })
+      .then(response => response.text())
+      .then(html => {
+        const successMatch = html.match(/swal_success.*?message.*?([^']+)/);
+        const errorMatch = html.match(/swal_error.*?message.*?([^']+)/);
+
+        if (successMatch) {
+          Swal.fire({
+            icon: 'success',
+            title: 'Success',
+            text: successMatch[1],
+            timer: 8000,
+            timerProgressBar: true,
+            showConfirmButton: true,
+            allowOutsideClick: false
+          }).then(() => {
+            sessionStorage.setItem('suppressNextAlert', 'true');
+            window.location.href = '/inventory/public/categories';
+          });
+        } else if (errorMatch) {
+          Swal.fire({
+            icon: 'error',
+            title: 'Error',
+            text: errorMatch[1],
+            showConfirmButton: true
+          });
+        } else {
+          throw new Error('Unexpected response');
+        }
+      })
+      .catch(error => {
+        console.error('Error:', error);
+        Swal.fire({
+          icon: 'error',
+          title: 'Error',
+          text: 'An error occurred while saving. Please try again.',
+          showConfirmButton: true
+        });
+      });
+
+    return false;
   }
 </script>
 

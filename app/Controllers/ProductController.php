@@ -137,6 +137,10 @@ class ProductController
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       try {
+        if (empty($_POST['name'])) {
+          throw new \Exception('Product name is required');
+        }
+
         $result = $this->productModel->updateProduct(
           $id,
           $_POST['name'],
@@ -154,17 +158,41 @@ class ProductController
           ActivityLogger::log('product', $_POST['name'], 'updated');
           ActivityLogger::broadcastDashboardUpdate();
           $_SESSION['swal_success'] = true;
-          $_SESSION['swal_message'] = 'Product updated successfully';
-          header('Location: /inventory/public/products');
+          $_SESSION['swal_message'] = $result['message'] ?? 'Product updated successfully';
         } else {
-          throw new \Exception($result['message']);
+          throw new \Exception($result['message'] ?? 'Failed to update product');
+        }
+
+        if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
+          // For AJAX requests, return JSON
+          header('Content-Type: application/json');
+          echo json_encode([
+            'success' => true,
+            'message' => $_SESSION['swal_message']
+          ]);
+          exit();
+        } else {
+          // For regular form submissions, redirect
+          header('Location: /inventory/public/products');
+          exit();
         }
       } catch (\Exception $e) {
-        $_SESSION['swal_error'] = true;
-        $_SESSION['swal_message'] = $e->getMessage();
-        header("Location: /inventory/public/products/edit/$id");
+        if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
+          // For AJAX requests, return JSON error
+          header('Content-Type: application/json');
+          http_response_code(400);
+          echo json_encode([
+            'success' => false,
+            'message' => $e->getMessage()
+          ]);
+          exit();
+        } else {
+          $_SESSION['swal_error'] = true;
+          $_SESSION['swal_message'] = $e->getMessage();
+          header("Location: /inventory/public/products/edit/$id");
+          exit();
+        }
       }
-      exit();
     }
 
     $categories = $this->categoryModel->getAllCategories();

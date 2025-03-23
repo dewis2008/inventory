@@ -98,27 +98,18 @@ class AjaxSearchHandler {
     );
 
     this.searchInProgress = true;
-
-    // Show loading indicator
     this.showLoadingIndicator();
 
     // Build search URL
     const url = new URL(this.options.searchEndpoint, window.location.origin);
-
-    // Add search params
     url.searchParams.set("q", query);
-
-    // Add page parameter
     url.searchParams.set("page", page);
 
-    // Add other relevant params - filters, etc.
-    const urlParams = new URLSearchParams(window.location.search);
-
-    // Always include per_page parameter
+    // Get per page value
+    let perPage = 16; // Default
     const perPageSelect = document.getElementById("rows-per-page");
     const perPageInput = document.getElementById("per_page_input");
 
-    let perPage = 16; // Default
     if (perPageSelect) {
       perPage = perPageSelect.value;
     } else if (perPageInput) {
@@ -129,37 +120,17 @@ class AjaxSearchHandler {
 
     url.searchParams.set("per_page", perPage);
 
-    // Get filter values from form inputs
-    const showActiveInput = document.getElementById("show_active_input");
-    const showInactiveInput = document.getElementById("show_inactive_input");
-
-    if (showActiveInput) {
-      url.searchParams.set("show_active", showActiveInput.value);
-    } else if (urlParams.has("show_active")) {
-      url.searchParams.set("show_active", urlParams.get("show_active"));
-    }
-
-    if (showInactiveInput) {
-      url.searchParams.set("show_inactive", showInactiveInput.value);
-    } else if (urlParams.has("show_inactive")) {
-      url.searchParams.set("show_inactive", urlParams.get("show_inactive"));
-    }
-
-    console.log("Search URL:", url.toString());
-
-    // Make AJAX request
+    // Make AJAX request with proper error handling
     fetch(url.toString())
       .then((response) => {
         if (!response.ok) {
           return response.text().then((text) => {
             try {
-              // Try to parse as JSON
               const errorData = JSON.parse(text);
               throw new Error(
                 errorData.message || `Server error: ${response.status}`
               );
             } catch (e) {
-              // If not valid JSON
               throw new Error(`Server error: ${response.status}`);
             }
           });
@@ -172,27 +143,47 @@ class AjaxSearchHandler {
         if (data.success) {
           console.log("Search results received:", data);
 
-          // Update browser history without reloading
-          this.updateBrowserHistory(query, page);
+          // Show success notification if present
+          if (data.message) {
+            Swal.fire({
+              icon: "success",
+              title: "Success",
+              text: data.message,
+              timer: 5000,
+              timerProgressBar: true,
+              showConfirmButton: true,
+              allowOutsideClick: true,
+            });
+          }
 
-          // Process pagination display based on item count
+          this.updateBrowserHistory(query, page);
           this.updatePaginationDisplay(data);
 
-          // Pass the URL params to the callback
           if (typeof this.options.onResultsReceived === "function") {
-            data.urlParams = urlParams;
+            data.urlParams = new URLSearchParams(window.location.search);
             this.options.onResultsReceived(data);
           }
 
-          // Bind pagination events after content is updated
           this.bindPaginationEvents();
         } else {
           console.error("Search returned an error:", data.message);
+          Swal.fire({
+            icon: "error",
+            title: "Error",
+            text: data.message || "An error occurred while searching",
+            showConfirmButton: true,
+          });
         }
       })
       .catch((error) => {
         this.hideLoadingIndicator();
         console.error("Search error:", error.message);
+        Swal.fire({
+          icon: "error",
+          title: "Error",
+          text: error.message,
+          showConfirmButton: true,
+        });
       })
       .finally(() => {
         this.searchInProgress = false;

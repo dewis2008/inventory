@@ -56,7 +56,7 @@ class SelectionManager {
   }
 
   // Add method to detect page refresh
-  _checkForPageRefresh() {
+  _checkForPageRefreshed() {
     this._wasPageRefreshed = false;
 
     // Store the last action timestamp in sessionStorage
@@ -507,17 +507,39 @@ class SelectionManager {
     if (!selectedIds.length) return;
 
     const confirmResult = await Swal.fire({
-      title: "Are you sure?",
-      text: `You are about to delete ${selectedIds.length} items`,
+      title: "Delete Multiple Items?",
+      html: `<div class="delete-confirmation">
+              <p>You are about to delete ${selectedIds.length} items.</p>
+              <p class="warning">This action cannot be undone!</p>
+             </div>`,
       icon: "warning",
       showCancelButton: true,
       confirmButtonColor: "#d33",
       cancelButtonColor: "#3085d6",
       confirmButtonText: "Yes, delete them!",
+      allowOutsideClick: false,
+      padding: "2em",
     });
 
     if (confirmResult.isConfirmed) {
       try {
+        // Show detailed loading state
+        Swal.fire({
+          title: "Processing Bulk Delete...",
+          html: `<div class="loading-message">
+                  Please wait while we delete ${selectedIds.length} items
+                  <br><small>This may take a few moments</small>
+                </div>`,
+          allowOutsideClick: false,
+          allowEscapeKey: false,
+          showConfirmButton: false,
+          didOpen: () => {
+            Swal.showLoading();
+            const popup = Swal.getPopup();
+            popup.style.padding = "2em";
+          },
+        });
+
         const response = await fetch(this.options.deleteEndpoint, {
           method: "POST",
           headers: {
@@ -535,14 +557,31 @@ class SelectionManager {
         const data = await response.json();
 
         if (data.success) {
-          await Swal.fire("Deleted!", "Items have been deleted.", "success");
+          await Swal.fire({
+            title: "Deleted Successfully!",
+            text: `${selectedIds.length} items have been deleted.`,
+            icon: "success",
+            timer: 8000,
+            timerProgressBar: true,
+            showConfirmButton: true,
+            allowOutsideClick: false,
+            padding: "2em",
+          });
           window.location.reload();
         } else {
           throw new Error(data.message || "Failed to delete items");
         }
       } catch (error) {
         console.error("Delete error:", error);
-        Swal.fire("Error!", error.message, "error");
+        await Swal.fire({
+          title: "Error!",
+          text: error.message,
+          icon: "error",
+          showConfirmButton: true,
+          timer: 8000,
+          timerProgressBar: true,
+          padding: "2em",
+        });
       }
     }
   }

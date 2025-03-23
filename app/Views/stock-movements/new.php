@@ -6,7 +6,7 @@
   <h1>New Stock Movement</h1>
   <p>Record a new inventory movement</p>
 
-  <form method="POST" action="/inventory/public/stock-movements/create" class="standard-form">
+  <form method="POST" action="/inventory/public/stock-movements/create" class="standard-form" onsubmit="return handleFormSubmit(event)">
     <div class="form-group">
       <label for="product_id">Product *</label>
       <select name="product_id" id="product_id" required>
@@ -59,6 +59,75 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 ?>
 <script>
   <?php echo SweetAlert::render(); ?>
+
+  function handleFormSubmit(e) {
+    e.preventDefault();
+    const form = e.target;
+    const formData = new FormData(form);
+
+    // Show loading state
+    Swal.fire({
+      title: 'Processing...',
+      text: 'Please wait while we process your request',
+      allowOutsideClick: false,
+      allowEscapeKey: false,
+      showConfirmButton: false,
+      willOpen: () => {
+        Swal.showLoading();
+      }
+    });
+
+    // Add minimum delay
+    const minDelay = new Promise(resolve => setTimeout(resolve, 1000));
+
+    Promise.all([
+        fetch(form.action, {
+          method: 'POST',
+          body: formData
+        }),
+        minDelay
+      ])
+      .then(([response]) => response.text())
+      .then(html => {
+        const successMatch = html.match(/swal_success.*?message.*?([^']+)/);
+        const errorMatch = html.match(/swal_error.*?message.*?([^']+)/);
+
+        if (successMatch) {
+          Swal.fire({
+            icon: 'success',
+            title: 'Success',
+            text: successMatch[1],
+            timer: 8000,
+            timerProgressBar: true,
+            showConfirmButton: true,
+            allowOutsideClick: false
+          }).then(() => {
+            sessionStorage.setItem('suppressNextAlert', 'true');
+            window.location.href = '/inventory/public/stock-movements';
+          });
+        } else if (errorMatch) {
+          Swal.fire({
+            icon: 'error',
+            title: 'Error',
+            text: errorMatch[1],
+            showConfirmButton: true
+          });
+        } else {
+          throw new Error('Unexpected response');
+        }
+      })
+      .catch(error => {
+        console.error('Error:', error);
+        Swal.fire({
+          icon: 'error',
+          title: 'Error',
+          text: 'An error occurred while saving. Please try again.',
+          showConfirmButton: true
+        });
+      });
+
+    return false;
+  }
 </script>
 
 <?php include __DIR__ . '/../layouts/footer.php'; ?>

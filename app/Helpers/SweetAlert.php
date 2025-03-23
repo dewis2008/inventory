@@ -5,14 +5,22 @@ class SweetAlert
   {
     $alert = '';
 
+    // Add JavaScript to check for suppression flag
+    $alert .= "
+      if (sessionStorage.getItem('suppressNextAlert')) {
+        sessionStorage.removeItem('suppressNextAlert');
+        return;
+      }
+    ";
+
     if (isset($_SESSION['swal_success']) && isset($_SESSION['swal_message'])) {
-      $alert = self::createAlert('success', $_SESSION['swal_message'], '#4CAF50');
+      $alert .= self::createAlert('success', $_SESSION['swal_message'], '#4CAF50');
       unset($_SESSION['swal_success']);
       unset($_SESSION['swal_message']);
     }
 
     if (isset($_SESSION['swal_error']) && isset($_SESSION['swal_message'])) {
-      $alert = self::createAlert('error', $_SESSION['swal_message'], '#d33');
+      $alert .= self::createAlert('error', $_SESSION['swal_message'], '#d33');
       unset($_SESSION['swal_error']);
       unset($_SESSION['swal_message']);
     }
@@ -27,7 +35,12 @@ class SweetAlert
                 icon: '$icon',
                 title: '" . ucfirst($icon) . "',
                 text: '" . addslashes($message) . "',
-                confirmButtonColor: '$color'
+                confirmButtonColor: '$color',
+                timer: 8000,
+                timerProgressBar: true,
+                showConfirmButton: true,
+                confirmButtonText: 'OK',
+                allowOutsideClick: true
             });
         ";
   }
