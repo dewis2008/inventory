@@ -19,7 +19,7 @@ class Product
     $this->imageUploader = new ImageUploader('products');
   }
 
-  public function getAllProducts($limit = null, $offset = null, $filter = [], $search = '')
+  public function getAllProducts($limit = null, $offset = null, $filter = [], $search = '', $sort = null)
   {
     $sql = "SELECT p.*, c.name AS category_name, s.name AS supplier_name 
             FROM products p
@@ -67,7 +67,26 @@ class Product
       }
     }
 
-    $sql .= " ORDER BY p.name ASC";
+    // Apply sorting
+    if ($sort && is_array($sort) && !empty($sort['column']) && !empty($sort['direction'])) {
+      $validColumns = [
+        'name' => 'p.name',
+        'sku' => 'p.sku',
+        'price' => 'p.price',
+        'stock' => 'p.stock',
+        'category' => 'c.name',
+        'supplier' => 's.name',
+        'status' => 'p.status'
+      ];
+
+      $column = $validColumns[$sort['column']] ?? 'p.name';
+      $direction = strtoupper($sort['direction']) === 'DESC' ? 'DESC' : 'ASC';
+
+      $sql .= " ORDER BY {$column} {$direction}";
+    } else {
+      // Default sorting
+      $sql .= " ORDER BY p.name ASC";
+    }
 
     if ($limit !== null) {
       $sql .= " LIMIT ?";

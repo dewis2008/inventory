@@ -31,6 +31,15 @@ class CategoryController
     $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
     $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
 
+    // Extract sort parameters
+    $sort = null;
+    if (isset($_GET['sort_column']) && isset($_GET['sort_direction'])) {
+      $sort = [
+        'column' => $_GET['sort_column'],
+        'direction' => $_GET['sort_direction']
+      ];
+    }
+
     // Get total and filtered counts
     $total_categories = $this->categoryModel->count();
     $filtered_categories = $this->categoryModel->getFilteredCount($filter, $search);
@@ -62,12 +71,13 @@ class CategoryController
     // Calculate offset
     $offset = ($page - 1) * $per_page;
 
-    // Get paginated results
+    // Get paginated results with sorting
     $categories = $this->categoryModel->getAllCategories(
       $per_page,
       $offset,
       $filter,
-      $search
+      $search,
+      $sort
     );
 
     // Add product count to each category
@@ -241,6 +251,16 @@ class CategoryController
         'show_inactive' => isset($_GET['show_inactive']) ? $_GET['show_inactive'] === '1' : true
       ];
 
+      // Get sort parameters
+      $sort = null;
+      if (isset($_GET['sort_column']) && isset($_GET['sort_direction'])) {
+        $sort = [
+          'column' => $_GET['sort_column'],
+          'direction' => $_GET['sort_direction']
+        ];
+        error_log("Sort settings: " . json_encode($sort));
+      }
+
       error_log("Filter settings: " . json_encode($filter));
 
       // Get filtered count
@@ -262,6 +282,12 @@ class CategoryController
         $paginationParams['q'] = $search;
       }
 
+      // Add sort parameters to pagination links if present
+      if ($sort) {
+        $paginationParams['sort_column'] = $sort['column'];
+        $paginationParams['sort_direction'] = $sort['direction'];
+      }
+
       // Initialize pagination
       $pagination = new \App\Helpers\FilteredPagination(
         $page,
@@ -271,16 +297,22 @@ class CategoryController
         $paginationParams
       );
 
-      // Get categories for current page
-      $categories = $this->categoryModel->getAllCategories($per_page, ($page - 1) * $per_page, $filter, $search);
+      // Get categories for current page with sorting
+      $categories = $this->categoryModel->getAllCategories($per_page, ($page - 1) * $per_page, $filter, $search, $sort);
       error_log("Categories returned: " . count($categories));
 
       // Add product count to each category
       if (!empty($categories)) {
         foreach ($categories as &$category) {
-          $category['product_count'] = $this->categoryModel->getProductCount($category['id']);
+          // If sort by product count is used, we already have the count from the SQL query
+          if (!($sort && $sort['column'] === 'products')) {
+            $category['product_count'] = $this->categoryModel->getProductCount($category['id']);
+          }
         }
       }
+
+      // No need for PHP sorting anymore since database handles it
+      // The getCategoriesWithProductCounts method already returns properly sorted data
 
       // Return JSON response
       header('Content-Type: application/json');
@@ -288,7 +320,8 @@ class CategoryController
         'success' => true,
         'categories' => $categories,
         'total' => $filtered_count,
-        'pagination' => $pagination->render()
+        'pagination' => $pagination->render(),
+        'sort' => $sort
       ]);
       exit;
     } catch (Exception $e) {

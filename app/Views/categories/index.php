@@ -10,26 +10,26 @@ require_once __DIR__ . '/../layouts/header.php';
 <div class="main">
   <div class="header">
     <h1>Categories</h1>
-    <p>Manage your categories here</p>
+    <p>Manage your product categories</p>
+    <!-- Header actions -->
     <div class="header-actions">
+      <!-- Search form -->
       <div class="search-wrapper">
         <form id="searchForm" method="GET" class="search-form">
           <div class="search-wrapper">
-            <input type="text"
-              name="q"
-              id="searchCategories"
+            <input type="text" name="q" id="searchCategories"
               value="<?php echo htmlspecialchars($search ?? ''); ?>"
               placeholder="Search categories..."
-              class="search-input"
-              autocomplete="off">
+              autocomplete="off"
+              class="search-input">
             <i class="fas fa-search search-icon"></i>
           </div>
         </form>
       </div>
 
-      <!-- Group action buttons together -->
+      <!-- Action buttons -->
       <div class="center-actions">
-        <a href="/inventory/public/categories/new" class="btn btn-primary">
+        <a href="<?php echo $baseUrl; ?>/categories/new" class="btn btn-primary">
           <i class="fas fa-plus"></i> Add Category
         </a>
         <button id="toggle-selection" class="btn btn-primary">
@@ -37,11 +37,12 @@ require_once __DIR__ . '/../layouts/header.php';
         </button>
       </div>
 
+      <!-- View toggle buttons -->
       <div class="view-toggle">
-        <button class="btn btn-icon" id="table-view-btn" onclick="window.toggleViewRespectingResults('table')">
+        <button class="btn btn-icon" id="table-view-btn">
           <i class="fas fa-table"></i>
         </button>
-        <button class="btn btn-icon" id="grid-view-btn" onclick="window.toggleViewRespectingResults('grid')">
+        <button class="btn btn-icon" id="grid-view-btn">
           <i class="fas fa-th"></i>
         </button>
       </div>
@@ -115,10 +116,46 @@ require_once __DIR__ . '/../layouts/header.php';
         <thead>
           <tr>
             <th>Image</th>
-            <th>Name</th>
-            <th>Description</th>
-            <th>Products</th>
-            <th>Status</th>
+            <th class="sortable" data-column="name">
+              Name
+              <span class="sort-indicator">
+                <?php if (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name'): ?>
+                  <i class="fas fa-sort-<?php echo $_GET['sort_direction'] === 'asc' ? 'up' : 'down'; ?>"></i>
+                <?php else: ?>
+                  <i class="fas fa-sort"></i>
+                <?php endif; ?>
+              </span>
+            </th>
+            <th class="sortable" data-column="description">
+              Description
+              <span class="sort-indicator">
+                <?php if (isset($_GET['sort_column']) && $_GET['sort_column'] === 'description'): ?>
+                  <i class="fas fa-sort-<?php echo $_GET['sort_direction'] === 'asc' ? 'up' : 'down'; ?>"></i>
+                <?php else: ?>
+                  <i class="fas fa-sort"></i>
+                <?php endif; ?>
+              </span>
+            </th>
+            <th class="sortable" data-column="products">
+              Products
+              <span class="sort-indicator">
+                <?php if (isset($_GET['sort_column']) && $_GET['sort_column'] === 'products'): ?>
+                  <i class="fas fa-sort-<?php echo $_GET['sort_direction'] === 'asc' ? 'up' : 'down'; ?>"></i>
+                <?php else: ?>
+                  <i class="fas fa-sort"></i>
+                <?php endif; ?>
+              </span>
+            </th>
+            <th class="sortable" data-column="status">
+              Status
+              <span class="sort-indicator">
+                <?php if (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status'): ?>
+                  <i class="fas fa-sort-<?php echo $_GET['sort_direction'] === 'asc' ? 'up' : 'down'; ?>"></i>
+                <?php else: ?>
+                  <i class="fas fa-sort"></i>
+                <?php endif; ?>
+              </span>
+            </th>
             <th>Actions</th>
           </tr>
         </thead>
@@ -231,6 +268,12 @@ require_once __DIR__ . '/../layouts/header.php';
   <?php endif; ?>
 
   <input type="hidden" name="per_page" id="per_page_input" value="<?= $per_page ?>">
+
+  <!-- Add hidden inputs for sorting -->
+  <?php if (isset($_GET['sort_column']) && isset($_GET['sort_direction'])): ?>
+    <input type="hidden" name="sort_column" id="sort_column_input" value="<?= htmlspecialchars($_GET['sort_column']) ?>">
+    <input type="hidden" name="sort_direction" id="sort_direction_input" value="<?= htmlspecialchars($_GET['sort_direction']) ?>">
+  <?php endif; ?>
 </form>
 
 <?php
@@ -449,6 +492,261 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
           }, 100);
         }
       });
+
+      // Handle sort functionality with AJAX
+      const sortableHeaders = document.querySelectorAll('th.sortable');
+      sortableHeaders.forEach(header => {
+        header.addEventListener('click', function() {
+          const column = this.dataset.column;
+          let direction = 'asc';
+
+          // Check if we're already sorting by this column
+          const currentSortColumn = document.getElementById('sort_column_input');
+          const currentSortDirection = document.getElementById('sort_direction_input');
+
+          if (currentSortColumn && currentSortDirection) {
+            if (currentSortColumn.value === column) {
+              // Toggle direction if clicking on the same column
+              direction = currentSortDirection.value === 'asc' ? 'desc' : 'asc';
+            }
+
+            // Update existing inputs
+            currentSortColumn.value = column;
+            currentSortDirection.value = direction;
+          } else {
+            // Create new inputs if they don't exist
+            const columnInput = document.createElement('input');
+            columnInput.type = 'hidden';
+            columnInput.id = 'sort_column_input';
+            columnInput.name = 'sort_column';
+            columnInput.value = column;
+
+            const directionInput = document.createElement('input');
+            directionInput.type = 'hidden';
+            directionInput.id = 'sort_direction_input';
+            directionInput.name = 'sort_direction';
+            directionInput.value = direction;
+
+            const form = document.getElementById('filter-form');
+            form.appendChild(columnInput);
+            form.appendChild(directionInput);
+          }
+
+          // Update sort indicators visually
+          updateSortIndicators(column, direction);
+
+          // Show loading indicator
+          showLoadingIndicator();
+
+          // Get current filter and pagination parameters
+          const params = new URLSearchParams();
+
+          // Add sort parameters
+          params.append('sort_column', column);
+          params.append('sort_direction', direction);
+
+          // Add filter parameters
+          params.append('show_active', document.getElementById('show_active_input').value);
+          params.append('show_inactive', document.getElementById('show_inactive_input').value);
+
+          // Add search parameter if it exists
+          const searchInput = document.getElementById('searchCategories');
+          if (searchInput && searchInput.value.trim()) {
+            params.append('q', searchInput.value.trim());
+          }
+
+          // Add per_page parameter
+          params.append('per_page', document.getElementById('per_page_input').value);
+
+          // Make AJAX request
+          fetch('/inventory/public/categories/search-ajax?' + params.toString())
+            .then(response => response.json())
+            .then(data => {
+              hideLoadingIndicator();
+
+              if (data.success) {
+                // Update the categories display
+                updateCategoriesDisplay(data);
+              } else {
+                console.error('Error fetching sorted categories:', data.message);
+                Swal.fire({
+                  icon: 'error',
+                  title: 'Sorting Error',
+                  text: data.message || 'Failed to sort categories'
+                });
+              }
+            })
+            .catch(error => {
+              hideLoadingIndicator();
+              console.error('Error during sort AJAX request:', error);
+              Swal.fire({
+                icon: 'error',
+                title: 'Error',
+                text: 'Failed to sort categories. Please try again.'
+              });
+            });
+        });
+      });
+
+      // Function to show loading indicator
+      function showLoadingIndicator() {
+        // Create loading indicator if it doesn't exist
+        if (!document.querySelector('.loading-indicator')) {
+          const loadingIndicator = document.createElement('div');
+          loadingIndicator.className = 'loading-indicator';
+          loadingIndicator.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Loading...';
+          loadingIndicator.style.position = 'fixed';
+          loadingIndicator.style.top = '50%';
+          loadingIndicator.style.left = '50%';
+          loadingIndicator.style.transform = 'translate(-50%, -50%)';
+          loadingIndicator.style.background = 'rgba(255, 255, 255, 0.8)';
+          loadingIndicator.style.padding = '20px';
+          loadingIndicator.style.borderRadius = '5px';
+          loadingIndicator.style.zIndex = '9999';
+          loadingIndicator.style.display = 'flex';
+          loadingIndicator.style.alignItems = 'center';
+          loadingIndicator.style.gap = '10px';
+          document.body.appendChild(loadingIndicator);
+        } else {
+          document.querySelector('.loading-indicator').style.display = 'flex';
+        }
+      }
+
+      // Function to hide loading indicator
+      function hideLoadingIndicator() {
+        const loadingIndicator = document.querySelector('.loading-indicator');
+        if (loadingIndicator) {
+          loadingIndicator.style.display = 'none';
+        }
+      }
+
+      // Function to update sort indicators
+      function updateSortIndicators(column, direction) {
+        // Reset all indicators to default
+        document.querySelectorAll('th.sortable .sort-indicator i').forEach(icon => {
+          icon.className = 'fas fa-sort';
+        });
+
+        // Update the active column's indicator
+        const activeHeader = document.querySelector(`th.sortable[data-column="${column}"] .sort-indicator i`);
+        if (activeHeader) {
+          activeHeader.className = `fas fa-sort-${direction === 'asc' ? 'up' : 'down'}`;
+        }
+      }
+
+      // Function to update categories display after sorting
+      function updateCategoriesDisplay(data) {
+        const tableBody = document.querySelector('.categories-table tbody');
+        const gridContainer = document.querySelector('.categories-grid');
+        const tableWrapper = document.querySelector('.categories-table-wrapper');
+        const currentView = localStorage.getItem('categoryPreferredView') || 'table';
+
+        // Get references to no-results messages
+        const filterNoResultsMessage = document.querySelector('.no-results-message');
+        const searchNoResultsMessage = document.querySelector('.search-no-results-message');
+
+        // Hide both no-results messages first
+        if (filterNoResultsMessage) filterNoResultsMessage.style.display = 'none';
+        if (searchNoResultsMessage) searchNoResultsMessage.style.display = 'none';
+
+        if (!data.categories || data.categories.length === 0) {
+          // Hide both table and grid views
+          if (tableWrapper) tableWrapper.style.display = 'none';
+          if (gridContainer) gridContainer.style.display = 'none';
+
+          // Show the appropriate no results message
+          const searchInput = document.getElementById('searchCategories');
+          if (searchInput && searchInput.value.trim()) {
+            if (searchNoResultsMessage) searchNoResultsMessage.style.display = 'block';
+          } else {
+            if (filterNoResultsMessage) filterNoResultsMessage.style.display = 'block';
+          }
+          return;
+        }
+
+        // If we have results, respect the current view preference
+        if (tableWrapper) {
+          tableWrapper.style.display = currentView === 'table' ? '' : 'none';
+        }
+
+        if (gridContainer) {
+          gridContainer.style.display = currentView === 'grid' ? 'grid' : 'none';
+        }
+
+        // Update table view with sorted data
+        if (tableBody) {
+          tableBody.innerHTML = data.categories.map(category => `
+            <tr data-category-id="${category.id}" class="${category.status === 'inactive' ? 'inactive' : ''}">
+              <td class="category-image">
+                <div class="selection-indicator">
+                  <i class="fas fa-check"></i>
+                </div>
+                <img src="${category.image || 'https://placehold.co/300x300'}" alt="${category.name}">
+              </td>
+              <td>${category.name}</td>
+              <td class="description">${category.description || 'No description'}</td>
+              <td class="product-count-cell">
+                <span class="product-count">
+                  <i class="fas fa-box"></i> ${category.product_count}
+                </span>
+              </td>
+              <td>
+                <span class="status-badge ${category.status}">
+                  ${category.status.charAt(0).toUpperCase() + category.status.slice(1)}
+                </span>
+              </td>
+              <td>
+                <a href="/inventory/public/categories/edit/${category.id}" class="btn btn-small">
+                  <i class="fas fa-edit"></i> Edit
+                </a>
+              </td>
+            </tr>
+          `).join('');
+        }
+
+        // Update grid view with sorted data
+        if (gridContainer) {
+          gridContainer.innerHTML = data.categories.map(category => `
+            <div class="category-card ${category.status === 'inactive' ? 'inactive' : ''}" data-category-id="${category.id}">
+              <div class="selection-indicator">
+                <i class="fas fa-check"></i>
+              </div>
+              <div class="category-image">
+                <img src="${category.image || 'https://placehold.co/300x300'}" alt="${category.name}">
+              </div>
+              <div class="category-info">
+                <h3>${category.name}</h3>
+                <p>${category.description || 'No description'}</p>
+                <div class="category-meta">
+                  <span class="status-badge ${category.status}">
+                    ${category.status.charAt(0).toUpperCase() + category.status.slice(1)}
+                  </span>
+                </div>
+                <p class="product-count"><i class="fas fa-box"></i> ${category.product_count} products</p>
+                <a href="/inventory/public/categories/edit/${category.id}" class="btn btn-small">
+                  <i class="fas fa-edit"></i> Edit Category
+                </a>
+              </div>
+            </div>
+          `).join('');
+        }
+
+        // Update pagination if available
+        const paginationContainer = document.querySelector('.pagination');
+        if (paginationContainer && data.pagination) {
+          paginationContainer.innerHTML = data.pagination;
+        }
+
+        // Rebind selection manager events
+        if (window.selectionManager) {
+          window.selectionManager.bindEvents();
+        }
+
+        // Rebind pagination events if filter manager is available
+        if (window.filterManager && typeof window.filterManager.bindPaginationEvents === 'function') {
+          window.filterManager.bindPaginationEvents();
+        }
+      }
     } catch (error) {
       console.error('Error initializing components:', error);
     }

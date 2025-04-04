@@ -108,7 +108,7 @@
       itemType: 'Product',
       deleteUrl: `/inventory/public/products/delete/${productId}`,
       redirectUrl: '/inventory/public/products',
-      customErrorMessage: 'Failed to delete product'
+      customErrorMessage: 'Cannot delete this product'
     });
   }
 
@@ -116,19 +116,6 @@
     e.preventDefault();
     const form = e.target;
     const formData = new FormData(form);
-
-    // Show loading state
-    Swal.fire({
-      title: 'Processing...',
-      html: '<div class="loading-message">Please wait while we save your changes<br><small>This may take a few moments</small></div>',
-      allowOutsideClick: false,
-      allowEscapeKey: false,
-      didOpen: () => {
-        Swal.showLoading();
-        const popup = Swal.getPopup();
-        popup.style.padding = '2em';
-      }
-    });
 
     fetch(form.action, {
         method: 'POST',
@@ -138,59 +125,44 @@
         }
       })
       .then(response => {
-        const contentType = response.headers.get('content-type');
-        if (contentType && contentType.includes('application/json')) {
-          return response.json().then(data => {
-            if (!response.ok) throw data;
-            return data;
+        if (!response.ok) {
+          return response.json().then(json => {
+            throw new Error(json.message || 'Failed to update product');
           });
         }
-        return response.text().then(text => {
-          const successMatch = text.match(/swal_success.*?message.*?([^']+)/);
-          const errorMatch = text.match(/swal_error.*?message.*?([^']+)/);
-          if (successMatch) {
-            return {
-              success: true,
-              message: successMatch[1]
-            };
-          } else if (errorMatch) {
-            throw {
-              success: false,
-              message: errorMatch[1]
-            };
-          } else {
-            throw {
-              success: false,
-              message: 'Unexpected response from server'
-            };
-          }
-        });
+        return response.json();
       })
       .then(data => {
-        Swal.fire({
-          icon: 'success',
-          title: 'Success',
-          text: data.message,
-          timer: 8000,
-          timerProgressBar: true,
-          showConfirmButton: true,
-          allowOutsideClick: false
-        }).then(() => {
-          sessionStorage.setItem('suppressNextAlert', 'true');
-          window.location.href = '/inventory/public/products';
-        });
+        if (data.success) {
+          // Clear any existing notification suppressions
+          sessionStorage.removeItem('suppressNextAlert');
+
+          Swal.fire({
+            icon: 'success',
+            title: 'Success',
+            text: data.message,
+            timer: 3000,
+            timerProgressBar: true,
+            showConfirmButton: true,
+            allowOutsideClick: false
+          }).then(() => {
+            // Use the standard suppressNextAlert key that SweetAlert.php checks for
+            sessionStorage.setItem('suppressNextAlert', 'true');
+            window.location.href = '/inventory/public/products';
+          });
+        } else {
+          throw new Error(data.message || 'Failed to update product');
+        }
       })
       .catch(error => {
         console.error('Error:', error);
         Swal.fire({
           icon: 'error',
           title: 'Error',
-          text: error.message || 'An error occurred while saving. Please try again.',
+          text: error.message,
           showConfirmButton: true
         });
       });
-
-    return false;
   }
 </script>
 
@@ -202,5 +174,3 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 </script>
 
 <script src="<?php echo $baseUrl; ?>/js/image-validation.js"></script>
-
-<?php include __DIR__ . '/../layouts/footer.php'; ?>

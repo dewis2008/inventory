@@ -39,10 +39,10 @@ require_once __DIR__ . '/../layouts/header.php';
       </div>
 
       <div class="view-toggle">
-        <button class="btn btn-icon" id="table-view-btn" onclick="window.toggleViewRespectingResults('table')">
+        <button class="btn btn-icon" id="table-view-btn">
           <i class="fas fa-table"></i>
         </button>
-        <button class="btn btn-icon" id="grid-view-btn" onclick="window.toggleViewRespectingResults('grid')">
+        <button class="btn btn-icon" id="grid-view-btn">
           <i class="fas fa-th"></i>
         </button>
       </div>
@@ -120,13 +120,76 @@ require_once __DIR__ . '/../layouts/header.php';
           <tr>
             <!-- Remove checkbox column -->
             <th>Image</th>
-            <th>Name</th>
-            <th>Category</th>
-            <th>SKU</th>
-            <th>Supplier</th>
-            <th>Price</th>
-            <th>Stock</th>
-            <th>Status</th>
+            <th class="sortable" data-column="name">
+              Name
+              <span class="sort-indicator">
+                <?php if (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name'): ?>
+                  <i class="fas fa-sort-<?php echo $_GET['sort_direction'] === 'asc' ? 'up' : 'down'; ?>"></i>
+                <?php else: ?>
+                  <i class="fas fa-sort"></i>
+                <?php endif; ?>
+              </span>
+            </th>
+            <th class="sortable" data-column="category">
+              Category
+              <span class="sort-indicator">
+                <?php if (isset($_GET['sort_column']) && $_GET['sort_column'] === 'category'): ?>
+                  <i class="fas fa-sort-<?php echo $_GET['sort_direction'] === 'asc' ? 'up' : 'down'; ?>"></i>
+                <?php else: ?>
+                  <i class="fas fa-sort"></i>
+                <?php endif; ?>
+              </span>
+            </th>
+            <th class="sortable" data-column="sku">
+              SKU
+              <span class="sort-indicator">
+                <?php if (isset($_GET['sort_column']) && $_GET['sort_column'] === 'sku'): ?>
+                  <i class="fas fa-sort-<?php echo $_GET['sort_direction'] === 'asc' ? 'up' : 'down'; ?>"></i>
+                <?php else: ?>
+                  <i class="fas fa-sort"></i>
+                <?php endif; ?>
+              </span>
+            </th>
+            <th class="sortable" data-column="supplier">
+              Supplier
+              <span class="sort-indicator">
+                <?php if (isset($_GET['sort_column']) && $_GET['sort_column'] === 'supplier'): ?>
+                  <i class="fas fa-sort-<?php echo $_GET['sort_direction'] === 'asc' ? 'up' : 'down'; ?>"></i>
+                <?php else: ?>
+                  <i class="fas fa-sort"></i>
+                <?php endif; ?>
+              </span>
+            </th>
+            <th class="sortable" data-column="price">
+              Price
+              <span class="sort-indicator">
+                <?php if (isset($_GET['sort_column']) && $_GET['sort_column'] === 'price'): ?>
+                  <i class="fas fa-sort-<?php echo $_GET['sort_direction'] === 'asc' ? 'up' : 'down'; ?>"></i>
+                <?php else: ?>
+                  <i class="fas fa-sort"></i>
+                <?php endif; ?>
+              </span>
+            </th>
+            <th class="sortable" data-column="stock">
+              Stock
+              <span class="sort-indicator">
+                <?php if (isset($_GET['sort_column']) && $_GET['sort_column'] === 'stock'): ?>
+                  <i class="fas fa-sort-<?php echo $_GET['sort_direction'] === 'asc' ? 'up' : 'down'; ?>"></i>
+                <?php else: ?>
+                  <i class="fas fa-sort"></i>
+                <?php endif; ?>
+              </span>
+            </th>
+            <th class="sortable" data-column="status">
+              Status
+              <span class="sort-indicator">
+                <?php if (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status'): ?>
+                  <i class="fas fa-sort-<?php echo $_GET['sort_direction'] === 'asc' ? 'up' : 'down'; ?>"></i>
+                <?php else: ?>
+                  <i class="fas fa-sort"></i>
+                <?php endif; ?>
+              </span>
+            </th>
             <th>Actions</th>
           </tr>
         </thead>
@@ -258,6 +321,12 @@ require_once __DIR__ . '/../layouts/header.php';
   <?php endif; ?>
 
   <input type="hidden" name="per_page" id="per_page_input" value="<?= $per_page ?>">
+
+  <!-- Add hidden inputs for sorting -->
+  <?php if (isset($_GET['sort_column']) && isset($_GET['sort_direction'])): ?>
+    <input type="hidden" name="sort_column" id="sort_column_input" value="<?= htmlspecialchars($_GET['sort_column']) ?>">
+    <input type="hidden" name="sort_direction" id="sort_direction_input" value="<?= htmlspecialchars($_GET['sort_direction']) ?>">
+  <?php endif; ?>
 </form>
 
 <script src="<?php echo $baseUrl; ?>/js/stock-bars.js"></script>
@@ -267,12 +336,7 @@ require_once __DIR__ . '/../layouts/header.php';
 <script src="<?php echo $baseUrl; ?>/js/filter-manager.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/ajax-search-handler.js"></script>
 
-<?php
-require_once __DIR__ . '/../../Helpers/SweetAlert.php';
-?>
-<script>
-  <?php echo SweetAlert::render(); ?>
-</script>
+<!-- SweetAlert is already initialized in the page header or footer, no need to include it again -->
 
 <script>
   document.addEventListener('DOMContentLoaded', function() {
@@ -444,50 +508,6 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
       console.error('Error initializing product components:', error);
     }
   });
-
-  // Add this function to make view toggling respect no results
-  window.toggleViewRespectingResults = function(view) {
-    const tableWrapper = document.querySelector('.products-table-wrapper');
-    const gridContainer = document.querySelector('.products-grid');
-
-    // Update current view
-    window.currentView = view;
-
-    // Check if we're showing no results
-    if (window.noSearchResults) {
-      // If showing "no results" message, don't show either view
-      if (tableWrapper) tableWrapper.style.display = 'none';
-      if (gridContainer) gridContainer.style.display = 'none';
-
-      // Still update localStorage for future use
-      localStorage.setItem('productPreferredView', view);
-
-      // Update active button state
-      const tableViewBtn = document.getElementById('table-view-btn');
-      const gridViewBtn = document.getElementById('grid-view-btn');
-      if (tableViewBtn) tableViewBtn.classList.toggle('active', view === 'table');
-      if (gridViewBtn) gridViewBtn.classList.toggle('active', view === 'grid');
-
-      return;
-    }
-
-    // Normal behavior when we have results
-    if (tableWrapper) {
-      tableWrapper.style.display = view === 'table' ? '' : 'none';
-    }
-    if (gridContainer) {
-      gridContainer.style.display = view === 'grid' ? 'grid' : 'none';
-    }
-
-    // Save preference
-    localStorage.setItem('productPreferredView', view);
-
-    // Update active button state
-    const tableViewBtn = document.getElementById('table-view-btn');
-    const gridViewBtn = document.getElementById('grid-view-btn');
-    if (tableViewBtn) tableViewBtn.classList.toggle('active', view === 'table');
-    if (gridViewBtn) gridViewBtn.classList.toggle('active', view === 'grid');
-  };
 </script>
 
 <script>
@@ -506,6 +526,263 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 
     // Make sure pagination links work right away
     window.filterManager.bindPaginationEvents();
+
+    // Handle sort functionality with AJAX
+    const sortableHeaders = document.querySelectorAll('th.sortable');
+    sortableHeaders.forEach(header => {
+      header.addEventListener('click', function() {
+        const column = this.dataset.column;
+        let direction = 'asc';
+
+        // Check if we're already sorting by this column
+        const currentSortColumn = document.getElementById('sort_column_input');
+        const currentSortDirection = document.getElementById('sort_direction_input');
+
+        if (currentSortColumn && currentSortDirection) {
+          if (currentSortColumn.value === column) {
+            // Toggle direction if clicking on the same column
+            direction = currentSortDirection.value === 'asc' ? 'desc' : 'asc';
+          }
+
+          // Update existing inputs
+          currentSortColumn.value = column;
+          currentSortDirection.value = direction;
+        } else {
+          // Create new inputs if they don't exist
+          const columnInput = document.createElement('input');
+          columnInput.type = 'hidden';
+          columnInput.id = 'sort_column_input';
+          columnInput.name = 'sort_column';
+          columnInput.value = column;
+
+          const directionInput = document.createElement('input');
+          directionInput.type = 'hidden';
+          directionInput.id = 'sort_direction_input';
+          directionInput.name = 'sort_direction';
+          directionInput.value = direction;
+
+          const form = document.getElementById('filter-form');
+          form.appendChild(columnInput);
+          form.appendChild(directionInput);
+        }
+
+        // Update sort indicators visually
+        updateSortIndicators(column, direction);
+
+        // Get current filter and pagination parameters
+        const params = new URLSearchParams();
+
+        // Add sort parameters
+        params.append('sort_column', column);
+        params.append('sort_direction', direction);
+
+        // Add filter parameters
+        params.append('show_active', document.getElementById('show_active_input').value);
+        params.append('show_inactive', document.getElementById('show_inactive_input').value);
+
+        // Add stock status if it exists
+        const stockStatusInput = document.getElementById('stock_status_input');
+        if (stockStatusInput && stockStatusInput.value) {
+          params.append('stock_status', stockStatusInput.value);
+        }
+
+        // Add search parameter if it exists
+        const searchInput = document.getElementById('searchProducts');
+        if (searchInput && searchInput.value.trim()) {
+          params.append('q', searchInput.value.trim());
+        }
+
+        // Add per_page parameter
+        params.append('per_page', document.getElementById('per_page_input').value);
+
+        // Show loading indicator
+        showLoadingIndicator();
+
+        // Make AJAX request
+        fetch('/inventory/public/products/search-ajax?' + params.toString())
+          .then(response => response.json())
+          .then(data => {
+            hideLoadingIndicator();
+
+            if (data.success) {
+              // Update the products display
+              updateProductsDisplay(data);
+            } else {
+              console.error('Error fetching sorted products:', data.message);
+            }
+          })
+          .catch(error => {
+            hideLoadingIndicator();
+            console.error('Error during sort AJAX request:', error);
+          });
+      });
+    });
+
+    // Function to show loading indicator
+    function showLoadingIndicator() {
+      // Create loading indicator if it doesn't exist
+      if (!document.querySelector('.loading-indicator')) {
+        const loadingIndicator = document.createElement('div');
+        loadingIndicator.className = 'loading-indicator';
+        loadingIndicator.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Loading...';
+        document.querySelector('.content-wrapper').appendChild(loadingIndicator);
+      } else {
+        document.querySelector('.loading-indicator').style.display = 'flex';
+      }
+    }
+
+    // Function to hide loading indicator
+    function hideLoadingIndicator() {
+      const loadingIndicator = document.querySelector('.loading-indicator');
+      if (loadingIndicator) {
+        loadingIndicator.style.display = 'none';
+      }
+    }
+
+    // Function to update sort indicators
+    function updateSortIndicators(column, direction) {
+      // Reset all indicators to default
+      document.querySelectorAll('th.sortable .sort-indicator i').forEach(icon => {
+        icon.className = 'fas fa-sort';
+      });
+
+      // Update the active column's indicator
+      const activeHeader = document.querySelector(`th.sortable[data-column="${column}"] .sort-indicator i`);
+      if (activeHeader) {
+        activeHeader.className = `fas fa-sort-${direction === 'asc' ? 'up' : 'down'}`;
+      }
+    }
+
+    // Function to update products display after sorting
+    function updateProductsDisplay(data) {
+      const tableBody = document.querySelector('.products-table tbody');
+      const gridContainer = document.querySelector('.products-grid');
+      const tableWrapper = document.querySelector('.products-table-wrapper');
+      const currentView = localStorage.getItem('productPreferredView') || 'table';
+
+      // Get references to no-results messages
+      const filterNoResultsMessage = document.querySelector('.no-results-message');
+      const searchNoResultsMessage = document.querySelector('.search-no-results-message');
+
+      // Hide both no-results messages first
+      if (filterNoResultsMessage) filterNoResultsMessage.style.display = 'none';
+      if (searchNoResultsMessage) searchNoResultsMessage.style.display = 'none';
+
+      if (!data.products || data.products.length === 0) {
+        // Hide both table and grid views
+        if (tableWrapper) tableWrapper.style.display = 'none';
+        if (gridContainer) gridContainer.style.display = 'none';
+
+        // Show the appropriate no results message
+        const searchInput = document.getElementById('searchProducts');
+        if (searchInput && searchInput.value.trim()) {
+          if (searchNoResultsMessage) searchNoResultsMessage.style.display = 'block';
+        } else {
+          if (filterNoResultsMessage) filterNoResultsMessage.style.display = 'block';
+        }
+        return;
+      }
+
+      // If we have results, respect the current view preference
+      if (tableWrapper) {
+        tableWrapper.style.display = currentView === 'table' ? '' : 'none';
+      }
+
+      if (gridContainer) {
+        gridContainer.style.display = currentView === 'grid' ? 'grid' : 'none';
+      }
+
+      // Update table view with sorted data
+      if (tableBody) {
+        tableBody.innerHTML = data.products.map(product => `
+          <tr data-product-id="${product.id}" class="${(product.status || 'active') === 'inactive' ? 'inactive' : ''}">
+            <td class="product-image">
+              <div class="selection-indicator">
+                <i class="fas fa-check"></i>
+              </div>
+              <img src="${product.image || 'https://placehold.co/300x300'}" alt="${product.name}">
+            </td>
+            <td>${product.name}</td>
+            <td>${product.category_name || 'No Category'}</td>
+            <td><span class="sku">${product.sku}</span></td>
+            <td>${product.supplier_name || 'No Supplier'}</td>
+            <td class="price">$${Number(product.price).toFixed(2)}</td>
+            <td class="stock-cell">
+              <span class="stock-badge ${(product.stock <= 25) ? 'low-stock' : ((product.stock <= 50) ? 'medium-stock' : '')}">
+                <i class="fas fa-box"></i> ${product.stock || 0}
+                ${product.stock <= 25 ? '<span class="reorder-warning">Low Stock</span>' : 
+                  (product.stock <= 50 ? '<span class="medium-warning">Medium Stock</span>' : 
+                  '<span class="instock-warning">In Stock</span>')}
+              </span>
+            </td>
+            <td>
+              <span class="status-badge ${product.status}">
+                ${product.status.charAt(0).toUpperCase() + product.status.slice(1)}
+              </span>
+            </td>
+            <td>
+              <a href="/inventory/public/products/edit/${product.id}" class="btn btn-small">
+                <i class="fas fa-edit"></i> Edit
+              </a>
+            </td>
+          </tr>
+        `).join('');
+      }
+
+      // Update grid view with sorted data
+      if (gridContainer) {
+        gridContainer.innerHTML = data.products.map(product => `
+          <div class="product-card ${(product.status || 'active') === 'inactive' ? 'inactive' : ''}" data-product-id="${product.id}">
+            <div class="selection-indicator">
+              <i class="fas fa-check"></i>
+            </div>
+            <div class="product-image">
+              <img src="${product.image || 'https://placehold.co/300x300'}" alt="${product.name}">
+            </div>
+            <div class="product-info">
+              <span class="product-category">${product.category_name || 'No Category'}</span>
+              <h3>${product.name}</h3>
+              <div class="product-meta">
+                <span class="sku">SKU: ${product.sku}</span>
+                <span class="price">$${Number(product.price).toFixed(2)}</span>
+              </div>
+              <p>${product.description || 'No description'}</p>
+              <div class="inventory-status">
+                <div class="stock-bar">
+                  <div class="stock-level" data-stock="${product.stock}"></div>
+                </div>
+                <div class="stock-info">
+                  <span class="stock-count">${product.stock} in stock</span>
+                  <span class="stock-status-text"></span>
+                </div>
+              </div>
+              <a href="/inventory/public/products/edit/${product.id}" class="btn btn-small">
+                <i class="fas fa-edit"></i> Edit Product
+              </a>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // Update pagination if available
+      const paginationContainer = document.querySelector('.pagination');
+      if (paginationContainer && data.pagination) {
+        paginationContainer.innerHTML = data.pagination;
+      }
+
+      // Re-initialize any stock bars or other dynamic elements
+      if (window.updateStockBars) {
+        setTimeout(() => window.updateStockBars(), 100);
+      }
+
+      // Rebind selection manager events
+      if (window.selectionManager) {
+        window.selectionManager.bindEvents();
+      }
+
+      // Rebind pagination events
+      window.filterManager.bindPaginationEvents();
+    }
 
     // Update hidden form fields when Apply button is clicked
     const applyFiltersButton = document.getElementById('apply-filters');

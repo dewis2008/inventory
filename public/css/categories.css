@@ -422,3 +422,105 @@ tr:hover .status-badge.inactive {
   color: #6c757d;
   margin: 0;
 }
+
+/* Sorting styles */
+.sortable {
+  cursor: pointer;
+  position: relative;
+  user-select: none;
+}
+
+.sortable .sort-icon {
+  display: inline-block;
+  margin-left: 5px;
+  font-size: 0.8em;
+  opacity: 0.5;
+  transition: opacity 0.2s;
+}
+
+.sortable:hover .sort-icon {
+  opacity: 1;
+}
+
+.sortable.asc .sort-icon .fa-sort {
+  display: none;
+}
+
+.sortable.asc .sort-icon:after {
+  content: "\f0de";
+  font-family: "Font Awesome 5 Free";
+  font-weight: 900;
+  color: #4a6cf7;
+}
+
+.sortable.desc .sort-icon .fa-sort {
+  display: none;
+}
+
+.sortable.desc .sort-icon:after {
+  content: "\f0dd";
+  font-family: "Font Awesome 5 Free";
+  font-weight: 900;
+  color: #4a6cf7;
+}
+
+/* Sortable table headers styling to match products page */
+.categories-table th.sortable {
+  cursor: pointer;
+  position: relative;
+  padding-right: 24px; /* Make room for sort icon */
+  user-select: none;
+  transition: background-color 0.2s ease;
+}
+
+.categories-table th.sortable:hover {
+  background-color: #e9ecef;
+}
+
+.categories-table th.sortable .sort-indicator {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #adb5bd;
+}
+
+.categories-table th.sortable:hover .sort-indicator {
+  color: #6c757d;
+}
+
+/* Active sort indicators */
+.categories-table th.sortable .sort-indicator .fa-sort-up,
+.categories-table th.sortable .sort-indicator .fa-sort-down {
+  color: #495057;
+}
+
+/* Add a subtle transition effect for sort icon */
+.categories-table th.sortable .sort-indicator i {
+  transition: transform 0.2s ease;
+}
+
+.categories-table th.sortable:hover .sort-indicator i {
+  transform: translateY(-50%) scale(1.2);
+}
+
+/* Loading indicator for AJAX sorting */
+.loading-indicator {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 1rem 2rem;
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1rem;
+  z-index: 100;
+}
+
+.loading-indicator .fa-spinner {
+  color: #007bff;
+}

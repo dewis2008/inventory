@@ -86,7 +86,7 @@ class AjaxSearchHandler {
     }
   }
 
-  performSearch(query, isFormSubmission = false, page = 1) {
+  performSearch(query, isFormSubmission = false, page = 1, extraParams = {}) {
     // If already searching, don't start another search
     if (this.searchInProgress) {
       console.log("Search already in progress, ignoring request");
@@ -120,6 +120,30 @@ class AjaxSearchHandler {
     }
 
     url.searchParams.set("per_page", perPage);
+
+    // Add filter parameters if they exist
+    if (document.getElementById("show_active_input")) {
+      url.searchParams.set(
+        "show_active",
+        document.getElementById("show_active_input").value
+      );
+    }
+
+    if (document.getElementById("show_inactive_input")) {
+      url.searchParams.set(
+        "show_inactive",
+        document.getElementById("show_inactive_input").value
+      );
+    }
+
+    // Add any extra parameters passed
+    if (extraParams && typeof extraParams === "object") {
+      Object.keys(extraParams).forEach((key) => {
+        if (extraParams[key] !== undefined && extraParams[key] !== null) {
+          url.searchParams.set(key, extraParams[key]);
+        }
+      });
+    }
 
     // Make AJAX request with proper error handling
     fetch(url.toString())
@@ -157,7 +181,7 @@ class AjaxSearchHandler {
             });
           }
 
-          this.updateBrowserHistory(query, page);
+          this.updateBrowserHistory(query, page, extraParams);
           this.updatePaginationDisplay(data);
 
           if (typeof this.options.onResultsReceived === "function") {
@@ -275,7 +299,7 @@ class AjaxSearchHandler {
     }
   }
 
-  updateBrowserHistory(query, page = 1) {
+  updateBrowserHistory(query, page = 1, extraParams = {}) {
     // Update URL without refreshing the page
     if (window.history && window.history.pushState) {
       const url = new URL(window.location.href);
@@ -288,7 +312,20 @@ class AjaxSearchHandler {
 
       url.searchParams.set("page", page);
 
-      window.history.pushState({ query, page }, "", url.toString());
+      // Add any extra parameters to the URL
+      if (extraParams && typeof extraParams === "object") {
+        Object.keys(extraParams).forEach((key) => {
+          if (extraParams[key] !== undefined && extraParams[key] !== null) {
+            url.searchParams.set(key, extraParams[key]);
+          }
+        });
+      }
+
+      window.history.pushState(
+        { query, page, extraParams },
+        "",
+        url.toString()
+      );
     }
   }
 }

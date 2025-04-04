@@ -38,6 +38,15 @@ class ProductController
     $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
     $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
 
+    // Extract sort parameters
+    $sort = null;
+    if (isset($_GET['sort_column']) && isset($_GET['sort_direction'])) {
+      $sort = [
+        'column' => $_GET['sort_column'],
+        'direction' => $_GET['sort_direction']
+      ];
+    }
+
     // Get total and filtered counts
     $total_products = $this->productModel->count();
     $filtered_products = $this->productModel->getFilteredCount($filter, $search);
@@ -61,6 +70,12 @@ class ProductController
       $paginationParams['stock_status'] = $filter['stock_status'];
     }
 
+    // Add sort parameters to pagination links if present
+    if ($sort) {
+      $paginationParams['sort_column'] = $sort['column'];
+      $paginationParams['sort_direction'] = $sort['direction'];
+    }
+
     // Create pagination with filter parameters
     $pagination = new FilteredPagination(
       $page,
@@ -73,12 +88,13 @@ class ProductController
     // Calculate offset
     $offset = ($page - 1) * $per_page;
 
-    // Get paginated results
+    // Get paginated results with sorting
     $products = $this->productModel->getAllProducts(
       $per_page,
       $offset,
       $filter,
-      $search
+      $search,
+      $sort
     );
 
     // Get categories and suppliers for dropdowns
@@ -259,6 +275,15 @@ class ProductController
         'supplier' => isset($_GET['supplier']) && $_GET['supplier'] !== '' ? intval($_GET['supplier']) : null
       ];
 
+      // Extract sort parameters
+      $sort = null;
+      if (isset($_GET['sort_column']) && isset($_GET['sort_direction'])) {
+        $sort = [
+          'column' => $_GET['sort_column'],
+          'direction' => $_GET['sort_direction']
+        ];
+      }
+
       // Get total filtered count
       $total = $this->productModel->getFilteredCount($filter, $search);
 
@@ -289,6 +314,12 @@ class ProductController
         $paginationParams['supplier'] = $filter['supplier'];
       }
 
+      // Add sort parameters to pagination links if present
+      if ($sort) {
+        $paginationParams['sort_column'] = $sort['column'];
+        $paginationParams['sort_direction'] = $sort['direction'];
+      }
+
       // Initialize pagination with search parameter preserved
       $pagination = new FilteredPagination(
         $page,
@@ -298,8 +329,8 @@ class ProductController
         $paginationParams
       );
 
-      // Get products for current page
-      $products = $this->productModel->getAllProducts($perPage, ($page - 1) * $perPage, $filter, $search);
+      // Get products for current page with sorting
+      $products = $this->productModel->getAllProducts($perPage, ($page - 1) * $perPage, $filter, $search, $sort);
 
       // Return JSON response
       header('Content-Type: application/json');

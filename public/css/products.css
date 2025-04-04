@@ -417,6 +417,46 @@ a {
   color: #495057;
 }
 
+/* Sortable table headers */
+.products-table th.sortable {
+  cursor: pointer;
+  position: relative;
+  padding-right: 24px; /* Make room for sort icon */
+  user-select: none;
+  transition: background-color 0.2s ease;
+}
+
+.products-table th.sortable:hover {
+  background-color: #e9ecef;
+}
+
+.products-table th.sortable .sort-indicator {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #adb5bd;
+}
+
+.products-table th.sortable:hover .sort-indicator {
+  color: #6c757d;
+}
+
+/* Active sort indicators */
+.products-table th.sortable .sort-indicator .fa-sort-up,
+.products-table th.sortable .sort-indicator .fa-sort-down {
+  color: #495057;
+}
+
+/* Add a subtle transition effect for sort icon */
+.products-table th.sortable .sort-indicator i {
+  transition: transform 0.2s ease;
+}
+
+.products-table th.sortable:hover .sort-indicator i {
+  transform: translateY(-50%) scale(1.2);
+}
+
 /* Product image in table */
 .products-table .product-image {
   width: 60px;
@@ -572,6 +612,31 @@ a {
   color: #007bff;
 }
 
+/* Loading indicator for AJAX sorting */
+.loading-indicator {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(255, 255, 255, 0.9);
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  padding: 15px 25px;
+  z-index: 1000;
+  font-size: 1rem;
+  font-weight: 500;
+  color: #495057;
+}
+
+.loading-indicator i {
+  margin-right: 10px;
+  color: #4a90e2;
+  font-size: 1.2rem;
+}
+
 .filter-error {
   position: fixed;
   top: 1rem;
@@ -609,4 +674,56 @@ a {
   font-size: 1.1rem;
   color: #6c757d;
   margin: 0;
+}
+
+/* Fix for view toggle issues */
+.products-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 1.2rem;
+  padding: 1rem;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Ensure both views respect visibility settings */
+#table-view {
+  display: none;
+}
+
+#grid-view {
+  display: none;
+}
+
+/* These will be controlled by JavaScript */
+#table-view.active {
+  display: block;
+}
+
+#grid-view.active {
+  display: grid;
+}
+
+/* Add cursor pointer to clickable elements */
+.btn,
+.btn-primary,
+.btn-secondary,
+.btn-small,
+.btn-icon,
+.view-all,
+.pagination a,
+.filter-dropdown button,
+a[href],
+.sortable,
+#filter-toggle,
+#quick-reset-filter,
+.checkbox-wrapper,
+#toggle-selection,
+#toolbar-select-all,
+#delete-selected,
+#cancel-selection,
+#apply-filters,
+#clear-filters,
+.reset-filter {
+  cursor: pointer;
 }

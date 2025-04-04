@@ -5,12 +5,14 @@ class SweetAlert
   {
     $alert = '';
 
-    // Add JavaScript to check for suppression flag
+    // Add JavaScript to check for suppression flag - fixed with IIFE
     $alert .= "
+    (function() {
       if (sessionStorage.getItem('suppressNextAlert')) {
         sessionStorage.removeItem('suppressNextAlert');
         return;
       }
+    })();
     ";
 
     if (isset($_SESSION['swal_success']) && isset($_SESSION['swal_message'])) {

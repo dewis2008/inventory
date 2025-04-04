@@ -30,34 +30,50 @@ class ViewController {
 
   // Add this new method to define global helper functions
   defineGlobalHelpers() {
+    // Store a reference to the controller instance
+    const controller = this;
+
     // Add a global method to check if we're displaying empty results
     window.isShowingNoResults = () => {
-      return document.querySelector(".no-results-message") !== null;
+      const noResultsEl = document.querySelector(".no-results-message");
+      const searchNoResultsEl = document.querySelector(
+        ".search-no-results-message"
+      );
+
+      // Check if either element exists AND is visible
+      return (
+        (noResultsEl && noResultsEl.style.display === "block") ||
+        (searchNoResultsEl && searchNoResultsEl.style.display === "block")
+      );
     };
 
     // Add a global method to toggle view while respecting empty results
-    window.toggleViewRespectingResults = (view) => {
+    // Use the stored controller reference instead of 'this'
+    window.toggleViewRespectingResults = function (view) {
       if (window.isShowingNoResults()) {
         // If showing "no results" message, don't show the actual content views
-        if (this.elements.tableView)
-          this.elements.tableView.style.display = "none";
-        if (this.elements.gridView)
-          this.elements.gridView.style.display = "none";
+        if (controller.elements.tableView)
+          controller.elements.tableView.style.display = "none";
+        if (controller.elements.gridView)
+          controller.elements.gridView.style.display = "none";
 
         // Still update the active toggle button
-        this.elements.tableBtn.classList.toggle("active", view === "table");
-        this.elements.gridBtn.classList.toggle("active", view === "grid");
+        controller.elements.tableBtn.classList.toggle(
+          "active",
+          view === "table"
+        );
+        controller.elements.gridBtn.classList.toggle("active", view === "grid");
 
         // Save preference
         localStorage.setItem(
-          `${this.options.storagePrefix}PreferredView`,
+          `${controller.options.storagePrefix}PreferredView`,
           view
         );
         return;
       }
 
       // Normal toggle behavior if we have results
-      this.setView(view);
+      controller.setView(view);
     };
   }
 
@@ -70,11 +86,33 @@ class ViewController {
     // Initialize view based on preference
     this.setView(preferredView, false);
 
-    // Bind events
-    this.elements.tableBtn.addEventListener("click", () =>
-      this.setView("table")
-    );
-    this.elements.gridBtn.addEventListener("click", () => this.setView("grid"));
+    // Remove previous click handlers if there are any
+    const oldTableBtn = this.elements.tableBtn;
+    const oldGridBtn = this.elements.gridBtn;
+
+    const newTableBtn = oldTableBtn.cloneNode(true);
+    const newGridBtn = oldGridBtn.cloneNode(true);
+
+    if (oldTableBtn.parentNode) {
+      oldTableBtn.parentNode.replaceChild(newTableBtn, oldTableBtn);
+      this.elements.tableBtn = newTableBtn;
+    }
+
+    if (oldGridBtn.parentNode) {
+      oldGridBtn.parentNode.replaceChild(newGridBtn, oldGridBtn);
+      this.elements.gridBtn = newGridBtn;
+    }
+
+    // Bind new events using addEventListener instead of onclick
+    this.elements.tableBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      this.setView("table");
+    });
+
+    this.elements.gridBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      this.setView("grid");
+    });
   }
 
   cancelSelectionMode() {
@@ -91,10 +129,8 @@ class ViewController {
       this.cancelSelectionMode();
     }
 
-    // Check if we're showing "no results" message safely
-    const isNoResults =
-      (window.isShowingNoResults && window.isShowingNoResults()) ||
-      document.querySelector(".no-results-message") !== null;
+    // Check if we're showing "no results" message by checking for visibility
+    const isNoResults = window.isShowingNoResults();
 
     if (isNoResults) {
       // If showing "no results" message, don't show either view
@@ -104,11 +140,17 @@ class ViewController {
     } else {
       // Normal behavior when we have results
       if (this.elements.tableView) {
-        this.elements.tableView.style.display = view === "table" ? "" : "none";
+        this.elements.tableView.classList.remove("active");
+        this.elements.tableView.style.display =
+          view === "table" ? "block" : "none";
+        if (view === "table") this.elements.tableView.classList.add("active");
       }
+
       if (this.elements.gridView) {
+        this.elements.gridView.classList.remove("active");
         this.elements.gridView.style.display =
           view === "grid" ? "grid" : "none";
+        if (view === "grid") this.elements.gridView.classList.add("active");
       }
     }
 
@@ -116,6 +158,7 @@ class ViewController {
     if (this.elements.tableBtn) {
       this.elements.tableBtn.classList.toggle("active", view === "table");
     }
+
     if (this.elements.gridBtn) {
       this.elements.gridBtn.classList.toggle("active", view === "grid");
     }
@@ -136,6 +179,7 @@ class ViewController {
       this.elements.mainContainer?.classList.add("selection-mode");
 
       // Get all items in new view
+      const selectedItems = window.selectionManager.state.selectedIds;
       const items = document.querySelectorAll(
         view === "table" ? "tbody tr" : `.${this.options.storagePrefix}-card`
       );

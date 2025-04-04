@@ -17,9 +17,14 @@ class Category
     $this->imageUploader = new ImageUploader('categories');
   }
 
-  public function getAllCategories($limit = null, $offset = 0, $filter = null, $search = '')
+  public function getAllCategories($limit = null, $offset = 0, $filter = null, $search = '', $sort = null)
   {
     try {
+      // Special handling for product count sorting - we need to join with products table
+      if ($sort && is_array($sort) && $sort['column'] === 'products') {
+        return $this->getCategoriesWithProductCounts($limit, $offset, $filter, $search, $sort);
+      }
+
       // Start building the SQL query with placeholders
       $sql = "SELECT id, name, description, image, status, created_at FROM categories";
       $whereConditions = [];
@@ -54,7 +59,21 @@ class Category
       }
 
       // Add sorting
-      $sql .= " ORDER BY name ASC";
+      if ($sort && is_array($sort) && !empty($sort['column']) && !empty($sort['direction'])) {
+        $validColumns = [
+          'name' => 'name',
+          'status' => 'status',
+          'description' => 'description'
+        ];
+
+        $column = isset($validColumns[$sort['column']]) ? $validColumns[$sort['column']] : 'name';
+        $direction = strtoupper($sort['direction']) === 'DESC' ? 'DESC' : 'ASC';
+
+        $sql .= " ORDER BY {$column} {$direction}";
+      } else {
+        // Default sorting
+        $sql .= " ORDER BY name ASC";
+      }
 
       // Add LIMIT and OFFSET directly
       if ($limit !== null) {
@@ -80,6 +99,87 @@ class Category
       return $categories;
     } catch (Exception $e) {
       error_log("Error in getAllCategories: " . $e->getMessage() . "\nStack trace: " . $e->getTraceAsString());
+      return [];
+    }
+  }
+
+  /**
+   * Get categories with product counts for sorting by product count
+   */
+  private function getCategoriesWithProductCounts($limit = null, $offset = 0, $filter = null, $search = '', $sort = null)
+  {
+    try {
+      // Build a query that includes product counts via JOIN
+      $sql = "SELECT c.id, c.name, c.description, c.image, c.status, c.created_at, 
+            COUNT(p.id) as product_count 
+            FROM categories c 
+            LEFT JOIN products p ON c.id = p.category_id";
+
+      $whereConditions = [];
+      $params = [];
+
+      // Add status filter
+      if ($filter) {
+        $statusConditions = [];
+        if (!empty($filter['show_active'])) {
+          $statusConditions[] = "c.status = 'active'";
+        }
+        if (!empty($filter['show_inactive'])) {
+          $statusConditions[] = "c.status = 'inactive'";
+        }
+
+        if (!empty($statusConditions)) {
+          $whereConditions[] = '(' . implode(' OR ', $statusConditions) . ')';
+        }
+      }
+
+      // Add search condition
+      if (!empty($search)) {
+        $whereConditions[] = "(c.name LIKE ? OR c.description LIKE ?)";
+        $params[] = "%" . $search . "%";
+        $params[] = "%" . $search . "%";
+      }
+
+      // Add WHERE clause if there are conditions
+      if (!empty($whereConditions)) {
+        $sql .= " WHERE " . implode(' AND ', $whereConditions);
+      }
+
+      // Add GROUP BY to make the COUNT work correctly
+      $sql .= " GROUP BY c.id";
+
+      // Add sorting by product count - FIXED DIRECTION HANDLING
+      if ($sort && isset($sort['direction'])) {
+        $direction = strtoupper($sort['direction']) === 'DESC' ? 'DESC' : 'ASC';
+      } else {
+        $direction = 'ASC';
+      }
+      $sql .= " ORDER BY product_count " . $direction;
+
+      // Add LIMIT and OFFSET
+      if ($limit !== null) {
+        $sql .= " LIMIT " . intval($limit) . " OFFSET " . intval($offset);
+      }
+
+      error_log("Category product count sort SQL: " . $sql);
+      error_log("Category product count params: " . json_encode($params));
+
+      $stmt = $this->conn->prepare($sql);
+
+      // Bind parameters
+      if (!empty($params)) {
+        for ($i = 0; $i < count($params); $i++) {
+          $stmt->bindValue($i + 1, $params[$i]);
+        }
+      }
+
+      $stmt->execute();
+      $categories = $stmt->fetchAll(PDO::FETCH_ASSOC);
+      error_log("Categories with product counts found: " . count($categories));
+
+      return $categories;
+    } catch (Exception $e) {
+      error_log("Error in getCategoriesWithProductCounts: " . $e->getMessage() . "\nStack trace: " . $e->getTraceAsString());
       return [];
     }
   }
