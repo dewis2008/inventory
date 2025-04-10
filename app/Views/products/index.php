@@ -7,6 +7,7 @@ require_once __DIR__ . '/../layouts/header.php';
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/shared-animations.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/filter.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/pagination.css">
+<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/products-sort.css">
 
 <div class="main">
   <div class="header">
@@ -97,6 +98,23 @@ require_once __DIR__ . '/../layouts/header.php';
 
   <!-- Add content-wrapper here -->
   <div class="content-wrapper">
+    <!-- Sort control for grid view -->
+    <div id="grid-sort-controls" class="grid-sorting" style="display: none;">
+      <div class="sort-dropdown">
+        <label for="grid-sort-select">Sort by:</label>
+        <select id="grid-sort-select" class="sort-select">
+          <option value="name-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Name (A-Z)</option>
+          <option value="name-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Name (Z-A)</option>
+          <option value="price-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'price' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Price (Low to High)</option>
+          <option value="price-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'price' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Price (High to Low)</option>
+          <option value="stock-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'stock' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Stock (Low to High)</option>
+          <option value="stock-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'stock' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Stock (High to Low)</option>
+          <option value="category-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'category' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Category (A-Z)</option>
+          <option value="category-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'category' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Category (Z-A)</option>
+        </select>
+      </div>
+    </div>
+
     <!-- Empty state message container (initially hidden) -->
     <div class="no-results-message" style="display: none;">
       <div class="empty-state-centered">
@@ -335,6 +353,9 @@ require_once __DIR__ . '/../layouts/header.php';
 <script src="<?php echo $baseUrl; ?>/js/toggle-view.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/filter-manager.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/ajax-search-handler.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/grid-sort.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/products-grid-sort.js"></script>
+
 
 <!-- SweetAlert is already initialized in the page header or footer, no need to include it again -->
 

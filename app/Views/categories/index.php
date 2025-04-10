@@ -6,6 +6,7 @@ require_once __DIR__ . '/../layouts/header.php';
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/categories.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/shared-animations.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/filter.css">
+<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/products-sort.css">
 
 <div class="main">
   <div class="header">
@@ -94,6 +95,21 @@ require_once __DIR__ . '/../layouts/header.php';
     </button>
   </div>
   <div class="content-wrapper">
+    <!-- Sort control for grid view -->
+    <div id="grid-sort-controls" class="grid-sorting" style="display: none;">
+      <div class="sort-dropdown">
+        <label for="grid-sort-select">Sort by:</label>
+        <select id="grid-sort-select" class="sort-select">
+          <option value="name-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Name (A-Z)</option>
+          <option value="name-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Name (Z-A)</option>
+          <option value="products-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'products' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Products (Low to High)</option>
+          <option value="products-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'products' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Products (High to Low)</option>
+          <option value="status-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Status (A-Z)</option>
+          <option value="status-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Status (Z-A)</option>
+        </select>
+      </div>
+    </div>
+
     <!-- Empty state message containers (initially hidden) -->
     <div class="no-results-message" style="display: none;">
       <div class="empty-state-centered">
@@ -289,6 +305,8 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 <script src="<?php echo $baseUrl; ?>/js/toggle-view.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/filter-manager.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/ajax-search-handler.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/grid-sort.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/categories-grid-sort.js"></script>
 
 <script>
   document.addEventListener('DOMContentLoaded', function() {
@@ -448,7 +466,6 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
               <i class="fas fa-edit"></i> Edit Category
             </a>
           </div>
-          
         </div>
         
       `).join('');
@@ -782,6 +799,93 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
         }
       });
     });
+
+    // Handle grid view sort dropdown
+    const gridSortSelect = document.getElementById('grid-sort-select');
+    if (gridSortSelect) {
+      gridSortSelect.addEventListener('change', function() {
+        const [column, direction] = this.value.split('-');
+
+        // Update hidden form inputs for sorting
+        let sortColumnInput = document.getElementById('sort_column_input');
+        let sortDirectionInput = document.getElementById('sort_direction_input');
+
+        // Create inputs if they don't exist
+        if (!sortColumnInput) {
+          sortColumnInput = document.createElement('input');
+          sortColumnInput.type = 'hidden';
+          sortColumnInput.id = 'sort_column_input';
+          sortColumnInput.name = 'sort_column';
+          document.getElementById('filter-form').appendChild(sortColumnInput);
+        }
+
+        if (!sortDirectionInput) {
+          sortDirectionInput = document.createElement('input');
+          sortDirectionInput.type = 'hidden';
+          sortDirectionInput.id = 'sort_direction_input';
+          sortDirectionInput.name = 'sort_direction';
+          document.getElementById('filter-form').appendChild(sortDirectionInput);
+        }
+
+        // Set the values
+        sortColumnInput.value = column;
+        sortDirectionInput.value = direction;
+
+        // Show loading indicator
+        showLoadingIndicator();
+
+        // Get current filter and pagination parameters
+        const params = new URLSearchParams();
+
+        // Add sort parameters
+        params.append('sort_column', column);
+        params.append('sort_direction', direction);
+
+        // Add filter parameters
+        params.append('show_active', document.getElementById('show_active_input').value);
+        params.append('show_inactive', document.getElementById('show_inactive_input').value);
+
+        // Add search parameter if it exists
+        const searchInput = document.getElementById('searchCategories');
+        if (searchInput && searchInput.value.trim()) {
+          params.append('q', searchInput.value.trim());
+        }
+
+        // Add per_page parameter if it exists
+        const perPageInput = document.getElementById('per_page_input');
+        if (perPageInput) {
+          params.append('per_page', perPageInput.value);
+        }
+
+        // Make AJAX request
+        fetch('/inventory/public/categories/search-ajax?' + params.toString())
+          .then(response => response.json())
+          .then(data => {
+            hideLoadingIndicator();
+
+            if (data.success) {
+              // Update the categories display
+              updateCategoriesDisplay(data);
+            } else {
+              console.error('Error fetching sorted categories:', data.message);
+              Swal.fire({
+                icon: 'error',
+                title: 'Sorting Error',
+                text: data.message || 'Failed to sort categories'
+              });
+            }
+          })
+          .catch(error => {
+            hideLoadingIndicator();
+            console.error('Error during sort AJAX request:', error);
+            Swal.fire({
+              icon: 'error',
+              title: 'Error',
+              text: 'Failed to sort categories. Please try again.'
+            });
+          });
+      });
+    }
 
     // Clear filters button handler
     const clearFiltersButton = document.getElementById('clear-filters');

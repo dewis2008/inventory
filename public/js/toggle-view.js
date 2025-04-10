@@ -14,6 +14,7 @@ class ViewController {
       mainContainer: document.querySelector(".main"),
       toolbar: document.querySelector(".selection-toolbar"),
       selectionCount: document.querySelector(".selection-count"),
+      gridSortControls: document.getElementById("grid-sort-controls"), // Add reference to grid sort controls
     };
 
     if (!this.elements.tableBtn || !this.elements.gridBtn) {
@@ -137,6 +138,8 @@ class ViewController {
       if (this.elements.tableView)
         this.elements.tableView.style.display = "none";
       if (this.elements.gridView) this.elements.gridView.style.display = "none";
+      if (this.elements.gridSortControls)
+        this.elements.gridSortControls.style.display = "none";
     } else {
       // Normal behavior when we have results
       if (this.elements.tableView) {
@@ -151,6 +154,12 @@ class ViewController {
         this.elements.gridView.style.display =
           view === "grid" ? "grid" : "none";
         if (view === "grid") this.elements.gridView.classList.add("active");
+      }
+
+      // Show/hide grid sort controls based on the view
+      if (this.elements.gridSortControls) {
+        this.elements.gridSortControls.style.display =
+          view === "grid" ? "flex" : "none";
       }
     }
 

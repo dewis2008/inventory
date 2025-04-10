@@ -1,0 +1,536 @@
+/**
+ * Grid Sorting functionality for inventory system
+ * Handles sorting functionality for grid views
+ */
+
+class GridSorter {
+  constructor(options = {}) {
+    this.options = {
+      gridSortSelectId: "grid-sort-select",
+      filterFormId: "filter-form",
+      searchInputId: null, // Optional, depends on the page
+      ajaxEndpoint: null, // Must be provided
+      entityType: "items", // 'categories', 'products', etc.
+      ...options,
+    };
+
+    this.init();
+  }
+
+  init() {
+    // Get grid sort dropdown
+    this.gridSortSelect = document.getElementById(
+      this.options.gridSortSelectId
+    );
+
+    if (!this.gridSortSelect) {
+      console.error(
+        `Grid sort select with ID ${this.options.gridSortSelectId} not found`
+      );
+      return;
+    }
+
+    if (!this.options.ajaxEndpoint) {
+      console.error("No AJAX endpoint provided for grid sorting");
+      return;
+    }
+
+    // Add event listener
+    this.gridSortSelect.addEventListener(
+      "change",
+      this.handleSortChange.bind(this)
+    );
+  }
+
+  handleSortChange(event) {
+    const [column, direction] = event.target.value.split("-");
+
+    // Update hidden form inputs for sorting
+    let sortColumnInput = document.getElementById("sort_column_input");
+    let sortDirectionInput = document.getElementById("sort_direction_input");
+    const filterForm = document.getElementById(this.options.filterFormId);
+
+    if (!filterForm) {
+      console.error(
+        `Filter form with ID ${this.options.filterFormId} not found`
+      );
+      return;
+    }
+
+    // Create inputs if they don't exist
+    if (!sortColumnInput) {
+      sortColumnInput = document.createElement("input");
+      sortColumnInput.type = "hidden";
+      sortColumnInput.id = "sort_column_input";
+      sortColumnInput.name = "sort_column";
+      filterForm.appendChild(sortColumnInput);
+    }
+
+    if (!sortDirectionInput) {
+      sortDirectionInput = document.createElement("input");
+      sortDirectionInput.type = "hidden";
+      sortDirectionInput.id = "sort_direction_input";
+      sortDirectionInput.name = "sort_direction";
+      filterForm.appendChild(sortDirectionInput);
+    }
+
+    // Set the values
+    sortColumnInput.value = column;
+    sortDirectionInput.value = direction;
+
+    // Show loading indicator
+    this.showLoadingIndicator();
+
+    // Get current filter and pagination parameters
+    const params = new URLSearchParams();
+
+    // Add sort parameters
+    params.append("sort_column", column);
+    params.append("sort_direction", direction);
+
+    // Add filter parameters
+    params.append(
+      "show_active",
+      document.getElementById("show_active_input").value
+    );
+    params.append(
+      "show_inactive",
+      document.getElementById("show_inactive_input").value
+    );
+
+    // Add search parameter if it exists
+    if (this.options.searchInputId) {
+      const searchInput = document.getElementById(this.options.searchInputId);
+      if (searchInput && searchInput.value.trim()) {
+        params.append("q", searchInput.value.trim());
+      }
+    }
+
+    // Add per_page parameter if it exists
+    const perPageInput = document.getElementById("per_page_input");
+    if (perPageInput) {
+      params.append("per_page", perPageInput.value);
+    }
+
+    // Make AJAX request
+    fetch(this.options.ajaxEndpoint + "?" + params.toString())
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error("Network response was not ok");
+        }
+        return response.json();
+      })
+      .then((data) => {
+        this.hideLoadingIndicator();
+
+        if (data.success) {
+          // Dispatch custom event with the data
+          const event = new CustomEvent("gridSortComplete", {
+            detail: {
+              data: data,
+              entityType: this.options.entityType,
+            },
+          });
+          document.dispatchEvent(event);
+
+          // Update the appropriate display based on entity type
+          if (this.options.entityType === "categories") {
+            this.updateCategoriesDisplay(data);
+          } else if (this.options.entityType === "products") {
+            this.updateProductsDisplay(data);
+          }
+        } else {
+          console.error(
+            `Error fetching sorted ${this.options.entityType}:`,
+            data.message
+          );
+          if (window.Swal) {
+            window.Swal.fire({
+              icon: "error",
+              title: "Sorting Error",
+              text: data.message || `Failed to sort ${this.options.entityType}`,
+            });
+          }
+        }
+      })
+      .catch((error) => {
+        this.hideLoadingIndicator();
+        console.error(
+          `Error during ${this.options.entityType} sort AJAX request:`,
+          error
+        );
+        if (window.Swal) {
+          window.Swal.fire({
+            icon: "error",
+            title: "Error",
+            text: `Failed to sort ${this.options.entityType}. Please try again.`,
+          });
+        }
+      });
+  }
+
+  showLoadingIndicator() {
+    // Create loading indicator if it doesn't exist
+    if (!document.querySelector(".loading-indicator")) {
+      const loadingIndicator = document.createElement("div");
+      loadingIndicator.className = "loading-indicator";
+      loadingIndicator.innerHTML =
+        '<i class="fas fa-spinner fa-spin"></i> Loading...';
+      loadingIndicator.style.position = "fixed";
+      loadingIndicator.style.top = "50%";
+      loadingIndicator.style.left = "50%";
+      loadingIndicator.style.transform = "translate(-50%, -50%)";
+      loadingIndicator.style.background = "rgba(255, 255, 255, 0.8)";
+      loadingIndicator.style.padding = "20px";
+      loadingIndicator.style.borderRadius = "5px";
+      loadingIndicator.style.zIndex = "9999";
+      loadingIndicator.style.display = "flex";
+      loadingIndicator.style.alignItems = "center";
+      loadingIndicator.style.gap = "10px";
+      document.body.appendChild(loadingIndicator);
+    } else {
+      document.querySelector(".loading-indicator").style.display = "flex";
+    }
+  }
+
+  hideLoadingIndicator() {
+    const loadingIndicator = document.querySelector(".loading-indicator");
+    if (loadingIndicator) {
+      loadingIndicator.style.display = "none";
+    }
+  }
+
+  updateCategoriesDisplay(data) {
+    const tableBody = document.querySelector(".categories-table tbody");
+    const gridContainer = document.querySelector(".categories-grid");
+    const tableWrapper = document.querySelector(".categories-table-wrapper");
+    const currentView =
+      localStorage.getItem("categoryPreferredView") || "table";
+
+    // Get references to no-results messages
+    const filterNoResultsMessage = document.querySelector(
+      ".no-results-message"
+    );
+    const searchNoResultsMessage = document.querySelector(
+      ".search-no-results-message"
+    );
+
+    // Hide both no-results messages first
+    if (filterNoResultsMessage) filterNoResultsMessage.style.display = "none";
+    if (searchNoResultsMessage) searchNoResultsMessage.style.display = "none";
+
+    if (!data.categories || data.categories.length === 0) {
+      // Hide both table and grid views
+      if (tableWrapper) tableWrapper.style.display = "none";
+      if (gridContainer) gridContainer.style.display = "none";
+
+      // Show the appropriate no results message
+      const searchInput = document.getElementById(this.options.searchInputId);
+      if (searchInput && searchInput.value.trim()) {
+        if (searchNoResultsMessage)
+          searchNoResultsMessage.style.display = "block";
+      } else {
+        if (filterNoResultsMessage)
+          filterNoResultsMessage.style.display = "block";
+      }
+      return;
+    }
+
+    // If we have results, respect the current view preference
+    if (tableWrapper) {
+      tableWrapper.style.display = currentView === "table" ? "" : "none";
+    }
+
+    if (gridContainer) {
+      gridContainer.style.display = currentView === "grid" ? "grid" : "none";
+    }
+
+    // Update table view with sorted data
+    if (tableBody) {
+      tableBody.innerHTML = data.categories
+        .map(
+          (category) => `
+        <tr data-category-id="${category.id}" class="${
+            category.status === "inactive" ? "inactive" : ""
+          }">
+          <td class="category-image">
+            <div class="selection-indicator">
+              <i class="fas fa-check"></i>
+            </div>
+            <img src="${
+              category.image || "https://placehold.co/300x300"
+            }" alt="${category.name}">
+          </td>
+          <td>${category.name}</td>
+          <td class="description">${
+            category.description || "No description"
+          }</td>
+          <td class="product-count-cell">
+            <span class="product-count">
+              <i class="fas fa-box"></i> ${category.product_count}
+            </span>
+          </td>
+          <td>
+            <span class="status-badge ${category.status}">
+              ${
+                category.status.charAt(0).toUpperCase() +
+                category.status.slice(1)
+              }
+            </span>
+          </td>
+          <td>
+            <a href="/inventory/public/categories/edit/${
+              category.id
+            }" class="btn btn-small">
+              <i class="fas fa-edit"></i> Edit
+            </a>
+          </td>
+        </tr>
+      `
+        )
+        .join("");
+    }
+
+    // Update grid view with sorted data
+    if (gridContainer) {
+      gridContainer.innerHTML = data.categories
+        .map(
+          (category) => `
+        <div class="category-card ${
+          category.status === "inactive" ? "inactive" : ""
+        }" data-category-id="${category.id}">
+          <div class="selection-indicator">
+            <i class="fas fa-check"></i>
+          </div>
+          <div class="category-image">
+            <img src="${
+              category.image || "https://placehold.co/300x300"
+            }" alt="${category.name}">
+          </div>
+          <div class="category-info">
+            <h3>${category.name}</h3>
+            <p>${category.description || "No description"}</p>
+            <div class="category-meta">
+              <span class="status-badge ${category.status}">
+                ${
+                  category.status.charAt(0).toUpperCase() +
+                  category.status.slice(1)
+                }
+              </span>
+            </div>
+            <p class="product-count"><i class="fas fa-box"></i> ${
+              category.product_count
+            } products</p>
+            <a href="/inventory/public/categories/edit/${
+              category.id
+            }" class="btn btn-small">
+              <i class="fas fa-edit"></i> Edit Category
+            </a>
+          </div>
+        </div>
+      `
+        )
+        .join("");
+    }
+
+    // Update pagination if available
+    const paginationContainer = document.querySelector(".pagination");
+    if (paginationContainer && data.pagination) {
+      paginationContainer.innerHTML = data.pagination;
+    }
+
+    // Rebind selection manager events
+    if (window.selectionManager) {
+      window.selectionManager.bindEvents();
+    }
+
+    // Rebind pagination events if filter manager is available
+    if (
+      window.filterManager &&
+      typeof window.filterManager.bindPaginationEvents === "function"
+    ) {
+      window.filterManager.bindPaginationEvents();
+    }
+  }
+
+  updateProductsDisplay(data) {
+    const tableBody = document.querySelector(".products-table tbody");
+    const gridContainer = document.querySelector(".products-grid");
+    const tableWrapper = document.querySelector(".products-table-wrapper");
+    const currentView = localStorage.getItem("productPreferredView") || "table";
+
+    // Get references to no-results messages
+    const filterNoResultsMessage = document.querySelector(
+      ".no-results-message"
+    );
+    const searchNoResultsMessage = document.querySelector(
+      ".search-no-results-message"
+    );
+
+    // Hide both no-results messages first
+    if (filterNoResultsMessage) filterNoResultsMessage.style.display = "none";
+    if (searchNoResultsMessage) searchNoResultsMessage.style.display = "none";
+
+    if (!data.products || data.products.length === 0) {
+      // Hide both table and grid views
+      if (tableWrapper) tableWrapper.style.display = "none";
+      if (gridContainer) gridContainer.style.display = "none";
+
+      // Show the appropriate no results message
+      const searchInput = document.getElementById(this.options.searchInputId);
+      if (searchInput && searchInput.value.trim()) {
+        if (searchNoResultsMessage)
+          searchNoResultsMessage.style.display = "block";
+      } else {
+        if (filterNoResultsMessage)
+          filterNoResultsMessage.style.display = "block";
+      }
+      return;
+    }
+
+    // If we have results, respect the current view preference
+    if (tableWrapper) {
+      tableWrapper.style.display = currentView === "table" ? "" : "none";
+    }
+
+    if (gridContainer) {
+      gridContainer.style.display = currentView === "grid" ? "grid" : "none";
+    }
+
+    // Update table view with sorted data
+    if (tableBody) {
+      tableBody.innerHTML = data.products
+        .map(
+          (product) => `
+        <tr data-product-id="${product.id}" class="${
+            (product.status || "active") === "inactive" ? "inactive" : ""
+          }">
+          <td class="product-image">
+            <div class="selection-indicator">
+              <i class="fas fa-check"></i>
+            </div>
+            <img src="${
+              product.image || "https://placehold.co/300x300"
+            }" alt="${product.name}">
+          </td>
+          <td>${product.name}</td>
+          <td>${product.category_name || "No Category"}</td>
+          <td><span class="sku">${product.sku}</span></td>
+          <td>${product.supplier_name || "No Supplier"}</td>
+          <td class="price">$${Number(product.price).toFixed(2)}</td>
+          <td class="stock-cell">
+            <span class="stock-badge ${
+              product.stock <= 25
+                ? "low-stock"
+                : product.stock <= 50
+                ? "medium-stock"
+                : ""
+            }">
+              <i class="fas fa-box"></i> ${product.stock || 0}
+              ${
+                product.stock <= 25
+                  ? '<span class="reorder-warning">Low Stock</span>'
+                  : product.stock <= 50
+                  ? '<span class="medium-warning">Medium Stock</span>'
+                  : '<span class="instock-warning">In Stock</span>'
+              }
+            </span>
+          </td>
+          <td>
+            <span class="status-badge ${product.status}">
+              ${
+                product.status.charAt(0).toUpperCase() + product.status.slice(1)
+              }
+            </span>
+          </td>
+          <td>
+            <a href="/inventory/public/products/edit/${
+              product.id
+            }" class="btn btn-small">
+              <i class="fas fa-edit"></i> Edit
+            </a>
+          </td>
+        </tr>
+      `
+        )
+        .join("");
+    }
+
+    // Update grid view with sorted data
+    if (gridContainer) {
+      gridContainer.innerHTML = data.products
+        .map(
+          (product) => `
+        <div class="product-card ${
+          (product.status || "active") === "inactive" ? "inactive" : ""
+        }" data-product-id="${product.id}">
+          <div class="selection-indicator">
+            <i class="fas fa-check"></i>
+          </div>
+          <div class="product-image">
+            <img src="${
+              product.image || "https://placehold.co/300x300"
+            }" alt="${product.name}">
+          </div>
+          <div class="product-info">
+            <span class="product-category">${
+              product.category_name || "No Category"
+            }</span>
+            <h3>${product.name}</h3>
+            <div class="product-meta">
+              <span class="sku">SKU: ${product.sku}</span>
+              <span class="price">$${Number(product.price).toFixed(2)}</span>
+            </div>
+            <p>${product.description || "No description"}</p>
+            <div class="inventory-status">
+              <div class="stock-bar">
+                <div class="stock-level" data-stock="${product.stock}"></div>
+              </div>
+              <div class="stock-info">
+                <span class="stock-count">${product.stock} in stock</span>
+                <span class="stock-status-text"></span>
+              </div>
+            </div>
+            <a href="/inventory/public/products/edit/${
+              product.id
+            }" class="btn btn-small">
+              <i class="fas fa-edit"></i> Edit Product
+            </a>
+          </div>
+        </div>
+      `
+        )
+        .join("");
+    }
+
+    // Update pagination if available
+    const paginationContainer = document.querySelector(".pagination");
+    if (paginationContainer && data.pagination) {
+      paginationContainer.innerHTML = data.pagination;
+    }
+
+    // Update stock bars after view change
+    if (
+      window.updateStockBars &&
+      typeof window.updateStockBars === "function"
+    ) {
+      setTimeout(() => window.updateStockBars(), 100);
+    }
+
+    // Rebind selection manager events
+    if (window.selectionManager) {
+      window.selectionManager.bindEvents();
+    }
+
+    // Rebind pagination events if filter manager is available
+    if (
+      window.filterManager &&
+      typeof window.filterManager.bindPaginationEvents === "function"
+    ) {
+      window.filterManager.bindPaginationEvents();
+    }
+  }
+}
+
+// Make the class globally available
+window.GridSorter = GridSorter;
