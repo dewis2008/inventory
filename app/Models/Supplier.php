@@ -17,7 +17,7 @@ class Supplier
     $this->imageUploader = new ImageUploader('suppliers');
   }
 
-  public function getAllSuppliers($limit = null, $offset = null, $filter = [])
+  public function getAllSuppliers($limit = null, $offset = null, $filter = [], $sort_column = 'name', $sort_direction = 'asc')
   {
     $sql = "SELECT s.*, 
               (SELECT COUNT(*) FROM products WHERE supplier_id = s.id) as product_count 
@@ -49,7 +49,24 @@ class Supplier
       // Show both active and inactive (default) - no additional conditions needed
     }
 
-    $sql .= " ORDER BY s.name";
+    // Apply sorting
+    $allowed_columns = ['name', 'email', 'phone', 'status'];
+    $allowed_directions = ['asc', 'desc'];
+
+    // Default sort
+    $order_by = "s.name ASC";
+
+    // If sort column is allowed
+    if (in_array(strtolower($sort_column), $allowed_columns)) {
+      // Special handling for product_count which is not a direct database column
+      if ($sort_column === 'product_count') {
+        $order_by = "product_count " . (strtolower($sort_direction) === 'desc' ? 'DESC' : 'ASC');
+      } else {
+        $order_by = "s." . $sort_column . " " . (strtolower($sort_direction) === 'desc' ? 'DESC' : 'ASC');
+      }
+    }
+
+    $sql .= " ORDER BY " . $order_by;
 
     if ($limit !== null && $offset !== null) {
       $sql .= " LIMIT ? OFFSET ?";
@@ -176,15 +193,33 @@ class Supplier
     }
   }
 
-  public function searchSuppliers($search, $limit = null, $offset = null)
+  public function searchSuppliers($search, $limit = null, $offset = null, $sort_column = 'name', $sort_direction = 'asc')
   {
     $sql = "SELECT s.*, 
             (SELECT COUNT(*) FROM products WHERE supplier_id = s.id) as product_count 
             FROM suppliers s 
             WHERE s.name LIKE :search1 
             OR s.email LIKE :search2 
-            OR s.phone LIKE :search3
-            ORDER BY s.name ASC";
+            OR s.phone LIKE :search3";
+
+    // Apply sorting
+    $allowed_columns = ['name', 'email', 'phone', 'status'];
+    $allowed_directions = ['asc', 'desc'];
+
+    // Default sort
+    $order_by = "s.name ASC";
+
+    // If sort column is allowed
+    if (in_array(strtolower($sort_column), $allowed_columns)) {
+      // Special handling for product_count which is not a direct database column
+      if ($sort_column === 'product_count') {
+        $order_by = "product_count " . (strtolower($sort_direction) === 'desc' ? 'DESC' : 'ASC');
+      } else {
+        $order_by = "s." . $sort_column . " " . (strtolower($sort_direction) === 'desc' ? 'DESC' : 'ASC');
+      }
+    }
+
+    $sql .= " ORDER BY " . $order_by;
 
     if ($limit !== null && $offset !== null) {
       $sql .= " LIMIT :limit OFFSET :offset";

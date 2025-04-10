@@ -23,6 +23,22 @@ class SupplierController
     $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
     $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
 
+    // Get sort parameters
+    $sort_column = $_GET['sort_column'] ?? 'name';
+    $sort_direction = $_GET['sort_direction'] ?? 'asc';
+
+    // Validate sort parameters
+    $allowed_columns = ['name', 'email', 'phone', 'product_count', 'status'];
+    $allowed_directions = ['asc', 'desc'];
+
+    if (!in_array($sort_column, $allowed_columns)) {
+      $sort_column = 'name';
+    }
+
+    if (!in_array($sort_direction, $allowed_directions)) {
+      $sort_direction = 'asc';
+    }
+
     // Parse filter parameters if present
     $filter = [
       'show_active' => isset($_GET['show_active'])
@@ -67,6 +83,12 @@ class SupplierController
       $paginationParams['show_inactive'] = $_GET['show_inactive'];
     }
 
+    // Add sort parameters to pagination links
+    if (isset($_GET['sort_column']) && isset($_GET['sort_direction'])) {
+      $paginationParams['sort_column'] = $sort_column;
+      $paginationParams['sort_direction'] = $sort_direction;
+    }
+
     // Initialize FilteredPagination
     $pagination = new FilteredPagination(
       $page,
@@ -81,13 +103,17 @@ class SupplierController
       $suppliers = $this->supplierModel->searchSuppliers(
         $search,
         $per_page,
-        ($page - 1) * $per_page
+        ($page - 1) * $per_page,
+        $sort_column,
+        $sort_direction
       );
     } else {
       $suppliers = $this->supplierModel->getAllSuppliers(
         $per_page,
         ($page - 1) * $per_page,
-        $filter
+        $filter,
+        $sort_column,
+        $sort_direction
       );
     }
 
@@ -231,6 +257,22 @@ class SupplierController
       $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
       $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
 
+      // Get sort parameters
+      $sort_column = $_GET['sort_column'] ?? 'name';
+      $sort_direction = $_GET['sort_direction'] ?? 'asc';
+
+      // Validate sort parameters
+      $allowed_columns = ['name', 'email', 'phone', 'product_count', 'status'];
+      $allowed_directions = ['asc', 'desc'];
+
+      if (!in_array($sort_column, $allowed_columns)) {
+        $sort_column = 'name';
+      }
+
+      if (!in_array($sort_direction, $allowed_directions)) {
+        $sort_direction = 'asc';
+      }
+
       // Get filtered count
       $filtered_count = $this->supplierModel->countSearchResults($search);
 
@@ -247,6 +289,12 @@ class SupplierController
         $paginationParams['q'] = $search;
       }
 
+      // Add sort parameters to pagination links if present
+      if (isset($_GET['sort_column']) && isset($_GET['sort_direction'])) {
+        $paginationParams['sort_column'] = $sort_column;
+        $paginationParams['sort_direction'] = $sort_direction;
+      }
+
       // Initialize FilteredPagination
       $pagination = new FilteredPagination(
         $page,
@@ -260,7 +308,9 @@ class SupplierController
       $suppliers = $this->supplierModel->searchSuppliers(
         $search,
         $per_page,
-        ($page - 1) * $per_page
+        ($page - 1) * $per_page,
+        $sort_column,
+        $sort_direction
       );
 
       // Return JSON response

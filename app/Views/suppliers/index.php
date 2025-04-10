@@ -107,6 +107,23 @@ require_once __DIR__ . '/../layouts/header.php';
     </button>
   </div>
   <div class="content-wrapper">
+    <!-- Sort control for grid view -->
+    <div id="grid-sort-controls" class="grid-sorting" style="display: none;">
+      <div class="sort-dropdown">
+        <label for="grid-sort-select">Sort by:</label>
+        <select id="grid-sort-select" class="sort-select">
+          <option value="name-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Name (A-Z)</option>
+          <option value="name-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Name (Z-A)</option>
+          <option value="email-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'email' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Email (A-Z)</option>
+          <option value="email-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'email' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Email (Z-A)</option>
+          <option value="product_count-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'product_count' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Products (Low to High)</option>
+          <option value="product_count-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'product_count' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Products (High to Low)</option>
+          <option value="status-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Status (A-Z)</option>
+          <option value="status-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Status (Z-A)</option>
+        </select>
+      </div>
+    </div>
+
     <!-- Empty state message containers (initially hidden) -->
     <div class="no-results-message" style="display: none;">
       <div class="empty-state-centered">
@@ -129,11 +146,56 @@ require_once __DIR__ . '/../layouts/header.php';
         <thead>
           <tr>
             <th>Logo</th>
-            <th>Name</th>
-            <th>Email</th>
-            <th>Phone</th>
-            <th>Products</th>
-            <th>Status</th>
+            <th class="sortable" data-column="name">
+              Name
+              <span class="sort-indicator">
+                <?php if (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name'): ?>
+                  <i class="fas fa-sort-<?php echo $_GET['sort_direction'] === 'asc' ? 'up' : 'down'; ?>"></i>
+                <?php else: ?>
+                  <i class="fas fa-sort"></i>
+                <?php endif; ?>
+              </span>
+            </th>
+            <th class="sortable" data-column="email">
+              Email
+              <span class="sort-indicator">
+                <?php if (isset($_GET['sort_column']) && $_GET['sort_column'] === 'email'): ?>
+                  <i class="fas fa-sort-<?php echo $_GET['sort_direction'] === 'asc' ? 'up' : 'down'; ?>"></i>
+                <?php else: ?>
+                  <i class="fas fa-sort"></i>
+                <?php endif; ?>
+              </span>
+            </th>
+            <th class="sortable" data-column="phone">
+              Phone
+              <span class="sort-indicator">
+                <?php if (isset($_GET['sort_column']) && $_GET['sort_column'] === 'phone'): ?>
+                  <i class="fas fa-sort-<?php echo $_GET['sort_direction'] === 'asc' ? 'up' : 'down'; ?>"></i>
+                <?php else: ?>
+                  <i class="fas fa-sort"></i>
+                <?php endif; ?>
+              </span>
+            </th>
+            <th class="sortable" data-column="product_count">
+              Products
+              <span class="sort-indicator">
+                <?php if (isset($_GET['sort_column']) && $_GET['sort_column'] === 'product_count'): ?>
+                  <i class="fas fa-sort-<?php echo $_GET['sort_direction'] === 'asc' ? 'up' : 'down'; ?>"></i>
+                <?php else: ?>
+                  <i class="fas fa-sort"></i>
+                <?php endif; ?>
+              </span>
+            </th>
+            <th class="sortable" data-column="status">
+              Status
+              <span class="sort-indicator">
+                <?php if (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status'): ?>
+                  <i class="fas fa-sort-<?php echo $_GET['sort_direction'] === 'asc' ? 'up' : 'down'; ?>"></i>
+                <?php else: ?>
+                  <i class="fas fa-sort"></i>
+                <?php endif; ?>
+              </span>
+            </th>
             <th>Actions</th>
           </tr>
         </thead>
@@ -234,6 +296,12 @@ require_once __DIR__ . '/../layouts/header.php';
   <?php endif; ?>
 
   <input type="hidden" name="per_page" id="per_page_input" value="<?= $_GET['per_page'] ?? 16 ?>">
+
+  <!-- Add hidden inputs for sorting -->
+  <?php if (isset($_GET['sort_column']) && isset($_GET['sort_direction'])): ?>
+    <input type="hidden" name="sort_column" id="sort_column_input" value="<?= htmlspecialchars($_GET['sort_column']) ?>">
+    <input type="hidden" name="sort_direction" id="sort_direction_input" value="<?= htmlspecialchars($_GET['sort_direction']) ?>">
+  <?php endif; ?>
 </form>
 
 <?php
@@ -247,6 +315,8 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 <script src="<?php echo $baseUrl; ?>/js/toggle-view.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/filter-manager.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/ajax-search-handler.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/grid-sort.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/suppliers-grid-sort.js"></script>
 
 <script>
   document.addEventListener('DOMContentLoaded', function() {

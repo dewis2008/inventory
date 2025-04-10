@@ -11,6 +11,7 @@ class GridSorter {
       searchInputId: null, // Optional, depends on the page
       ajaxEndpoint: null, // Must be provided
       entityType: "items", // 'categories', 'products', etc.
+      storagePrefix: null, // For localStorage persistence
       ...options,
     };
 
@@ -40,11 +41,53 @@ class GridSorter {
       "change",
       this.handleSortChange.bind(this)
     );
+
+    // Load saved sort preference if storage prefix is provided
+    if (this.options.storagePrefix) {
+      this.loadSavedSortPreference();
+    }
+  }
+
+  loadSavedSortPreference() {
+    try {
+      const savedSortPreference = localStorage.getItem(
+        `${this.options.storagePrefix}SortPreference`
+      );
+      if (savedSortPreference && this.gridSortSelect) {
+        // Set the dropdown to the saved value
+        this.gridSortSelect.value = savedSortPreference;
+
+        // Apply the sort if a value was found
+        if (savedSortPreference) {
+          const [column, direction] = savedSortPreference.split("-");
+          this.updateSortInputs(column, direction);
+        }
+      }
+    } catch (error) {
+      console.error("Error loading saved sort preference:", error);
+    }
   }
 
   handleSortChange(event) {
-    const [column, direction] = event.target.value.split("-");
+    const selectedValue = event.target.value;
+    const [column, direction] = selectedValue.split("-");
 
+    // Save sort preference to localStorage if storagePrefix is set
+    if (this.options.storagePrefix) {
+      try {
+        localStorage.setItem(
+          `${this.options.storagePrefix}SortPreference`,
+          selectedValue
+        );
+      } catch (error) {
+        console.error("Error saving sort preference to localStorage:", error);
+      }
+    }
+
+    this.updateSortInputs(column, direction);
+  }
+
+  updateSortInputs(column, direction) {
     // Update hidden form inputs for sorting
     let sortColumnInput = document.getElementById("sort_column_input");
     let sortDirectionInput = document.getElementById("sort_direction_input");

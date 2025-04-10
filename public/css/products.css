@@ -417,45 +417,7 @@ a {
   color: #495057;
 }
 
-/* Sortable table headers */
-.products-table th.sortable {
-  cursor: pointer;
-  position: relative;
-  padding-right: 24px; /* Make room for sort icon */
-  user-select: none;
-  transition: background-color 0.2s ease;
-}
-
-.products-table th.sortable:hover {
-  background-color: #e9ecef;
-}
-
-.products-table th.sortable .sort-indicator {
-  position: absolute;
-  right: 8px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: #adb5bd;
-}
-
-.products-table th.sortable:hover .sort-indicator {
-  color: #6c757d;
-}
-
-/* Active sort indicators */
-.products-table th.sortable .sort-indicator .fa-sort-up,
-.products-table th.sortable .sort-indicator .fa-sort-down {
-  color: #495057;
-}
-
-/* Add a subtle transition effect for sort icon */
-.products-table th.sortable .sort-indicator i {
-  transition: transform 0.2s ease;
-}
-
-.products-table th.sortable:hover .sort-indicator i {
-  transform: translateY(-50%) scale(1.2);
-}
+/* Product table styles */
 
 /* Product image in table */
 .products-table .product-image {
