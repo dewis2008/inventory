@@ -108,6 +108,42 @@ class GridSorter {
     const selectedValue = event.target.value;
     const [column, direction] = selectedValue.split("-");
 
+    // Exit selection mode if active
+    if (
+      window.selectionManager &&
+      document.querySelector(".main").classList.contains("selection-mode")
+    ) {
+      // Store this intent to sort after exiting selection mode
+      this._pendingSortColumn = column;
+      this._pendingSortDirection = direction;
+
+      // Also store the selected value to restore after exiting selection mode
+      this._pendingSelectedValue = selectedValue;
+
+      // Cancel selection mode
+      window.selectionManager.handleCancel();
+
+      // Schedule the sorting to happen after selection mode is fully exited
+      setTimeout(() => {
+        // Restore the dropdown value in case it gets reset during the selection exit
+        if (this.gridSortSelect && this._pendingSelectedValue) {
+          this.gridSortSelect.value = this._pendingSelectedValue;
+        }
+
+        this.updateSortInputs(
+          this._pendingSortColumn,
+          this._pendingSortDirection
+        );
+
+        // Clear pending sort
+        this._pendingSortColumn = null;
+        this._pendingSortDirection = null;
+        this._pendingSelectedValue = null;
+      }, 300);
+
+      return; // Exit early
+    }
+
     // Save sort preference to localStorage if storagePrefix is set
     if (this.options.storagePrefix) {
       try {
@@ -175,6 +211,32 @@ class GridSorter {
   }
 
   updateSortInputs(column, direction) {
+    // Exit selection mode if active
+    if (
+      window.selectionManager &&
+      document.querySelector(".main").classList.contains("selection-mode")
+    ) {
+      // Store this intent to sort after exiting selection mode
+      this._pendingSortColumn = column;
+      this._pendingSortDirection = direction;
+
+      // Cancel selection mode
+      window.selectionManager.handleCancel();
+
+      // Schedule the sorting to happen after selection mode is fully exited
+      setTimeout(() => {
+        this.updateSortInputs(
+          this._pendingSortColumn,
+          this._pendingSortDirection
+        );
+        // Clear pending sort
+        this._pendingSortColumn = null;
+        this._pendingSortDirection = null;
+      }, 300);
+
+      return; // Exit early
+    }
+
     // Update hidden form inputs for sorting
     let sortColumnInput = document.getElementById("sort_column_input");
     let sortDirectionInput = document.getElementById("sort_direction_input");
@@ -321,17 +383,7 @@ class GridSorter {
       loadingIndicator.className = "loading-indicator";
       loadingIndicator.innerHTML =
         '<i class="fas fa-spinner fa-spin"></i> Loading...';
-      loadingIndicator.style.position = "fixed";
-      loadingIndicator.style.top = "50%";
-      loadingIndicator.style.left = "50%";
-      loadingIndicator.style.transform = "translate(-50%, -50%)";
-      loadingIndicator.style.background = "rgba(255, 255, 255, 0.8)";
-      loadingIndicator.style.padding = "20px";
-      loadingIndicator.style.borderRadius = "5px";
-      loadingIndicator.style.zIndex = "9999";
-      loadingIndicator.style.display = "flex";
-      loadingIndicator.style.alignItems = "center";
-      loadingIndicator.style.gap = "10px";
+      // Append to body (CSS will handle styles)
       document.body.appendChild(loadingIndicator);
     } else {
       document.querySelector(".loading-indicator").style.display = "flex";
@@ -545,6 +597,14 @@ class GridSorter {
     const tableWrapper = document.querySelector(".products-table-wrapper");
     const currentView = localStorage.getItem("productPreferredView") || "table";
 
+    // Store currently selected items before updating the UI
+    const selectedItems = new Set();
+    if (window.selectionManager && window.selectionManager.selectedItems) {
+      window.selectionManager.selectedItems.forEach((id) =>
+        selectedItems.add(id)
+      );
+    }
+
     // Get references to no-results messages
     const filterNoResultsMessage = document.querySelector(
       ".no-results-message"
@@ -590,7 +650,7 @@ class GridSorter {
           (product) => `
         <tr data-product-id="${product.id}" class="${
             (product.status || "active") === "inactive" ? "inactive" : ""
-          }">
+          } ${selectedItems.has(product.id.toString()) ? "selected" : ""}">
           <td class="product-image">
             <div class="selection-indicator">
               <i class="fas fa-check"></i>
@@ -649,7 +709,9 @@ class GridSorter {
           (product) => `
         <div class="product-card ${
           (product.status || "active") === "inactive" ? "inactive" : ""
-        }" data-product-id="${product.id}">
+        } ${
+            selectedItems.has(product.id.toString()) ? "selected" : ""
+          }" data-product-id="${product.id}">
           <div class="selection-indicator">
             <i class="fas fa-check"></i>
           </div>
@@ -707,7 +769,40 @@ class GridSorter {
 
     // Rebind selection manager events
     if (window.selectionManager) {
-      window.selectionManager.bindEvents();
+      // First update the selection manager's tracking of visible IDs
+      if (typeof window.selectionManager._updateVisibleIds === "function") {
+        setTimeout(() => {
+          window.selectionManager._updateVisibleIds();
+
+          // Update visible IDs in state
+          const visibleProductIds = new Set();
+          data.products.forEach((product) => {
+            visibleProductIds.add(product.id.toString());
+          });
+
+          // Since _updateVisibleIds may have its own implementation, we'll make sure
+          // to directly update the visible IDs set with our current data
+          window.selectionManager.state.visibleIds = visibleProductIds;
+
+          // Refresh selection UI
+          window.selectionManager.bindEvents();
+          window.selectionManager.updateSelectionCount();
+
+          // Dispatch event to notify other components
+          const event = new CustomEvent("visibleItemsUpdated", {
+            detail: { source: "gridSorter" },
+          });
+          document.dispatchEvent(event);
+        }, 100);
+      }
+
+      // If we were in selection mode, restore the selection state
+      if (
+        document.querySelector(".main").classList.contains("selection-mode")
+      ) {
+        // Update the selection count display
+        window.selectionManager.updateSelectionCount();
+      }
     }
 
     // Rebind pagination events if filter manager is available

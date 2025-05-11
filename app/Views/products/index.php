@@ -513,6 +513,9 @@ require_once __DIR__ . '/../layouts/header.php';
     // Make sure pagination links work right away
     window.filterManager.bindPaginationEvents();
 
+    // Create URLSearchParams object for our request
+    const params = new URLSearchParams();
+
     // Add search parameter if it exists
     const searchInput = document.getElementById('searchProducts');
     if (searchInput && searchInput.value.trim()) {
@@ -567,6 +570,26 @@ require_once __DIR__ . '/../layouts/header.php';
 
   // Function to update sort indicators
   function updateSortIndicators(column, direction) {
+    // Exit selection mode if active
+    if (window.selectionManager && document.querySelector('.main').classList.contains('selection-mode')) {
+      // Store sorting parameters for after selection mode is exited
+      window._pendingSortColumn = column;
+      window._pendingSortDirection = direction;
+
+      // Cancel selection mode
+      window.selectionManager.handleCancel();
+
+      // Apply sorting after selection mode is fully exited
+      setTimeout(() => {
+        updateSortIndicators(window._pendingSortColumn, window._pendingSortDirection);
+        // Clear pending sort
+        window._pendingSortColumn = null;
+        window._pendingSortDirection = null;
+      }, 300);
+
+      return; // Exit early
+    }
+
     // Reset all indicators to default
     document.querySelectorAll('th.sortable .sort-indicator i').forEach(icon => {
       icon.className = 'fas fa-sort';
@@ -585,6 +608,12 @@ require_once __DIR__ . '/../layouts/header.php';
     const gridContainer = document.querySelector('.products-grid');
     const tableWrapper = document.querySelector('.products-table-wrapper');
     const currentView = localStorage.getItem('productPreferredView') || 'table';
+
+    // Store currently selected items before updating the UI
+    const selectedItems = new Set();
+    if (window.selectionManager && window.selectionManager.selectedItems) {
+      window.selectionManager.selectedItems.forEach(id => selectedItems.add(id));
+    }
 
     // Get references to no-results messages
     const filterNoResultsMessage = document.querySelector('.no-results-message');
@@ -621,7 +650,7 @@ require_once __DIR__ . '/../layouts/header.php';
     // Update table view with sorted data
     if (tableBody) {
       tableBody.innerHTML = data.products.map(product => `
-          <tr data-product-id="${product.id}" class="${(product.status || 'active') === 'inactive' ? 'inactive' : ''}">
+          <tr data-product-id="${product.id}" class="${(product.status || 'active') === 'inactive' ? 'inactive' : ''} ${selectedItems.has(product.id.toString()) ? 'selected' : ''}">
             <td class="product-image">
               <div class="selection-indicator">
                 <i class="fas fa-check"></i>
@@ -658,7 +687,7 @@ require_once __DIR__ . '/../layouts/header.php';
     // Update grid view with sorted data
     if (gridContainer) {
       gridContainer.innerHTML = data.products.map(product => `
-          <div class="product-card ${(product.status || 'active') === 'inactive' ? 'inactive' : ''}" data-product-id="${product.id}">
+          <div class="product-card ${(product.status || 'active') === 'inactive' ? 'inactive' : ''} ${selectedItems.has(product.id.toString()) ? 'selected' : ''}" data-product-id="${product.id}">
             <div class="selection-indicator">
               <i class="fas fa-check"></i>
             </div>
@@ -703,7 +732,40 @@ require_once __DIR__ . '/../layouts/header.php';
 
     // Rebind selection manager events
     if (window.selectionManager) {
-      window.selectionManager.bindEvents();
+      // First update the selection manager's tracking of visible IDs
+      if (typeof window.selectionManager._updateVisibleIds === "function") {
+        setTimeout(() => {
+          window.selectionManager._updateVisibleIds();
+
+          // Update visible IDs in state
+          const visibleProductIds = new Set();
+          data.products.forEach(product => {
+            visibleProductIds.add(product.id.toString());
+          });
+
+          // Since _updateVisibleIds may have its own implementation, we'll make sure
+          // to directly update the visible IDs set with our current data
+          window.selectionManager.state.visibleIds = visibleProductIds;
+
+          // Refresh selection UI
+          window.selectionManager.bindEvents();
+          window.selectionManager.updateSelectionCount();
+
+          // Dispatch event to notify other components
+          const event = new CustomEvent("visibleItemsUpdated", {
+            detail: {
+              source: "inlineSort"
+            }
+          });
+          document.dispatchEvent(event);
+        }, 100);
+      }
+
+      // If we were in selection mode, restore the selection state
+      if (document.querySelector('.main').classList.contains('selection-mode')) {
+        // Update the selection count display
+        window.selectionManager.updateSelectionCount();
+      }
     }
 
     // Rebind pagination events
