@@ -50,9 +50,45 @@ class GridSorter {
 
   loadSavedSortPreference() {
     try {
-      const savedSortPreference = localStorage.getItem(
+      let savedSortPreference = localStorage.getItem(
         `${this.options.storagePrefix}SortPreference`
       );
+
+      // If no preference found for this view, try to use preference from other view
+      if (!savedSortPreference) {
+        if (this.options.storagePrefix.includes("Table")) {
+          // If this is table view, check if grid view has a preference
+          if (this.options.entityType === "categories") {
+            savedSortPreference = localStorage.getItem(
+              "categoryGridSortPreference"
+            );
+          } else if (this.options.entityType === "products") {
+            savedSortPreference = localStorage.getItem(
+              "productGridSortPreference"
+            );
+          } else if (this.options.entityType === "suppliers") {
+            savedSortPreference = localStorage.getItem(
+              "supplierGridSortPreference"
+            );
+          }
+        } else if (this.options.storagePrefix.includes("Grid")) {
+          // If this is grid view, check if table view has a preference
+          if (this.options.entityType === "categories") {
+            savedSortPreference = localStorage.getItem(
+              "categoryTableSortPreference"
+            );
+          } else if (this.options.entityType === "products") {
+            savedSortPreference = localStorage.getItem(
+              "productTableSortPreference"
+            );
+          } else if (this.options.entityType === "suppliers") {
+            savedSortPreference = localStorage.getItem(
+              "supplierTableSortPreference"
+            );
+          }
+        }
+      }
+
       if (savedSortPreference && this.gridSortSelect) {
         // Set the dropdown to the saved value
         this.gridSortSelect.value = savedSortPreference;
@@ -79,6 +115,57 @@ class GridSorter {
           `${this.options.storagePrefix}SortPreference`,
           selectedValue
         );
+
+        // Synchronize between table and grid views
+        if (this.options.storagePrefix.includes("Table")) {
+          // If this is the table sorter, also update the grid sorter preference
+          if (this.options.entityType === "categories") {
+            localStorage.setItem(`categoryGridSortPreference`, selectedValue);
+            // Update the grid sort dropdown if it exists
+            const gridSortSelect = document.getElementById("grid-sort-select");
+            if (gridSortSelect) {
+              gridSortSelect.value = selectedValue;
+            }
+          } else if (this.options.entityType === "products") {
+            localStorage.setItem(`productGridSortPreference`, selectedValue);
+            // Update the grid sort dropdown if it exists
+            const gridSortSelect = document.getElementById("grid-sort-select");
+            if (gridSortSelect) {
+              gridSortSelect.value = selectedValue;
+            }
+          } else if (this.options.entityType === "suppliers") {
+            localStorage.setItem(`supplierGridSortPreference`, selectedValue);
+            // Update the grid sort dropdown if it exists
+            const gridSortSelect = document.getElementById("grid-sort-select");
+            if (gridSortSelect) {
+              gridSortSelect.value = selectedValue;
+            }
+          }
+        } else if (this.options.storagePrefix.includes("Grid")) {
+          // If this is the grid sorter, also update the table sorter preference
+          if (this.options.entityType === "categories") {
+            localStorage.setItem(`categoryTableSortPreference`, selectedValue);
+            // Update the table sort dropdown if it exists
+            const tableSortSelect = document.getElementById("sort-select");
+            if (tableSortSelect) {
+              tableSortSelect.value = selectedValue;
+            }
+          } else if (this.options.entityType === "products") {
+            localStorage.setItem(`productTableSortPreference`, selectedValue);
+            // Update the table sort dropdown if it exists
+            const tableSortSelect = document.getElementById("sort-select");
+            if (tableSortSelect) {
+              tableSortSelect.value = selectedValue;
+            }
+          } else if (this.options.entityType === "suppliers") {
+            localStorage.setItem(`supplierTableSortPreference`, selectedValue);
+            // Update the table sort dropdown if it exists
+            const tableSortSelect = document.getElementById("sort-select");
+            if (tableSortSelect) {
+              tableSortSelect.value = selectedValue;
+            }
+          }
+        }
       } catch (error) {
         console.error("Error saving sort preference to localStorage:", error);
       }
@@ -141,6 +228,12 @@ class GridSorter {
       document.getElementById("show_inactive_input").value
     );
 
+    // Add stock status parameter if it exists
+    const stockStatusInput = document.getElementById("stock_status_input");
+    if (stockStatusInput && stockStatusInput.value) {
+      params.append("stock_status", stockStatusInput.value);
+    }
+
     // Add search parameter if it exists
     if (this.options.searchInputId) {
       const searchInput = document.getElementById(this.options.searchInputId);
@@ -153,6 +246,13 @@ class GridSorter {
     const perPageInput = document.getElementById("per_page_input");
     if (perPageInput) {
       params.append("per_page", perPageInput.value);
+    }
+
+    // Preserve current page parameter
+    const currentUrlParams = new URLSearchParams(window.location.search);
+    const currentPage = currentUrlParams.get("page");
+    if (currentPage) {
+      params.append("page", currentPage);
     }
 
     // Make AJAX request
@@ -181,6 +281,8 @@ class GridSorter {
             this.updateCategoriesDisplay(data);
           } else if (this.options.entityType === "products") {
             this.updateProductsDisplay(data);
+          } else if (this.options.entityType === "suppliers") {
+            this.updateSuppliersDisplay(data);
           }
         } else {
           console.error(
@@ -380,6 +482,8 @@ class GridSorter {
     const paginationContainer = document.querySelector(".pagination");
     if (paginationContainer && data.pagination) {
       paginationContainer.innerHTML = data.pagination;
+      // Ensure our pagination links have sort parameters
+      this.rebindPaginationWithSortParams();
     }
 
     // Rebind selection manager events
@@ -394,6 +498,45 @@ class GridSorter {
     ) {
       window.filterManager.bindPaginationEvents();
     }
+  }
+
+  // Enhanced method to rebind pagination links ensuring they preserve sort parameters
+  rebindPaginationWithSortParams() {
+    const paginationContainer = document.querySelector(".pagination");
+    if (!paginationContainer) return;
+
+    const paginationLinks = paginationContainer.querySelectorAll("a");
+    if (!paginationLinks.length) return;
+
+    // Get current sort parameters
+    const sortColumnInput = document.getElementById("sort_column_input");
+    const sortDirectionInput = document.getElementById("sort_direction_input");
+
+    // Get current stock status parameter
+    const stockStatusInput = document.getElementById("stock_status_input");
+
+    // Add params to each pagination link
+    paginationLinks.forEach((link) => {
+      const url = new URL(link.href);
+
+      // Add sort parameters
+      if (
+        sortColumnInput &&
+        sortDirectionInput &&
+        sortColumnInput.value &&
+        sortDirectionInput.value
+      ) {
+        url.searchParams.set("sort_column", sortColumnInput.value);
+        url.searchParams.set("sort_direction", sortDirectionInput.value);
+      }
+
+      // Add stock status parameter
+      if (stockStatusInput && stockStatusInput.value) {
+        url.searchParams.set("stock_status", stockStatusInput.value);
+      }
+
+      link.href = url.toString();
+    });
   }
 
   updateProductsDisplay(data) {
@@ -550,6 +693,8 @@ class GridSorter {
     const paginationContainer = document.querySelector(".pagination");
     if (paginationContainer && data.pagination) {
       paginationContainer.innerHTML = data.pagination;
+      // Ensure our pagination links have sort parameters
+      this.rebindPaginationWithSortParams();
     }
 
     // Update stock bars after view change
@@ -558,6 +703,163 @@ class GridSorter {
       typeof window.updateStockBars === "function"
     ) {
       setTimeout(() => window.updateStockBars(), 100);
+    }
+
+    // Rebind selection manager events
+    if (window.selectionManager) {
+      window.selectionManager.bindEvents();
+    }
+
+    // Rebind pagination events if filter manager is available
+    if (
+      window.filterManager &&
+      typeof window.filterManager.bindPaginationEvents === "function"
+    ) {
+      window.filterManager.bindPaginationEvents();
+    }
+  }
+
+  updateSuppliersDisplay(data) {
+    const tableBody = document.querySelector(".suppliers-table tbody");
+    const gridContainer = document.querySelector(".suppliers-grid");
+    const tableWrapper = document.querySelector(".suppliers-table-wrapper");
+    const currentView =
+      localStorage.getItem("supplierPreferredView") || "table";
+
+    // Get references to no-results messages
+    const filterNoResultsMessage = document.querySelector(
+      ".no-results-message"
+    );
+    const searchNoResultsMessage = document.querySelector(
+      ".search-no-results-message"
+    );
+
+    // Hide both no-results messages first
+    if (filterNoResultsMessage) filterNoResultsMessage.style.display = "none";
+    if (searchNoResultsMessage) searchNoResultsMessage.style.display = "none";
+
+    if (!data.suppliers || data.suppliers.length === 0) {
+      // Hide both table and grid views
+      if (tableWrapper) tableWrapper.style.display = "none";
+      if (gridContainer) gridContainer.style.display = "none";
+
+      // Show the appropriate no results message
+      const searchInput = document.getElementById(this.options.searchInputId);
+      if (searchInput && searchInput.value.trim()) {
+        if (searchNoResultsMessage)
+          searchNoResultsMessage.style.display = "block";
+      } else {
+        if (filterNoResultsMessage)
+          filterNoResultsMessage.style.display = "block";
+      }
+      return;
+    }
+
+    // If we have results, respect the current view preference
+    if (tableWrapper) {
+      tableWrapper.style.display = currentView === "table" ? "" : "none";
+    }
+
+    if (gridContainer) {
+      gridContainer.style.display = currentView === "grid" ? "grid" : "none";
+    }
+
+    // Update table view with sorted data
+    if (tableBody) {
+      tableBody.innerHTML = data.suppliers
+        .map(
+          (supplier) => `
+        <tr data-supplier-id="${supplier.id}" class="${
+            supplier.status === "inactive" ? "inactive" : ""
+          }">
+          <td class="supplier-logo">
+            <div class="selection-indicator">
+              <i class="fas fa-check"></i>
+            </div>
+            <img src="${
+              supplier.logo || "https://placehold.co/300x300"
+            }" alt="${supplier.name}">
+          </td>
+          <td>${supplier.name}</td>
+          <td>${supplier.email}</td>
+          <td>${supplier.phone}</td>
+          <td class="product-count-cell">
+            <span class="product-count">
+              <i class="fas fa-box"></i> ${supplier.product_count}
+            </span>
+          </td>
+          <td>
+            <span class="status-badge ${supplier.status}">
+              ${
+                supplier.status.charAt(0).toUpperCase() +
+                supplier.status.slice(1)
+              }
+            </span>
+          </td>
+          <td>
+            <a href="/inventory/public/suppliers/edit/${
+              supplier.id
+            }" class="btn btn-small">
+              <i class="fas fa-edit"></i> Edit
+            </a>
+          </td>
+        </tr>
+      `
+        )
+        .join("");
+    }
+
+    // Update grid view with sorted data
+    if (gridContainer) {
+      gridContainer.innerHTML = data.suppliers
+        .map(
+          (supplier) => `
+        <div class="supplier-card ${
+          supplier.status === "inactive" ? "inactive" : ""
+        }" data-supplier-id="${supplier.id}">
+          <div class="selection-indicator">
+            <i class="fas fa-check"></i>
+          </div>
+          <div class="supplier-logo">
+            <img src="${
+              supplier.logo || "https://placehold.co/300x300"
+            }" alt="${supplier.name}">
+          </div>
+          <div class="supplier-info">
+            <h3>${supplier.name}</h3>
+            <div class="supplier-details">
+              <p><i class="fas fa-envelope"></i> ${supplier.email}</p>
+              <p><i class="fas fa-phone"></i> ${supplier.phone}</p>
+            </div>
+            <div class="supplier-meta">
+              <span class="product-count">
+                <i class="fas fa-box"></i> ${supplier.product_count}
+              </span>
+              <span class="status-badge ${supplier.status}">
+                ${
+                  supplier.status.charAt(0).toUpperCase() +
+                  supplier.status.slice(1)
+                }
+              </span>
+            </div>
+            <a href="/inventory/public/suppliers/edit/${
+              supplier.id
+            }" class="btn btn-small suppliers-btn">
+              <i class="fas fa-edit"></i> Edit Supplier
+            </a>
+          </div>
+        </div>
+      `
+        )
+        .join("");
+    }
+
+    // Update pagination if available
+    const paginationContainer = document.querySelector(".pagination");
+    if (paginationContainer && data.pagination) {
+      paginationContainer.innerHTML = data.pagination;
+      // Ensure our pagination links have sort parameters
+      this.rebindPaginationWithSortParams();
     }
 
     // Rebind selection manager events

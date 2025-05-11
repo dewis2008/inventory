@@ -7,6 +7,7 @@ require_once __DIR__ . '/../layouts/header.php';
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/shared-animations.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/filter.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/pagination.css">
+<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/products-sort.css">
 
 <div class="main">
   <div class="header">
@@ -107,6 +108,23 @@ require_once __DIR__ . '/../layouts/header.php';
     </button>
   </div>
   <div class="content-wrapper">
+    <!-- Sort control for table view -->
+    <div id="sort-controls" class="grid-sorting">
+      <div class="sort-dropdown">
+        <label for="sort-select">Sort by:</label>
+        <select id="sort-select" class="sort-select">
+          <option value="name-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Name (A-Z)</option>
+          <option value="name-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Name (Z-A)</option>
+          <option value="email-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'email' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Email (A-Z)</option>
+          <option value="email-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'email' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Email (Z-A)</option>
+          <option value="product_count-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'product_count' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Products (Low to High)</option>
+          <option value="product_count-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'product_count' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Products (High to Low)</option>
+          <option value="status-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Status (A-Z)</option>
+          <option value="status-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Status (Z-A)</option>
+        </select>
+      </div>
+    </div>
+
     <!-- Sort control for grid view -->
     <div id="grid-sort-controls" class="grid-sorting" style="display: none;">
       <div class="sort-dropdown">

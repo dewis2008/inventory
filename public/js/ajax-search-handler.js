@@ -39,6 +39,75 @@ class AjaxSearchHandler {
   init() {
     this.bindEvents();
 
+    // Get URL parameters
+    const urlParams = new URLSearchParams(window.location.search);
+
+    // Check for stock_status parameter in URL and update form
+    const stockStatus = urlParams.get("stock_status");
+    if (stockStatus) {
+      // Update hidden stock_status input if it exists
+      let stockStatusInput = document.getElementById("stock_status_input");
+      const filterForm = document.getElementById("filter-form");
+
+      if (!stockStatusInput && filterForm) {
+        stockStatusInput = document.createElement("input");
+        stockStatusInput.type = "hidden";
+        stockStatusInput.id = "stock_status_input";
+        stockStatusInput.name = "stock_status";
+        filterForm.appendChild(stockStatusInput);
+      }
+
+      if (stockStatusInput) {
+        stockStatusInput.value = stockStatus;
+
+        // Also update the checkbox if it exists
+        const showLowStockCheckbox = document.getElementById("show-low-stock");
+        if (showLowStockCheckbox && stockStatus === "low") {
+          showLowStockCheckbox.checked = true;
+        }
+      }
+    }
+
+    // Check for sort parameters in URL and set form inputs
+    const sortColumn = urlParams.get("sort_column");
+    const sortDirection = urlParams.get("sort_direction");
+
+    if (sortColumn && sortDirection) {
+      // Update hidden sort inputs if they exist
+      let sortColumnInput = document.getElementById("sort_column_input");
+      let sortDirectionInput = document.getElementById("sort_direction_input");
+      const filterForm = document.getElementById("filter-form");
+
+      if (!sortColumnInput && filterForm) {
+        sortColumnInput = document.createElement("input");
+        sortColumnInput.type = "hidden";
+        sortColumnInput.id = "sort_column_input";
+        sortColumnInput.name = "sort_column";
+        filterForm.appendChild(sortColumnInput);
+      }
+
+      if (!sortDirectionInput && filterForm) {
+        sortDirectionInput = document.createElement("input");
+        sortDirectionInput.type = "hidden";
+        sortDirectionInput.id = "sort_direction_input";
+        sortDirectionInput.name = "sort_direction";
+        filterForm.appendChild(sortDirectionInput);
+      }
+
+      if (sortColumnInput && sortDirectionInput) {
+        sortColumnInput.value = sortColumn;
+        sortDirectionInput.value = sortDirection;
+
+        // Also update the sort dropdown if it exists
+        const sortValue = `${sortColumn}-${sortDirection}`;
+        const gridSortSelect = document.getElementById("grid-sort-select");
+        const tableSortSelect = document.getElementById("sort-select");
+
+        if (gridSortSelect) gridSortSelect.value = sortValue;
+        if (tableSortSelect) tableSortSelect.value = sortValue;
+      }
+    }
+
     // If there's already a search term, apply it immediately
     if (this.searchInput.value.trim() !== "") {
       this.lastQuery = this.searchInput.value.trim();
@@ -134,6 +203,36 @@ class AjaxSearchHandler {
         "show_inactive",
         document.getElementById("show_inactive_input").value
       );
+    }
+
+    // Add stock_status parameter if it exists
+    const stockStatusInput = document.getElementById("stock_status_input");
+    if (stockStatusInput && stockStatusInput.value) {
+      url.searchParams.set("stock_status", stockStatusInput.value);
+    } else {
+      // Check if stock_status is in the URL
+      const stockStatus = urlParams.get("stock_status");
+      if (stockStatus) {
+        url.searchParams.set("stock_status", stockStatus);
+      }
+    }
+
+    // Add sort parameters if they exist
+    const sortColumnInput = document.getElementById("sort_column_input");
+    const sortDirectionInput = document.getElementById("sort_direction_input");
+
+    if (sortColumnInput && sortDirectionInput) {
+      url.searchParams.set("sort_column", sortColumnInput.value);
+      url.searchParams.set("sort_direction", sortDirectionInput.value);
+    } else {
+      // Check if sort params are in the URL
+      const sortColumn = urlParams.get("sort_column");
+      const sortDirection = urlParams.get("sort_direction");
+
+      if (sortColumn && sortDirection) {
+        url.searchParams.set("sort_column", sortColumn);
+        url.searchParams.set("sort_direction", sortDirection);
+      }
     }
 
     // Add any extra parameters passed
@@ -311,6 +410,49 @@ class AjaxSearchHandler {
       }
 
       url.searchParams.set("page", page);
+
+      // Preserve stock_status parameter if it exists
+      const stockStatusInput = document.getElementById("stock_status_input");
+      if (stockStatusInput && stockStatusInput.value) {
+        url.searchParams.set("stock_status", stockStatusInput.value);
+      } else {
+        // Preserve existing stock_status from the URL
+        const currentUrlParams = new URLSearchParams(window.location.search);
+        const stockStatus = currentUrlParams.get("stock_status");
+
+        if (stockStatus) {
+          url.searchParams.set("stock_status", stockStatus);
+        } else {
+          // If no stock status is set, remove it from the URL
+          url.searchParams.delete("stock_status");
+        }
+      }
+
+      // Preserve sort parameters if they exist
+      const sortColumnInput = document.getElementById("sort_column_input");
+      const sortDirectionInput = document.getElementById(
+        "sort_direction_input"
+      );
+
+      if (
+        sortColumnInput &&
+        sortDirectionInput &&
+        sortColumnInput.value &&
+        sortDirectionInput.value
+      ) {
+        url.searchParams.set("sort_column", sortColumnInput.value);
+        url.searchParams.set("sort_direction", sortDirectionInput.value);
+      } else {
+        // Preserve existing sort params from the URL
+        const currentUrlParams = new URLSearchParams(window.location.search);
+        const sortColumn = currentUrlParams.get("sort_column");
+        const sortDirection = currentUrlParams.get("sort_direction");
+
+        if (sortColumn && sortDirection) {
+          url.searchParams.set("sort_column", sortColumn);
+          url.searchParams.set("sort_direction", sortDirection);
+        }
+      }
 
       // Add any extra parameters to the URL
       if (extraParams && typeof extraParams === "object") {

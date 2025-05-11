@@ -95,8 +95,23 @@ require_once __DIR__ . '/../layouts/header.php';
     </button>
   </div>
   <div class="content-wrapper">
+    <!-- Sort control for table view (mirrors products page) -->
+    <div id="sort-controls" class="grid-sorting" style="display: flex; justify-content: flex-end; align-items: center; margin-bottom: 1rem;">
+      <div class="sort-dropdown">
+        <label for="sort-select">Sort by:</label>
+        <select id="sort-select" class="sort-select">
+          <option value="name-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Name (A-Z)</option>
+          <option value="name-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Name (Z-A)</option>
+          <option value="products-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'products' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Products (Low to High)</option>
+          <option value="products-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'products' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Products (High to Low)</option>
+          <option value="status-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Status (A-Z)</option>
+          <option value="status-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Status (Z-A)</option>
+        </select>
+      </div>
+    </div>
+
     <!-- Sort control for grid view -->
-    <div id="grid-sort-controls" class="grid-sorting" style="display: none;">
+    <div id="grid-sort-controls" class="grid-sorting" style="display: flex; justify-content: flex-end; align-items: center; margin-bottom: 1rem;">
       <div class="sort-dropdown">
         <label for="grid-sort-select">Sort by:</label>
         <select id="grid-sort-select" class="sort-select">
@@ -237,8 +252,6 @@ require_once __DIR__ . '/../layouts/header.php';
         </div>
       <?php endforeach; ?>
     </div>
-
-
 
     <!-- Selection toolbar -->
     <div class="selection-toolbar">

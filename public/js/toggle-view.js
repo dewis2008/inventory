@@ -14,7 +14,8 @@ class ViewController {
       mainContainer: document.querySelector(".main"),
       toolbar: document.querySelector(".selection-toolbar"),
       selectionCount: document.querySelector(".selection-count"),
-      gridSortControls: document.getElementById("grid-sort-controls"), // Add reference to grid sort controls
+      gridSortControls: document.getElementById("grid-sort-controls"), // Grid view sort controls
+      tableSortControls: document.getElementById("sort-controls"), // Add reference to table sort controls
     };
 
     if (!this.elements.tableBtn || !this.elements.gridBtn) {
@@ -87,6 +88,17 @@ class ViewController {
     // Initialize view based on preference
     this.setView(preferredView, false);
 
+    // Initialize sort controls visibility based on initial view
+    if (this.elements.tableSortControls) {
+      this.elements.tableSortControls.style.display =
+        preferredView === "table" ? "flex" : "none";
+    }
+
+    if (this.elements.gridSortControls) {
+      this.elements.gridSortControls.style.display =
+        preferredView === "grid" ? "flex" : "none";
+    }
+
     // Remove previous click handlers if there are any
     const oldTableBtn = this.elements.tableBtn;
     const oldGridBtn = this.elements.gridBtn;
@@ -140,6 +152,8 @@ class ViewController {
       if (this.elements.gridView) this.elements.gridView.style.display = "none";
       if (this.elements.gridSortControls)
         this.elements.gridSortControls.style.display = "none";
+      if (this.elements.tableSortControls)
+        this.elements.tableSortControls.style.display = "none";
     } else {
       // Normal behavior when we have results
       if (this.elements.tableView) {
@@ -160,6 +174,12 @@ class ViewController {
       if (this.elements.gridSortControls) {
         this.elements.gridSortControls.style.display =
           view === "grid" ? "flex" : "none";
+      }
+
+      // Show/hide table sort controls based on the view
+      if (this.elements.tableSortControls) {
+        this.elements.tableSortControls.style.display =
+          view === "table" ? "flex" : "none";
       }
     }
 
