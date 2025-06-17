@@ -128,8 +128,8 @@ require_once __DIR__ . '/../layouts/header.php';
     <!-- Empty state message containers (initially hidden) -->
     <div class="no-results-message" style="display: none;">
       <div class="empty-state-centered">
-        <i class="fas fa-filter"></i>
-        <p>No categories match the current filters</p>
+        <i class="fas fa-tags"></i>
+        <p>No categories found</p>
       </div>
     </div>
 
@@ -137,7 +137,7 @@ require_once __DIR__ . '/../layouts/header.php';
     <div class="search-no-results-message" style="display: none;">
       <div class="empty-state-centered">
         <i class="fas fa-search"></i>
-        <p>No categories found matching your search</p>
+        <p>No categories found</p>
       </div>
     </div>
 
@@ -626,8 +626,21 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
             hideLoadingIndicator();
 
             if (data.success) {
-              // Update the categories display
-              updateCategoriesDisplay(data);
+              // Wait a moment to ensure GridSorter is initialized, then use its display update method
+              setTimeout(() => {
+                if (typeof GridSorter !== 'undefined') {
+                  // Create a temporary GridSorter instance to use its update method
+                  const tempSorter = new GridSorter({
+                    entityType: 'categories',
+                    searchInputId: 'searchCategories'
+                  });
+                  tempSorter.updateCategoriesDisplay(data);
+                } else {
+                  // Fallback if GridSorter is not available - reload the page
+                  console.warn('GridSorter not available, reloading page to ensure proper display');
+                  window.location.reload();
+                }
+              }, 50);
             } else {
               console.error('Error fetching sorted categories:', data.message);
               Swal.fire({

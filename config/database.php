@@ -8,7 +8,8 @@ function getConnection()
   $pass = '';
   $charset = 'utf8mb4';
 
-  $dsn = "mysql:host=$host;dbname=$db;charset=$charset";
+  // Use socket path for XAMPP on macOS
+  $dsn = "mysql:unix_socket=/Applications/XAMPP/xamppfiles/var/mysql/mysql.sock;dbname=$db;charset=$charset";
   $options = [
     PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,

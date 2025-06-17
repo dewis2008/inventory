@@ -90,8 +90,8 @@
     <!-- Empty state message containers -->
     <div class="no-results-message" style="display: none;">
       <div class="empty-state-centered">
-        <i class="fas fa-filter"></i>
-        <p>No movements match the current filters</p>
+        <i class="fas fa-exchange-alt"></i>
+        <p>No stock movements found</p>
       </div>
     </div>
 
@@ -99,7 +99,7 @@
     <div class="search-no-results-message" style="display: none;">
       <div class="empty-state-centered">
         <i class="fas fa-search"></i>
-        <p>No movements found matching your search</p>
+        <p>No stock movements found</p>
       </div>
     </div>
 

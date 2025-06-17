@@ -89,8 +89,10 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
       ])
       .then(([response]) => response.text())
       .then(html => {
-        const successMatch = html.match(/swal_success.*?message.*?([^']+)/);
-        const errorMatch = html.match(/swal_error.*?message.*?([^']+)/);
+        // Look for success message pattern: text: 'message content'
+        const successMatch = html.match(/icon:\s*'success'[\s\S]*?text:\s*'([^']+)'/);
+        // Look for error message pattern: text: 'message content'  
+        const errorMatch = html.match(/icon:\s*'error'[\s\S]*?text:\s*'([^']+)'/);
 
         if (successMatch) {
           Swal.fire({

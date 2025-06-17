@@ -124,25 +124,142 @@ class SupplierController
   public function create()
   {
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-      $supplierData = [
-        'name' => trim($_POST['name']),
-        'email' => trim($_POST['email']),
-        'phone' => trim($_POST['phone'] ?? ''),
-        'status' => $_POST['status'] ?? 'active',
-        'logo' => null
-      ];
+      try {
+        // Comprehensive server-side validation
+        $name = trim($_POST['name'] ?? '');
+        $email = trim($_POST['email'] ?? '');
+        $phone = trim($_POST['phone'] ?? '');
+        $status = $_POST['status'] ?? 'active';
 
-      $result = $this->supplierModel->createSupplier($supplierData, $_FILES['logo'] ?? null);
+        // Validate name
+        if (empty($name)) {
+          throw new Exception('Supplier name is required');
+        }
 
-      if ($result['success']) {
-        ActivityLogger::log('supplier', $_POST['name'], 'created');
-        ActivityLogger::broadcastDashboardUpdate();
-        $_SESSION['swal_success'] = true;
-        $_SESSION['swal_message'] = 'Supplier created successfully';
-        header('Location: /inventory/public/suppliers');
-      } else {
+        if (strlen($name) < 2) {
+          throw new Exception('Supplier name must be at least 2 characters long');
+        }
+
+        if (strlen($name) > 255) {
+          throw new Exception('Supplier name must not exceed 255 characters');
+        }
+
+        // Check for valid name characters
+        if (!preg_match('/^[a-zA-Z0-9\s\-\'\.&]+$/', $name)) {
+          throw new Exception('Supplier name contains invalid characters. Only letters, numbers, spaces, hyphens, apostrophes, periods, and & are allowed');
+        }
+
+        // Validate email
+        if (empty($email)) {
+          throw new Exception('Email is required');
+        }
+
+        if (strlen($email) > 255) {
+          throw new Exception('Email must not exceed 255 characters');
+        }
+
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+          throw new Exception('Please enter a valid email address');
+        }
+
+        // Enhanced email validation
+        if (!preg_match('/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/', $email)) {
+          throw new Exception('Email format is invalid');
+        }
+
+        // Check for invalid email patterns
+        if (strpos($email, '..') !== false || substr($email, 0, 1) === '.' || substr($email, -1) === '.') {
+          throw new Exception('Email contains invalid formatting');
+        }
+
+        // Check for duplicate supplier information
+        $supplierData = [
+          'name' => $name,
+          'email' => $email,
+          'phone' => $phone,
+          'status' => $status
+        ];
+
+        $duplicates = $this->supplierModel->checkDuplicateSupplier($supplierData);
+        if (!empty($duplicates)) {
+          throw new Exception(implode('. ', $duplicates));
+        }
+
+        // Validate phone (optional but if provided, must be valid)
+        if (!empty($phone)) {
+          if (strlen($phone) > 20) {
+            throw new Exception('Phone number must not exceed 20 characters');
+          }
+
+          if (!preg_match('/^[\+]?[0-9\s\-\(\)\.]{7,20}$/', $phone)) {
+            throw new Exception('Please enter a valid phone number');
+          }
+
+          // Check minimum digit count
+          $digitCount = preg_replace('/\D/', '', $phone);
+          if (strlen($digitCount) < 7) {
+            throw new Exception('Phone number must contain at least 7 digits');
+          }
+        }
+
+        // Validate status
+        $validStatuses = ['active', 'inactive'];
+        if (!in_array($status, $validStatuses)) {
+          throw new Exception('Invalid status value');
+        }
+
+        // Validate logo file if provided
+        $logoError = $this->validateLogoFile($_FILES['logo'] ?? null);
+        if ($logoError) {
+          throw new Exception($logoError);
+        }
+
+        $supplierData = [
+          'name' => $name,
+          'email' => $email,
+          'phone' => $phone,
+          'status' => $status,
+          'logo' => null
+        ];
+
+        $result = $this->supplierModel->createSupplier($supplierData, $_FILES['logo'] ?? null);
+
+        if ($result['success']) {
+          ActivityLogger::log('supplier', $name, 'created');
+          ActivityLogger::broadcastDashboardUpdate();
+
+          // Check if this is an AJAX request
+          if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) == 'xmlhttprequest') {
+            header('Content-Type: application/json');
+            echo json_encode([
+              'success' => true,
+              'message' => $result['message'] ?? 'Supplier created successfully'
+            ]);
+            exit();
+          }
+
+          $_SESSION['swal_success'] = true;
+          $_SESSION['swal_message'] = $result['message'] ?? 'Supplier created successfully';
+          header('Location: /inventory/public/suppliers');
+        } else {
+          throw new Exception($result['message'] ?? 'Failed to create supplier');
+        }
+      } catch (Exception $e) {
+        error_log('Error in SupplierController::create: ' . $e->getMessage());
+
+        // Check if this is an AJAX request
+        if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) == 'xmlhttprequest') {
+          header('Content-Type: application/json');
+          http_response_code(400);
+          echo json_encode([
+            'success' => false,
+            'message' => $e->getMessage()
+          ]);
+          exit();
+        }
+
         $_SESSION['swal_error'] = true;
-        $_SESSION['swal_message'] = $result['message'];
+        $_SESSION['swal_message'] = $e->getMessage();
         header('Location: /inventory/public/suppliers/new');
       }
       exit();
@@ -164,11 +281,100 @@ class SupplierController
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       try {
+        // Comprehensive server-side validation
+        $name = trim($_POST['name'] ?? '');
+        $email = trim($_POST['email'] ?? '');
+        $phone = trim($_POST['phone'] ?? '');
+        $status = $_POST['status'] ?? 'active';
+
+        // Validate name
+        if (empty($name)) {
+          throw new Exception('Supplier name is required');
+        }
+
+        if (strlen($name) < 2) {
+          throw new Exception('Supplier name must be at least 2 characters long');
+        }
+
+        if (strlen($name) > 255) {
+          throw new Exception('Supplier name must not exceed 255 characters');
+        }
+
+        // Check for valid name characters
+        if (!preg_match('/^[a-zA-Z0-9\s\-\'\.&]+$/', $name)) {
+          throw new Exception('Supplier name contains invalid characters. Only letters, numbers, spaces, hyphens, apostrophes, periods, and & are allowed');
+        }
+
+        // Validate email
+        if (empty($email)) {
+          throw new Exception('Email is required');
+        }
+
+        if (strlen($email) > 255) {
+          throw new Exception('Email must not exceed 255 characters');
+        }
+
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+          throw new Exception('Please enter a valid email address');
+        }
+
+        // Enhanced email validation
+        if (!preg_match('/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/', $email)) {
+          throw new Exception('Email format is invalid');
+        }
+
+        // Check for invalid email patterns
+        if (strpos($email, '..') !== false || substr($email, 0, 1) === '.' || substr($email, -1) === '.') {
+          throw new Exception('Email contains invalid formatting');
+        }
+
+        // Check for duplicate supplier information (excluding current supplier)
         $supplierData = [
-          'name' => trim($_POST['name']),
-          'email' => trim($_POST['email']),
-          'phone' => trim($_POST['phone'] ?? ''),
-          'status' => $_POST['status'] ?? 'active'
+          'name' => $name,
+          'email' => $email,
+          'phone' => $phone,
+          'status' => $status
+        ];
+
+        $duplicates = $this->supplierModel->checkDuplicateSupplier($supplierData, $id);
+        if (!empty($duplicates)) {
+          throw new Exception(implode('. ', $duplicates));
+        }
+
+        // Validate phone (optional but if provided, must be valid)
+        if (!empty($phone)) {
+          if (strlen($phone) > 20) {
+            throw new Exception('Phone number must not exceed 20 characters');
+          }
+
+          if (!preg_match('/^[\+]?[0-9\s\-\(\)\.]{7,20}$/', $phone)) {
+            throw new Exception('Please enter a valid phone number');
+          }
+
+          // Check minimum digit count
+          $digitCount = preg_replace('/\D/', '', $phone);
+          if (strlen($digitCount) < 7) {
+            throw new Exception('Phone number must contain at least 7 digits');
+          }
+        }
+
+        // Validate status
+        $validStatuses = ['active', 'inactive'];
+        if (!in_array($status, $validStatuses)) {
+          throw new Exception('Invalid status value');
+        }
+
+        // Validate logo file if provided
+        $logoError = $this->validateLogoFile($_FILES['logo'] ?? null);
+        if ($logoError) {
+          throw new Exception($logoError);
+        }
+
+        $supplierData = [
+          'name' => $name,
+          'email' => $email,
+          'phone' => $phone,
+          'status' => $status
         ];
 
         $result = $this->supplierModel->updateSupplier($id, $supplierData);
@@ -176,6 +382,17 @@ class SupplierController
         if ($result['success']) {
           ActivityLogger::log('supplier', $_POST['name'], 'updated');
           ActivityLogger::broadcastDashboardUpdate();
+
+          // Check if this is an AJAX request
+          if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) == 'xmlhttprequest') {
+            header('Content-Type: application/json');
+            echo json_encode([
+              'success' => true,
+              'message' => 'Supplier updated successfully'
+            ]);
+            exit();
+          }
+
           $_SESSION['swal_success'] = true;
           $_SESSION['swal_message'] = 'Supplier updated successfully';
           header('Location: /inventory/public/suppliers');
@@ -183,6 +400,17 @@ class SupplierController
           throw new Exception($result['message']);
         }
       } catch (Exception $e) {
+        // Check if this is an AJAX request
+        if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) == 'xmlhttprequest') {
+          header('Content-Type: application/json');
+          http_response_code(400);
+          echo json_encode([
+            'success' => false,
+            'message' => $e->getMessage()
+          ]);
+          exit();
+        }
+
         $_SESSION['swal_error'] = true;
         $_SESSION['swal_message'] = $e->getMessage();
         header("Location: /inventory/public/suppliers/edit/$id");
@@ -386,5 +614,128 @@ class SupplierController
       header('Location: /inventory/public/suppliers');
       exit();
     }
+  }
+
+  public function checkDuplicate()
+  {
+    header('Content-Type: application/json');
+
+    try {
+      $input = json_decode(file_get_contents('php://input'), true);
+
+      if (!$input) {
+        throw new Exception('Invalid request data');
+      }
+
+      $name = trim($input['name'] ?? '');
+      $email = trim($input['email'] ?? '');
+      $phone = trim($input['phone'] ?? '');
+      $excludeId = $input['excludeId'] ?? null;
+
+      $duplicates = [];
+
+      // Check for duplicate name
+      if (!empty($name)) {
+        $nameCheck = $this->supplierModel->getSupplierByName($name);
+        if ($nameCheck && (!$excludeId || $nameCheck['id'] != $excludeId)) {
+          $duplicates['name'] = 'A supplier with this name already exists';
+        }
+      }
+
+      // Check for duplicate email
+      if (!empty($email)) {
+        $emailCheck = $this->supplierModel->getSupplierByEmail($email);
+        if ($emailCheck && (!$excludeId || $emailCheck['id'] != $excludeId)) {
+          $duplicates['email'] = 'A supplier with this email already exists';
+        }
+      }
+
+      // Check for duplicate phone
+      if (!empty($phone)) {
+        $phoneCheck = $this->supplierModel->getSupplierByPhone($phone);
+        if ($phoneCheck && (!$excludeId || $phoneCheck['id'] != $excludeId)) {
+          $duplicates['phone'] = 'A supplier with this phone number already exists';
+        }
+      }
+
+      echo json_encode([
+        'success' => true,
+        'duplicates' => $duplicates
+      ]);
+    } catch (Exception $e) {
+      http_response_code(400);
+      echo json_encode([
+        'success' => false,
+        'message' => $e->getMessage()
+      ]);
+    }
+  }
+
+  private function validateLogoFile($file)
+  {
+    if (!$file || !is_array($file) || $file['error'] === UPLOAD_ERR_NO_FILE) {
+      return null; // No file uploaded, which is fine
+    }
+
+    // Check for upload errors
+    if ($file['error'] !== UPLOAD_ERR_OK) {
+      switch ($file['error']) {
+        case UPLOAD_ERR_INI_SIZE:
+        case UPLOAD_ERR_FORM_SIZE:
+          return 'Logo file size exceeds the maximum allowed limit';
+        case UPLOAD_ERR_PARTIAL:
+          return 'Logo file was only partially uploaded';
+        case UPLOAD_ERR_NO_TMP_DIR:
+          return 'Temporary folder is missing';
+        case UPLOAD_ERR_CANT_WRITE:
+          return 'Failed to write logo file to disk';
+        case UPLOAD_ERR_EXTENSION:
+          return 'Logo file upload stopped by extension';
+        default:
+          return 'Unknown upload error occurred';
+      }
+    }
+
+    // Validate file size (5MB max)
+    $maxSize = 5 * 1024 * 1024; // 5MB in bytes
+    if ($file['size'] > $maxSize) {
+      return 'Logo file size must not exceed 5MB';
+    }
+
+    // Validate file type
+    $allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif'];
+    $finfo = finfo_open(FILEINFO_MIME_TYPE);
+    $mimeType = finfo_file($finfo, $file['tmp_name']);
+    finfo_close($finfo);
+
+    if (!in_array($mimeType, $allowedTypes)) {
+      return 'Logo must be a valid image file (JPG, JPEG, PNG, or GIF)';
+    }
+
+    // Additional security check - verify file extension matches MIME type
+    $allowedExtensions = ['jpg', 'jpeg', 'png', 'gif'];
+    $fileExtension = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+
+    if (!in_array($fileExtension, $allowedExtensions)) {
+      return 'Logo file extension is not allowed';
+    }
+
+    // Verify image dimensions (optional - minimum size check)
+    $imageInfo = getimagesize($file['tmp_name']);
+    if ($imageInfo === false) {
+      return 'Logo file is not a valid image';
+    }
+
+    list($width, $height) = $imageInfo;
+    if ($width < 50 || $height < 50) {
+      return 'Logo image must be at least 50x50 pixels';
+    }
+
+    // Maximum dimensions check (optional)
+    if ($width > 2000 || $height > 2000) {
+      return 'Logo image dimensions must not exceed 2000x2000 pixels';
+    }
+
+    return null; // No errors
   }
 }

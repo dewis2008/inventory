@@ -90,30 +90,181 @@ class Supplier
     return $stmt->fetch(\PDO::FETCH_ASSOC);
   }
 
+  public function getSupplierByEmail($email)
+  {
+    try {
+      $sql = "SELECT * FROM suppliers WHERE email = ?";
+      $stmt = $this->conn->prepare($sql);
+      $stmt->bindValue(1, $email, \PDO::PARAM_STR);
+      $stmt->execute();
+      return $stmt->fetch(\PDO::FETCH_ASSOC);
+    } catch (\PDOException $e) {
+      error_log('PDO Exception in getSupplierByEmail: ' . $e->getMessage());
+      return false;
+    }
+  }
+
+  public function getSupplierByPhone($phone)
+  {
+    try {
+      $sql = "SELECT * FROM suppliers WHERE phone = ? AND phone != ''";
+      $stmt = $this->conn->prepare($sql);
+      $stmt->bindValue(1, $phone, \PDO::PARAM_STR);
+      $stmt->execute();
+      return $stmt->fetch(\PDO::FETCH_ASSOC);
+    } catch (\PDOException $e) {
+      error_log('PDO Exception in getSupplierByPhone: ' . $e->getMessage());
+      return false;
+    }
+  }
+
+  public function getSupplierByName($name)
+  {
+    try {
+      $sql = "SELECT * FROM suppliers WHERE LOWER(name) = LOWER(?)";
+      $stmt = $this->conn->prepare($sql);
+      $stmt->bindValue(1, $name, \PDO::PARAM_STR);
+      $stmt->execute();
+      return $stmt->fetch(\PDO::FETCH_ASSOC);
+    } catch (\PDOException $e) {
+      error_log('PDO Exception in getSupplierByName: ' . $e->getMessage());
+      return false;
+    }
+  }
+
+  public function checkDuplicateSupplier($data, $excludeId = null)
+  {
+    try {
+      $duplicates = [];
+
+      // Check for duplicate name
+      $nameCheck = $this->getSupplierByName($data['name']);
+      if ($nameCheck && (!$excludeId || $nameCheck['id'] != $excludeId)) {
+        $duplicates[] = 'A supplier with this name already exists';
+      }
+
+      // Check for duplicate email
+      $emailCheck = $this->getSupplierByEmail($data['email']);
+      if ($emailCheck && (!$excludeId || $emailCheck['id'] != $excludeId)) {
+        $duplicates[] = 'A supplier with this email already exists';
+      }
+
+      // Check for duplicate phone (only if phone is provided and not empty)
+      if (!empty($data['phone'])) {
+        $phoneCheck = $this->getSupplierByPhone($data['phone']);
+        if ($phoneCheck && (!$excludeId || $phoneCheck['id'] != $excludeId)) {
+          $duplicates[] = 'A supplier with this phone number already exists';
+        }
+      }
+
+      return $duplicates;
+    } catch (\PDOException $e) {
+      error_log('PDO Exception in checkDuplicateSupplier: ' . $e->getMessage());
+      return ['Database error occurred while checking for duplicates'];
+    }
+  }
+
   public function createSupplier($data, $logo = null)
   {
     try {
+      // Comprehensive validation
+      if (empty($data['name'])) {
+        throw new Exception('Supplier name is required');
+      }
+
+      if (strlen($data['name']) < 2) {
+        throw new Exception('Supplier name must be at least 2 characters long');
+      }
+
+      if (strlen($data['name']) > 255) {
+        throw new Exception('Supplier name must not exceed 255 characters');
+      }
+
+      if (!preg_match('/^[a-zA-Z0-9\s\-\'\.&]+$/', $data['name'])) {
+        throw new Exception('Supplier name contains invalid characters');
+      }
+
+      if (empty($data['email'])) {
+        throw new Exception('Email is required');
+      }
+
+      if (strlen($data['email']) > 255) {
+        throw new Exception('Email must not exceed 255 characters');
+      }
+
+      if (!filter_var($data['email'], FILTER_VALIDATE_EMAIL)) {
+        throw new Exception('Please enter a valid email address');
+      }
+
+      if (!preg_match('/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/', $data['email'])) {
+        throw new Exception('Email format is invalid');
+      }
+
+      // Check for duplicate supplier information
+      $duplicates = $this->checkDuplicateSupplier($data);
+      if (!empty($duplicates)) {
+        throw new Exception(implode('. ', $duplicates));
+      }
+
+      // Validate phone (if provided)
+      if (!empty($data['phone'])) {
+        if (strlen($data['phone']) > 20) {
+          throw new Exception('Phone number must not exceed 20 characters');
+        }
+
+        if (!preg_match('/^[\+]?[0-9\s\-\(\)\.]{7,20}$/', $data['phone'])) {
+          throw new Exception('Please enter a valid phone number');
+        }
+
+        $digitCount = preg_replace('/\D/', '', $data['phone']);
+        if (strlen($digitCount) < 7) {
+          throw new Exception('Phone number must contain at least 7 digits');
+        }
+      }
+
+      // Validate status
+      $validStatuses = ['active', 'inactive'];
+      if (!in_array($data['status'], $validStatuses)) {
+        throw new Exception('Invalid status value');
+      }
+
       // Handle logo upload if provided
       if ($logo && is_array($logo) && $logo['error'] === 0) {
-        $upload_result = $this->imageUploader->upload($logo);
-        if ($upload_result) {
-          $data['logo'] = $upload_result;
+        try {
+          $upload_result = $this->imageUploader->upload($logo);
+          if ($upload_result) {
+            $data['logo'] = $upload_result;
+          }
+        } catch (Exception $uploadException) {
+          throw new Exception('Logo upload failed: ' . $uploadException->getMessage());
         }
       }
 
       $sql = "INSERT INTO suppliers (name, email, phone, logo, status) VALUES (?, ?, ?, ?, ?)";
       $stmt = $this->conn->prepare($sql);
+
+      if (!$stmt) {
+        throw new Exception('Failed to prepare database statement');
+      }
+
       $stmt->bindValue(1, $data['name'], \PDO::PARAM_STR);
       $stmt->bindValue(2, $data['email'], \PDO::PARAM_STR);
       $stmt->bindValue(3, $data['phone'], \PDO::PARAM_STR);
-      $stmt->bindValue(4, $data['logo'], \PDO::PARAM_STR);
+      $stmt->bindValue(4, $data['logo'] ?? null, \PDO::PARAM_STR);
       $stmt->bindValue(5, $data['status'], \PDO::PARAM_STR);
 
       if ($stmt->execute()) {
-        return ['success' => true];
+        return ['success' => true, 'message' => 'Supplier created successfully'];
       }
-      return ['success' => false, 'message' => $stmt->errorInfo()[2]];
+
+      $errorInfo = $stmt->errorInfo();
+      error_log('Supplier creation failed: ' . print_r($errorInfo, true));
+      throw new Exception('Database error: ' . ($errorInfo[2] ?? 'Unknown error'));
+    } catch (\PDOException $e) {
+      error_log('PDO Exception in createSupplier: ' . $e->getMessage());
+      return ['success' => false, 'message' => 'Database connection error. Please try again.'];
     } catch (Exception $e) {
+      error_log('Exception in createSupplier: ' . $e->getMessage());
       return ['success' => false, 'message' => $e->getMessage()];
     }
   }
@@ -121,6 +272,67 @@ class Supplier
   public function updateSupplier($id, $data)
   {
     try {
+      // Comprehensive validation for update
+      if (empty($data['name'])) {
+        throw new Exception('Supplier name is required');
+      }
+
+      if (strlen($data['name']) < 2) {
+        throw new Exception('Supplier name must be at least 2 characters long');
+      }
+
+      if (strlen($data['name']) > 255) {
+        throw new Exception('Supplier name must not exceed 255 characters');
+      }
+
+      if (!preg_match('/^[a-zA-Z0-9\s\-\'\.&]+$/', $data['name'])) {
+        throw new Exception('Supplier name contains invalid characters');
+      }
+
+      if (empty($data['email'])) {
+        throw new Exception('Email is required');
+      }
+
+      if (strlen($data['email']) > 255) {
+        throw new Exception('Email must not exceed 255 characters');
+      }
+
+      if (!filter_var($data['email'], FILTER_VALIDATE_EMAIL)) {
+        throw new Exception('Please enter a valid email address');
+      }
+
+      if (!preg_match('/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/', $data['email'])) {
+        throw new Exception('Email format is invalid');
+      }
+
+      // Check for duplicate supplier information (excluding current supplier)
+      $duplicates = $this->checkDuplicateSupplier($data, $id);
+      if (!empty($duplicates)) {
+        throw new Exception(implode('. ', $duplicates));
+      }
+
+      // Validate phone (if provided)
+      if (!empty($data['phone'])) {
+        if (strlen($data['phone']) > 20) {
+          throw new Exception('Phone number must not exceed 20 characters');
+        }
+
+        if (!preg_match('/^[\+]?[0-9\s\-\(\)\.]{7,20}$/', $data['phone'])) {
+          throw new Exception('Please enter a valid phone number');
+        }
+
+        $digitCount = preg_replace('/\D/', '', $data['phone']);
+        if (strlen($digitCount) < 7) {
+          throw new Exception('Phone number must contain at least 7 digits');
+        }
+      }
+
+      // Validate status
+      $validStatuses = ['active', 'inactive'];
+      if (!in_array($data['status'], $validStatuses)) {
+        throw new Exception('Invalid status value');
+      }
+
       $current_supplier = $this->getSupplierById($id);
       $logo_path = $current_supplier['logo'];
 
@@ -152,10 +364,11 @@ class Supplier
       $stmt->bindValue(':id', $id, \PDO::PARAM_INT);
 
       if ($stmt->execute()) {
-        return ['success' => true];
+        return ['success' => true, 'message' => 'Supplier updated successfully'];
       }
       return ['success' => false, 'message' => $stmt->errorInfo()[2]];
     } catch (Exception $e) {
+      error_log('Exception in updateSupplier: ' . $e->getMessage());
       return ['success' => false, 'message' => $e->getMessage()];
     }
   }

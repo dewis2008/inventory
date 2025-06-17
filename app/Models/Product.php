@@ -392,16 +392,29 @@ class Product
   }
   public function getFilteredCount($filter = null, $search = null)
   {
-    if ($search) {
-      // If there's a search query, use countSearchResults
-      return $this->countSearchResults($search);
-    }
-
-    // Similar to getAllProducts but returns count
-    $sql = "SELECT COUNT(*) FROM products p
+    // Build the SQL query to count filtered results
+    $sql = "SELECT COUNT(*) as total FROM products p
             LEFT JOIN categories c ON p.category_id = c.id
             LEFT JOIN suppliers s ON p.supplier_id = s.id
             WHERE 1=1";
+
+    $params = [];
+
+    // Apply search conditions if search is provided
+    if ($search) {
+      $sql .= " AND (p.name LIKE :search1 
+                OR p.sku LIKE :search2 
+                OR c.name LIKE :search3
+                OR s.name LIKE :search4
+                OR p.description LIKE :search5)";
+
+      $searchTerm = '%' . $search . '%';
+      $params[] = $searchTerm;
+      $params[] = $searchTerm;
+      $params[] = $searchTerm;
+      $params[] = $searchTerm;
+      $params[] = $searchTerm;
+    }
 
     // Apply filters
     if ($filter) {
@@ -419,15 +432,60 @@ class Product
     $stmt = $this->conn->prepare($sql);
 
     // Bind search parameters if needed
-    $paramIndex = 1;
     if ($search) {
-      $search = '%' . $search . '%';
-      $stmt->bindParam($paramIndex++, $search);
-      $stmt->bindParam($paramIndex++, $search);
-      $stmt->bindParam($paramIndex++, $search);
+      for ($i = 0; $i < count($params); $i++) {
+        $stmt->bindValue($i + 1, $params[$i], \PDO::PARAM_STR);
+      }
     }
 
     $stmt->execute();
-    return $stmt->fetchColumn();
+    $result = $stmt->fetch(\PDO::FETCH_ASSOC);
+    return (int)$result['total'];
+  }
+
+  /**
+   * Check if a product name already exists (excluding a specific product ID)
+   */
+  public function checkDuplicateName($name, $excludeId = null)
+  {
+    try {
+      $sql = "SELECT id FROM products WHERE LOWER(name) = LOWER(?)";
+      $params = [trim($name)];
+
+      if ($excludeId) {
+        $sql .= " AND id != ?";
+        $params[] = $excludeId;
+      }
+
+      $stmt = $this->conn->prepare($sql);
+      $stmt->execute($params);
+
+      return $stmt->fetch(\PDO::FETCH_ASSOC) !== false;
+    } catch (Exception $e) {
+      return false;
+    }
+  }
+
+  /**
+   * Check if a product SKU already exists (excluding a specific product ID)
+   */
+  public function checkDuplicateSku($sku, $excludeId = null)
+  {
+    try {
+      $sql = "SELECT id FROM products WHERE UPPER(sku) = UPPER(?)";
+      $params = [trim($sku)];
+
+      if ($excludeId) {
+        $sql .= " AND id != ?";
+        $params[] = $excludeId;
+      }
+
+      $stmt = $this->conn->prepare($sql);
+      $stmt->execute($params);
+
+      return $stmt->fetch(\PDO::FETCH_ASSOC) !== false;
+    } catch (Exception $e) {
+      return false;
+    }
   }
 }

@@ -165,8 +165,6 @@ class SelectionManager {
       const id = this._getElementId(el);
       if (id) {
         this.state.visibleIds.add(id);
-      } else {
-        console.warn("Could not find ID for element:", el);
       }
     });
 
@@ -185,13 +183,16 @@ class SelectionManager {
     const element = e.target.closest(selector);
 
     // Skip if no matching element or clicking on interactive elements
-    if (!element || e.target.closest("a, button, input, .no-select")) return;
+    if (!element || e.target.closest("a, button, input, .no-select")) {
+      return;
+    }
 
     // Toggle selection
     element.classList.toggle("selected");
 
     // Track selection by ID for persistence
     const id = this._getElementId(element);
+
     if (id) {
       if (element.classList.contains("selected")) {
         this.state.selectedIds.add(id);
@@ -218,14 +219,15 @@ class SelectionManager {
 
   _getElementId(element) {
     // Try different data attributes to find ID
-    return (
+    const id =
       element.dataset[this.options.idAttribute] ||
       element.dataset[`${this.options.storagePrefix}Id`] ||
       element.dataset.id ||
       element.dataset.categoryId || // This will catch data-category-id attributes
       element.dataset.supplierId ||
-      element.dataset.productId
-    );
+      element.dataset.productId;
+
+    return id;
   }
 
   _saveSelectionToStorage() {
@@ -287,6 +289,12 @@ class SelectionManager {
 
   async toggleSelectionMode() {
     this.state.isSelectionMode = !this.state.isSelectionMode;
+
+    // Update current view state
+    this.state.currentView =
+      localStorage.getItem(`${this.options.storagePrefix}PreferredView`) ||
+      "table";
+
     document
       .querySelector(".main")
       .classList.toggle("selection-mode", this.state.isSelectionMode);
@@ -507,7 +515,7 @@ class SelectionManager {
 
     try {
       const confirmResult = await Swal.fire({
-        title: "Delete Multiple Items?",
+        title: "Delete Items?",
         html: `<div class="delete-confirmation">
                 <p>You are about to delete ${selectedIds.length} items.</p>
                 <p class="warning">This action cannot be undone!</p>

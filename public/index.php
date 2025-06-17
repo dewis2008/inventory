@@ -41,6 +41,9 @@ if ($uri === 'inventory/public' || $uri === 'inventory/public/products') {
 } elseif ($uri === 'inventory/public/products/search-ajax') {
   $controller = new ProductController($conn);
   $controller->searchAjax();
+} elseif ($uri === 'inventory/public/products/check-duplicate' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  $controller = new ProductController($conn);
+  $controller->checkDuplicate();
 }
 // Category routes
 elseif ($uri === 'inventory/public/categories') {
@@ -93,6 +96,9 @@ elseif ($uri === 'inventory/public/suppliers') {
 } elseif ($uri === 'inventory/public/suppliers/filter') {
   $controller = new SupplierController($conn);
   $controller->filter();
+} elseif ($uri === 'inventory/public/suppliers/check-duplicate' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  $controller = new SupplierController($conn);
+  $controller->checkDuplicate();
 }
 // Stock Movement routes
 elseif ($uri === 'inventory/public/stock-movements') {

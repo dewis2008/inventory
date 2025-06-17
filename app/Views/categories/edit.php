@@ -75,49 +75,39 @@
     const form = e.target;
     const formData = new FormData(form);
 
-    // Show loading state
-    Swal.fire({
-      title: 'Processing...',
-      text: 'Please wait while we save your changes',
-      allowOutsideClick: false,
-      allowEscapeKey: false,
-      showConfirmButton: false,
-      willOpen: () => {
-        Swal.showLoading();
-      }
-    });
-
     fetch(form.action, {
         method: 'POST',
-        body: formData
+        body: formData,
+        headers: {
+          'X-Requested-With': 'XMLHttpRequest'
+        }
       })
-      .then(response => response.text())
-      .then(html => {
-        const successMatch = html.match(/swal_success.*?message.*?([^']+)/);
-        const errorMatch = html.match(/swal_error.*?message.*?([^']+)/);
+      .then(response => {
+        if (!response.ok) {
+          return response.json().then(json => {
+            throw new Error(json.message || 'Failed to update category');
+          });
+        }
+        return response.json();
+      })
+      .then(data => {
+        if (data.success) {
+          // Set suppression flag BEFORE showing the alert to prevent the second one
+          sessionStorage.setItem('suppressNextAlert', 'true');
 
-        if (successMatch) {
           Swal.fire({
             icon: 'success',
             title: 'Success',
-            text: successMatch[1],
-            timer: 8000,
+            text: data.message,
+            timer: 3000,
             timerProgressBar: true,
             showConfirmButton: true,
             allowOutsideClick: false
           }).then(() => {
-            sessionStorage.setItem('suppressNextAlert', 'true');
             window.location.href = '/inventory/public/categories';
           });
-        } else if (errorMatch) {
-          Swal.fire({
-            icon: 'error',
-            title: 'Error',
-            text: errorMatch[1],
-            showConfirmButton: true
-          });
         } else {
-          throw new Error('Unexpected response');
+          throw new Error(data.message || 'Failed to update category');
         }
       })
       .catch(error => {
@@ -125,12 +115,10 @@
         Swal.fire({
           icon: 'error',
           title: 'Error',
-          text: 'An error occurred while saving. Please try again.',
+          text: error.message,
           showConfirmButton: true
         });
       });
-
-    return false;
   }
 </script>
 

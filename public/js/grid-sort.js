@@ -42,10 +42,34 @@ class GridSorter {
       this.handleSortChange.bind(this)
     );
 
+    // Listen for view changes to restore sort dropdown values
+    this.setupViewChangeListener();
+
     // Load saved sort preference if storage prefix is provided
     if (this.options.storagePrefix) {
       this.loadSavedSortPreference();
     }
+  }
+
+  setupViewChangeListener() {
+    // Listen for view change events to restore sort dropdown values
+    window.addEventListener("viewChanged", (e) => {
+      const newView = e.detail.view;
+
+      // Check if this sorter is for the current view
+      const isCurrentView =
+        (newView === "grid" &&
+          this.options.gridSortSelectId === "grid-sort-select") ||
+        (newView === "table" &&
+          this.options.gridSortSelectId === "sort-select");
+
+      if (isCurrentView && this.options.storagePrefix) {
+        // Restore the sort dropdown value for the current view
+        setTimeout(() => {
+          this.loadSavedSortPreference();
+        }, 100);
+      }
+    });
   }
 
   loadSavedSortPreference() {
@@ -102,6 +126,27 @@ class GridSorter {
     } catch (error) {
       console.error("Error loading saved sort preference:", error);
     }
+  }
+
+  setupViewChangeListener() {
+    // Listen for view change events to restore sort dropdown values
+    window.addEventListener("viewChanged", (e) => {
+      const newView = e.detail.view;
+
+      // Check if this sorter is for the current view
+      const isCurrentView =
+        (newView === "grid" &&
+          this.options.gridSortSelectId === "grid-sort-select") ||
+        (newView === "table" &&
+          this.options.gridSortSelectId === "sort-select");
+
+      if (isCurrentView && this.options.storagePrefix) {
+        // Restore the sort dropdown value for the current view
+        setTimeout(() => {
+          this.loadSavedSortPreference();
+        }, 100);
+      }
+    });
   }
 
   handleSortChange(event) {
@@ -550,6 +595,9 @@ class GridSorter {
     ) {
       window.filterManager.bindPaginationEvents();
     }
+
+    // Preserve sort dropdown values after content update
+    this.preserveSortDropdownValues();
   }
 
   // Enhanced method to rebind pagination links ensuring they preserve sort parameters
@@ -812,6 +860,9 @@ class GridSorter {
     ) {
       window.filterManager.bindPaginationEvents();
     }
+
+    // Preserve sort dropdown values after content update
+    this.preserveSortDropdownValues();
   }
 
   updateSuppliersDisplay(data) {
@@ -968,6 +1019,24 @@ class GridSorter {
       typeof window.filterManager.bindPaginationEvents === "function"
     ) {
       window.filterManager.bindPaginationEvents();
+    }
+
+    // Preserve sort dropdown values after content update
+    this.preserveSortDropdownValues();
+  }
+
+  preserveSortDropdownValues() {
+    // Restore sort dropdown values after DOM updates
+    if (this.options.storagePrefix) {
+      setTimeout(() => {
+        const savedSortPreference = localStorage.getItem(
+          `${this.options.storagePrefix}SortPreference`
+        );
+
+        if (savedSortPreference && this.gridSortSelect) {
+          this.gridSortSelect.value = savedSortPreference;
+        }
+      }, 50);
     }
   }
 }

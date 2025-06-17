@@ -80,9 +80,6 @@ class Category
         $sql .= " LIMIT " . intval($limit) . " OFFSET " . intval($offset);
       }
 
-      error_log("Category search SQL: " . $sql);
-      error_log("Category search params: " . json_encode($params));
-
       $stmt = $this->conn->prepare($sql);
 
       // Bind parameters using positional placeholders
@@ -94,7 +91,6 @@ class Category
 
       $stmt->execute();
       $categories = $stmt->fetchAll(PDO::FETCH_ASSOC);
-      error_log("Categories found: " . count($categories));
 
       return $categories;
     } catch (Exception $e) {
@@ -231,6 +227,11 @@ class Category
         return ['success' => false, 'message' => 'Category not found'];
       }
 
+      // Check for duplicate name (excluding current category)
+      if ($this->categoryNameExistsExcluding($name, $id)) {
+        return ['success' => false, 'message' => 'A category with this name already exists'];
+      }
+
       $image_to_update = $current_category['image'];
 
       // Handle image removal if checkbox is checked
@@ -344,6 +345,15 @@ class Category
   {
     $stmt = $this->conn->prepare("SELECT id FROM categories WHERE name = ?");
     $stmt->bindValue(1, $name, \PDO::PARAM_STR);
+    $stmt->execute();
+    return $stmt->rowCount() > 0;
+  }
+
+  private function categoryNameExistsExcluding($name, $excludeId)
+  {
+    $stmt = $this->conn->prepare("SELECT id FROM categories WHERE name = ? AND id != ?");
+    $stmt->bindValue(1, $name, \PDO::PARAM_STR);
+    $stmt->bindValue(2, $excludeId, \PDO::PARAM_INT);
     $stmt->execute();
     return $stmt->rowCount() > 0;
   }

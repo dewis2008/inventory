@@ -91,32 +91,63 @@ class CategoryController
   public function create()
   {
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-      $name = $_POST['name'] ?? '';
-      $description = $_POST['description'] ?? '';
-      $status = $_POST['status'] ?? 'active';
-      $image = $_FILES['image'] ?? null;
+      try {
+        $name = $_POST['name'] ?? '';
+        $description = $_POST['description'] ?? '';
+        $status = $_POST['status'] ?? 'active';
+        $image = $_FILES['image'] ?? null;
 
-      if (empty($name)) {
-        $_SESSION['swal_error'] = true;
-        $_SESSION['swal_message'] = 'Category name is required';
-        header('Location: /inventory/public/categories/new');
-        exit();
-      }
+        if (empty($name)) {
+          throw new Exception('Category name is required');
+        }
 
-      $result = $this->categoryModel->addCategory($name, $description, $image, $status);
+        $result = $this->categoryModel->addCategory($name, $description, $image, $status);
 
-      if ($result['success']) {
-        ActivityLogger::log('category', $_POST['name'], 'created');
-        ActivityLogger::broadcastDashboardUpdate();
-        $_SESSION['swal_success'] = true;
-        $_SESSION['swal_message'] = 'Category created successfully';
-        header('Location: /inventory/public/categories');
-        exit();
-      } else {
-        $_SESSION['swal_error'] = true;
-        $_SESSION['swal_message'] = $result['message'];
-        header('Location: /inventory/public/categories/new');
-        exit();
+        if ($result['success']) {
+          ActivityLogger::log('category', $_POST['name'], 'created');
+          ActivityLogger::broadcastDashboardUpdate();
+
+          $successMessage = $result['message'] ?? 'Category created successfully';
+
+          // Check if this is an AJAX request
+          if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
+            // For AJAX requests, return JSON directly without setting session variables
+            header('Content-Type: application/json');
+            echo json_encode([
+              'success' => true,
+              'message' => $successMessage
+            ]);
+            exit();
+          } else {
+            // For regular form submissions, set session variables for redirect
+            $_SESSION['swal_success'] = true;
+            $_SESSION['swal_message'] = $successMessage;
+          }
+        } else {
+          throw new Exception($result['message']);
+        }
+
+        // For regular form submissions (non-AJAX), redirect
+        if (!isset($_SERVER['HTTP_X_REQUESTED_WITH']) || $_SERVER['HTTP_X_REQUESTED_WITH'] !== 'XMLHttpRequest') {
+          header('Location: /inventory/public/categories');
+          exit();
+        }
+      } catch (Exception $e) {
+        if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
+          // For AJAX requests, return JSON error
+          header('Content-Type: application/json');
+          http_response_code(400);
+          echo json_encode([
+            'success' => false,
+            'message' => $e->getMessage()
+          ]);
+          exit();
+        } else {
+          $_SESSION['swal_error'] = true;
+          $_SESSION['swal_message'] = $e->getMessage();
+          header('Location: /inventory/public/categories/new');
+          exit();
+        }
       }
     }
 
@@ -153,21 +184,51 @@ class CategoryController
         if ($result['success']) {
           ActivityLogger::log('category', $_POST['name'], 'updated');
           ActivityLogger::broadcastDashboardUpdate();
-          $_SESSION['swal_success'] = true;
-          $_SESSION['swal_message'] = 'Category updated successfully';
-          header('Location: /inventory/public/categories');
-          exit();
+
+          $successMessage = $result['message'] ?? 'Category updated successfully';
+
+          // Check if this is an AJAX request
+          if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
+            // For AJAX requests, return JSON directly without setting session variables
+            header('Content-Type: application/json');
+            echo json_encode([
+              'success' => true,
+              'message' => $successMessage
+            ]);
+            exit();
+          } else {
+            // For regular form submissions, set session variables for redirect
+            $_SESSION['swal_success'] = true;
+            $_SESSION['swal_message'] = $successMessage;
+          }
         } else {
           throw new Exception($result['message']);
+        }
+
+        // For regular form submissions (non-AJAX), redirect
+        if (!isset($_SERVER['HTTP_X_REQUESTED_WITH']) || $_SERVER['HTTP_X_REQUESTED_WITH'] !== 'XMLHttpRequest') {
+          header('Location: /inventory/public/categories');
+          exit();
         }
       }
 
       require_once __DIR__ . '/../Views/categories/edit.php';
     } catch (Exception $e) {
-      $_SESSION['swal_error'] = true;
-      $_SESSION['swal_message'] = $e->getMessage();
-      header("Location: /inventory/public/categories/edit/$id");
-      exit();
+      if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
+        // For AJAX requests, return JSON error
+        header('Content-Type: application/json');
+        http_response_code(400);
+        echo json_encode([
+          'success' => false,
+          'message' => $e->getMessage()
+        ]);
+        exit();
+      } else {
+        $_SESSION['swal_error'] = true;
+        $_SESSION['swal_message'] = $e->getMessage();
+        header("Location: /inventory/public/categories/edit/$id");
+        exit();
+      }
     }
   }
 

@@ -145,8 +145,8 @@ require_once __DIR__ . '/../layouts/header.php';
     <!-- Empty state message containers (initially hidden) -->
     <div class="no-results-message" style="display: none;">
       <div class="empty-state-centered">
-        <i class="fas fa-filter"></i>
-        <p>No suppliers match the current filters</p>
+        <i class="fas fa-truck"></i>
+        <p>No suppliers found</p>
       </div>
     </div>
 
@@ -154,7 +154,7 @@ require_once __DIR__ . '/../layouts/header.php';
     <div class="search-no-results-message" style="display: none;">
       <div class="empty-state-centered">
         <i class="fas fa-search"></i>
-        <p>No suppliers found matching your search</p>
+        <p>No suppliers found</p>
       </div>
     </div>
 

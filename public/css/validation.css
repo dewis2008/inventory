@@ -1,0 +1,193 @@
+/* Validation Styles */
+.validation-error {
+  color: #dc3545 !important;
+  font-size: 0.875rem;
+  margin-top: 0.25rem;
+  display: block;
+  animation: fadeIn 0.3s ease-in;
+}
+
+/* Error state for input fields */
+.form-group input.error,
+.form-group select.error,
+.form-group input.has-error,
+.form-group select.has-error {
+  border-color: #dc3545 !important;
+  box-shadow: 0 0 0 0.2rem rgba(220, 53, 69, 0.25) !important;
+  background-color: #fff5f5 !important;
+}
+
+/* Success state for input fields */
+.form-group input.valid,
+.form-group select.valid,
+.form-group input.has-success,
+.form-group select.has-success {
+  border-color: #28a745 !important;
+  box-shadow: 0 0 0 0.2rem rgba(40, 167, 69, 0.25) !important;
+  background-color: #f8fff8 !important;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Input states */
+.form-group input:invalid,
+.form-group select:invalid {
+  border-color: #dc3545;
+  box-shadow: 0 0 0 0.2rem rgba(220, 53, 69, 0.25);
+}
+
+.form-group input:valid,
+.form-group select:valid {
+  border-color: #28a745;
+}
+
+/* Focus styles for better UX */
+.form-group input:focus,
+.form-group select:focus {
+  outline: none;
+  border-color: #007bff;
+  box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25);
+}
+
+/* Override focus styles for error states */
+.form-group input.error:focus,
+.form-group select.error:focus,
+.form-group input.has-error:focus,
+.form-group select.has-error:focus {
+  border-color: #dc3545 !important;
+  box-shadow: 0 0 0 0.2rem rgba(220, 53, 69, 0.25) !important;
+}
+
+/* Override focus styles for success states */
+.form-group input.valid:focus,
+.form-group select.valid:focus,
+.form-group input.has-success:focus,
+.form-group select.has-success:focus {
+  border-color: #28a745 !important;
+  box-shadow: 0 0 0 0.2rem rgba(40, 167, 69, 0.25) !important;
+}
+
+/* Required field indicator */
+.form-group label::after {
+  content: "";
+}
+
+.form-group input[required] + label::before,
+.form-group select[required] + label::before {
+  content: "* ";
+  color: #dc3545;
+  font-weight: bold;
+}
+
+/* Improved form styling */
+.form-group {
+  margin-bottom: 1.5rem;
+}
+
+.form-group label {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-weight: 600;
+  color: #333;
+}
+
+.form-group input,
+.form-group select {
+  width: 100%;
+  padding: 0.75rem;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font-size: 1rem;
+  transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+}
+
+.form-group input:hover,
+.form-group select:hover {
+  border-color: #adb5bd;
+}
+
+.form-text {
+  font-size: 0.875rem;
+  color: #6c757d;
+  margin-top: 0.25rem;
+  display: block;
+}
+
+/* File input styling */
+.form-group input[type="file"] {
+  padding: 0.375rem 0;
+  border: 1px dashed #ddd;
+  background-color: #f8f9fa;
+}
+
+.form-group input[type="file"]:hover {
+  border-color: #007bff;
+  background-color: #e3f2fd;
+}
+
+/* Checkbox styling for logo removal */
+.checkbox-wrapper {
+  display: flex;
+  align-items: center;
+  margin-top: 0.5rem;
+}
+
+.checkbox-wrapper input[type="checkbox"] {
+  width: auto;
+  margin-right: 0.5rem;
+}
+
+.checkbox-label {
+  margin: 0;
+  font-weight: normal;
+  cursor: pointer;
+}
+
+/* Current logo display */
+.current-logo {
+  margin-bottom: 1rem;
+  padding: 1rem;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  background-color: #f8f9fa;
+}
+
+.current-logo img {
+  max-width: 100px;
+  max-height: 100px;
+  object-fit: contain;
+  border-radius: 4px;
+  border: 1px solid #ddd;
+}
+
+.logo-delete-option {
+  margin-top: 0.5rem;
+}
+
+/* Loading states */
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+  .form-group input,
+  .form-group select {
+    padding: 0.625rem;
+    font-size: 0.9rem;
+  }
+
+  .validation-error {
+    font-size: 0.8rem;
+  }
+}

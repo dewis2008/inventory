@@ -107,30 +107,76 @@ class ProductController
   public function create()
   {
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-      $result = $this->productModel->addProduct(
-        $_POST['name'],
-        $_POST['sku'],
-        $_POST['description'],
-        floatval($_POST['price']),
-        intval($_POST['stock']),
-        intval($_POST['category']),
-        intval($_POST['supplier']),
-        $_FILES['image'] ?? null,
-        $_POST['status'] ?? 'active'
-      );
+      try {
+        // Check if this is an AJAX request
+        $isAjax = isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest';
 
-      if ($result['success']) {
-        ActivityLogger::log('product', $_POST['name'], 'created');
-        ActivityLogger::broadcastDashboardUpdate();
-        $_SESSION['swal_success'] = true;
-        $_SESSION['swal_message'] = 'Product created successfully';
-        header('Location: /inventory/public/products');
-        exit();
-      } else {
-        $_SESSION['swal_error'] = true;
-        $_SESSION['swal_message'] = $result['message'];
-        header('Location: /inventory/public/products/new');
-        exit();
+        if ($isAjax) {
+          // For AJAX requests, ensure no output before setting headers
+          if (ob_get_level()) {
+            ob_clean();
+          }
+          header('Content-Type: application/json');
+        }
+
+        $result = $this->productModel->addProduct(
+          $_POST['name'],
+          $_POST['sku'],
+          $_POST['description'],
+          floatval($_POST['price']),
+          intval($_POST['stock']),
+          intval($_POST['category']),
+          intval($_POST['supplier']),
+          $_FILES['image'] ?? null,
+          $_POST['status'] ?? 'active'
+        );
+
+        if ($result['success']) {
+          ActivityLogger::log('product', $_POST['name'], 'created');
+          ActivityLogger::broadcastDashboardUpdate();
+
+          $successMessage = $result['message'] ?? 'Product created successfully';
+
+          if ($isAjax) {
+            // For AJAX requests, return JSON directly without setting session variables
+            echo json_encode([
+              'success' => true,
+              'message' => $successMessage
+            ]);
+            exit();
+          } else {
+            // For regular form submissions, set session variables for redirect
+            $_SESSION['swal_success'] = true;
+            $_SESSION['swal_message'] = $successMessage;
+            header('Location: /inventory/public/products');
+            exit();
+          }
+        } else {
+          throw new \Exception($result['message'] ?? 'Failed to create product');
+        }
+      } catch (\Exception $e) {
+        // Check if this is an AJAX request
+        $isAjax = isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest';
+
+        if ($isAjax) {
+          // For AJAX requests, return JSON error
+          if (ob_get_level()) {
+            ob_clean();
+          }
+          header('Content-Type: application/json');
+          http_response_code(400);
+          echo json_encode([
+            'success' => false,
+            'message' => $e->getMessage()
+          ]);
+          exit();
+        } else {
+          // For regular form submissions, set session variables for redirect
+          $_SESSION['swal_error'] = true;
+          $_SESSION['swal_message'] = $e->getMessage();
+          header('Location: /inventory/public/products/new');
+          exit();
+        }
       }
     }
 
@@ -173,22 +219,29 @@ class ProductController
         if ($result['success']) {
           ActivityLogger::log('product', $_POST['name'], 'updated');
           ActivityLogger::broadcastDashboardUpdate();
-          $_SESSION['swal_success'] = true;
-          $_SESSION['swal_message'] = $result['message'] ?? 'Product updated successfully';
+
+          $successMessage = $result['message'] ?? 'Product updated successfully';
+
+          // Check if this is an AJAX request
+          if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
+            // For AJAX requests, return JSON directly without setting session variables
+            header('Content-Type: application/json');
+            echo json_encode([
+              'success' => true,
+              'message' => $successMessage
+            ]);
+            exit();
+          } else {
+            // For regular form submissions, set session variables for redirect
+            $_SESSION['swal_success'] = true;
+            $_SESSION['swal_message'] = $successMessage;
+          }
         } else {
           throw new \Exception($result['message'] ?? 'Failed to update product');
         }
 
-        if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
-          // For AJAX requests, return JSON
-          header('Content-Type: application/json');
-          echo json_encode([
-            'success' => true,
-            'message' => $_SESSION['swal_message']
-          ]);
-          exit();
-        } else {
-          // For regular form submissions, redirect
+        // For regular form submissions (non-AJAX), redirect
+        if (!isset($_SERVER['HTTP_X_REQUESTED_WITH']) || $_SERVER['HTTP_X_REQUESTED_WITH'] !== 'XMLHttpRequest') {
           header('Location: /inventory/public/products');
           exit();
         }
@@ -343,6 +396,61 @@ class ProductController
     } catch (Exception $e) {
       header('Content-Type: application/json');
       http_response_code(400);
+      echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+    }
+  }
+
+  public function checkDuplicate()
+  {
+    // Clear any output buffer and set content type header first
+    if (ob_get_level()) {
+      ob_clean();
+    }
+    header('Content-Type: application/json');
+
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+      http_response_code(405);
+      echo json_encode(['success' => false, 'message' => 'Method not allowed']);
+      return;
+    }
+
+    $input = json_decode(file_get_contents('php://input'), true);
+
+    if (!$input) {
+      http_response_code(400);
+      echo json_encode(['success' => false, 'message' => 'Invalid input']);
+      return;
+    }
+
+    $name = $input['name'] ?? '';
+    $sku = $input['sku'] ?? '';
+    $excludeId = $input['excludeId'] ?? null;
+
+    $duplicates = [];
+
+    try {
+      // Check for duplicate name
+      if (!empty($name)) {
+        $nameExists = $this->productModel->checkDuplicateName($name, $excludeId);
+        if ($nameExists) {
+          $duplicates['name'] = 'A product with this name already exists';
+        }
+      }
+
+      // Check for duplicate SKU
+      if (!empty($sku)) {
+        $skuExists = $this->productModel->checkDuplicateSku($sku, $excludeId);
+        if ($skuExists) {
+          $duplicates['sku'] = 'A product with this SKU already exists';
+        }
+      }
+
+      echo json_encode([
+        'success' => true,
+        'duplicates' => $duplicates
+      ]);
+    } catch (Exception $e) {
+      http_response_code(500);
       echo json_encode(['success' => false, 'message' => $e->getMessage()]);
     }
   }

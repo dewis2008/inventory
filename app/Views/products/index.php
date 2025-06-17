@@ -57,19 +57,19 @@ require_once __DIR__ . '/../layouts/header.php';
             <div class="filter-options">
               <!-- Active checkbox -->
               <label class="checkbox-wrapper">
-                <input type="checkbox" id="show-active" checked>
+                <input type="checkbox" id="show-active" <?php echo $filter['show_active'] ? 'checked' : ''; ?>>
                 Show Active Products
               </label>
 
               <!-- Inactive checkbox -->
               <label class="checkbox-wrapper">
-                <input type="checkbox" id="show-inactive" checked>
+                <input type="checkbox" id="show-inactive" <?php echo $filter['show_inactive'] ? 'checked' : ''; ?>>
                 Show Inactive Products
               </label>
 
               <!-- Low stock checkbox -->
               <label class="checkbox-wrapper">
-                <input type="checkbox" id="show-low-stock">
+                <input type="checkbox" id="show-low-stock" <?php echo ($filter['stock_status'] === 'low') ? 'checked' : ''; ?>>
                 Show Low Stock Only
               </label>
 
@@ -147,8 +147,8 @@ require_once __DIR__ . '/../layouts/header.php';
     <!-- Empty state message container (initially hidden) -->
     <div class="no-results-message" style="display: none;">
       <div class="empty-state-centered">
-        <i class="fas fa-filter"></i>
-        <p>No products match the current filters</p>
+        <i class="fas fa-box"></i>
+        <p>No products found</p>
       </div>
     </div>
 
@@ -156,7 +156,7 @@ require_once __DIR__ . '/../layouts/header.php';
     <div class="search-no-results-message" style="display: none;">
       <div class="empty-state-centered">
         <i class="fas fa-search"></i>
-        <p>No products found matching your search</p>
+        <p>No products found</p>
       </div>
     </div>
 
@@ -512,39 +512,6 @@ require_once __DIR__ . '/../layouts/header.php';
 
     // Make sure pagination links work right away
     window.filterManager.bindPaginationEvents();
-
-    // Create URLSearchParams object for our request
-    const params = new URLSearchParams();
-
-    // Add search parameter if it exists
-    const searchInput = document.getElementById('searchProducts');
-    if (searchInput && searchInput.value.trim()) {
-      params.append('q', searchInput.value.trim());
-    }
-
-    // Add per_page parameter
-    params.append('per_page', document.getElementById('per_page_input').value);
-
-    // Show loading indicator
-    showLoadingIndicator();
-
-    // Make AJAX request
-    fetch('/inventory/public/products/search-ajax?' + params.toString())
-      .then(response => response.json())
-      .then(data => {
-        hideLoadingIndicator();
-
-        if (data.success) {
-          // Update the products display
-          updateProductsDisplay(data);
-        } else {
-          console.error('Error fetching sorted products:', data.message);
-        }
-      })
-      .catch(error => {
-        hideLoadingIndicator();
-        console.error('Error during sort AJAX request:', error);
-      });
   });
 
   // Function to show loading indicator
@@ -815,6 +782,13 @@ require_once __DIR__ . '/../layouts/header.php';
       if (gridView) gridView.style.display = 'none';
     }
   }
+</script>
+
+<?php
+require_once __DIR__ . '/../../Helpers/SweetAlert.php';
+?>
+<script>
+  <?php echo SweetAlert::render(); ?>
 </script>
 
 <?php require_once __DIR__ . '/../layouts/footer.php'; ?>
