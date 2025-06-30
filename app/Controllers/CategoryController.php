@@ -440,4 +440,50 @@ class CategoryController
       exit();
     }
   }
+
+  public function checkDuplicate()
+  {
+    // Clear any output buffer and set content type header first
+    if (ob_get_level()) {
+      ob_clean();
+    }
+    header('Content-Type: application/json');
+
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+      http_response_code(405);
+      echo json_encode(['success' => false, 'message' => 'Method not allowed']);
+      return;
+    }
+
+    $input = json_decode(file_get_contents('php://input'), true);
+
+    if (!$input) {
+      http_response_code(400);
+      echo json_encode(['success' => false, 'message' => 'Invalid input']);
+      return;
+    }
+
+    $name = $input['name'] ?? '';
+    $excludeId = $input['excludeId'] ?? null;
+
+    $duplicates = [];
+
+    try {
+      // Check for duplicate name
+      if (!empty($name)) {
+        $nameExists = $this->categoryModel->checkDuplicateName($name, $excludeId);
+        if ($nameExists) {
+          $duplicates['name'] = 'A category with this name already exists';
+        }
+      }
+
+      echo json_encode([
+        'success' => true,
+        'duplicates' => $duplicates
+      ]);
+    } catch (Exception $e) {
+      http_response_code(500);
+      echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+    }
+  }
 }

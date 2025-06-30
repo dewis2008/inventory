@@ -466,6 +466,12 @@ class GridSorter {
       if (tableWrapper) tableWrapper.style.display = "none";
       if (gridContainer) gridContainer.style.display = "none";
 
+      // Hide sort controls when no results
+      const sortControls = document.getElementById("sort-controls");
+      const gridSortControls = document.getElementById("grid-sort-controls");
+      if (sortControls) sortControls.style.display = "none";
+      if (gridSortControls) gridSortControls.style.display = "none";
+
       // Show the appropriate no results message
       const searchInput = document.getElementById(this.options.searchInputId);
       if (searchInput && searchInput.value.trim()) {
@@ -486,6 +492,10 @@ class GridSorter {
     if (gridContainer) {
       gridContainer.style.display = currentView === "grid" ? "grid" : "none";
     }
+
+    // Show sort controls when we have results
+    const sortControls = document.getElementById("sort-controls");
+    if (sortControls) sortControls.style.display = "flex";
 
     // Update table view with sorted data
     if (tableBody) {
@@ -670,6 +680,12 @@ class GridSorter {
       if (tableWrapper) tableWrapper.style.display = "none";
       if (gridContainer) gridContainer.style.display = "none";
 
+      // Hide sort controls when no results
+      const sortControls = document.getElementById("sort-controls");
+      const gridSortControls = document.getElementById("grid-sort-controls");
+      if (sortControls) sortControls.style.display = "none";
+      if (gridSortControls) gridSortControls.style.display = "none";
+
       // Show the appropriate no results message
       const searchInput = document.getElementById(this.options.searchInputId);
       if (searchInput && searchInput.value.trim()) {
@@ -690,6 +706,10 @@ class GridSorter {
     if (gridContainer) {
       gridContainer.style.display = currentView === "grid" ? "grid" : "none";
     }
+
+    // Show sort controls when we have results
+    const sortControls = document.getElementById("sort-controls");
+    if (sortControls) sortControls.style.display = "";
 
     // Update table view with sorted data
     if (tableBody) {
@@ -889,6 +909,12 @@ class GridSorter {
       if (tableWrapper) tableWrapper.style.display = "none";
       if (gridContainer) gridContainer.style.display = "none";
 
+      // Hide sort controls when no results
+      const sortControls = document.getElementById("sort-controls");
+      const gridSortControls = document.getElementById("grid-sort-controls");
+      if (sortControls) sortControls.style.display = "none";
+      if (gridSortControls) gridSortControls.style.display = "none";
+
       // Show the appropriate no results message
       const searchInput = document.getElementById(this.options.searchInputId);
       if (searchInput && searchInput.value.trim()) {
@@ -909,6 +935,10 @@ class GridSorter {
     if (gridContainer) {
       gridContainer.style.display = currentView === "grid" ? "grid" : "none";
     }
+
+    // Show sort controls when we have results
+    const sortControls = document.getElementById("sort-controls");
+    if (sortControls) sortControls.style.display = "";
 
     // Update table view with sorted data
     if (tableBody) {

@@ -70,6 +70,9 @@ elseif ($uri === 'inventory/public/categories') {
 } elseif ($uri === 'inventory/public/categories/filter') {
   $controller = new CategoryController($conn);
   $controller->filter();
+} elseif ($uri === 'inventory/public/categories/check-duplicate' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  $controller = new CategoryController($conn);
+  $controller->checkDuplicate();
 }
 // Supplier routes and dashboard
 elseif ($uri === 'inventory/public/suppliers') {

@@ -341,6 +341,15 @@ class Category
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
   }
 
+  public function checkDuplicateName($name, $excludeId = null)
+  {
+    if ($excludeId) {
+      return $this->categoryNameExistsExcluding($name, $excludeId);
+    } else {
+      return $this->categoryNameExists($name);
+    }
+  }
+
   private function categoryNameExists($name)
   {
     $stmt = $this->conn->prepare("SELECT id FROM categories WHERE name = ?");

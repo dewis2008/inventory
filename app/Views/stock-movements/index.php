@@ -102,7 +102,7 @@
     <div class="search-no-results-message" style="display: none;">
       <div class="empty-state-centered">
         <i class="fas fa-search"></i>
-        <p>No stock movements found</p>
+        <p>No movements found matching your search.</p>
       </div>
     </div>
 
@@ -322,16 +322,12 @@
         searchEndpoint: '/inventory/public/stock-movements/search-ajax',
         storagePrefix: 'stockMovements',
         paginationSelector: '.pagination',
+        noResultsSelector: '.no-results-message',
         onBeforeSearch: function() {
           window.currentView = localStorage.getItem('stockMovementsPreferredView') || 'table';
         },
         onResultsReceived: function(data) {
           if (data.movements) {
-            const existingMessage = document.querySelector('.no-results-message');
-            if (existingMessage) {
-              existingMessage.remove();
-            }
-
             const tableBody = document.querySelector('.movements-table tbody');
             const gridContainer = document.querySelector('.movements-grid');
             const tableWrapper = document.querySelector('.movements-table-wrapper');
@@ -340,32 +336,42 @@
             const rowsPerPage = document.querySelector('.rows-per-page-select');
             const pagination = document.querySelector('.pagination');
 
+            // Get references to both no-results messages
+            const filterNoResultsMessage = document.querySelector('.no-results-message');
+            const searchNoResultsMessage = document.querySelector('.search-no-results-message');
+
+            // Hide both no-results messages first
+            if (filterNoResultsMessage) filterNoResultsMessage.style.display = 'none';
+            if (searchNoResultsMessage) searchNoResultsMessage.style.display = 'none';
+
             if (!data.movements.length) {
+              // Hide both table and grid views
               if (tableWrapper) tableWrapper.style.display = 'none';
               if (gridContainer) gridContainer.style.display = 'none';
 
+              // Hide pagination controls for no search results
+              // NOTE: We keep header actions visible as requested
+              if (paginationControls) paginationControls.style.display = 'none';
+
+              // Show the search-specific no results message
+              if (searchNoResultsMessage) {
+                searchNoResultsMessage.style.display = 'block';
+              }
+
               if (pagination) {
-                pagination.innerHTML = '<span class="pagination-info">All items shown</span>';
+                pagination.innerHTML = '<span class="pagination-info">No items to show</span>';
               }
 
-              const noResultsMessage = document.createElement('div');
-              noResultsMessage.className = 'no-results-message';
-              noResultsMessage.innerHTML = `
-                <div class="empty-state-centered">
-                  <i class="fas fa-search"></i>
-                  <p>No movements found matching your search.</p>
-                </div>
-              `;
-
-              if (paginationContainer) {
-                paginationContainer.parentNode.insertBefore(noResultsMessage, paginationContainer);
-              }
-
+              // Set the flag for no results
               window.noSearchResults = true;
               return;
             }
 
+            // Clear the flag since we have results
             window.noSearchResults = false;
+
+            // Show pagination controls when we have results
+            if (paginationControls) paginationControls.style.display = '';
 
             // Update pagination based on total results
             if (pagination) {
@@ -510,6 +516,26 @@
         }
       });
     });
+
+    // Check if we need to show the empty state immediately (if there are no movements)
+    if (document.querySelectorAll('.movements-table tbody tr, .movement-card').length === 0) {
+      const noResultsMsg = document.querySelector('.no-results-message');
+      const paginationControls = document.querySelector('.pagination-controls');
+
+      if (noResultsMsg) {
+        noResultsMsg.style.display = 'block';
+
+        // Hide both table and grid views  
+        const tableView = document.getElementById('table-view');
+        const gridView = document.getElementById('grid-view');
+        if (tableView) tableView.style.display = 'none';
+        if (gridView) gridView.style.display = 'none';
+
+        // Hide pagination controls when no movements exist
+        // NOTE: We keep header actions visible as requested
+        if (paginationControls) paginationControls.style.display = 'none';
+      }
+    }
   </script>
 
   <?php include __DIR__ . '/../layouts/footer.php'; ?>

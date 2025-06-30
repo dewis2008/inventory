@@ -99,6 +99,11 @@ class StockMovementController
   {
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       try {
+        // Validate input
+        if (empty($_POST['product_id']) || empty($_POST['quantity']) || empty($_POST['type'])) {
+          throw new Exception('Product, quantity, and movement type are required');
+        }
+
         $result = $this->stockMovementModel->createMovement(
           intval($_POST['product_id']),
           intval($_POST['quantity']),
@@ -118,18 +123,49 @@ class StockMovementController
               'quantity' => $_POST['quantity']
             ]
           );
-          $_SESSION['swal_success'] = true;
-          $_SESSION['swal_message'] = 'Stock movement created successfully';
-          header('Location: /inventory/public/stock-movements');
+
+          $successMessage = $result['message'] ?? 'Stock movement created successfully';
+
+          // Check if this is an AJAX request
+          if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
+            // For AJAX requests, return JSON directly without setting session variables
+            header('Content-Type: application/json');
+            echo json_encode([
+              'success' => true,
+              'message' => $successMessage
+            ]);
+            exit();
+          } else {
+            // For regular form submissions, set session variables for redirect
+            $_SESSION['swal_success'] = true;
+            $_SESSION['swal_message'] = $successMessage;
+          }
         } else {
           throw new Exception($result['message']);
         }
+
+        // For regular form submissions (non-AJAX), redirect
+        if (!isset($_SERVER['HTTP_X_REQUESTED_WITH']) || $_SERVER['HTTP_X_REQUESTED_WITH'] !== 'XMLHttpRequest') {
+          header('Location: /inventory/public/stock-movements');
+          exit();
+        }
       } catch (Exception $e) {
-        $_SESSION['swal_error'] = true;
-        $_SESSION['swal_message'] = $e->getMessage();
-        header('Location: /inventory/public/stock-movements/new');
+        if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
+          // For AJAX requests, return JSON error
+          header('Content-Type: application/json');
+          http_response_code(400);
+          echo json_encode([
+            'success' => false,
+            'message' => $e->getMessage()
+          ]);
+          exit();
+        } else {
+          $_SESSION['swal_error'] = true;
+          $_SESSION['swal_message'] = $e->getMessage();
+          header('Location: /inventory/public/stock-movements/new');
+          exit();
+        }
       }
-      exit();
     }
 
     // Get all products for the form

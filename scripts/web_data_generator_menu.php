@@ -72,6 +72,30 @@ if (isset($_POST['action'])) {
         }
         break;
 
+      case 'delete':
+        $type = $_POST['type'] ?? '';
+
+        switch ($type) {
+          case 'products':
+            $response = deleteAllProducts($conn);
+            break;
+          case 'categories':
+            $response = deleteAllCategories($conn);
+            break;
+          case 'suppliers':
+            $response = deleteAllSuppliers($conn);
+            break;
+          case 'movements':
+            $response = deleteAllStockMovements($conn);
+            break;
+          case 'everything':
+            $response = deleteEverything($conn);
+            break;
+          default:
+            throw new Exception('Invalid delete type');
+        }
+        break;
+
       default:
         throw new Exception('Invalid action');
     }
@@ -388,6 +412,161 @@ function generateCompleteDataset($conn, $params)
     'message' => 'Complete dataset generated successfully',
     'data' => $results
   ];
+}
+
+// Delete functions
+function deleteAllProducts($conn)
+{
+  try {
+    // First delete all stock movements to maintain referential integrity
+    $stmt = $conn->prepare("DELETE FROM stock_movements");
+    $stmt->execute();
+    $movementsDeleted = $stmt->rowCount();
+
+    // Then delete all products
+    $stmt = $conn->prepare("DELETE FROM products");
+    $stmt->execute();
+    $productsDeleted = $stmt->rowCount();
+
+    return [
+      'success' => true,
+      'message' => "Deleted {$productsDeleted} products and {$movementsDeleted} related stock movements",
+      'data' => ['products_deleted' => $productsDeleted, 'movements_deleted' => $movementsDeleted]
+    ];
+  } catch (Exception $e) {
+    return [
+      'success' => false,
+      'message' => 'Error deleting products: ' . $e->getMessage()
+    ];
+  }
+}
+
+function deleteAllCategories($conn)
+{
+  try {
+    // First delete all stock movements
+    $stmt = $conn->prepare("DELETE FROM stock_movements");
+    $stmt->execute();
+    $movementsDeleted = $stmt->rowCount();
+
+    // Then delete all products
+    $stmt = $conn->prepare("DELETE FROM products");
+    $stmt->execute();
+    $productsDeleted = $stmt->rowCount();
+
+    // Finally delete all categories
+    $stmt = $conn->prepare("DELETE FROM categories");
+    $stmt->execute();
+    $categoriesDeleted = $stmt->rowCount();
+
+    return [
+      'success' => true,
+      'message' => "Deleted {$categoriesDeleted} categories, {$productsDeleted} products, and {$movementsDeleted} stock movements",
+      'data' => [
+        'categories_deleted' => $categoriesDeleted,
+        'products_deleted' => $productsDeleted,
+        'movements_deleted' => $movementsDeleted
+      ]
+    ];
+  } catch (Exception $e) {
+    return [
+      'success' => false,
+      'message' => 'Error deleting categories: ' . $e->getMessage()
+    ];
+  }
+}
+
+function deleteAllSuppliers($conn)
+{
+  try {
+    // First delete all stock movements
+    $stmt = $conn->prepare("DELETE FROM stock_movements");
+    $stmt->execute();
+    $movementsDeleted = $stmt->rowCount();
+
+    // Then delete all products
+    $stmt = $conn->prepare("DELETE FROM products");
+    $stmt->execute();
+    $productsDeleted = $stmt->rowCount();
+
+    // Finally delete all suppliers
+    $stmt = $conn->prepare("DELETE FROM suppliers");
+    $stmt->execute();
+    $suppliersDeleted = $stmt->rowCount();
+
+    return [
+      'success' => true,
+      'message' => "Deleted {$suppliersDeleted} suppliers, {$productsDeleted} products, and {$movementsDeleted} stock movements",
+      'data' => [
+        'suppliers_deleted' => $suppliersDeleted,
+        'products_deleted' => $productsDeleted,
+        'movements_deleted' => $movementsDeleted
+      ]
+    ];
+  } catch (Exception $e) {
+    return [
+      'success' => false,
+      'message' => 'Error deleting suppliers: ' . $e->getMessage()
+    ];
+  }
+}
+
+function deleteAllStockMovements($conn)
+{
+  try {
+    $stmt = $conn->prepare("DELETE FROM stock_movements");
+    $stmt->execute();
+    $movementsDeleted = $stmt->rowCount();
+
+    return [
+      'success' => true,
+      'message' => "Deleted {$movementsDeleted} stock movements",
+      'data' => ['movements_deleted' => $movementsDeleted]
+    ];
+  } catch (Exception $e) {
+    return [
+      'success' => false,
+      'message' => 'Error deleting stock movements: ' . $e->getMessage()
+    ];
+  }
+}
+
+function deleteEverything($conn)
+{
+  try {
+    // Delete in proper order to maintain referential integrity
+    $stmt = $conn->prepare("DELETE FROM stock_movements");
+    $stmt->execute();
+    $movementsDeleted = $stmt->rowCount();
+
+    $stmt = $conn->prepare("DELETE FROM products");
+    $stmt->execute();
+    $productsDeleted = $stmt->rowCount();
+
+    $stmt = $conn->prepare("DELETE FROM categories");
+    $stmt->execute();
+    $categoriesDeleted = $stmt->rowCount();
+
+    $stmt = $conn->prepare("DELETE FROM suppliers");
+    $stmt->execute();
+    $suppliersDeleted = $stmt->rowCount();
+
+    return [
+      'success' => true,
+      'message' => "Deleted everything: {$categoriesDeleted} categories, {$suppliersDeleted} suppliers, {$productsDeleted} products, and {$movementsDeleted} stock movements",
+      'data' => [
+        'categories_deleted' => $categoriesDeleted,
+        'suppliers_deleted' => $suppliersDeleted,
+        'products_deleted' => $productsDeleted,
+        'movements_deleted' => $movementsDeleted
+      ]
+    ];
+  } catch (Exception $e) {
+    return [
+      'success' => false,
+      'message' => 'Error deleting everything: ' . $e->getMessage()
+    ];
+  }
 }
 ?>
 
@@ -762,6 +941,47 @@ function generateCompleteDataset($conn, $params)
         </div>
       </div>
 
+      <!-- Delete Section -->
+      <div style="margin-top: 40px;">
+        <h2 style="text-align: center; margin-bottom: 20px; color: #dc3545;">🗑️ Delete Data</h2>
+        <div class="generator-grid">
+          <!-- Delete Products -->
+          <div class="generator-card" style="border: 2px solid #dc3545;">
+            <h3 style="color: #dc3545;">🗑️ Delete All Products</h3>
+            <p>Delete all products and their related stock movements</p>
+            <button class="btn btn-danger" onclick="deleteData('products')">Delete All Products</button>
+          </div>
+
+          <!-- Delete Categories -->
+          <div class="generator-card" style="border: 2px solid #dc3545;">
+            <h3 style="color: #dc3545;">🗑️ Delete All Categories</h3>
+            <p>Delete all categories, products, and stock movements</p>
+            <button class="btn btn-danger" onclick="deleteData('categories')">Delete All Categories</button>
+          </div>
+
+          <!-- Delete Suppliers -->
+          <div class="generator-card" style="border: 2px solid #dc3545;">
+            <h3 style="color: #dc3545;">🗑️ Delete All Suppliers</h3>
+            <p>Delete all suppliers, products, and stock movements</p>
+            <button class="btn btn-danger" onclick="deleteData('suppliers')">Delete All Suppliers</button>
+          </div>
+
+          <!-- Delete Stock Movements -->
+          <div class="generator-card" style="border: 2px solid #dc3545;">
+            <h3 style="color: #dc3545;">🗑️ Delete All Stock Movements</h3>
+            <p>Delete all stock movement transactions only</p>
+            <button class="btn btn-danger" onclick="deleteData('movements')">Delete All Movements</button>
+          </div>
+
+          <!-- Delete Everything -->
+          <div class="generator-card" style="border: 2px solid #dc3545; grid-column: 1 / -1; background: linear-gradient(135deg, #dc3545, #c82333); color: white;">
+            <h3 style="color: white;">💥 Delete Everything</h3>
+            <p style="color: rgba(255, 255, 255, 0.9);">⚠️ WARNING: This will delete ALL data from your inventory system!</p>
+            <button class="btn btn-danger" onclick="deleteData('everything')" style="background: #fff; color: #dc3545; font-weight: bold;">Delete Everything</button>
+          </div>
+        </div>
+      </div>
+
       <div class="loading" id="loading">
         <div class="spinner"></div>
         <p>Generating data, please wait...</p>
@@ -858,6 +1078,70 @@ function generateCompleteDataset($conn, $params)
         .then(data => {
           hideLoading();
           showCompleteResults(data);
+          loadStats(); // Refresh stats
+        })
+        .catch(error => {
+          hideLoading();
+          showResults({
+            success: false,
+            message: 'Error: ' + error.message,
+            data: {
+              results: []
+            }
+          });
+        });
+    }
+
+    function deleteData(type) {
+      let confirmMessage = '';
+
+      switch (type) {
+        case 'products':
+          confirmMessage = 'Are you sure you want to delete ALL products and their stock movements? This action cannot be undone!';
+          break;
+        case 'categories':
+          confirmMessage = 'Are you sure you want to delete ALL categories, products, and stock movements? This action cannot be undone!';
+          break;
+        case 'suppliers':
+          confirmMessage = 'Are you sure you want to delete ALL suppliers, products, and stock movements? This action cannot be undone!';
+          break;
+        case 'movements':
+          confirmMessage = 'Are you sure you want to delete ALL stock movements? This action cannot be undone!';
+          break;
+        case 'everything':
+          confirmMessage = '⚠️ DANGER ⚠️\n\nThis will delete EVERYTHING from your inventory system:\n- All categories\n- All suppliers\n- All products\n- All stock movements\n\nThis action CANNOT be undone!\n\nAre you absolutely sure?';
+          break;
+      }
+
+      if (!confirm(confirmMessage)) {
+        return;
+      }
+
+      // Double confirmation for delete everything
+      if (type === 'everything') {
+        if (!confirm('FINAL WARNING: You are about to delete ALL data. Type "DELETE" in the next prompt to confirm.')) {
+          return;
+        }
+        const finalConfirm = prompt('Type "DELETE" to confirm deletion of all data:');
+        if (finalConfirm !== 'DELETE') {
+          alert('Deletion cancelled - confirmation text did not match.');
+          return;
+        }
+      }
+
+      showLoading();
+
+      fetch('', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+          body: `action=delete&type=${type}`
+        })
+        .then(response => response.json())
+        .then(data => {
+          hideLoading();
+          showResults(data);
           loadStats(); // Refresh stats
         })
         .catch(error => {

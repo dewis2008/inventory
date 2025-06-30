@@ -99,53 +99,51 @@ require_once __DIR__ . '/../layouts/header.php';
 
   <!-- Add content-wrapper here -->
   <div class="content-wrapper">
-    <?php if (!empty($products)): ?>
-      <!-- Sort control for all views -->
-      <div id="sort-controls" class="grid-sorting">
-        <div class="sort-dropdown">
-          <label for="sort-select">Sort by:</label>
-          <select id="sort-select" class="sort-select">
-            <option value="name-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Name (A-Z)</option>
-            <option value="name-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Name (Z-A)</option>
-            <option value="price-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'price' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Price (Low to High)</option>
-            <option value="price-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'price' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Price (High to Low)</option>
-            <option value="stock-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'stock' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Stock (Low to High)</option>
-            <option value="stock-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'stock' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Stock (High to Low)</option>
-            <option value="category-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'category' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Category (A-Z)</option>
-            <option value="category-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'category' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Category (Z-A)</option>
-            <option value="sku-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'sku' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>SKU (A-Z)</option>
-            <option value="sku-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'sku' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>SKU (Z-A)</option>
-            <option value="supplier-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'supplier' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Supplier (A-Z)</option>
-            <option value="supplier-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'supplier' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Supplier (Z-A)</option>
-            <option value="status-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Status (A-Z)</option>
-            <option value="status-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Status (Z-A)</option>
-          </select>
-        </div>
+    <!-- Sort control for all views - always present but conditionally hidden -->
+    <div id="sort-controls" class="grid-sorting" style="<?php echo empty($products) ? 'display: none;' : ''; ?>">
+      <div class="sort-dropdown">
+        <label for="sort-select">Sort by:</label>
+        <select id="sort-select" class="sort-select">
+          <option value="name-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Name (A-Z)</option>
+          <option value="name-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Name (Z-A)</option>
+          <option value="price-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'price' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Price (Low to High)</option>
+          <option value="price-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'price' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Price (High to Low)</option>
+          <option value="stock-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'stock' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Stock (Low to High)</option>
+          <option value="stock-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'stock' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Stock (High to Low)</option>
+          <option value="category-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'category' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Category (A-Z)</option>
+          <option value="category-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'category' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Category (Z-A)</option>
+          <option value="sku-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'sku' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>SKU (A-Z)</option>
+          <option value="sku-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'sku' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>SKU (Z-A)</option>
+          <option value="supplier-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'supplier' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Supplier (A-Z)</option>
+          <option value="supplier-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'supplier' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Supplier (Z-A)</option>
+          <option value="status-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Status (A-Z)</option>
+          <option value="status-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Status (Z-A)</option>
+        </select>
       </div>
+    </div>
 
-      <!-- Grid Sort control for grid view -->
-      <div id="grid-sort-controls" class="grid-sorting" style="display: none;">
-        <div class="sort-dropdown">
-          <label for="grid-sort-select">Sort by:</label>
-          <select id="grid-sort-select" class="sort-select">
-            <option value="name-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Name (A-Z)</option>
-            <option value="name-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Name (Z-A)</option>
-            <option value="price-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'price' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Price (Low to High)</option>
-            <option value="price-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'price' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Price (High to Low)</option>
-            <option value="stock-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'stock' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Stock (Low to High)</option>
-            <option value="stock-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'stock' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Stock (High to Low)</option>
-            <option value="category-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'category' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Category (A-Z)</option>
-            <option value="category-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'category' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Category (Z-A)</option>
-            <option value="sku-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'sku' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>SKU (A-Z)</option>
-            <option value="sku-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'sku' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>SKU (Z-A)</option>
-            <option value="supplier-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'supplier' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Supplier (A-Z)</option>
-            <option value="supplier-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'supplier' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Supplier (Z-A)</option>
-            <option value="status-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Status (A-Z)</option>
-            <option value="status-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Status (Z-A)</option>
-          </select>
-        </div>
+    <!-- Grid Sort control for grid view - always present but conditionally hidden -->
+    <div id="grid-sort-controls" class="grid-sorting" style="display: none;">
+      <div class="sort-dropdown">
+        <label for="grid-sort-select">Sort by:</label>
+        <select id="grid-sort-select" class="sort-select">
+          <option value="name-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Name (A-Z)</option>
+          <option value="name-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Name (Z-A)</option>
+          <option value="price-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'price' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Price (Low to High)</option>
+          <option value="price-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'price' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Price (High to Low)</option>
+          <option value="stock-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'stock' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Stock (Low to High)</option>
+          <option value="stock-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'stock' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Stock (High to Low)</option>
+          <option value="category-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'category' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Category (A-Z)</option>
+          <option value="category-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'category' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Category (Z-A)</option>
+          <option value="sku-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'sku' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>SKU (A-Z)</option>
+          <option value="sku-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'sku' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>SKU (Z-A)</option>
+          <option value="supplier-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'supplier' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Supplier (A-Z)</option>
+          <option value="supplier-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'supplier' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Supplier (Z-A)</option>
+          <option value="status-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Status (A-Z)</option>
+          <option value="status-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Status (Z-A)</option>
+        </select>
       </div>
-    <?php endif; ?>
+    </div>
 
     <!-- Empty state message container -->
     <div class="no-results-message" style="display: <?php echo empty($products) && empty($search) ? 'block' : 'none'; ?>;">
@@ -159,7 +157,7 @@ require_once __DIR__ . '/../layouts/header.php';
     <div class="search-no-results-message" style="display: none;">
       <div class="empty-state-centered">
         <i class="fas fa-search"></i>
-        <p>No products found</p>
+        <p>No products found matching your search</p>
       </div>
     </div>
 
@@ -400,6 +398,9 @@ require_once __DIR__ . '/../layouts/header.php';
           const tableWrapper = document.querySelector('.products-table-wrapper');
           const contentWrapper = document.querySelector('.content-wrapper');
           const paginationContainer = document.querySelector('.pagination-controls');
+          const sortControls = document.getElementById('sort-controls');
+          const gridSortControls = document.getElementById('grid-sort-controls');
+          const selectionToolbar = document.querySelector('.selection-toolbar');
 
           // Get references to both no-results messages
           const filterNoResultsMessage = document.querySelector('.no-results-message');
@@ -415,6 +416,13 @@ require_once __DIR__ . '/../layouts/header.php';
             if (tableWrapper) tableWrapper.style.display = 'none';
             if (gridContainer) gridContainer.style.display = 'none';
 
+            // Hide sort controls, pagination, and selection toolbar for no search results
+            // NOTE: We keep header actions visible as requested
+            if (sortControls) sortControls.style.display = 'none';
+            if (gridSortControls) gridSortControls.style.display = 'none';
+            if (paginationContainer) paginationContainer.style.display = 'none';
+            if (selectionToolbar) selectionToolbar.style.display = 'none';
+
             // Show the search-specific no results message
             if (searchNoResultsMessage) {
               searchNoResultsMessage.style.display = 'block';
@@ -427,6 +435,11 @@ require_once __DIR__ . '/../layouts/header.php';
 
           // Clear the flag since we have results
           window.noSearchResults = false;
+
+          // Show sort controls, pagination, and selection toolbar when we have results
+          if (sortControls) sortControls.style.display = '';
+          if (paginationContainer) paginationContainer.style.display = '';
+          if (selectionToolbar) selectionToolbar.style.display = '';
 
           // If we have results, respect the current view preference
           if (tableWrapper) {
@@ -777,6 +790,11 @@ require_once __DIR__ . '/../layouts/header.php';
   // Check if we need to show the empty state immediately (if there are no products)
   if (document.querySelectorAll('.products-table tbody tr, .product-card').length === 0) {
     const noResultsMsg = document.querySelector('.no-results-message');
+    const sortControls = document.getElementById('sort-controls');
+    const gridSortControls = document.getElementById('grid-sort-controls');
+    const paginationContainer = document.querySelector('.pagination-controls');
+    const selectionToolbar = document.querySelector('.selection-toolbar');
+
     if (noResultsMsg) {
       noResultsMsg.style.display = 'block';
 
@@ -785,6 +803,13 @@ require_once __DIR__ . '/../layouts/header.php';
       const gridView = document.getElementById('grid-view');
       if (tableView) tableView.style.display = 'none';
       if (gridView) gridView.style.display = 'none';
+
+      // Hide sort controls, pagination, and selection toolbar when no products exist
+      // NOTE: We keep header actions visible as requested
+      if (sortControls) sortControls.style.display = 'none';
+      if (gridSortControls) gridSortControls.style.display = 'none';
+      if (paginationContainer) paginationContainer.style.display = 'none';
+      if (selectionToolbar) selectionToolbar.style.display = 'none';
     }
   }
 </script>
