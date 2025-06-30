@@ -1,3 +1,24 @@
+/* Import shared empty state styles */
+@import url("empty-state.css");
+
+/* View Toggle Styles */
+.view-toggle {
+  display: flex;
+  gap: 12px;
+  justify-self: flex-end;
+}
+
+/* Common button styles for center actions */
+.center-actions .btn-primary,
+.view-actions .btn-primary {
+  height: 40px;
+  line-height: 40px;
+  padding: 0 1rem;
+  align-items: center;
+  white-space: nowrap;
+  display: block;
+}
+
 /* Grid Layout */
 .movements-grid {
   display: grid;
@@ -145,38 +166,6 @@
   transform: translateY(-50%);
   color: #6c757d;
   pointer-events: none;
-}
-
-/* No Results Message */
-.no-results-message {
-  width: 100%;
-  box-sizing: border-box;
-  margin: 30px 0;
-}
-
-.empty-state-centered {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  background-color: #f8f9fa;
-  border-radius: 8px;
-  padding: 40px 20px;
-  text-align: center;
-  margin: 0 auto;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-}
-
-.empty-state-centered i {
-  font-size: 3rem;
-  color: #adb5bd;
-  margin-bottom: 1rem;
-}
-
-.empty-state-centered p {
-  font-size: 1.1rem;
-  color: #6c757d;
-  margin: 0;
 }
 
 /* Responsive */

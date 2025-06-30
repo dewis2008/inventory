@@ -2,6 +2,9 @@
 
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/stock-movements.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/filter.css">
+<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/pagination.css">
+<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/buttons.css">
+<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/shared-animations.css">
 
 <div class="main">
   <h1>Stock Movements</h1>
@@ -88,7 +91,7 @@
   <!-- Add content-wrapper here -->
   <div class="content-wrapper">
     <!-- Empty state message containers -->
-    <div class="no-results-message" style="display: none;">
+    <div class="no-results-message" style="display: <?php echo empty($movements) && empty($search) ? 'block' : 'none'; ?>;">
       <div class="empty-state-centered">
         <i class="fas fa-exchange-alt"></i>
         <p>No stock movements found</p>
@@ -103,85 +106,71 @@
       </div>
     </div>
 
-    <!-- Table View -->
-    <div class="movements-table-wrapper" id="table-view">
-      <table class="movements-table">
-        <thead>
-          <tr>
-            <th>Product</th>
-            <th>Type</th>
-            <th>Quantity</th>
-            <th>Reference</th>
-            <th>Date</th>
-            <th>Notes</th>
-          </tr>
-        </thead>
-        <tbody>
-          <?php if (isset($movements) && !empty($movements)): ?>
-            <?php foreach ($movements as $movement): ?>
-              <tr class="filterable-item movement-<?php echo htmlspecialchars($movement['type']); ?>" data-type="<?php echo htmlspecialchars($movement['type']); ?>">
-                <td><?php echo htmlspecialchars($movement['product_name'] ?? 'Unknown Product'); ?></td>
-                <td>
-                  <span class="movement-type <?php echo htmlspecialchars($movement['type']); ?>">
-                    <?php echo ucfirst(htmlspecialchars($movement['type'])); ?>
-                  </span>
-                </td>
-                <td><?php echo htmlspecialchars($movement['quantity']); ?></td>
-                <td><?php echo htmlspecialchars($movement['reference'] ?? ''); ?></td>
-                <td><?php echo date('M j, Y g:i A', strtotime($movement['created_at'])); ?></td>
-                <td><?php echo htmlspecialchars($movement['notes'] ?? ''); ?></td>
-              </tr>
-            <?php endforeach; ?>
-          <?php else: ?>
+    <?php if (!empty($movements)): ?>
+      <!-- Table View -->
+      <div class="movements-table-wrapper" id="table-view">
+        <table class="movements-table">
+          <thead>
             <tr>
-              <td colspan="6" class="no-data">
-                <div class="empty-state-centered">
-                  <i class="fas fa-exchange-alt"></i>
-                  <p>No stock movements found</p>
-                </div>
-              </td>
+              <th>Product</th>
+              <th>Type</th>
+              <th>Quantity</th>
+              <th>Reference</th>
+              <th>Date</th>
+              <th>Notes</th>
             </tr>
-          <?php endif; ?>
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            <?php if (isset($movements) && !empty($movements)): ?>
+              <?php foreach ($movements as $movement): ?>
+                <tr class="filterable-item movement-<?php echo htmlspecialchars($movement['type']); ?>" data-type="<?php echo htmlspecialchars($movement['type']); ?>">
+                  <td><?php echo htmlspecialchars($movement['product_name'] ?? 'Unknown Product'); ?></td>
+                  <td>
+                    <span class="movement-type <?php echo htmlspecialchars($movement['type']); ?>">
+                      <?php echo ucfirst(htmlspecialchars($movement['type'])); ?>
+                    </span>
+                  </td>
+                  <td><?php echo htmlspecialchars($movement['quantity']); ?></td>
+                  <td><?php echo htmlspecialchars($movement['reference'] ?? ''); ?></td>
+                  <td><?php echo date('M j, Y g:i A', strtotime($movement['created_at'])); ?></td>
+                  <td><?php echo htmlspecialchars($movement['notes'] ?? ''); ?></td>
+                </tr>
+              <?php endforeach; ?>
+            <?php endif; ?>
+          </tbody>
+        </table>
+      </div>
 
-    <!-- Grid View -->
-    <div class="movements-grid" id="grid-view" style="display: none;">
-      <?php if (isset($movements) && !empty($movements)): ?>
-        <?php foreach ($movements as $movement): ?>
-          <div class="movement-card filterable-item movement-<?php echo htmlspecialchars($movement['type']); ?>" data-type="<?php echo htmlspecialchars($movement['type']); ?>">
-            <div class="movement-header <?php echo htmlspecialchars($movement['type']); ?>">
-              <span class="movement-type">
-                <i class="fas fa-<?php echo $movement['type'] === 'in' ? 'arrow-down' : 'arrow-up'; ?>"></i>
-                <?php echo ucfirst(htmlspecialchars($movement['type'])); ?>
-              </span>
-              <span class="movement-date">
-                <?php echo date('M j, Y', strtotime($movement['created_at'])); ?>
-              </span>
+      <!-- Grid View -->
+      <div class="movements-grid" id="grid-view" style="display: none;">
+        <?php if (isset($movements) && !empty($movements)): ?>
+          <?php foreach ($movements as $movement): ?>
+            <div class="movement-card filterable-item movement-<?php echo htmlspecialchars($movement['type']); ?>" data-type="<?php echo htmlspecialchars($movement['type']); ?>">
+              <div class="movement-header <?php echo htmlspecialchars($movement['type']); ?>">
+                <span class="movement-type">
+                  <i class="fas fa-<?php echo $movement['type'] === 'in' ? 'arrow-down' : 'arrow-up'; ?>"></i>
+                  <?php echo ucfirst(htmlspecialchars($movement['type'])); ?>
+                </span>
+                <span class="movement-date">
+                  <?php echo date('M j, Y', strtotime($movement['created_at'])); ?>
+                </span>
+              </div>
+              <div class="movement-content">
+                <h3><?php echo htmlspecialchars($movement['product_name'] ?? 'Unknown Product'); ?></h3>
+                <p class="movement-quantity">
+                  <?php echo $movement['type'] === 'in' ? '+' : '-'; ?><?php echo htmlspecialchars($movement['quantity']); ?> units
+                </p>
+                <p class="movement-reference"><?php echo htmlspecialchars($movement['reference'] ?? ''); ?></p>
+                <p class="movement-notes"><?php echo htmlspecialchars($movement['notes'] ?? ''); ?></p>
+              </div>
             </div>
-            <div class="movement-content">
-              <h3><?php echo htmlspecialchars($movement['product_name'] ?? 'Unknown Product'); ?></h3>
-              <p class="movement-quantity">
-                <?php echo $movement['type'] === 'in' ? '+' : '-'; ?><?php echo htmlspecialchars($movement['quantity']); ?> units
-              </p>
-              <p class="movement-reference"><?php echo htmlspecialchars($movement['reference'] ?? ''); ?></p>
-              <p class="movement-notes"><?php echo htmlspecialchars($movement['notes'] ?? ''); ?></p>
-            </div>
-          </div>
-        <?php endforeach; ?>
-      <?php else: ?>
-        <div class="no-data">
-          <div class="empty-state-centered">
-            <i class="fas fa-exchange-alt"></i>
-            <p>No stock movements found</p>
-          </div>
-        </div>
-      <?php endif; ?>
-    </div>
+          <?php endforeach; ?>
+        <?php endif; ?>
+      </div>
+    <?php endif; ?>
 
     <!-- Pagination -->
-    <div class="pagination-controls">
+    <div class="pagination-controls" style="<?php echo empty($movements) ? 'display: none;' : ''; ?>">
       <select id="rows-per-page" class="rows-per-page-select">
         <option value="4" <?php echo ($per_page == 4) ? 'selected' : ''; ?>>4 per page</option>
         <option value="8" <?php echo ($per_page == 8) ? 'selected' : ''; ?>>8 per page</option>

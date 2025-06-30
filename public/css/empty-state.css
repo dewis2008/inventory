@@ -1,0 +1,123 @@
+/* Shared Empty State Styles */
+/* This file contains standardized empty state styling for all sections */
+
+/* No Results Message Container */
+.no-results-message {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 30px 0;
+}
+
+/* Empty State Centered Container */
+.empty-state-centered {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background-color: #f8f9fa;
+  border-radius: 8px;
+  padding: 40px 20px;
+  text-align: center;
+  margin: 0 auto;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s ease;
+}
+
+/* Empty State Icon */
+.empty-state-centered i {
+  font-size: 3rem;
+  color: #adb5bd;
+  margin-bottom: 1rem;
+  transition: color 0.3s ease;
+}
+
+/* Empty State Text */
+.empty-state-centered p {
+  font-size: 1.1rem;
+  color: #6c757d;
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* Hover effect for better UX */
+.empty-state-centered:hover {
+  background-color: #f1f3f4;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+}
+
+.empty-state-centered:hover i {
+  color: #868e96;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+  .empty-state-centered {
+    padding: 30px 15px;
+  }
+
+  .empty-state-centered i {
+    font-size: 2.5rem;
+  }
+
+  .empty-state-centered p {
+    font-size: 1rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .empty-state-centered {
+    padding: 20px 10px;
+    margin: 20px 0;
+  }
+
+  .empty-state-centered i {
+    font-size: 2rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .empty-state-centered p {
+    font-size: 0.9rem;
+  }
+}
+
+/* Alternative empty state variants for different contexts */
+.empty-state-centered.compact {
+  padding: 25px 15px;
+}
+
+.empty-state-centered.compact i {
+  font-size: 2rem;
+  margin-bottom: 0.75rem;
+}
+
+.empty-state-centered.compact p {
+  font-size: 1rem;
+}
+
+/* Success variant for completed states */
+.empty-state-centered.success {
+  background-color: #f0f9f0;
+  border: 1px solid #d4edda;
+}
+
+.empty-state-centered.success i {
+  color: #28a745;
+}
+
+.empty-state-centered.success p {
+  color: #155724;
+}
+
+/* Warning variant for attention states */
+.empty-state-centered.warning {
+  background-color: #fff8e1;
+  border: 1px solid #ffeaa7;
+}
+
+.empty-state-centered.warning i {
+  color: #f39c12;
+}
+
+.empty-state-centered.warning p {
+  color: #8a6d03;
+}

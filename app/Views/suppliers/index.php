@@ -87,7 +87,7 @@ require_once __DIR__ . '/../layouts/header.php';
   </div>
 
   <!-- Add selection toolbar -->
-  <div class="selection-toolbar">
+  <div class="selection-toolbar" style="<?php echo empty($suppliers) ? 'display: none;' : ''; ?>">
     <div class="selection-count">0 items selected</div>
     <div class="selection-actions">
       <button id="toolbar-select-all" class="btn btn-primary">
@@ -102,48 +102,50 @@ require_once __DIR__ . '/../layouts/header.php';
     </div>
   </div>
 
-  <div class="table-actions">
+  <div class="table-actions" style="<?php echo empty($suppliers) ? 'display: none;' : ''; ?>">
     <button id="bulk-delete" class="btn btn-secondary" style="display: none;">
       <i class="fas fa-trash"></i> Delete Selected
     </button>
   </div>
   <div class="content-wrapper">
-    <!-- Sort control for table view -->
-    <div id="sort-controls" class="grid-sorting">
-      <div class="sort-dropdown">
-        <label for="sort-select">Sort by:</label>
-        <select id="sort-select" class="sort-select">
-          <option value="name-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Name (A-Z)</option>
-          <option value="name-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Name (Z-A)</option>
-          <option value="email-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'email' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Email (A-Z)</option>
-          <option value="email-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'email' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Email (Z-A)</option>
-          <option value="product_count-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'product_count' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Products (Low to High)</option>
-          <option value="product_count-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'product_count' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Products (High to Low)</option>
-          <option value="status-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Status (A-Z)</option>
-          <option value="status-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Status (Z-A)</option>
-        </select>
+    <?php if (!empty($suppliers)): ?>
+      <!-- Sort control for table view -->
+      <div id="sort-controls" class="grid-sorting">
+        <div class="sort-dropdown">
+          <label for="sort-select">Sort by:</label>
+          <select id="sort-select" class="sort-select">
+            <option value="name-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Name (A-Z)</option>
+            <option value="name-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Name (Z-A)</option>
+            <option value="email-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'email' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Email (A-Z)</option>
+            <option value="email-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'email' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Email (Z-A)</option>
+            <option value="product_count-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'product_count' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Products (Low to High)</option>
+            <option value="product_count-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'product_count' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Products (High to Low)</option>
+            <option value="status-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Status (A-Z)</option>
+            <option value="status-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Status (Z-A)</option>
+          </select>
+        </div>
       </div>
-    </div>
 
-    <!-- Sort control for grid view -->
-    <div id="grid-sort-controls" class="grid-sorting" style="display: none;">
-      <div class="sort-dropdown">
-        <label for="grid-sort-select">Sort by:</label>
-        <select id="grid-sort-select" class="sort-select">
-          <option value="name-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Name (A-Z)</option>
-          <option value="name-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Name (Z-A)</option>
-          <option value="email-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'email' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Email (A-Z)</option>
-          <option value="email-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'email' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Email (Z-A)</option>
-          <option value="product_count-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'product_count' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Products (Low to High)</option>
-          <option value="product_count-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'product_count' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Products (High to Low)</option>
-          <option value="status-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Status (A-Z)</option>
-          <option value="status-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Status (Z-A)</option>
-        </select>
+      <!-- Sort control for grid view -->
+      <div id="grid-sort-controls" class="grid-sorting" style="display: none;">
+        <div class="sort-dropdown">
+          <label for="grid-sort-select">Sort by:</label>
+          <select id="grid-sort-select" class="sort-select">
+            <option value="name-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Name (A-Z)</option>
+            <option value="name-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Name (Z-A)</option>
+            <option value="email-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'email' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Email (A-Z)</option>
+            <option value="email-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'email' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Email (Z-A)</option>
+            <option value="product_count-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'product_count' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Products (Low to High)</option>
+            <option value="product_count-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'product_count' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Products (High to Low)</option>
+            <option value="status-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Status (A-Z)</option>
+            <option value="status-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Status (Z-A)</option>
+          </select>
+        </div>
       </div>
-    </div>
+    <?php endif; ?>
 
-    <!-- Empty state message containers (initially hidden) -->
-    <div class="no-results-message" style="display: none;">
+    <!-- Empty state message containers -->
+    <div class="no-results-message" style="display: <?php echo empty($suppliers) && empty($search) ? 'block' : 'none'; ?>;">
       <div class="empty-state-centered">
         <i class="fas fa-truck"></i>
         <p>No suppliers found</p>
@@ -158,135 +160,92 @@ require_once __DIR__ . '/../layouts/header.php';
       </div>
     </div>
 
-    <!-- Table View -->
-    <div class="suppliers-table-wrapper" id="table-view">
-      <table class="suppliers-table">
-        <thead>
-          <tr>
-            <th>Logo</th>
-            <th class="sortable" data-column="name">
-              Name
-              <span class="sort-indicator">
-                <?php if (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name'): ?>
-                  <i class="fas fa-sort-<?php echo $_GET['sort_direction'] === 'asc' ? 'up' : 'down'; ?>"></i>
-                <?php else: ?>
-                  <i class="fas fa-sort"></i>
-                <?php endif; ?>
-              </span>
-            </th>
-            <th class="sortable" data-column="email">
-              Email
-              <span class="sort-indicator">
-                <?php if (isset($_GET['sort_column']) && $_GET['sort_column'] === 'email'): ?>
-                  <i class="fas fa-sort-<?php echo $_GET['sort_direction'] === 'asc' ? 'up' : 'down'; ?>"></i>
-                <?php else: ?>
-                  <i class="fas fa-sort"></i>
-                <?php endif; ?>
-              </span>
-            </th>
-            <th class="sortable" data-column="phone">
-              Phone
-              <span class="sort-indicator">
-                <?php if (isset($_GET['sort_column']) && $_GET['sort_column'] === 'phone'): ?>
-                  <i class="fas fa-sort-<?php echo $_GET['sort_direction'] === 'asc' ? 'up' : 'down'; ?>"></i>
-                <?php else: ?>
-                  <i class="fas fa-sort"></i>
-                <?php endif; ?>
-              </span>
-            </th>
-            <th class="sortable" data-column="product_count">
-              Products
-              <span class="sort-indicator">
-                <?php if (isset($_GET['sort_column']) && $_GET['sort_column'] === 'product_count'): ?>
-                  <i class="fas fa-sort-<?php echo $_GET['sort_direction'] === 'asc' ? 'up' : 'down'; ?>"></i>
-                <?php else: ?>
-                  <i class="fas fa-sort"></i>
-                <?php endif; ?>
-              </span>
-            </th>
-            <th class="sortable" data-column="status">
-              Status
-              <span class="sort-indicator">
-                <?php if (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status'): ?>
-                  <i class="fas fa-sort-<?php echo $_GET['sort_direction'] === 'asc' ? 'up' : 'down'; ?>"></i>
-                <?php else: ?>
-                  <i class="fas fa-sort"></i>
-                <?php endif; ?>
-              </span>
-            </th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          <?php foreach ($suppliers as $supplier): ?>
-            <tr data-supplier-id="<?php echo $supplier['id']; ?>" class="<?php echo ($supplier['status'] ?? 'active') === 'inactive' ? 'inactive' : ''; ?>">
-              <td class="supplier-logo">
-                <!-- Add selection indicator inside first td -->
-                <div class="selection-indicator">
-                  <i class="fas fa-check"></i>
-                </div>
-                <img src="<?php echo htmlspecialchars($supplier['logo'] ?: 'https://placehold.co/300x300'); ?>"
-                  alt="<?php echo htmlspecialchars($supplier['name']); ?>">
-              </td>
-              <td><?php echo htmlspecialchars($supplier['name']); ?></td>
-              <td><?php echo htmlspecialchars($supplier['email']); ?></td>
-              <td><?php echo htmlspecialchars($supplier['phone']); ?></td>
-              <td class="product-count-cell">
+    <?php if (!empty($suppliers)): ?>
+      <!-- Table View -->
+      <div class="suppliers-table-wrapper" id="table-view">
+        <table class="suppliers-table">
+          <thead>
+            <tr>
+              <th>Logo</th>
+              <th>Name</th>
+              <th>Email</th>
+              <th>Phone</th>
+              <th>Products</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <?php foreach ($suppliers as $supplier): ?>
+              <tr data-supplier-id="<?php echo $supplier['id']; ?>" class="<?php echo ($supplier['status'] ?? 'active') === 'inactive' ? 'inactive' : ''; ?>">
+                <td class="supplier-logo">
+                  <!-- Add selection indicator inside first td -->
+                  <div class="selection-indicator">
+                    <i class="fas fa-check"></i>
+                  </div>
+                  <img src="<?php echo htmlspecialchars($supplier['logo'] ?: 'https://placehold.co/300x300'); ?>"
+                    alt="<?php echo htmlspecialchars($supplier['name']); ?>">
+                </td>
+                <td><?php echo htmlspecialchars($supplier['name']); ?></td>
+                <td><?php echo htmlspecialchars($supplier['email']); ?></td>
+                <td><?php echo htmlspecialchars($supplier['phone']); ?></td>
+                <td class="product-count-cell">
+                  <span class="product-count">
+                    <i class="fas fa-box"></i> <?php echo $supplier['product_count']; ?>
+                  </span>
+                </td>
+                <td>
+                  <span class="status-badge <?php echo htmlspecialchars($supplier['status']); ?>">
+                    <?php echo ucfirst(htmlspecialchars($supplier['status'])); ?>
+                  </span>
+                </td>
+                <td>
+                  <a href="/inventory/public/suppliers/edit/<?php echo $supplier['id']; ?>" class="btn btn-small">
+                    <i class="fas fa-edit"></i> Edit
+                  </a>
+                </td>
+              </tr>
+            <?php endforeach; ?>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Grid View -->
+      <div class="suppliers-grid" id="grid-view" style="display: none;">
+        <?php foreach ($suppliers as $supplier): ?>
+          <div class="supplier-card <?php echo ($supplier['status'] ?? 'active') === 'inactive' ? 'inactive' : ''; ?>" data-supplier-id="<?php echo $supplier['id']; ?>">
+            <!-- Add selection indicator at top level of card -->
+            <div class="selection-indicator">
+              <i class="fas fa-check"></i>
+            </div>
+            <div class="supplier-logo">
+              <img src="<?php echo htmlspecialchars($supplier['logo'] ?: 'https://placehold.co/300x300'); ?>"
+                alt="<?php echo htmlspecialchars($supplier['name']); ?>">
+            </div>
+            <div class="supplier-info">
+              <h3><?php echo htmlspecialchars($supplier['name']); ?></h3>
+              <div class="supplier-details">
+                <p><i class="fas fa-envelope"></i> <?php echo htmlspecialchars($supplier['email']); ?></p>
+                <p><i class="fas fa-phone"></i> <?php echo htmlspecialchars($supplier['phone']); ?></p>
+              </div>
+              <div class="supplier-meta">
                 <span class="product-count">
                   <i class="fas fa-box"></i> <?php echo $supplier['product_count']; ?>
                 </span>
-              </td>
-              <td>
                 <span class="status-badge <?php echo htmlspecialchars($supplier['status']); ?>">
                   <?php echo ucfirst(htmlspecialchars($supplier['status'])); ?>
                 </span>
-              </td>
-              <td>
-                <a href="/inventory/public/suppliers/edit/<?php echo $supplier['id']; ?>" class="btn btn-small">
-                  <i class="fas fa-edit"></i> Edit
-                </a>
-              </td>
-            </tr>
-          <?php endforeach; ?>
-        </tbody>
-      </table>
-    </div>
-
-    <!-- Grid View -->
-    <div class="suppliers-grid" id="grid-view" style="display: none;">
-      <?php foreach ($suppliers as $supplier): ?>
-        <div class="supplier-card <?php echo ($supplier['status'] ?? 'active') === 'inactive' ? 'inactive' : ''; ?>" data-supplier-id="<?php echo $supplier['id']; ?>">
-          <!-- Add selection indicator at top level of card -->
-          <div class="selection-indicator">
-            <i class="fas fa-check"></i>
-          </div>
-          <div class="supplier-logo">
-            <img src="<?php echo htmlspecialchars($supplier['logo'] ?: 'https://placehold.co/300x300'); ?>"
-              alt="<?php echo htmlspecialchars($supplier['name']); ?>">
-          </div>
-          <div class="supplier-info">
-            <h3><?php echo htmlspecialchars($supplier['name']); ?></h3>
-            <div class="supplier-details">
-              <p><i class="fas fa-envelope"></i> <?php echo htmlspecialchars($supplier['email']); ?></p>
-              <p><i class="fas fa-phone"></i> <?php echo htmlspecialchars($supplier['phone']); ?></p>
+              </div>
+              <a href="/inventory/public/suppliers/edit/<?php echo $supplier['id']; ?>" class="btn btn-small suppliers-btn">
+                <i class="fas fa-edit"></i> Edit Supplier
+              </a>
             </div>
-            <div class="supplier-meta">
-              <span class="product-count">
-                <i class="fas fa-box"></i> <?php echo $supplier['product_count']; ?>
-              </span>
-              <span class="status-badge <?php echo htmlspecialchars($supplier['status']); ?>">
-                <?php echo ucfirst(htmlspecialchars($supplier['status'])); ?>
-              </span>
-            </div>
-            <a href="/inventory/public/suppliers/edit/<?php echo $supplier['id']; ?>" class="btn btn-small suppliers-btn">
-              <i class="fas fa-edit"></i> Edit Supplier
-            </a>
           </div>
-        </div>
-      <?php endforeach; ?>
-    </div>
+        <?php endforeach; ?>
+      </div>
+    <?php endif; ?>
 
-    <div class="pagination-controls">
+    <div class="pagination-controls" style="<?php echo empty($suppliers) ? 'display: none;' : ''; ?>">
       <select id="rows-per-page" class="rows-per-page-select">
         <option value="4" <?php echo ($_GET['per_page'] ?? 16) == 4 ? 'selected' : ''; ?>>4 per page</option>
         <option value="8" <?php echo ($_GET['per_page'] ?? 16) == 8 ? 'selected' : ''; ?>>8 per page</option>

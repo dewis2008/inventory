@@ -8,6 +8,7 @@ require_once __DIR__ . '/../layouts/header.php';
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/filter.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/products-sort.css">
 
+
 <div class="main">
   <div class="header">
     <h1>Categories</h1>
@@ -89,44 +90,46 @@ require_once __DIR__ . '/../layouts/header.php';
     </div>
   </div>
 
-  <div class="table-actions">
+  <div class="table-actions" style="<?php echo empty($categories) ? 'display: none;' : ''; ?>">
     <button id="bulk-delete" class="btn btn-secondary" style="display: none;">
       <i class="fas fa-trash"></i> Delete Selected
     </button>
   </div>
   <div class="content-wrapper">
-    <!-- Sort control for table view (mirrors products page) -->
-    <div id="sort-controls" class="grid-sorting" style="display: flex; justify-content: flex-end; align-items: center; margin-bottom: 1rem;">
-      <div class="sort-dropdown">
-        <label for="sort-select">Sort by:</label>
-        <select id="sort-select" class="sort-select">
-          <option value="name-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Name (A-Z)</option>
-          <option value="name-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Name (Z-A)</option>
-          <option value="products-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'products' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Products (Low to High)</option>
-          <option value="products-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'products' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Products (High to Low)</option>
-          <option value="status-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Status (A-Z)</option>
-          <option value="status-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Status (Z-A)</option>
-        </select>
+    <?php if (!empty($categories)): ?>
+      <!-- Sort control for table view (mirrors products page) -->
+      <div id="sort-controls" class="grid-sorting" style="display: flex; justify-content: flex-end; align-items: center; margin-bottom: 1rem;">
+        <div class="sort-dropdown">
+          <label for="sort-select">Sort by:</label>
+          <select id="sort-select" class="sort-select">
+            <option value="name-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Name (A-Z)</option>
+            <option value="name-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Name (Z-A)</option>
+            <option value="product_count-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'product_count' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Products (Low to High)</option>
+            <option value="product_count-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'product_count' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Products (High to Low)</option>
+            <option value="status-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Status (A-Z)</option>
+            <option value="status-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Status (Z-A)</option>
+          </select>
+        </div>
       </div>
-    </div>
 
-    <!-- Sort control for grid view -->
-    <div id="grid-sort-controls" class="grid-sorting" style="display: flex; justify-content: flex-end; align-items: center; margin-bottom: 1rem;">
-      <div class="sort-dropdown">
-        <label for="grid-sort-select">Sort by:</label>
-        <select id="grid-sort-select" class="sort-select">
-          <option value="name-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Name (A-Z)</option>
-          <option value="name-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Name (Z-A)</option>
-          <option value="products-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'products' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Products (Low to High)</option>
-          <option value="products-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'products' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Products (High to Low)</option>
-          <option value="status-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Status (A-Z)</option>
-          <option value="status-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Status (Z-A)</option>
-        </select>
+      <!-- Sort control for grid view -->
+      <div id="grid-sort-controls" class="grid-sorting" style="display: flex; justify-content: flex-end; align-items: center; margin-bottom: 1rem;">
+        <div class="sort-dropdown">
+          <label for="grid-sort-select">Sort by:</label>
+          <select id="grid-sort-select" class="sort-select">
+            <option value="name-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Name (A-Z)</option>
+            <option value="name-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Name (Z-A)</option>
+            <option value="product_count-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'product_count' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Products (Low to High)</option>
+            <option value="product_count-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'product_count' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Products (High to Low)</option>
+            <option value="status-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Status (A-Z)</option>
+            <option value="status-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Status (Z-A)</option>
+          </select>
+        </div>
       </div>
-    </div>
+    <?php endif; ?>
 
-    <!-- Empty state message containers (initially hidden) -->
-    <div class="no-results-message" style="display: none;">
+    <!-- Empty state message containers -->
+    <div class="no-results-message" style="display: <?php echo empty($categories) && empty($search) ? 'block' : 'none'; ?>;">
       <div class="empty-state-centered">
         <i class="fas fa-tags"></i>
         <p>No categories found</p>
@@ -141,92 +144,94 @@ require_once __DIR__ . '/../layouts/header.php';
       </div>
     </div>
 
-    <!-- Table View -->
-    <div class="categories-table-wrapper" id="table-view">
-      <table class="categories-table">
-        <thead>
-          <tr>
-            <th>Image</th>
-            <th>
-              Name
-            </th>
-            <th>
-              Description
-            </th>
-            <th>
-              Products
-            </th>
-            <th>
-              Status
-            </th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          <?php foreach ($categories as $category): ?>
-            <tr data-category-id="<?php echo $category['id']; ?>" class="<?php echo ($category['status'] ?? 'active') === 'inactive' ? 'inactive' : ''; ?>">
-              <td class="category-image">
-                <!-- Move selection indicator inside first td -->
-                <div class="selection-indicator">
-                  <i class="fas fa-check"></i>
-                </div>
-                <img src="<?php echo htmlspecialchars($category['image'] ?: 'https://placehold.co/300x300'); ?>"
-                  alt="<?php echo htmlspecialchars($category['name']); ?>">
-              </td>
-              <td><?php echo htmlspecialchars($category['name']); ?></td>
-              <td class="description"><?php echo htmlspecialchars($category['description']); ?></td>
-              <td class="product-count-cell">
-                <span class="product-count">
-                  <i class="fas fa-box"></i> <?php echo $category['product_count']; ?>
-                </span>
-              </td>
-              <td>
+    <?php if (!empty($categories)): ?>
+      <!-- Table View -->
+      <div class="categories-table-wrapper" id="table-view">
+        <table class="categories-table">
+          <thead>
+            <tr>
+              <th>Image</th>
+              <th>
+                Name
+              </th>
+              <th>
+                Description
+              </th>
+              <th>
+                Products
+              </th>
+              <th>
+                Status
+              </th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <?php foreach ($categories as $category): ?>
+              <tr data-category-id="<?php echo $category['id']; ?>" class="<?php echo ($category['status'] ?? 'active') === 'inactive' ? 'inactive' : ''; ?>">
+                <td class="category-image">
+                  <!-- Move selection indicator inside first td -->
+                  <div class="selection-indicator">
+                    <i class="fas fa-check"></i>
+                  </div>
+                  <img src="<?php echo htmlspecialchars($category['image'] ?: 'https://placehold.co/300x300'); ?>"
+                    alt="<?php echo htmlspecialchars($category['name']); ?>">
+                </td>
+                <td><?php echo htmlspecialchars($category['name']); ?></td>
+                <td class="description"><?php echo htmlspecialchars($category['description']); ?></td>
+                <td class="product-count-cell">
+                  <span class="product-count">
+                    <i class="fas fa-box"></i> <?php echo $category['product_count']; ?>
+                  </span>
+                </td>
+                <td>
+                  <span class="status-badge <?php echo htmlspecialchars($category['status'] ?? 'active'); ?>">
+                    <?php echo ucfirst(htmlspecialchars($category['status'] ?? 'active')); ?>
+                  </span>
+                </td>
+                <td>
+                  <a href="/inventory/public/categories/edit/<?php echo $category['id']; ?>" class="btn btn-small">
+                    <i class="fas fa-edit"></i> Edit
+                  </a>
+                </td>
+              </tr>
+            <?php endforeach; ?>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Grid View -->
+      <div class="categories-grid" id="grid-view" style="display: none;">
+        <?php foreach ($categories as $category): ?>
+          <div class="category-card <?php echo ($category['status'] ?? 'active') === 'inactive' ? 'inactive' : ''; ?>"
+            data-category-id="<?php echo $category['id']; ?>">
+            <div class="selection-indicator">
+              <i class="fas fa-check"></i>
+            </div>
+            <div class="category-image">
+              <img src="<?php echo htmlspecialchars($category['image'] ?: 'https://placehold.co/300x300'); ?>"
+                alt="<?php echo htmlspecialchars($category['name']); ?>">
+            </div>
+            <div class="category-info">
+              <h3><?php echo htmlspecialchars($category['name']); ?></h3>
+              <p><?php echo htmlspecialchars($category['description']); ?></p>
+              <div class="category-meta">
                 <span class="status-badge <?php echo htmlspecialchars($category['status'] ?? 'active'); ?>">
                   <?php echo ucfirst(htmlspecialchars($category['status'] ?? 'active')); ?>
                 </span>
-              </td>
-              <td>
-                <a href="/inventory/public/categories/edit/<?php echo $category['id']; ?>" class="btn btn-small">
-                  <i class="fas fa-edit"></i> Edit
-                </a>
-              </td>
-            </tr>
-          <?php endforeach; ?>
-        </tbody>
-      </table>
-    </div>
-
-    <!-- Grid View -->
-    <div class="categories-grid" id="grid-view" style="display: none;">
-      <?php foreach ($categories as $category): ?>
-        <div class="category-card <?php echo ($category['status'] ?? 'active') === 'inactive' ? 'inactive' : ''; ?>"
-          data-category-id="<?php echo $category['id']; ?>">
-          <div class="selection-indicator">
-            <i class="fas fa-check"></i>
-          </div>
-          <div class="category-image">
-            <img src="<?php echo htmlspecialchars($category['image'] ?: 'https://placehold.co/300x300'); ?>"
-              alt="<?php echo htmlspecialchars($category['name']); ?>">
-          </div>
-          <div class="category-info">
-            <h3><?php echo htmlspecialchars($category['name']); ?></h3>
-            <p><?php echo htmlspecialchars($category['description']); ?></p>
-            <div class="category-meta">
-              <span class="status-badge <?php echo htmlspecialchars($category['status'] ?? 'active'); ?>">
-                <?php echo ucfirst(htmlspecialchars($category['status'] ?? 'active')); ?>
-              </span>
+              </div>
+              <p class="product-count">Products: <?php echo htmlspecialchars($category['product_count']); ?></p>
+              <a href="/inventory/public/categories/edit/<?php echo $category['id']; ?>" class="btn btn-small">
+                <i class="fas fa-edit"></i> Edit Category
+              </a>
             </div>
-            <p class="product-count">Products: <?php echo htmlspecialchars($category['product_count']); ?></p>
-            <a href="/inventory/public/categories/edit/<?php echo $category['id']; ?>" class="btn btn-small">
-              <i class="fas fa-edit"></i> Edit Category
-            </a>
           </div>
-        </div>
-      <?php endforeach; ?>
-    </div>
+        <?php endforeach; ?>
+      </div>
+    <?php endif; ?>
 
     <!-- Selection toolbar -->
-    <div class="selection-toolbar">
+    <div class="selection-toolbar" style="<?php echo empty($categories) ? 'display: none;' : ''; ?>">
       <div class="selection-count">0 items selected</div>
       <div class="selection-actions">
         <button id="toolbar-select-all" class="btn btn-primary">
@@ -241,21 +246,23 @@ require_once __DIR__ . '/../layouts/header.php';
       </div>
     </div>
 
-    <div class="pagination-controls">
-      <select id="rows-per-page" class="rows-per-page-select">
-        <option value="4" <?php echo ($per_page == 4) ? 'selected' : ''; ?>>4 per page</option>
-        <option value="8" <?php echo ($per_page == 8) ? 'selected' : ''; ?>>8 per page</option>
-        <option value="16" <?php echo ($per_page == 16) ? 'selected' : ''; ?>>16 per page</option>
-        <option value="24" <?php echo ($per_page == 24) ? 'selected' : ''; ?>>24 per page</option>
-        <option value="30" <?php echo ($per_page == 30) ? 'selected' : ''; ?>>30 per page</option>
-      </select>
-      <div class="pagination">
-        <?php
-        $paginationHtml = $pagination->render();
-        echo !empty($paginationHtml) ? $paginationHtml : '<span class="pagination-info">All items shown</span>';
-        ?>
+    <?php if (!empty($categories)): ?>
+      <div class="pagination-controls">
+        <select id="rows-per-page" class="rows-per-page-select">
+          <option value="4" <?php echo ($per_page == 4) ? 'selected' : ''; ?>>4 per page</option>
+          <option value="8" <?php echo ($per_page == 8) ? 'selected' : ''; ?>>8 per page</option>
+          <option value="16" <?php echo ($per_page == 16) ? 'selected' : ''; ?>>16 per page</option>
+          <option value="24" <?php echo ($per_page == 24) ? 'selected' : ''; ?>>24 per page</option>
+          <option value="30" <?php echo ($per_page == 30) ? 'selected' : ''; ?>>30 per page</option>
+        </select>
+        <div class="pagination">
+          <?php
+          $paginationHtml = $pagination->render();
+          echo !empty($paginationHtml) ? $paginationHtml : '<span class="pagination-info">All items shown</span>';
+          ?>
+        </div>
       </div>
-    </div>
+    <?php endif; ?>
   </div>
 </div>
 

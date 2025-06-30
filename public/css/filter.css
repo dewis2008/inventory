@@ -1,3 +1,6 @@
+/* Import shared empty state styles */
+@import url("empty-state.css");
+
 .filter-dropdown-wrapper {
   position: relative;
 }
@@ -120,30 +123,6 @@
 #apply-filters:disabled {
   background-color: #6c757d;
   cursor: not-allowed;
-}
-
-.no-results-message {
-  width: 100%;
-  text-align: center;
-}
-
-.empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1rem;
-  padding: 2rem;
-}
-
-.empty-state i {
-  font-size: 3rem;
-  color: #6c757d;
-}
-
-.empty-state p {
-  color: #6c757d;
-  font-size: 1.1rem;
-  margin: 0;
 }
 
 /* Search loading indicator */

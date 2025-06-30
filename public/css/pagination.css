@@ -89,6 +89,13 @@
   z-index: 2;
 }
 
+.pagination .pagination-button.active {
+  background-color: #4c6ef5;
+  color: #fff;
+  border-color: #4c6ef5;
+  z-index: 2;
+}
+
 .pagination .pagination-gap {
   padding: 0 5px;
   color: #6c757d;

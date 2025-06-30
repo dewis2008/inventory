@@ -93,7 +93,7 @@ class Pagination
     // Previous button
     if ($current_page > 1) {
       $html .= sprintf(
-        '<a href="?page=%d%s" class="page-link" data-pagination><i class="fas fa-chevron-left"></i></a>',
+        '<a href="?page=%d%s" class="pagination-button" data-pagination><i class="fas fa-chevron-left"></i></a>',
         $current_page - 1,
         $search
       );
@@ -107,7 +107,7 @@ class Pagination
     // First page if not in range
     if ($start_page > 1) {
       $html .= sprintf(
-        '<a href="?page=1%s" class="page-link" data-pagination>1</a>',
+        '<a href="?page=1%s" class="pagination-button" data-pagination>1</a>',
         $search
       );
       if ($start_page > 2) {
@@ -118,10 +118,10 @@ class Pagination
     // Page numbers
     for ($i = $start_page; $i <= $end_page; $i++) {
       if ($i == $current_page) {
-        $html .= sprintf('<span class="page-link current">%d</span>', $i);
+        $html .= sprintf('<span class="pagination-button active">%d</span>', $i);
       } else {
         $html .= sprintf(
-          '<a href="?page=%d%s" class="page-link" data-pagination>%d</a>',
+          '<a href="?page=%d%s" class="pagination-button" data-pagination>%d</a>',
           $i,
           $search,
           $i
@@ -135,7 +135,7 @@ class Pagination
         $html .= '<span class="page-ellipsis">...</span>';
       }
       $html .= sprintf(
-        '<a href="?page=%d%s" class="page-link" data-pagination>%d</a>',
+        '<a href="?page=%d%s" class="pagination-button" data-pagination>%d</a>',
         $this->total_pages,
         $search,
         $this->total_pages
@@ -145,7 +145,7 @@ class Pagination
     // Next button
     if ($current_page < $this->total_pages) {
       $html .= sprintf(
-        '<a href="?page=%d%s" class="page-link" data-pagination><i class="fas fa-chevron-right"></i></a>',
+        '<a href="?page=%d%s" class="pagination-button" data-pagination><i class="fas fa-chevron-right"></i></a>',
         $current_page + 1,
         $search
       );
