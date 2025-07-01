@@ -232,6 +232,7 @@ class Category
         if ($stmt->execute()) {
           $newId = $this->conn->lastInsertId();
           $this->conn->commit();
+
           error_log("CategoryModel: Category created successfully with ID: $newId");
           return ['success' => true, 'message' => 'Category added successfully'];
         }
@@ -323,7 +324,7 @@ class Category
       // Start a transaction to ensure data consistency
       $this->conn->beginTransaction();
 
-      // Check if category exists
+      // Check if category exists and get its data (including image)
       $category = $this->getCategoryById($category_id);
       if (!$category) {
         $this->conn->rollback();
@@ -344,7 +345,7 @@ class Category
         ];
       }
 
-      // Delete the category
+      // Delete the category from database
       $stmt = $this->conn->prepare("DELETE FROM categories WHERE id = :id");
       $stmt->bindValue(':id', $category_id, PDO::PARAM_INT);
 
@@ -352,6 +353,18 @@ class Category
         // Verify deletion actually happened
         $deletedRows = $stmt->rowCount();
         if ($deletedRows > 0) {
+          // Delete the associated image file if it exists
+          if (!empty($category['image'])) {
+            try {
+              $this->imageUploader->delete($category['image']);
+              error_log("CategoryModel: Successfully deleted image file: " . $category['image']);
+            } catch (Exception $imageError) {
+              error_log("CategoryModel: Failed to delete image file: " . $category['image'] . " - " . $imageError->getMessage());
+              // Don't fail the entire operation if image deletion fails
+              // The database record is already deleted, so we'll continue
+            }
+          }
+
           $this->conn->commit();
           return ['success' => true, 'message' => 'Category deleted successfully'];
         } else {
@@ -447,7 +460,7 @@ class Category
     try {
       $this->conn->beginTransaction();
 
-      // Get categories info before deletion for activity log
+      // Get categories info before deletion for activity log and image deletion
       $stmt = $this->conn->prepare("SELECT * FROM categories WHERE id IN (" . str_repeat('?,', count($ids) - 1) . "?)");
       foreach ($ids as $i => $id) {
         $stmt->bindValue($i + 1, $id, PDO::PARAM_INT);
@@ -467,13 +480,27 @@ class Category
         throw new Exception('Cannot delete categories that contain products');
       }
 
-      // Delete categories
+      // Delete categories from database
       $stmt = $this->conn->prepare("DELETE FROM categories WHERE id IN (" . str_repeat('?,', count($ids) - 1) . "?)");
       foreach ($ids as $i => $id) {
         $stmt->bindValue($i + 1, $id, PDO::PARAM_INT);
       }
 
       if ($stmt->execute()) {
+        // Delete associated image files
+        foreach ($categories as $category) {
+          if (!empty($category['image'])) {
+            try {
+              $this->imageUploader->delete($category['image']);
+              error_log("CategoryModel: Successfully deleted image file during bulk delete: " . $category['image']);
+            } catch (Exception $imageError) {
+              error_log("CategoryModel: Failed to delete image file during bulk delete: " . $category['image'] . " - " . $imageError->getMessage());
+              // Don't fail the entire operation if image deletion fails
+              // The database records are already deleted, so we'll continue
+            }
+          }
+        }
+
         $this->conn->commit();
         return ['success' => true, 'categories' => $categories];
       }

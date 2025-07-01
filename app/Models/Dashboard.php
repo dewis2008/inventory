@@ -74,9 +74,9 @@ class Dashboard
   public function getMonthlyProductCount($month, $year)
   {
     $query = "SELECT COUNT(*) as count 
-                 FROM products 
-                 WHERE MONTH(created_at) = :month 
-                 AND YEAR(created_at) = :year";
+               FROM products 
+               WHERE MONTH(created_at) = :month 
+               AND YEAR(created_at) = :year";
 
     $stmt = $this->conn->prepare($query);
     $stmt->bindParam(':month', $month);

@@ -42,7 +42,7 @@ class DashboardController
       $percentageChange = (($currentMonthCount - $lastMonthCount) / $lastMonthCount) * 100;
     }
 
-    // Get totals
+    // Get totals without caching - these are simple COUNT queries
     $totalProducts = count($this->productModel->getAllProducts());
     $totalCategories = count($this->categoryModel->getAllCategories());
     $totalSuppliers = count($this->supplierModel->getAllSuppliers());
@@ -70,7 +70,7 @@ class DashboardController
     // Get sales data for the chart
     $salesData = $this->dashboardModel->getSalesData($period);
 
-    // Get current dashboard stats
+    // Get current dashboard stats without caching
     $totalProducts = count($this->productModel->getAllProducts());
     $totalCategories = count($this->categoryModel->getAllCategories());
     $totalSuppliers = count($this->supplierModel->getAllSuppliers());

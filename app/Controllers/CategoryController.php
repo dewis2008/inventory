@@ -80,10 +80,24 @@ class CategoryController
       $sort
     );
 
-    // Add product count to each category
+    // Remove any potential duplicates by ID and add product count to each category
+    $uniqueCategories = [];
+    $seenIds = [];
+
     foreach ($categories as &$category) {
+      // Skip if we've seen this ID before (prevents duplicates)
+      if (in_array($category['id'], $seenIds)) {
+        error_log("Duplicate category ID detected and skipped: " . $category['id']);
+        continue;
+      }
+
+      $seenIds[] = $category['id'];
       $category['product_count'] = $this->categoryModel->getProductCount($category['id']);
+      $uniqueCategories[] = $category;
     }
+
+    // Use the unique categories
+    $categories = $uniqueCategories;
 
     require_once __DIR__ . '/../Views/categories/index.php';
   }
@@ -278,11 +292,6 @@ class CategoryController
 
       $result = $this->categoryModel->deleteCategory($id);
 
-      header('Content-Type: application/json');
-      // Add cache control headers to prevent frontend caching issues
-      header('Cache-Control: no-cache, must-revalidate');
-      header('Expires: Thu, 01 Jan 1970 00:00:00 GMT');
-
       if ($result['success']) {
         ActivityLogger::log('category', $category['name'], 'deleted');
         ActivityLogger::broadcastDashboardUpdate();
@@ -396,7 +405,10 @@ class CategoryController
       $categories = $this->categoryModel->getAllCategories($per_page, ($page - 1) * $per_page, $filter, $search, $sort);
       error_log("Categories returned: " . count($categories));
 
-      // Add product count to each category and ensure all fields are present
+      // Remove any potential duplicates by ID and add product count to each category
+      $uniqueCategories = [];
+      $seenIds = [];
+
       if (!empty($categories)) {
         foreach ($categories as &$category) {
           // Ensure ID is properly set
@@ -404,6 +416,14 @@ class CategoryController
             error_log("Warning: Category missing ID: " . json_encode($category));
             continue;
           }
+
+          // Skip if we've seen this ID before (prevents duplicates)
+          if (in_array($category['id'], $seenIds)) {
+            error_log("Duplicate category ID detected and skipped in AJAX: " . $category['id']);
+            continue;
+          }
+
+          $seenIds[] = $category['id'];
 
           // If sort by product count is used, we already have the count from the SQL query
           if (!($sort && $sort['column'] === 'products')) {
@@ -417,15 +437,17 @@ class CategoryController
           $category['status'] = $category['status'] ?? 'active';
           $category['image'] = $category['image'] ?? '';
           $category['product_count'] = (int)($category['product_count'] ?? 0);
+
+          $uniqueCategories[] = $category;
         }
         unset($category); // Break the reference
       }
 
+      // Use the unique categories
+      $categories = $uniqueCategories;
+
       // Return JSON response
       header('Content-Type: application/json');
-      // Add cache control headers to prevent caching issues
-      header('Cache-Control: no-cache, must-revalidate');
-      header('Expires: Thu, 01 Jan 1970 00:00:00 GMT');
       echo json_encode([
         'success' => true,
         'categories' => $categories,

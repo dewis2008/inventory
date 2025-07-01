@@ -3,6 +3,11 @@ $pageTitle = "Categories";
 require_once __DIR__ . '/../layouts/header.php';
 ?>
 
+<!-- Prevent browser caching for this page -->
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/categories.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/shared-animations.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/filter.css">
@@ -176,7 +181,7 @@ require_once __DIR__ . '/../layouts/header.php';
                   $imageUrl = !empty($category['image']) ? htmlspecialchars($category['image']) : 'https://placehold.co/300x300';
                   // Add a unique parameter to prevent caching issues
                   if (!empty($category['image'])) {
-                    $imageUrl .= '?v=' . time();
+                    $imageUrl .= '?v=' . time() . '&id=' . $category['id'];
                   }
                   ?>
                   <img src="<?php echo $imageUrl; ?>"
@@ -219,7 +224,7 @@ require_once __DIR__ . '/../layouts/header.php';
               $imageUrl = !empty($category['image']) ? htmlspecialchars($category['image']) : 'https://placehold.co/300x300';
               // Add a unique parameter to prevent caching issues
               if (!empty($category['image'])) {
-                $imageUrl .= '?v=' . time();
+                $imageUrl .= '?v=' . time() . '&id=' . $category['id'];
               }
               ?>
               <img src="<?php echo $imageUrl; ?>"
@@ -792,6 +797,83 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
       if (tableActions) tableActions.style.display = 'none';
     }
   }
+</script>
+
+<script>
+  // Check if we need to show the empty state immediately (if there are no categories)
+  document.addEventListener('DOMContentLoaded', function() {
+    const tableBody = document.querySelector('.categories-table tbody');
+    const gridContainer = document.querySelector('.categories-grid');
+
+    // Function to remove duplicate categories based on ID
+    function removeDuplicateCategories() {
+      const seenIds = new Set();
+
+      // Remove duplicates from table view
+      if (tableBody) {
+        const rows = tableBody.querySelectorAll('tr[data-category-id]');
+        rows.forEach(row => {
+          const id = row.getAttribute('data-category-id');
+          if (seenIds.has(id)) {
+            console.log('Removing duplicate category row with ID:', id);
+            row.remove();
+          } else {
+            seenIds.add(id);
+          }
+        });
+      }
+
+      // Reset seen IDs for grid view
+      seenIds.clear();
+
+      // Remove duplicates from grid view
+      if (gridContainer) {
+        const cards = gridContainer.querySelectorAll('.category-card[data-category-id]');
+        cards.forEach(card => {
+          const id = card.getAttribute('data-category-id');
+          if (seenIds.has(id)) {
+            console.log('Removing duplicate category card with ID:', id);
+            card.remove();
+          } else {
+            seenIds.add(id);
+          }
+        });
+      }
+    }
+
+    // Remove duplicates on page load
+    removeDuplicateCategories();
+
+    // Also check for duplicates after any AJAX updates
+    const observer = new MutationObserver(function(mutations) {
+      mutations.forEach(function(mutation) {
+        if (mutation.type === 'childList' && mutation.addedNodes.length > 0) {
+          // Check if new nodes contain category data
+          const hasCategories = Array.from(mutation.addedNodes).some(node =>
+            node.nodeType === Node.ELEMENT_NODE &&
+            (node.matches('.category-card, tr[data-category-id]') ||
+              node.querySelector && node.querySelector('.category-card, tr[data-category-id]'))
+          );
+          if (hasCategories) {
+            setTimeout(removeDuplicateCategories, 100);
+          }
+        }
+      });
+    });
+
+    // Observe changes to table and grid containers
+    if (tableBody) observer.observe(tableBody, {
+      childList: true,
+      subtree: true
+    });
+    if (gridContainer) observer.observe(gridContainer, {
+      childList: true,
+      subtree: true
+    });
+
+    // Check for empty states - function implementation included above
+    // The checkEmptyState functionality is already handled in the inline code above
+  });
 </script>
 
 <?php require_once __DIR__ . '/../layouts/footer.php'; ?>

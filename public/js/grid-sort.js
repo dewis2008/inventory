@@ -1,6 +1,6 @@
 /**
  * Grid Sorting functionality for inventory system
- * Handles sorting functionality for grid views
+ * Handles sorting functionality for grid views with client-side caching
  */
 
 class GridSorter {
@@ -12,8 +12,14 @@ class GridSorter {
       ajaxEndpoint: null, // Must be provided
       entityType: "items", // 'categories', 'products', etc.
       storagePrefix: null, // For localStorage persistence
+      cacheEnabled: true, // Enable client-side caching
+      cacheTTL: 300000, // 5 minutes in milliseconds
       ...options,
     };
+
+    // Client-side cache
+    this.cache = new Map();
+    this.pendingRequests = new Map();
 
     this.init();
   }
@@ -361,14 +367,8 @@ class GridSorter {
       params.append("page", currentPage);
     }
 
-    // Make AJAX request
-    fetch(this.options.ajaxEndpoint + "?" + params.toString())
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error("Network response was not ok");
-        }
-        return response.json();
-      })
+    // Make AJAX request with caching
+    this.fetchWithCache(this.options.ajaxEndpoint + "?" + params.toString())
       .then((data) => {
         this.hideLoadingIndicator();
 
@@ -1067,6 +1067,153 @@ class GridSorter {
         }
       }, 50);
     }
+  }
+
+  /**
+   * Fetch data with client-side caching
+   */
+  fetchWithCache(url) {
+    if (!this.options.cacheEnabled) {
+      return this.fetchFromServer(url);
+    }
+
+    const cacheKey = this.generateCacheKey(url);
+    const cachedData = this.getCachedData(cacheKey);
+
+    if (cachedData) {
+      console.log("GridSorter: Using cached data for", url);
+      return Promise.resolve(cachedData);
+    }
+
+    // Check if request is already pending
+    if (this.pendingRequests.has(cacheKey)) {
+      console.log("GridSorter: Request already pending for", url);
+      return this.pendingRequests.get(cacheKey);
+    }
+
+    // Make new request
+    const requestPromise = this.fetchFromServer(url)
+      .then((data) => {
+        this.setCachedData(cacheKey, data);
+        this.pendingRequests.delete(cacheKey);
+        return data;
+      })
+      .catch((error) => {
+        this.pendingRequests.delete(cacheKey);
+        throw error;
+      });
+
+    this.pendingRequests.set(cacheKey, requestPromise);
+    return requestPromise;
+  }
+
+  /**
+   * Fetch data from server
+   */
+  fetchFromServer(url) {
+    return fetch(url).then((response) => {
+      if (!response.ok) {
+        throw new Error("Network response was not ok");
+      }
+      return response.json();
+    });
+  }
+
+  /**
+   * Generate cache key from URL
+   */
+  generateCacheKey(url) {
+    // Remove timestamp and other volatile params for better cache hits
+    const urlObj = new URL(url, window.location.origin);
+    const params = new URLSearchParams(urlObj.search);
+
+    // Sort parameters for consistent cache keys
+    const sortedParams = Array.from(params.entries()).sort();
+    const normalizedUrl =
+      urlObj.pathname + "?" + new URLSearchParams(sortedParams).toString();
+
+    return btoa(normalizedUrl).replace(/[^a-zA-Z0-9]/g, "");
+  }
+
+  /**
+   * Get cached data if still valid
+   */
+  getCachedData(cacheKey) {
+    const cached = this.cache.get(cacheKey);
+    if (!cached) {
+      return null;
+    }
+
+    const now = Date.now();
+    if (now - cached.timestamp > this.options.cacheTTL) {
+      this.cache.delete(cacheKey);
+      return null;
+    }
+
+    return cached.data;
+  }
+
+  /**
+   * Store data in cache
+   */
+  setCachedData(cacheKey, data) {
+    this.cache.set(cacheKey, {
+      data: data,
+      timestamp: Date.now(),
+    });
+
+    // Limit cache size to prevent memory issues
+    if (this.cache.size > 50) {
+      const oldestKey = this.cache.keys().next().value;
+      this.cache.delete(oldestKey);
+    }
+  }
+
+  /**
+   * Clear cache (useful when data changes)
+   */
+  clearCache() {
+    this.cache.clear();
+    this.pendingRequests.clear();
+    console.log("GridSorter: Cache cleared");
+  }
+
+  /**
+   * Clear cache for specific entity type
+   */
+  clearEntityCache() {
+    const keysToDelete = [];
+    for (const key of this.cache.keys()) {
+      if (key.includes(this.options.entityType)) {
+        keysToDelete.push(key);
+      }
+    }
+
+    keysToDelete.forEach((key) => this.cache.delete(key));
+    console.log(
+      `GridSorter: Cleared ${keysToDelete.length} cache entries for ${this.options.entityType}`
+    );
+  }
+
+  /**
+   * Get cache statistics
+   */
+  getCacheStats() {
+    const stats = {
+      size: this.cache.size,
+      pendingRequests: this.pendingRequests.size,
+      entries: [],
+    };
+
+    for (const [key, value] of this.cache.entries()) {
+      stats.entries.push({
+        key: key,
+        age: Date.now() - value.timestamp,
+        size: JSON.stringify(value.data).length,
+      });
+    }
+
+    return stats;
   }
 }
 
