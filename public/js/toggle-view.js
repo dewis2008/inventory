@@ -42,11 +42,20 @@ class ViewController {
         ".search-no-results-message"
       );
 
-      // Check if either element exists AND is visible
-      return (
-        (noResultsEl && noResultsEl.style.display === "block") ||
-        (searchNoResultsEl && searchNoResultsEl.style.display === "block")
-      );
+      // Check if either no-results element exists AND is visible
+      const noResultsVisible =
+        (noResultsEl && getComputedStyle(noResultsEl).display === "block") ||
+        (searchNoResultsEl &&
+          getComputedStyle(searchNoResultsEl).display === "block");
+
+      // Also check if there are actually any items in the DOM
+      const hasItemsInDOM =
+        document.querySelectorAll(
+          ".products-table tbody tr, .product-card, .categories-table tbody tr, .category-card, .suppliers-table tbody tr, .supplier-card"
+        ).length > 0;
+
+      // Return true if either no results are showing OR there are no items in DOM
+      return noResultsVisible || !hasItemsInDOM;
     };
 
     // Add a global method to toggle view while respecting empty results
@@ -89,14 +98,17 @@ class ViewController {
     this.setView(preferredView, false);
 
     // Initialize sort controls visibility based on initial view
+    // But hide them if we're showing no results
+    const showingSortControls = !window.isShowingNoResults();
+
     if (this.elements.tableSortControls) {
       this.elements.tableSortControls.style.display =
-        preferredView === "table" ? "flex" : "none";
+        showingSortControls && preferredView === "table" ? "flex" : "none";
     }
 
     if (this.elements.gridSortControls) {
       this.elements.gridSortControls.style.display =
-        preferredView === "grid" ? "flex" : "none";
+        showingSortControls && preferredView === "grid" ? "flex" : "none";
     }
 
     // Remove previous click handlers if there are any
@@ -171,15 +183,18 @@ class ViewController {
       }
 
       // Show/hide grid sort controls based on the view
+      // But hide them if we're showing no results
+      const showingSortControls = !window.isShowingNoResults();
+
       if (this.elements.gridSortControls) {
         this.elements.gridSortControls.style.display =
-          view === "grid" ? "flex" : "none";
+          showingSortControls && view === "grid" ? "flex" : "none";
       }
 
       // Show/hide table sort controls based on the view
       if (this.elements.tableSortControls) {
         this.elements.tableSortControls.style.display =
-          view === "table" ? "flex" : "none";
+          showingSortControls && view === "table" ? "flex" : "none";
       }
     }
 

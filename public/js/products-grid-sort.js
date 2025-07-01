@@ -4,7 +4,7 @@ document.addEventListener("DOMContentLoaded", function () {
   new GridSorter({
     gridSortSelectId: "sort-select",
     filterFormId: "filter-form",
-    searchInputId: "searchProducts",
+    searchInputId: null, // Don't handle search, let AjaxSearchHandler do it
     ajaxEndpoint: "/inventory/public/products/search-ajax",
     entityType: "products",
     storagePrefix: "productTable", // Different prefix for table view
@@ -14,7 +14,7 @@ document.addEventListener("DOMContentLoaded", function () {
   new GridSorter({
     gridSortSelectId: "grid-sort-select",
     filterFormId: "filter-form",
-    searchInputId: "searchProducts",
+    searchInputId: null, // Don't handle search, let AjaxSearchHandler do it
     ajaxEndpoint: "/inventory/public/products/search-ajax",
     entityType: "products",
     storagePrefix: "productGrid", // Different prefix for grid view

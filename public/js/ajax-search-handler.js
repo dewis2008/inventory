@@ -3,8 +3,8 @@ class AjaxSearchHandler {
     this.options = {
       searchInputSelector: "#searchProducts",
       searchEndpoint: "/inventory/public/products/search-ajax",
-      minLength: 2,
-      debounceTime: 350,
+      minLength: 1,
+      debounceTime: 300,
       onResultsReceived: null,
       storagePrefix: "default",
       paginationSelector: ".pagination",
@@ -16,6 +16,12 @@ class AjaxSearchHandler {
       console.error(
         "Search input element not found:",
         this.options.searchInputSelector
+      );
+      console.log(
+        "Available elements with search in id:",
+        Array.from(document.querySelectorAll('[id*="search"]')).map(
+          (el) => el.id
+        )
       );
       return;
     }
@@ -38,6 +44,32 @@ class AjaxSearchHandler {
 
   init() {
     this.bindEvents();
+
+    // Listen for GridSorter completion events to sync with sorting
+    document.addEventListener("gridSortComplete", (e) => {
+      const data = e.detail.data;
+      const entityType = e.detail.entityType;
+
+      // Check if this search handler matches the entity type being sorted
+      const searchInputId = this.options.searchInputSelector.replace("#", "");
+      const expectedEntityTypes = {
+        searchProducts: "products",
+        searchCategories: "categories",
+        searchSuppliers: "suppliers",
+      };
+
+      if (expectedEntityTypes[searchInputId] === entityType) {
+        // Update pagination display and rebind events
+        this.updatePaginationDisplay(data);
+        this.bindPaginationEvents();
+
+        // Update browser history with current search and sort params
+        const currentQuery = this.searchInput.value.trim();
+        if (currentQuery) {
+          this.updateBrowserHistory(currentQuery, 1, {});
+        }
+      }
+    });
 
     // Get URL parameters
     const urlParams = new URLSearchParams(window.location.search);
@@ -121,13 +153,19 @@ class AjaxSearchHandler {
 
     this.searchInput.addEventListener("input", (e) => {
       const query = e.target.value.trim();
-      console.log("Input event detected:", query);
+      console.log("Input event detected:", query, "length:", query.length);
 
       // Don't search if less than min characters unless clearing
-      if (query.length > 0 && query.length < this.options.minLength) return;
+      if (query.length > 0 && query.length < this.options.minLength) {
+        console.log("Query too short, skipping search");
+        return;
+      }
 
       // Don't search if query hasn't changed
-      if (query === this.lastQuery) return;
+      if (query === this.lastQuery) {
+        console.log("Query unchanged, skipping search");
+        return;
+      }
 
       // Store the query
       this.lastQuery = query;
@@ -147,11 +185,14 @@ class AjaxSearchHandler {
     // Handle form submission
     const form = this.searchInput.closest("form");
     if (form) {
+      console.log("Found form, adding submit event listener:", form);
       form.addEventListener("submit", (e) => {
         e.preventDefault();
-        console.log("Form submit event detected");
+        console.log("Form submit event detected, preventing default");
         this.performSearch(this.searchInput.value.trim(), true);
       });
+    } else {
+      console.log("No form found for search input");
     }
   }
 
@@ -163,7 +204,7 @@ class AjaxSearchHandler {
     }
 
     console.log(
-      `Performing search for: "${query}" on endpoint: ${this.options.searchEndpoint}, page: ${page}`
+      `Performing search for: "${query}" on endpoint: ${this.options.searchEndpoint}, page: ${page}, isFormSubmission: ${isFormSubmission}`
     );
 
     this.searchInProgress = true;

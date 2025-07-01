@@ -21,6 +21,8 @@
   height: 100%;
   transition: transform 0.2s ease, background-color 0.2s ease,
     border-color 0.2s ease;
+  display: flex;
+  flex-direction: column;
 }
 
 .category-card:hover {
@@ -48,6 +50,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+  flex-grow: 1;
 }
 
 .category-info h3 {
@@ -63,10 +66,11 @@
   line-height: 1.5;
   margin: 0;
   display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  flex-grow: 1;
 }
 
 .product-count.empty {
@@ -476,3 +480,9 @@ tr:hover .status-badge.inactive {
 }
 
 /* Loading indicator styles moved to products.css for consistency */
+
+/* Grid view specific button styles for categories */
+.category-card .btn-small {
+  margin-top: auto;
+  align-self: stretch;
+}

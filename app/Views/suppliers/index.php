@@ -154,7 +154,7 @@ require_once __DIR__ . '/../layouts/header.php';
     <div class="search-no-results-message" style="display: none;">
       <div class="empty-state-centered">
         <i class="fas fa-search"></i>
-        <p>No suppliers found</p>
+        <p>No suppliers found matching your search</p>
       </div>
     </div>
 

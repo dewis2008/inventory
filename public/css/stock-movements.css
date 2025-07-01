@@ -36,6 +36,9 @@
   overflow: hidden;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
   transition: transform 0.2s ease;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
 }
 
 .movement-card:hover {
@@ -74,27 +77,52 @@
 
 .movement-content {
   padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
 }
 
 .movement-content h3 {
   margin: 0 0 1rem 0;
   color: #2d3436;
+  flex-shrink: 0;
 }
 
 .movement-quantity {
   font-size: 1.2rem;
   font-weight: 600;
   margin-bottom: 0.5rem;
+  flex-shrink: 0;
 }
 
 .movement-reference {
   color: #666;
   margin-bottom: 0.5rem;
+  flex-grow: 1;
+}
+
+.movement-reference:empty {
+  display: none;
 }
 
 .movement-notes {
   font-size: 0.9rem;
   color: #666;
+  margin-top: auto;
+  padding-top: 0.5rem;
+}
+
+.movement-notes:empty {
+  display: none;
+}
+
+.movement-content p {
+  margin: 0;
+  padding: 0;
+}
+
+.movement-content p:not(:last-child) {
+  margin-bottom: 0.5rem;
 }
 
 /* Table View */

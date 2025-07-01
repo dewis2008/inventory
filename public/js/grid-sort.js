@@ -341,12 +341,11 @@ class GridSorter {
       params.append("stock_status", stockStatusInput.value);
     }
 
-    // Add search parameter if it exists
-    if (this.options.searchInputId) {
-      const searchInput = document.getElementById(this.options.searchInputId);
-      if (searchInput && searchInput.value.trim()) {
-        params.append("q", searchInput.value.trim());
-      }
+    // Add search parameter if it exists - check URL or global search handlers
+    const urlParams = new URLSearchParams(window.location.search);
+    const currentSearch = urlParams.get("q");
+    if (currentSearch && currentSearch.trim()) {
+      params.append("q", currentSearch.trim());
     }
 
     // Add per_page parameter if it exists

@@ -100,7 +100,7 @@ require_once __DIR__ . '/../layouts/header.php';
   <!-- Add content-wrapper here -->
   <div class="content-wrapper">
     <!-- Sort control for all views - always present but conditionally hidden -->
-    <div id="sort-controls" class="grid-sorting" style="<?php echo empty($products) ? 'display: none;' : ''; ?>">
+    <div id="sort-controls" class="grid-sorting" style="<?php echo (empty($products) || count($products) === 0) ? 'display: none;' : ''; ?>">
       <div class="sort-dropdown">
         <label for="sort-select">Sort by:</label>
         <select id="sort-select" class="sort-select">
@@ -121,6 +121,17 @@ require_once __DIR__ . '/../layouts/header.php';
         </select>
       </div>
     </div>
+
+    <!-- Immediate script to ensure sort controls are hidden when no products -->
+    <script>
+      <?php if (empty($products) || count($products) === 0): ?>
+        // Immediately hide sort controls if no products
+        const sortControls = document.getElementById('sort-controls');
+        const gridSortControls = document.getElementById('grid-sort-controls');
+        if (sortControls) sortControls.style.display = 'none';
+        if (gridSortControls) gridSortControls.style.display = 'none';
+      <?php endif; ?>
+    </script>
 
     <!-- Grid Sort control for grid view - always present but conditionally hidden -->
     <div id="grid-sort-controls" class="grid-sorting" style="display: none;">
@@ -450,9 +461,86 @@ require_once __DIR__ . '/../layouts/header.php';
             gridContainer.style.display = currentView === 'grid' ? 'grid' : 'none';
           }
 
-          // Update the product list
-          if (window.filterManager) {
-            window.filterManager.updateUIWithFilteredData(data);
+          // Update the products display directly using the same logic as GridSorter
+          const selectedItems = new Set();
+          if (window.selectionManager && window.selectionManager.selectedItems) {
+            window.selectionManager.selectedItems.forEach(id => selectedItems.add(id));
+          }
+
+          // Update table view
+          if (tableBody) {
+            tableBody.innerHTML = data.products.map(product => `
+              <tr data-product-id="${product.id}" class="${(product.status || 'active') === 'inactive' ? 'inactive' : ''} ${selectedItems.has(product.id.toString()) ? 'selected' : ''}">
+                <td class="product-image">
+                  <div class="selection-indicator">
+                    <i class="fas fa-check"></i>
+                  </div>
+                  <img src="${product.image || 'https://placehold.co/300x300'}" alt="${product.name}">
+                </td>
+                <td>${product.name}</td>
+                <td>${product.category_name || 'No Category'}</td>
+                <td><span class="sku">${product.sku}</span></td>
+                <td>${product.supplier_name || 'No Supplier'}</td>
+                <td class="price">$${Number(product.price).toFixed(2)}</td>
+                <td class="stock-cell">
+                  <span class="stock-badge ${product.stock <= 25 ? 'low-stock' : product.stock <= 50 ? 'medium-stock' : ''}">
+                    <i class="fas fa-box"></i> ${product.stock || 0}
+                    ${product.stock <= 25 ? '<span class="reorder-warning">Low Stock</span>' : product.stock <= 50 ? '<span class="medium-warning">Medium Stock</span>' : '<span class="instock-warning">In Stock</span>'}
+                  </span>
+                </td>
+                <td>
+                  <span class="status-badge ${product.status}">
+                    ${product.status.charAt(0).toUpperCase() + product.status.slice(1)}
+                  </span>
+                </td>
+                <td>
+                  <a href="/inventory/public/products/edit/${product.id}" class="btn btn-small">
+                    <i class="fas fa-edit"></i> Edit
+                  </a>
+                </td>
+              </tr>
+            `).join('');
+          }
+
+          // Update grid view
+          if (gridContainer) {
+            gridContainer.innerHTML = data.products.map(product => `
+              <div class="product-card ${(product.status || 'active') === 'inactive' ? 'inactive' : ''} ${selectedItems.has(product.id.toString()) ? 'selected' : ''}" data-product-id="${product.id}">
+                <div class="selection-indicator">
+                  <i class="fas fa-check"></i>
+                </div>
+                <div class="product-image">
+                  <img src="${product.image || 'https://placehold.co/300x300'}" alt="${product.name}">
+                </div>
+                <div class="product-info">
+                  <span class="product-category">${product.category_name || 'No Category'}</span>
+                  <h3>${product.name}</h3>
+                  <div class="product-meta">
+                    <span class="sku">SKU: ${product.sku}</span>
+                    <span class="price">$${Number(product.price).toFixed(2)}</span>
+                  </div>
+                  <p>${product.description || 'No description'}</p>
+                  <div class="inventory-status">
+                    <div class="stock-bar">
+                      <div class="stock-level" data-stock="${product.stock}"></div>
+                    </div>
+                    <div class="stock-info">
+                      <span class="stock-count">${product.stock} in stock</span>
+                      <span class="stock-status-text"></span>
+                    </div>
+                  </div>
+                  <a href="/inventory/public/products/edit/${product.id}" class="btn btn-small">
+                    <i class="fas fa-edit"></i> Edit Product
+                  </a>
+                </div>
+              </div>
+            `).join('');
+          }
+
+          // Update pagination if available
+          const paginationDisplay = document.querySelector('.pagination');
+          if (paginationDisplay && data.pagination) {
+            paginationDisplay.innerHTML = data.pagination;
           }
 
           // Make sure we re-initialize any stock bars or other dynamic elements
@@ -788,7 +876,8 @@ require_once __DIR__ . '/../layouts/header.php';
   }
 
   // Check if we need to show the empty state immediately (if there are no products)
-  if (document.querySelectorAll('.products-table tbody tr, .product-card').length === 0) {
+  const hasProducts = <?php echo (!empty($products) && count($products) > 0) ? 'true' : 'false'; ?>;
+  if (!hasProducts) {
     const noResultsMsg = document.querySelector('.no-results-message');
     const sortControls = document.getElementById('sort-controls');
     const gridSortControls = document.getElementById('grid-sort-controls');

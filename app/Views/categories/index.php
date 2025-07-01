@@ -138,7 +138,7 @@ require_once __DIR__ . '/../layouts/header.php';
     <div class="search-no-results-message" style="display: none;">
       <div class="empty-state-centered">
         <i class="fas fa-search"></i>
-        <p>No categories found</p>
+        <p>No categories found matching your search</p>
       </div>
     </div>
 
