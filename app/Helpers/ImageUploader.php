@@ -71,15 +71,43 @@ class ImageUploader
       throw new \Exception("File type not allowed. Allowed types: " . implode(', ', $this->allowedTypes));
     }
 
-    $fileName = uniqid() . '_' . basename($file['name']);
+    // Generate a more unique filename with timestamp, microseconds, and random string
+    $timestamp = time();
+    $microseconds = microtime(true);
+    $randomString = bin2hex(random_bytes(16)); // Increased from 8 to 16 bytes
+    $cleanFileName = preg_replace('/[^a-zA-Z0-9\-_\.]/', '', basename($file['name']));
+    $fileName = $timestamp . '_' . str_replace('.', '', $microseconds) . '_' . $randomString . '_' . $cleanFileName;
     $uploadPath = $this->baseUploadDir . $fileName;
+
+    // Ensure the filename is unique (in case of collisions)
+    $counter = 1;
+    $originalFileName = $fileName;
+    while (file_exists($uploadPath)) {
+      $pathInfo = pathinfo($originalFileName);
+      $fileName = $pathInfo['filename'] . '_' . $counter . '.' . $pathInfo['extension'];
+      $uploadPath = $this->baseUploadDir . $fileName;
+      $counter++;
+    }
 
     if (!move_uploaded_file($file['tmp_name'], $uploadPath)) {
       throw new \Exception("Failed to upload file. Please check permissions.");
     }
 
     chmod($uploadPath, 0644);
-    return 'uploads/' . basename($this->baseUploadDir) . '/' . $fileName;
+
+    // Return the relative path from the public directory
+    // Remove trailing slash from baseUploadDir for proper basename extraction
+    $cleanBaseDir = rtrim($this->baseUploadDir, '/');
+    $subdirectory = basename($cleanBaseDir);
+    $relativePath = 'uploads/' . $subdirectory . '/' . $fileName;
+
+    // Log the upload for debugging
+    error_log("ImageUploader: Successfully uploaded file to: " . $relativePath);
+    error_log("ImageUploader: Base upload dir: " . $this->baseUploadDir);
+    error_log("ImageUploader: Subdirectory: " . $subdirectory);
+    error_log("ImageUploader: Full upload path: " . $uploadPath);
+
+    return $relativePath;
   }
 
   public function delete($filePath)

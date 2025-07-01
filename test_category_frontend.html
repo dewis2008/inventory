@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Category Deletion Test</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        margin: 20px;
+      }
+      .test-section {
+        border: 1px solid #007bff;
+        margin: 15px 0;
+        padding: 15px;
+        background: #f8f9fa;
+      }
+      .success {
+        color: green;
+      }
+      .error {
+        color: red;
+      }
+      .warning {
+        color: orange;
+      }
+      button {
+        padding: 10px 15px;
+        margin: 5px;
+        cursor: pointer;
+      }
+      .delete-btn {
+        background: #dc3545;
+        color: white;
+        border: none;
+      }
+      .test-btn {
+        background: #007bff;
+        color: white;
+        border: none;
+      }
+      #results {
+        margin-top: 20px;
+        padding: 15px;
+        background: #fff;
+        border: 1px solid #ddd;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        margin: 10px 0;
+      }
+      th,
+      td {
+        border: 1px solid #ddd;
+        padding: 8px;
+        text-align: left;
+      }
+      th {
+        background-color: #f2f2f2;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Category Deletion Test</h1>
+
+    <div class="test-section">
+      <h3>Test 1: Load Current Categories</h3>
+      <button class="test-btn" onclick="loadCategories()">
+        Load Categories
+      </button>
+      <div id="categoriesList"></div>
+    </div>
+
+    <div class="test-section">
+      <h3>Test 2: Test AJAX Search After Deletion</h3>
+      <p>
+        This test simulates what happens when the frontend refreshes after a
+        category deletion.
+      </p>
+      <button class="test-btn" onclick="testAjaxSearch()">
+        Test AJAX Search
+      </button>
+      <div id="ajaxResults"></div>
+    </div>
+
+    <div class="test-section">
+      <h3>Test 3: Rapid Sequential Requests</h3>
+      <p>
+        This test checks for race conditions by making multiple rapid requests.
+      </p>
+      <button class="test-btn" onclick="testRapidRequests()">
+        Test Rapid Requests
+      </button>
+      <div id="rapidResults"></div>
+    </div>
+
+    <div id="results"></div>
+
+    <script>
+      async function loadCategories() {
+        const listDiv = document.getElementById("categoriesList");
+        listDiv.innerHTML = "<p>Loading...</p>";
+
+        try {
+          const response = await fetch(
+            "/inventory/public/categories/search-ajax",
+            {
+              headers: {
+                "Cache-Control": "no-cache, no-store, must-revalidate",
+                Pragma: "no-cache",
+                Expires: "0",
+              },
+            }
+          );
+
+          const data = await response.json();
+
+          if (data.success) {
+            let html = "<table>";
+            html +=
+              "<tr><th>ID</th><th>Name</th><th>Description</th><th>Status</th><th>Actions</th></tr>";
+
+            data.categories.forEach((category) => {
+              html += `<tr>
+                            <td>${category.id}</td>
+                            <td><strong>${category.name}</strong></td>
+                            <td>${category.description || "No description"}</td>
+                            <td>${category.status}</td>
+                            <td><button class="delete-btn" onclick="deleteCategory(${
+                              category.id
+                            }, '${category.name}')">Delete</button></td>
+                        </tr>`;
+            });
+
+            html += "</table>";
+            html += `<p class="success">Loaded ${data.categories.length} categories successfully</p>`;
+            html += `<p>Timestamp: ${data.timestamp || "N/A"}</p>`;
+
+            listDiv.innerHTML = html;
+          } else {
+            listDiv.innerHTML = `<p class="error">Error: ${data.message}</p>`;
+          }
+        } catch (error) {
+          listDiv.innerHTML = `<p class="error">Error: ${error.message}</p>`;
+        }
+      }
+
+      async function deleteCategory(id, name) {
+        if (!confirm(`Delete category "${name}"?`)) return;
+
+        try {
+          const response = await fetch(
+            `/inventory/public/categories/delete/${id}`,
+            {
+              method: "POST",
+              headers: {
+                Accept: "application/json",
+                "X-Requested-With": "XMLHttpRequest",
+                "Cache-Control": "no-cache, no-store, must-revalidate",
+                Pragma: "no-cache",
+                Expires: "0",
+              },
+            }
+          );
+
+          const data = await response.json();
+
+          if (data.success) {
+            alert(`Category "${name}" deleted successfully!`);
+            // Reload categories to see the updated list
+            setTimeout(() => loadCategories(), 1000);
+          } else {
+            alert(`Error deleting category: ${data.message}`);
+          }
+        } catch (error) {
+          alert(`Error: ${error.message}`);
+        }
+      }
+
+      async function testAjaxSearch() {
+        const resultsDiv = document.getElementById("ajaxResults");
+        resultsDiv.innerHTML = "<p>Testing AJAX search...</p>";
+
+        try {
+          const timestamp = Date.now();
+          const response = await fetch(
+            `/inventory/public/categories/search-ajax?q=&page=1&per_page=16&show_active=1&show_inactive=1&_t=${timestamp}`,
+            {
+              headers: {
+                "Cache-Control": "no-cache, no-store, must-revalidate",
+                Pragma: "no-cache",
+                Expires: "0",
+              },
+            }
+          );
+
+          const data = await response.json();
+
+          if (data.success) {
+            let html = '<p class="success">AJAX search successful!</p>';
+            html += `<p>Categories found: ${data.categories.length}</p>`;
+            html += `<p>Total count: ${data.total}</p>`;
+            html += `<p>Response timestamp: ${data.timestamp}</p>`;
+
+            // Check for duplicate IDs
+            const ids = data.categories.map((cat) => cat.id);
+            const uniqueIds = [...new Set(ids)];
+
+            if (ids.length === uniqueIds.length) {
+              html += '<p class="success">✅ No duplicate IDs found</p>';
+            } else {
+              html += '<p class="error">❌ Duplicate IDs detected!</p>';
+              html += `<p>Total IDs: ${ids.length}, Unique IDs: ${uniqueIds.length}</p>`;
+            }
+
+            resultsDiv.innerHTML = html;
+          } else {
+            resultsDiv.innerHTML = `<p class="error">AJAX search failed: ${data.message}</p>`;
+          }
+        } catch (error) {
+          resultsDiv.innerHTML = `<p class="error">Error: ${error.message}</p>`;
+        }
+      }
+
+      async function testRapidRequests() {
+        const resultsDiv = document.getElementById("rapidResults");
+        resultsDiv.innerHTML = "<p>Making rapid requests...</p>";
+
+        const requests = [];
+        const timestamps = [];
+
+        // Make 5 rapid requests
+        for (let i = 0; i < 5; i++) {
+          const timestamp = Date.now() + i; // Ensure unique timestamps
+          timestamps.push(timestamp);
+
+          const request = fetch(
+            `/inventory/public/categories/search-ajax?q=&page=1&per_page=16&show_active=1&show_inactive=1&_t=${timestamp}`,
+            {
+              headers: {
+                "Cache-Control": "no-cache, no-store, must-revalidate",
+                Pragma: "no-cache",
+                Expires: "0",
+              },
+            }
+          ).then((response) => response.json());
+
+          requests.push(request);
+        }
+
+        try {
+          const results = await Promise.all(requests);
+
+          let html = '<p class="success">All requests completed!</p>';
+          html += `<p>Requests made: ${results.length}</p>`;
+
+          // Check if all requests returned the same data
+          const firstResult = results[0];
+          let allSame = true;
+
+          for (let i = 1; i < results.length; i++) {
+            if (
+              JSON.stringify(results[i].categories) !==
+              JSON.stringify(firstResult.categories)
+            ) {
+              allSame = false;
+              break;
+            }
+          }
+
+          if (allSame) {
+            html +=
+              '<p class="success">✅ All requests returned consistent data</p>';
+          } else {
+            html +=
+              '<p class="error">❌ Requests returned inconsistent data!</p>';
+          }
+
+          // Display response timestamps
+          html += "<p>Response timestamps:</p><ul>";
+          results.forEach((result, index) => {
+            html += `<li>Request ${index + 1}: ${result.timestamp}</li>`;
+          });
+          html += "</ul>";
+
+          resultsDiv.innerHTML = html;
+        } catch (error) {
+          resultsDiv.innerHTML = `<p class="error">Error: ${error.message}</p>`;
+        }
+      }
+
+      // Load categories when page loads
+      window.addEventListener("load", loadCategories);
+    </script>
+  </body>
+</html>

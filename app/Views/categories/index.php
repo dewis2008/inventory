@@ -172,8 +172,16 @@ require_once __DIR__ . '/../layouts/header.php';
                   <div class="selection-indicator">
                     <i class="fas fa-check"></i>
                   </div>
-                  <img src="<?php echo htmlspecialchars($category['image'] ?: 'https://placehold.co/300x300'); ?>"
-                    alt="<?php echo htmlspecialchars($category['name']); ?>">
+                  <?php
+                  $imageUrl = !empty($category['image']) ? htmlspecialchars($category['image']) : 'https://placehold.co/300x300';
+                  // Add a unique parameter to prevent caching issues
+                  if (!empty($category['image'])) {
+                    $imageUrl .= '?v=' . time();
+                  }
+                  ?>
+                  <img src="<?php echo $imageUrl; ?>"
+                    alt="<?php echo htmlspecialchars($category['name']); ?>"
+                    onerror="this.src='https://placehold.co/300x300'">
                 </td>
                 <td><?php echo htmlspecialchars($category['name']); ?></td>
                 <td class="description"><?php echo htmlspecialchars($category['description']); ?></td>
@@ -207,8 +215,16 @@ require_once __DIR__ . '/../layouts/header.php';
               <i class="fas fa-check"></i>
             </div>
             <div class="category-image">
-              <img src="<?php echo htmlspecialchars($category['image'] ?: 'https://placehold.co/300x300'); ?>"
-                alt="<?php echo htmlspecialchars($category['name']); ?>">
+              <?php
+              $imageUrl = !empty($category['image']) ? htmlspecialchars($category['image']) : 'https://placehold.co/300x300';
+              // Add a unique parameter to prevent caching issues
+              if (!empty($category['image'])) {
+                $imageUrl .= '?v=' . time();
+              }
+              ?>
+              <img src="<?php echo $imageUrl; ?>"
+                alt="<?php echo htmlspecialchars($category['name']); ?>"
+                onerror="this.src='https://placehold.co/300x300'">
             </div>
             <div class="category-info">
               <h3><?php echo htmlspecialchars($category['name']); ?></h3>
@@ -351,6 +367,24 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
         onResultsReceived: function(data) {
           console.log("Categories search results received:", data);
 
+          // Validate the received data
+          if (!data.categories || !Array.isArray(data.categories)) {
+            console.error("Invalid categories data received:", data);
+            return;
+          }
+
+          // Filter out any categories with invalid IDs
+          const validCategories = data.categories.filter(category => {
+            if (!category.id || isNaN(category.id) || category.id <= 0) {
+              console.error("Category with invalid ID filtered out:", category);
+              return false;
+            }
+            return true;
+          });
+
+          // Update data with valid categories only
+          data.categories = validCategories;
+
           // Update the categories
           const tableBody = document.querySelector('.categories-table tbody');
           const gridContainer = document.querySelector('.categories-grid');
@@ -423,19 +457,30 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 
           // Update table view content
           if (tableBody) {
-            tableBody.innerHTML = data.categories.map(category => `
+            tableBody.innerHTML = data.categories.map(category => {
+              // Validate category data
+              if (!category.id) {
+                console.error('Category missing ID:', category);
+                return '';
+              }
+
+              const imageUrl = category.image ?
+                `${category.image}?v=${Date.now()}` :
+                'https://placehold.co/300x300';
+
+              return `
               <tr data-category-id="${category.id}" class="${category.status === 'inactive' ? 'inactive' : ''}">
                 <td class="category-image">
                   <div class="selection-indicator">
                     <i class="fas fa-check"></i>
                   </div>
-                  <img src="${category.image || 'https://placehold.co/300x300'}" alt="${category.name}">
+                  <img src="${imageUrl}" alt="${category.name}" onerror="this.src='https://placehold.co/300x300'">
                 </td>
                 <td>${category.name}</td>
                 <td class="description">${category.description || 'No description'}</td>
                 <td class="product-count-cell">
                   <span class="product-count">
-                    <i class="fas fa-box"></i> ${category.product_count}
+                    <i class="fas fa-box"></i> ${category.product_count || 0}
                   </span>
                 </td>
                 <td>
@@ -449,18 +494,30 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
                   </a>
                 </td>
               </tr>
-            `).join('');
+            `;
+            }).filter(html => html !== '').join(''); // Filter out empty rows
           }
 
           // Update grid view content
           if (gridContainer) {
-            gridContainer.innerHTML = data.categories.map(category => `
+            gridContainer.innerHTML = data.categories.map(category => {
+              // Validate category data
+              if (!category.id) {
+                console.error('Category missing ID:', category);
+                return '';
+              }
+
+              const imageUrl = category.image ?
+                `${category.image}?v=${Date.now()}` :
+                'https://placehold.co/300x300';
+
+              return `
         <div class="category-card ${category.status === 'inactive' ? 'inactive' : ''}" data-category-id="${category.id}">
           <div class="selection-indicator">
             <i class="fas fa-check"></i>
           </div>
           <div class="category-image">
-            <img src="${category.image || 'https://placehold.co/300x300'}" alt="${category.name}">
+            <img src="${imageUrl}" alt="${category.name}" onerror="this.src='https://placehold.co/300x300'">
           </div>
           <div class="category-info">
             <h3>${category.name}</h3>
@@ -470,14 +527,15 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
                 ${category.status.charAt(0).toUpperCase() + category.status.slice(1)}
               </span>
             </div>
-            <p class="product-count"><i class="fas fa-box"></i> ${category.product_count} products</p>
+            <p class="product-count"><i class="fas fa-box"></i> ${category.product_count || 0} products</p>
             <a href="/inventory/public/categories/edit/${category.id}" class="btn btn-small">
               <i class="fas fa-edit"></i> Edit Category
             </a>
           </div>
         </div>
         
-      `).join('');
+      `;
+            }).filter(html => html !== '').join(''); // Filter out empty cards
           }
 
           // Add a delay to ensure DOM is fully updated

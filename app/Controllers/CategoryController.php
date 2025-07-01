@@ -92,6 +92,32 @@ class CategoryController
   {
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       try {
+        // Check for duplicate submission using a token system
+        $submissionToken = $_POST['submission_token'] ?? '';
+        if (empty($submissionToken)) {
+          throw new Exception('Invalid submission. Please refresh the page and try again.');
+        }
+
+        // Check if this token was already processed
+        if (isset($_SESSION['processed_tokens']) && in_array($submissionToken, $_SESSION['processed_tokens'])) {
+          throw new Exception('This form has already been submitted. Please refresh the page to submit a new category.');
+        }
+
+        // Initialize session array if not exists
+        if (!isset($_SESSION['processed_tokens'])) {
+          $_SESSION['processed_tokens'] = [];
+        }
+
+        // Clean old tokens (keep only last 10)
+        if (count($_SESSION['processed_tokens']) > 10) {
+          $_SESSION['processed_tokens'] = array_slice($_SESSION['processed_tokens'], -10);
+        }
+
+        // Debug incoming data
+        error_log("CategoryController::create - POST data: " . json_encode($_POST));
+        error_log("CategoryController::create - FILES data: " . json_encode($_FILES));
+        error_log("CategoryController::create - Headers: " . json_encode(getallheaders()));
+
         $name = $_POST['name'] ?? '';
         $description = $_POST['description'] ?? '';
         $status = $_POST['status'] ?? 'active';
@@ -104,6 +130,9 @@ class CategoryController
         $result = $this->categoryModel->addCategory($name, $description, $image, $status);
 
         if ($result['success']) {
+          // Mark this token as processed only after successful creation
+          $_SESSION['processed_tokens'][] = $submissionToken;
+
           ActivityLogger::log('category', $_POST['name'], 'created');
           ActivityLogger::broadcastDashboardUpdate();
 
@@ -234,7 +263,7 @@ class CategoryController
 
   public function delete($id)
   {
-    if ($_SERVER['REQUEST_METHOD'] !== 'DELETE') {
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $_SERVER['REQUEST_METHOD'] !== 'DELETE') {
       header('HTTP/1.1 405 Method Not Allowed');
       echo json_encode(['success' => false, 'message' => 'Method not allowed']);
       exit();
@@ -250,12 +279,17 @@ class CategoryController
       $result = $this->categoryModel->deleteCategory($id);
 
       header('Content-Type: application/json');
+      // Add cache control headers to prevent frontend caching issues
+      header('Cache-Control: no-cache, must-revalidate');
+      header('Expires: Thu, 01 Jan 1970 00:00:00 GMT');
+
       if ($result['success']) {
         ActivityLogger::log('category', $category['name'], 'deleted');
         ActivityLogger::broadcastDashboardUpdate();
         echo json_encode([
           'success' => true,
-          'message' => $result['message'] ?? 'Category deleted successfully'
+          'message' => $result['message'] ?? 'Category deleted successfully',
+          'deleted_id' => $id // Include the deleted ID for frontend reference
         ]);
       } else {
         echo json_encode([
@@ -362,27 +396,50 @@ class CategoryController
       $categories = $this->categoryModel->getAllCategories($per_page, ($page - 1) * $per_page, $filter, $search, $sort);
       error_log("Categories returned: " . count($categories));
 
-      // Add product count to each category
+      // Add product count to each category and ensure all fields are present
       if (!empty($categories)) {
         foreach ($categories as &$category) {
+          // Ensure ID is properly set
+          if (!isset($category['id']) || empty($category['id'])) {
+            error_log("Warning: Category missing ID: " . json_encode($category));
+            continue;
+          }
+
           // If sort by product count is used, we already have the count from the SQL query
           if (!($sort && $sort['column'] === 'products')) {
             $category['product_count'] = $this->categoryModel->getProductCount($category['id']);
           }
-        }
-      }
 
-      // No need for PHP sorting anymore since database handles it
-      // The getCategoriesWithProductCounts method already returns properly sorted data
+          // Ensure all required fields are present
+          $category['id'] = (int)$category['id']; // Ensure ID is integer
+          $category['name'] = $category['name'] ?? '';
+          $category['description'] = $category['description'] ?? '';
+          $category['status'] = $category['status'] ?? 'active';
+          $category['image'] = $category['image'] ?? '';
+          $category['product_count'] = (int)($category['product_count'] ?? 0);
+        }
+        unset($category); // Break the reference
+      }
 
       // Return JSON response
       header('Content-Type: application/json');
+      // Add cache control headers to prevent caching issues
+      header('Cache-Control: no-cache, must-revalidate');
+      header('Expires: Thu, 01 Jan 1970 00:00:00 GMT');
       echo json_encode([
         'success' => true,
         'categories' => $categories,
         'total' => $filtered_count,
         'pagination' => $pagination->render(),
-        'sort' => $sort
+        'sort' => $sort,
+        'timestamp' => time(), // Add timestamp to ensure unique responses
+        'debug' => [
+          'search' => $search,
+          'page' => $page,
+          'per_page' => $per_page,
+          'category_count' => count($categories),
+          'filtered_count' => $filtered_count
+        ]
       ]);
       exit;
     } catch (Exception $e) {

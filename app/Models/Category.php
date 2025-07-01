@@ -187,34 +187,71 @@ class Category
         throw new Exception("Database connection not established");
       }
 
-      // Check for duplicate name
-      if ($this->categoryNameExists($name)) {
-        return ['success' => false, 'message' => 'A category with this name already exists'];
-      }
+      error_log("CategoryModel: Adding category - Name: $name, Description: $description, Status: $status");
 
-      // Handle image upload
-      $image_path = null;
-      if ($image && is_array($image) && $image['error'] === 0) {
-        $upload_result = $this->imageUploader->upload($image);
-        if ($upload_result) {
-          $image_path = $upload_result;
+      // Start a transaction to prevent race conditions
+      $this->conn->beginTransaction();
+
+      try {
+        // Check for duplicate name within transaction
+        if ($this->categoryNameExists($name)) {
+          error_log("CategoryModel: Duplicate name found for: $name");
+          $this->conn->rollback();
+          return ['success' => false, 'message' => 'A category with this name already exists'];
         }
+
+        // Handle image upload
+        $image_path = null;
+        if ($image && is_array($image) && $image['error'] === 0) {
+          try {
+            error_log("CategoryModel: Processing image upload - Original name: " . $image['name'] . ", Size: " . $image['size']);
+            $upload_result = $this->imageUploader->upload($image);
+            if ($upload_result) {
+              $image_path = $upload_result;
+              error_log("Category image upload successful: " . $image_path);
+            }
+          } catch (Exception $e) {
+            error_log("Category image upload failed: " . $e->getMessage());
+            $this->conn->rollback();
+            throw new Exception("Image upload failed: " . $e->getMessage());
+          }
+        } else {
+          error_log("CategoryModel: No image uploaded or upload error. Image data: " . json_encode($image));
+        }
+
+        $sql = "INSERT INTO categories (name, description, image, status) VALUES (:name, :description, :image, :status)";
+        $stmt = $this->conn->prepare($sql);
+
+        $stmt->bindValue(':name', $name, \PDO::PARAM_STR);
+        $stmt->bindValue(':description', $description, \PDO::PARAM_STR);
+        $stmt->bindValue(':image', $image_path, \PDO::PARAM_STR);
+        $stmt->bindValue(':status', $status, \PDO::PARAM_STR);
+
+        error_log("CategoryModel: Executing SQL with image_path: " . ($image_path ?? 'NULL'));
+
+        if ($stmt->execute()) {
+          $newId = $this->conn->lastInsertId();
+          $this->conn->commit();
+          error_log("CategoryModel: Category created successfully with ID: $newId");
+          return ['success' => true, 'message' => 'Category added successfully'];
+        }
+
+        $this->conn->rollback();
+        $errorInfo = $stmt->errorInfo();
+        error_log("CategoryModel: SQL Error: " . json_encode($errorInfo));
+
+        // Check if it's a duplicate entry error (MySQL error code 1062)
+        if ($errorInfo[1] == 1062 && strpos($errorInfo[2], 'unique_name') !== false) {
+          throw new Exception('A category with this name already exists');
+        }
+
+        throw new Exception($errorInfo[2] ?: 'Database error occurred');
+      } catch (Exception $e) {
+        $this->conn->rollback();
+        throw $e;
       }
-
-      $sql = "INSERT INTO categories (name, description, image, status) VALUES (:name, :description, :image, :status)";
-      $stmt = $this->conn->prepare($sql);
-
-      $stmt->bindValue(':name', $name, \PDO::PARAM_STR);
-      $stmt->bindValue(':description', $description, \PDO::PARAM_STR);
-      $stmt->bindValue(':image', $image_path, \PDO::PARAM_STR);
-      $stmt->bindValue(':status', $status, \PDO::PARAM_STR);
-
-      if ($stmt->execute()) {
-        return ['success' => true, 'message' => 'Category added successfully'];
-      }
-
-      throw new Exception($stmt->errorInfo()[2]);
     } catch (Exception $e) {
+      error_log("CategoryModel: Error adding category: " . $e->getMessage());
       return ['success' => false, 'message' => 'Failed to add category: ' . $e->getMessage()];
     }
   }
@@ -238,6 +275,7 @@ class Category
       if (isset($_POST['remove_image']) && $_POST['remove_image'] == '1') {
         if ($current_category['image']) {
           $this->imageUploader->delete($current_category['image']);
+          error_log("Category image removed: " . $current_category['image']);
         }
         $image_to_update = '';
         // Handle new image upload 
@@ -245,11 +283,18 @@ class Category
         // Delete old image if exists
         if ($current_category['image']) {
           $this->imageUploader->delete($current_category['image']);
+          error_log("Category old image deleted: " . $current_category['image']);
         }
         // Upload new image
-        $upload_result = $this->imageUploader->upload($new_image);
-        if ($upload_result) {
-          $image_to_update = $upload_result;
+        try {
+          $upload_result = $this->imageUploader->upload($new_image);
+          if ($upload_result) {
+            $image_to_update = $upload_result;
+            error_log("Category image updated: " . $image_to_update);
+          }
+        } catch (Exception $e) {
+          error_log("Category image update failed: " . $e->getMessage());
+          throw new Exception("Image upload failed: " . $e->getMessage());
         }
       }
 
@@ -275,9 +320,13 @@ class Category
   public function deleteCategory($category_id)
   {
     try {
+      // Start a transaction to ensure data consistency
+      $this->conn->beginTransaction();
+
       // Check if category exists
       $category = $this->getCategoryById($category_id);
       if (!$category) {
+        $this->conn->rollback();
         return ['success' => false, 'message' => 'Category not found'];
       }
 
@@ -288,21 +337,36 @@ class Category
       $product_count = $stmt->fetchColumn();
 
       if ($product_count > 0) {
+        $this->conn->rollback();
         return [
           'success' => false,
           'message' => 'Cannot delete category because it contains products'
         ];
       }
 
+      // Delete the category
       $stmt = $this->conn->prepare("DELETE FROM categories WHERE id = :id");
       $stmt->bindValue(':id', $category_id, PDO::PARAM_INT);
 
       if ($stmt->execute()) {
-        return ['success' => true, 'message' => 'Category deleted successfully'];
+        // Verify deletion actually happened
+        $deletedRows = $stmt->rowCount();
+        if ($deletedRows > 0) {
+          $this->conn->commit();
+          return ['success' => true, 'message' => 'Category deleted successfully'];
+        } else {
+          $this->conn->rollback();
+          return ['success' => false, 'message' => 'Category was not deleted - no rows affected'];
+        }
       }
 
+      $this->conn->rollback();
       return ['success' => false, 'message' => 'Failed to delete category'];
     } catch (Exception $e) {
+      if ($this->conn->inTransaction()) {
+        $this->conn->rollback();
+      }
+      error_log("Error deleting category ID $category_id: " . $e->getMessage());
       return ['success' => false, 'message' => $e->getMessage()];
     }
   }

@@ -3,9 +3,15 @@
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/new-category.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/validation.css">
 
+<?php
+// Generate a unique submission token to prevent duplicate submissions
+$submissionToken = uniqid('cat_', true) . '_' . time();
+?>
+
 <div class="main">
   <h1>Add New Category</h1>
   <form method="POST" action="/inventory/public/categories/create" enctype="multipart/form-data" onsubmit="return handleFormSubmit(event)" novalidate>
+    <input type="hidden" name="submission_token" value="<?php echo htmlspecialchars($submissionToken); ?>">
     <div class="form-group">
       <label>Name *</label>
       <input
@@ -56,7 +62,7 @@
         onclick="window.location.href='/inventory/public/categories'">
         <i class="fas fa-arrow-left"></i> Cancel
       </button>
-      <button type="submit" class="btn btn-primary">
+      <button type="submit" class="btn btn-primary" id="create-category-btn">
         <i class="fas fa-save"></i> Create Category
       </button>
     </div>
@@ -69,8 +75,17 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 <script>
   <?php echo SweetAlert::render(); ?>
 
+  let isSubmitting = false; // Add flag to prevent double submissions
+
   function handleFormSubmit(e) {
     e.preventDefault();
+
+    // Prevent double submission
+    if (isSubmitting) {
+      console.log('Form submission already in progress, ignoring...');
+      return false;
+    }
+
     const form = e.target;
     const formData = new FormData(form);
 
@@ -115,6 +130,12 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
     if (image && image.size > 0) {
       const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif'];
       const maxSize = 5 * 1024 * 1024; // 5MB
+
+      console.log('Image validation:', {
+        name: image.name,
+        size: image.size,
+        type: image.type
+      });
 
       if (!allowedTypes.includes(image.type)) {
         showValidationError('Image must be a valid image file (JPG, JPEG, PNG, or GIF)', 'image');
@@ -239,6 +260,28 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
   }
 
   function submitForm(form, formData) {
+    console.log('Submitting form with data:', {
+      name: formData.get('name'),
+      description: formData.get('description'),
+      image: formData.get('image')?.name || 'No image',
+      status: formData.get('status')
+    });
+
+    // Set submitting flag and disable form elements
+    isSubmitting = true;
+    form.classList.add('form-submitting');
+
+    const submitButton = form.querySelector('button[type="submit"]');
+    const originalButtonText = submitButton.innerHTML;
+
+    // Disable submit button and show loading state
+    submitButton.disabled = true;
+    submitButton.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Creating...';
+
+    // Disable all form inputs
+    const formInputs = form.querySelectorAll('input, textarea, select, button');
+    formInputs.forEach(input => input.disabled = true);
+
     // Show loading state
     Swal.fire({
       title: 'Processing...',
@@ -308,6 +351,14 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
       })
       .catch(error => {
         console.error('Error:', error);
+
+        // Reset form state on error
+        isSubmitting = false;
+        form.classList.remove('form-submitting');
+        submitButton.disabled = false;
+        submitButton.innerHTML = originalButtonText;
+        formInputs.forEach(input => input.disabled = false);
+
         Swal.fire({
           icon: 'error',
           title: 'Error',
@@ -323,20 +374,36 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
   document.addEventListener('DOMContentLoaded', function() {
     const nameInput = document.querySelector('input[name="name"]');
     const descriptionInput = document.querySelector('textarea[name="description"]');
+    const createButton = document.querySelector('#create-category-btn');
 
-    // Real-time name validation
+    // Real-time name validation with debouncing
+    let nameCheckTimeout;
+
     if (nameInput) {
       nameInput.addEventListener('blur', function() {
         validateNameField(this);
       });
 
       nameInput.addEventListener('input', function() {
+        // Clear previous timeout
+        if (nameCheckTimeout) {
+          clearTimeout(nameCheckTimeout);
+        }
+
+        // Remove error states immediately
         if (this.classList.contains('error') || this.classList.contains('has-error')) {
           this.classList.remove('error', 'has-error');
           const errorElement = this.parentElement.querySelector('.validation-error');
           if (errorElement) {
             errorElement.remove();
           }
+        }
+
+        // Set a timeout to check for duplicates after user stops typing
+        if (this.value.trim().length >= 2) {
+          nameCheckTimeout = setTimeout(() => {
+            validateNameField(this);
+          }, 500); // Wait 500ms after user stops typing
         }
       });
     }
@@ -427,5 +494,31 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 </script>
 
 <script src="<?php echo $baseUrl; ?>/js/image-validation.js"></script>
+
+<style>
+  /* Prevent clicking on disabled buttons and show loading state */
+  button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+
+  input:disabled,
+  textarea:disabled,
+  select:disabled {
+    opacity: 0.7;
+    cursor: not-allowed;
+  }
+
+  .form-submitting {
+    pointer-events: none;
+    opacity: 0.8;
+  }
+
+  .btn-primary:disabled {
+    background-color: #6c757d;
+    border-color: #6c757d;
+  }
+</style>
 
 <?php include __DIR__ . '/../layouts/footer.php'; ?>

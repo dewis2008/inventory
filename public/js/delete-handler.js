@@ -27,6 +27,9 @@ function handleDelete({
           headers: {
             Accept: "application/json",
             "X-Requested-With": "XMLHttpRequest",
+            "Cache-Control": "no-cache, no-store, must-revalidate", // Aggressive cache prevention
+            Pragma: "no-cache",
+            Expires: "0",
           },
         });
 
@@ -54,9 +57,37 @@ function handleDelete({
         allowOutsideClick: false,
         padding: "2em",
       }).then(() => {
-        // Set flag to suppress next alert and redirect
+        // Set flag to suppress next alert
         sessionStorage.setItem("suppressNextAlert", "true");
-        window.location.href = redirectUrl;
+
+        // Clear any cached data
+        if (window.caches) {
+          window.caches.keys().then((names) => {
+            names.forEach((name) => {
+              window.caches.delete(name);
+            });
+          });
+        }
+
+        // Clear browser cache for this domain
+        if ("serviceWorker" in navigator) {
+          navigator.serviceWorker.getRegistrations().then((registrations) => {
+            registrations.forEach((registration) => {
+              registration.unregister();
+            });
+          });
+        }
+
+        // Add a longer delay to ensure database changes are committed
+        setTimeout(() => {
+          // Force a hard refresh with cache busting
+          const timestamp = Date.now();
+          const separator = redirectUrl.includes("?") ? "&" : "?";
+          const cacheBustUrl = `${redirectUrl}${separator}refresh=${timestamp}&v=${Math.random()}`;
+
+          // Use location.replace to prevent back button issues and force refresh
+          window.location.replace(cacheBustUrl);
+        }, 500); // Increased delay
       });
     }
   });
