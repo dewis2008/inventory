@@ -21,7 +21,7 @@ class Category
   {
     try {
       // Special handling for product count sorting - we need to join with products table
-      if ($sort && is_array($sort) && $sort['column'] === 'products') {
+      if ($sort && is_array($sort) && $sort['column'] === 'product_count') {
         return $this->getCategoriesWithProductCounts($limit, $offset, $filter, $search, $sort);
       }
 

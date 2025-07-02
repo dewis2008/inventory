@@ -141,7 +141,7 @@
       <button type="button" class="btn btn-cancel" onclick="window.location.href='/inventory/public/products'">
         <i class="fas fa-arrow-left"></i> Cancel
       </button>
-      <button type="submit" class="btn btn-primary">
+      <button type="submit" class="update">
         <i class="fas fa-save"></i> Update Product
       </button>
       <button type="button" class="btn btn-secondary" onclick="deleteProduct(<?php echo $product['id']; ?>)">

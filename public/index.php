@@ -33,6 +33,9 @@ if ($uri === 'inventory/public' || $uri === 'inventory/public/products') {
 } elseif (preg_match('/^inventory\/public\/products\/edit\/(\d+)$/', $uri, $matches)) {
   $controller = new ProductController($conn);
   $controller->edit($matches[1]);
+} elseif (preg_match('/^inventory\/public\/products\/details\/(\d+)$/', $uri, $matches)) {
+  $controller = new ProductController($conn);
+  $controller->details($matches[1]);
 } elseif (preg_match('/^inventory\/public\/products\/delete\/(\d+)$/', $uri, $matches)) {
   $controller = new ProductController($conn);
   $controller->delete($matches[1]);

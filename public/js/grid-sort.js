@@ -123,36 +123,15 @@ class GridSorter {
         // Set the dropdown to the saved value
         this.gridSortSelect.value = savedSortPreference;
 
-        // Apply the sort if a value was found
+        // Apply the sort if a value was found, but only set form inputs without triggering AJAX on initial load
         if (savedSortPreference) {
           const [column, direction] = savedSortPreference.split("-");
-          this.updateSortInputs(column, direction);
+          this.updateSortInputsQuietly(column, direction);
         }
       }
     } catch (error) {
       console.error("Error loading saved sort preference:", error);
     }
-  }
-
-  setupViewChangeListener() {
-    // Listen for view change events to restore sort dropdown values
-    window.addEventListener("viewChanged", (e) => {
-      const newView = e.detail.view;
-
-      // Check if this sorter is for the current view
-      const isCurrentView =
-        (newView === "grid" &&
-          this.options.gridSortSelectId === "grid-sort-select") ||
-        (newView === "table" &&
-          this.options.gridSortSelectId === "sort-select");
-
-      if (isCurrentView && this.options.storagePrefix) {
-        // Restore the sort dropdown value for the current view
-        setTimeout(() => {
-          this.loadSavedSortPreference();
-        }, 100);
-      }
-    });
   }
 
   handleSortChange(event) {
@@ -259,6 +238,42 @@ class GridSorter {
     }
 
     this.updateSortInputs(column, direction);
+  }
+
+  // Quietly update sort inputs without showing loading or making AJAX requests (for initial page load)
+  updateSortInputsQuietly(column, direction) {
+    // Update hidden form inputs for sorting
+    let sortColumnInput = document.getElementById("sort_column_input");
+    let sortDirectionInput = document.getElementById("sort_direction_input");
+    const filterForm = document.getElementById(this.options.filterFormId);
+
+    if (!filterForm) {
+      console.error(
+        `Filter form with ID ${this.options.filterFormId} not found`
+      );
+      return;
+    }
+
+    // Create inputs if they don't exist
+    if (!sortColumnInput) {
+      sortColumnInput = document.createElement("input");
+      sortColumnInput.type = "hidden";
+      sortColumnInput.id = "sort_column_input";
+      sortColumnInput.name = "sort_column";
+      filterForm.appendChild(sortColumnInput);
+    }
+
+    if (!sortDirectionInput) {
+      sortDirectionInput = document.createElement("input");
+      sortDirectionInput.type = "hidden";
+      sortDirectionInput.id = "sort_direction_input";
+      sortDirectionInput.name = "sort_direction";
+      filterForm.appendChild(sortDirectionInput);
+    }
+
+    // Set the values without triggering any AJAX requests
+    sortColumnInput.value = column;
+    sortDirectionInput.value = direction;
   }
 
   updateSortInputs(column, direction) {
@@ -429,9 +444,9 @@ class GridSorter {
         '<i class="fas fa-spinner fa-spin"></i> Loading...';
       // Append to body (CSS will handle styles)
       document.body.appendChild(loadingIndicator);
-    } else {
-      document.querySelector(".loading-indicator").style.display = "flex";
     }
+    // Always show the loading indicator when this method is called
+    document.querySelector(".loading-indicator").style.display = "flex";
   }
 
   hideLoadingIndicator() {
@@ -757,6 +772,11 @@ class GridSorter {
             </span>
           </td>
           <td>
+            <button class="btn btn-small product-details-btn" data-product-id="${
+              product.id
+            }">
+              <i class="fas fa-info-circle"></i> Details
+            </button>
             <a href="/inventory/public/products/edit/${
               product.id
             }" class="btn btn-small">
@@ -806,11 +826,18 @@ class GridSorter {
                 <span class="stock-status-text"></span>
               </div>
             </div>
-            <a href="/inventory/public/products/edit/${
-              product.id
-            }" class="btn btn-small">
-              <i class="fas fa-edit"></i> Edit Product
-            </a>
+            <div class="product-actions">
+              <button class="btn btn-small product-details-btn" data-product-id="${
+                product.id
+              }">
+                <i class="fas fa-info-circle"></i> Details
+              </button>
+              <a href="/inventory/public/products/edit/${
+                product.id
+              }" class="btn btn-small">
+                <i class="fas fa-edit"></i> Edit
+              </a>
+            </div>
           </div>
         </div>
       `
@@ -882,6 +909,11 @@ class GridSorter {
 
     // Preserve sort dropdown values after content update
     this.preserveSortDropdownValues();
+
+    // Rebind product detail buttons after dynamic content update
+    if (typeof window.bindProductDetailButtons === "function") {
+      window.bindProductDetailButtons();
+    }
   }
 
   updateSuppliersDisplay(data) {

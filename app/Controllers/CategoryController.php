@@ -426,7 +426,7 @@ class CategoryController
           $seenIds[] = $category['id'];
 
           // If sort by product count is used, we already have the count from the SQL query
-          if (!($sort && $sort['column'] === 'products')) {
+          if (!($sort && $sort['column'] === 'product_count')) {
             $category['product_count'] = $this->categoryModel->getProductCount($category['id']);
           }
 

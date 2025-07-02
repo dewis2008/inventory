@@ -400,6 +400,52 @@ class ProductController
     }
   }
 
+  public function details($id)
+  {
+    try {
+      $product = $this->productModel->getProductById($id);
+
+      if (!$product) {
+        if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
+          header('Content-Type: application/json');
+          http_response_code(404);
+          echo json_encode(['success' => false, 'message' => 'Product not found']);
+          exit();
+        } else {
+          $_SESSION['swal_error'] = true;
+          $_SESSION['swal_message'] = 'Product not found';
+          header('Location: /inventory/public/products');
+          exit();
+        }
+      }
+
+      // If it's an AJAX request, return JSON
+      if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
+        header('Content-Type: application/json');
+        echo json_encode([
+          'success' => true,
+          'product' => $product
+        ]);
+        exit();
+      }
+
+      // For non-AJAX requests, you could render a details view
+      require_once __DIR__ . '/../Views/products/details.php';
+    } catch (Exception $e) {
+      if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
+        header('Content-Type: application/json');
+        http_response_code(500);
+        echo json_encode(['success' => false, 'message' => 'Error fetching product details']);
+        exit();
+      } else {
+        $_SESSION['swal_error'] = true;
+        $_SESSION['swal_message'] = 'Error fetching product details';
+        header('Location: /inventory/public/products');
+        exit();
+      }
+    }
+  }
+
   public function checkDuplicate()
   {
     // Clear any output buffer and set content type header first

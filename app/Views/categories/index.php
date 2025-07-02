@@ -296,11 +296,9 @@ require_once __DIR__ . '/../layouts/header.php';
 
   <input type="hidden" name="per_page" id="per_page_input" value="<?= $per_page ?>">
 
-  <!-- Add hidden inputs for sorting -->
-  <?php if (isset($_GET['sort_column']) && isset($_GET['sort_direction'])): ?>
-    <input type="hidden" name="sort_column" id="sort_column_input" value="<?= htmlspecialchars($_GET['sort_column']) ?>">
-    <input type="hidden" name="sort_direction" id="sort_direction_input" value="<?= htmlspecialchars($_GET['sort_direction']) ?>">
-  <?php endif; ?>
+  <!-- Add hidden inputs for sorting - always present for GridSorter -->
+  <input type="hidden" name="sort_column" id="sort_column_input" value="<?= htmlspecialchars($_GET['sort_column'] ?? '') ?>">
+  <input type="hidden" name="sort_direction" id="sort_direction_input" value="<?= htmlspecialchars($_GET['sort_direction'] ?? '') ?>">
 </form>
 
 <?php

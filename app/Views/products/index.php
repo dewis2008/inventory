@@ -8,6 +8,7 @@ require_once __DIR__ . '/../layouts/header.php';
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/filter.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/pagination.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/products-sort.css">
+<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/product-details-modal.css">
 
 
 <div class="main">
@@ -222,6 +223,9 @@ require_once __DIR__ . '/../layouts/header.php';
                   </span>
                 </td>
                 <td>
+                  <button class="btn btn-small product-details-btn" data-product-id="<?php echo $product['id']; ?>">
+                    <i class="fas fa-info-circle"></i> Details
+                  </button>
                   <a href="/inventory/public/products/edit/<?php echo $product['id']; ?>" class="btn btn-small">
                     <i class="fas fa-edit"></i> Edit
                   </a>
@@ -262,9 +266,14 @@ require_once __DIR__ . '/../layouts/header.php';
                   <span class="stock-status-text"></span>
                 </div>
               </div>
-              <a href="/inventory/public/products/edit/<?php echo $product['id']; ?>" class="btn btn-small">
-                <i class="fas fa-edit"></i> Edit Product
-              </a>
+              <div class="product-actions">
+                <button class="btn btn-small product-details-btn" data-product-id="<?php echo $product['id']; ?>">
+                  <i class="fas fa-info-circle"></i> Details
+                </button>
+                <a href="/inventory/public/products/edit/<?php echo $product['id']; ?>" class="btn btn-small">
+                  <i class="fas fa-edit"></i> Edit
+                </a>
+              </div>
             </div>
           </div>
         <?php endforeach; ?>
@@ -306,6 +315,24 @@ require_once __DIR__ . '/../layouts/header.php';
   </div>
 </div>
 
+<!-- Product Details Modal -->
+<div id="product-details-modal" class="modal-overlay" style="display: none;">
+  <div class="modal-content product-details-modal">
+    <div class="modal-header">
+      <h2>Product Details</h2>
+      <button class="modal-close" id="close-details-modal">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+    <div class="modal-body" id="product-details-content">
+      <div class="loading-spinner">
+        <i class="fas fa-spinner fa-spin"></i>
+        <p>Loading product details...</p>
+      </div>
+    </div>
+  </div>
+</div>
+
 <form action="/inventory/public/products" method="GET" id="filter-form">
   <input type="hidden" name="show_active" id="show_active_input" value="<?= $filter['show_active'] ? '1' : '0' ?>">
   <input type="hidden" name="show_inactive" id="show_inactive_input" value="<?= $filter['show_inactive'] ? '1' : '0' ?>">
@@ -333,10 +360,7 @@ require_once __DIR__ . '/../layouts/header.php';
 <script src="<?php echo $baseUrl; ?>/js/filter-manager.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/ajax-search-handler.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/grid-sort.js"></script>
-<script src="<?php echo $baseUrl; ?>/js/products-grid-sort.js"></script>
-
-
-<!-- SweetAlert is already initialized in the page header or footer, no need to include it again -->
+<script src="<?php echo $baseUrl; ?>/js/delete-handler.js"></script>
 
 <script>
   document.addEventListener('DOMContentLoaded', function() {
@@ -494,6 +518,9 @@ require_once __DIR__ . '/../layouts/header.php';
                   </span>
                 </td>
                 <td>
+                  <button class="btn btn-small product-details-btn" data-product-id="${product.id}">
+                    <i class="fas fa-info-circle"></i> Details
+                  </button>
                   <a href="/inventory/public/products/edit/${product.id}" class="btn btn-small">
                     <i class="fas fa-edit"></i> Edit
                   </a>
@@ -529,9 +556,14 @@ require_once __DIR__ . '/../layouts/header.php';
                       <span class="stock-status-text"></span>
                     </div>
                   </div>
-                  <a href="/inventory/public/products/edit/${product.id}" class="btn btn-small">
-                    <i class="fas fa-edit"></i> Edit Product
-                  </a>
+                  <div class="product-actions">
+                    <button class="btn btn-small product-details-btn" data-product-id="${product.id}">
+                      <i class="fas fa-info-circle"></i> Details
+                    </button>
+                    <a href="/inventory/public/products/edit/${product.id}" class="btn btn-small">
+                      <i class="fas fa-edit"></i> Edit
+                    </a>
+                  </div>
                 </div>
               </div>
             `).join('');
@@ -555,6 +587,11 @@ require_once __DIR__ . '/../layouts/header.php';
             const gridViewBtn = document.getElementById('grid-view-btn');
             if (tableViewBtn) tableViewBtn.classList.toggle('active', currentView === 'table');
             if (gridViewBtn) gridViewBtn.classList.toggle('active', currentView === 'grid');
+
+            // Rebind product detail buttons after dynamic content update
+            if (window.bindProductDetailButtons) {
+              window.bindProductDetailButtons();
+            }
 
             // Rebind selection manager events safely
             if (window.selectionManager) {
@@ -596,311 +633,292 @@ require_once __DIR__ . '/../layouts/header.php';
           }, 150); // Slightly longer delay to ensure everything is ready
         }
       });
+
+      // Initialize filter manager
+      window.filterManager = new FilterManager({
+        storagePrefix: 'product',
+        itemSelector: '.products-table tbody tr, .product-card',
+        containerSelector: '.content-wrapper',
+        lowStockThreshold: 25,
+        baseUrl: '<?php echo $baseUrl; ?>',
+        paginationSelector: '.pagination',
+        useFormSubmission: true,
+        noResultsSelector: '.no-results-message'
+      });
+
+      // Make sure pagination links work right away
+      window.filterManager.bindPaginationEvents();
+
+      // Initialize GridSorters for both table and grid views
+      // Table view sorter
+      new GridSorter({
+        gridSortSelectId: "sort-select",
+        filterFormId: "filter-form",
+        searchInputId: null, // Don't handle search, let AjaxSearchHandler do it
+        ajaxEndpoint: "/inventory/public/products/search-ajax",
+        entityType: "products",
+        storagePrefix: "productTable",
+      });
+
+      // Grid view sorter
+      new GridSorter({
+        gridSortSelectId: "grid-sort-select",
+        filterFormId: "filter-form",
+        searchInputId: null, // Don't handle search, let AjaxSearchHandler do it
+        ajaxEndpoint: "/inventory/public/products/search-ajax",
+        entityType: "products",
+        storagePrefix: "productGrid",
+      });
+
     } catch (error) {
       console.error('Error initializing product components:', error);
     }
-  });
-</script>
 
-<script>
-  document.addEventListener('DOMContentLoaded', function() {
-    // Initialize filter manager
-    window.filterManager = new FilterManager({
-      storagePrefix: 'product',
-      itemSelector: '.products-table tbody tr, .product-card',
-      containerSelector: '.content-wrapper',
-      lowStockThreshold: 25,
-      baseUrl: '<?php echo $baseUrl; ?>',
-      paginationSelector: '.pagination',
-      useFormSubmission: true,
-      noResultsSelector: '.no-results-message' // Add reference to the no results message
-    });
+    // Update hidden form fields when Apply button is clicked
+    const applyFiltersButton = document.getElementById('apply-filters');
+    if (applyFiltersButton) {
+      applyFiltersButton.addEventListener('click', function() {
+        // Get current checkbox states
+        const showActive = document.getElementById('show-active').checked;
+        const showInactive = document.getElementById('show-inactive').checked;
+        const showLowStock = document.getElementById('show-low-stock').checked;
 
-    // Make sure pagination links work right away
-    window.filterManager.bindPaginationEvents();
-  });
+        // Update form values
+        document.getElementById('show_active_input').value = showActive ? '1' : '0';
+        document.getElementById('show_inactive_input').value = showInactive ? '1' : '0';
 
-  // Function to show loading indicator
-  function showLoadingIndicator() {
-    // Create loading indicator if it doesn't exist
-    if (!document.querySelector('.loading-indicator')) {
-      const loadingIndicator = document.createElement('div');
-      loadingIndicator.className = 'loading-indicator';
-      loadingIndicator.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Loading...';
-      document.querySelector('.content-wrapper').appendChild(loadingIndicator);
-    } else {
-      document.querySelector('.loading-indicator').style.display = 'flex';
-    }
-  }
+        const stockStatusInput = document.getElementById('stock_status_input');
+        if (stockStatusInput) {
+          stockStatusInput.value = showLowStock ? 'low' : '';
+        } else if (showLowStock) {
+          const input = document.createElement('input');
+          input.type = 'hidden';
+          input.name = 'stock_status';
+          input.id = 'stock_status_input';
+          input.value = 'low';
+          document.getElementById('filter-form').appendChild(input);
+        }
 
-  // Function to hide loading indicator
-  function hideLoadingIndicator() {
-    const loadingIndicator = document.querySelector('.loading-indicator');
-    if (loadingIndicator) {
-      loadingIndicator.style.display = 'none';
-    }
-  }
-
-  // Function to update sort indicators
-  function updateSortIndicators(column, direction) {
-    // Exit selection mode if active
-    if (window.selectionManager && document.querySelector('.main').classList.contains('selection-mode')) {
-      // Store sorting parameters for after selection mode is exited
-      window._pendingSortColumn = column;
-      window._pendingSortDirection = direction;
-
-      // Cancel selection mode
-      window.selectionManager.handleCancel();
-
-      // Apply sorting after selection mode is fully exited
-      setTimeout(() => {
-        updateSortIndicators(window._pendingSortColumn, window._pendingSortDirection);
-        // Clear pending sort
-        window._pendingSortColumn = null;
-        window._pendingSortDirection = null;
-      }, 300);
-
-      return; // Exit early
+        // Submit the form
+        document.getElementById('filter-form').submit();
+      });
     }
 
-    // Reset all indicators to default
-    document.querySelectorAll('th.sortable .sort-indicator i').forEach(icon => {
-      icon.className = 'fas fa-sort';
-    });
+    // Check if we need to show the empty state immediately (if there are no products)
+    const hasProducts = <?php echo (!empty($products) && count($products) > 0) ? 'true' : 'false'; ?>;
+    if (!hasProducts) {
+      const noResultsMsg = document.querySelector('.no-results-message');
+      const sortControls = document.getElementById('sort-controls');
+      const gridSortControls = document.getElementById('grid-sort-controls');
+      const paginationContainer = document.querySelector('.pagination-controls');
+      const selectionToolbar = document.querySelector('.selection-toolbar');
 
-    // Update the active column's indicator
-    const activeHeader = document.querySelector(`th.sortable[data-column="${column}"] .sort-indicator i`);
-    if (activeHeader) {
-      activeHeader.className = `fas fa-sort-${direction === 'asc' ? 'up' : 'down'}`;
-    }
-  }
+      if (noResultsMsg) {
+        noResultsMsg.style.display = 'block';
 
-  // Function to update products display after sorting
-  function updateProductsDisplay(data) {
-    const tableBody = document.querySelector('.products-table tbody');
-    const gridContainer = document.querySelector('.products-grid');
-    const tableWrapper = document.querySelector('.products-table-wrapper');
-    const currentView = localStorage.getItem('productPreferredView') || 'table';
+        // Hide both table and grid views
+        const tableView = document.getElementById('table-view');
+        const gridView = document.getElementById('grid-view');
+        if (tableView) tableView.style.display = 'none';
+        if (gridView) gridView.style.display = 'none';
 
-    // Store currently selected items before updating the UI
-    const selectedItems = new Set();
-    if (window.selectionManager && window.selectionManager.selectedItems) {
-      window.selectionManager.selectedItems.forEach(id => selectedItems.add(id));
-    }
-
-    // Get references to no-results messages
-    const filterNoResultsMessage = document.querySelector('.no-results-message');
-    const searchNoResultsMessage = document.querySelector('.search-no-results-message');
-
-    // Hide both no-results messages first
-    if (filterNoResultsMessage) filterNoResultsMessage.style.display = 'none';
-    if (searchNoResultsMessage) searchNoResultsMessage.style.display = 'none';
-
-    if (!data.products || data.products.length === 0) {
-      // Hide both table and grid views
-      if (tableWrapper) tableWrapper.style.display = 'none';
-      if (gridContainer) gridContainer.style.display = 'none';
-
-      // Show the appropriate no results message
-      const searchInput = document.getElementById('searchProducts');
-      if (searchInput && searchInput.value.trim()) {
-        if (searchNoResultsMessage) searchNoResultsMessage.style.display = 'block';
-      } else {
-        if (filterNoResultsMessage) filterNoResultsMessage.style.display = 'block';
+        // Hide sort controls, pagination, and selection toolbar when no products exist
+        // NOTE: We keep header actions visible as requested
+        if (sortControls) sortControls.style.display = 'none';
+        if (gridSortControls) gridSortControls.style.display = 'none';
+        if (paginationContainer) paginationContainer.style.display = 'none';
+        if (selectionToolbar) selectionToolbar.style.display = 'none';
       }
-      return;
     }
 
-    // If we have results, respect the current view preference
-    if (tableWrapper) {
-      tableWrapper.style.display = currentView === 'table' ? '' : 'none';
-    }
+    // Product Details Modal functionality
+    function initProductDetailsModal() {
+      const modal = document.getElementById('product-details-modal');
+      const modalContent = document.getElementById('product-details-content');
+      const closeButton = document.getElementById('close-details-modal');
 
-    if (gridContainer) {
-      gridContainer.style.display = currentView === 'grid' ? 'grid' : 'none';
-    }
+      // Function to open modal and load product details
+      function openProductDetails(productId) {
+        modal.style.display = 'flex';
+        document.body.style.overflow = 'hidden';
 
-    // Update table view with sorted data
-    if (tableBody) {
-      tableBody.innerHTML = data.products.map(product => `
-          <tr data-product-id="${product.id}" class="${(product.status || 'active') === 'inactive' ? 'inactive' : ''} ${selectedItems.has(product.id.toString()) ? 'selected' : ''}">
-            <td class="product-image">
-              <div class="selection-indicator">
-                <i class="fas fa-check"></i>
+        // Show loading state
+        modalContent.innerHTML = `
+          <div class="loading-spinner">
+            <i class="fas fa-spinner fa-spin"></i>
+            <p>Loading product details...</p>
+          </div>
+        `;
+
+        // Fetch product details
+        fetch(`/inventory/public/products/details/${productId}`, {
+            method: 'GET',
+            headers: {
+              'X-Requested-With': 'XMLHttpRequest',
+              'Content-Type': 'application/json'
+            }
+          })
+          .then(response => response.json())
+          .then(data => {
+            if (data.success) {
+              displayProductDetails(data.product);
+            } else {
+              modalContent.innerHTML = `
+              <div class="error-message">
+                <i class="fas fa-exclamation-triangle"></i>
+                <p>Error: ${data.message}</p>
               </div>
-              <img src="${product.image || 'https://placehold.co/300x300'}" alt="${product.name}">
-            </td>
-            <td>${product.name}</td>
-            <td>${product.category_name || 'No Category'}</td>
-            <td><span class="sku">${product.sku}</span></td>
-            <td>${product.supplier_name || 'No Supplier'}</td>
-            <td class="price">$${Number(product.price).toFixed(2)}</td>
-            <td class="stock-cell">
-              <span class="stock-badge ${(product.stock <= 25) ? 'low-stock' : ((product.stock <= 50) ? 'medium-stock' : '')}">
-                <i class="fas fa-box"></i> ${product.stock || 0}
-                ${product.stock <= 25 ? '<span class="reorder-warning">Low Stock</span>' : 
-                  (product.stock <= 50 ? '<span class="medium-warning">Medium Stock</span>' : 
-                  '<span class="instock-warning">In Stock</span>')}
-              </span>
-            </td>
-            <td>
-              <span class="status-badge ${product.status}">
-                ${product.status.charAt(0).toUpperCase() + product.status.slice(1)}
-              </span>
-            </td>
-            <td>
-              <a href="/inventory/public/products/edit/${product.id}" class="btn btn-small">
-                <i class="fas fa-edit"></i> Edit
-              </a>
-            </td>
-          </tr>
-        `).join('');
-    }
-
-    // Update grid view with sorted data
-    if (gridContainer) {
-      gridContainer.innerHTML = data.products.map(product => `
-          <div class="product-card ${(product.status || 'active') === 'inactive' ? 'inactive' : ''} ${selectedItems.has(product.id.toString()) ? 'selected' : ''}" data-product-id="${product.id}">
-            <div class="selection-indicator">
-              <i class="fas fa-check"></i>
+            `;
+            }
+          })
+          .catch(error => {
+            console.error('Error fetching product details:', error);
+            modalContent.innerHTML = `
+            <div class="error-message">
+              <i class="fas fa-exclamation-triangle"></i>
+              <p>Failed to load product details. Please try again.</p>
             </div>
-            <div class="product-image">
-              <img src="${product.image || 'https://placehold.co/300x300'}" alt="${product.name}">
+          `;
+          });
+      }
+
+      // Function to display product details in modal
+      function displayProductDetails(product) {
+        const stockStatus = product.stock <= 25 ? 'low-stock' :
+          product.stock <= 50 ? 'medium-stock' : 'in-stock';
+        const stockText = product.stock <= 25 ? 'Low Stock' :
+          product.stock <= 50 ? 'Medium Stock' : 'In Stock';
+
+        modalContent.innerHTML = `
+          <div class="product-details-grid">
+            <div class="product-image-section">
+              <img src="${product.image || 'https://placehold.co/400x400'}" 
+                   alt="${product.name}" 
+                   class="product-detail-image">
             </div>
-            <div class="product-info">
-              <span class="product-category">${product.category_name || 'No Category'}</span>
-              <h3>${product.name}</h3>
-              <div class="product-meta">
-                <span class="sku">SKU: ${product.sku}</span>
-                <span class="price">$${Number(product.price).toFixed(2)}</span>
+            <div class="product-info-section">
+              <div class="product-header">
+                <h3>${product.name}</h3>
+                <span class="status-badge ${product.status}">${product.status.charAt(0).toUpperCase() + product.status.slice(1)}</span>
               </div>
-              <p>${product.description || 'No description'}</p>
-              <div class="inventory-status">
-                <div class="stock-bar">
-                  <div class="stock-level" data-stock="${product.stock}"></div>
+              
+              <div class="product-meta-grid">
+                <div class="meta-item">
+                  <label>SKU:</label>
+                  <span class="sku-code">${product.sku}</span>
                 </div>
-                <div class="stock-info">
-                  <span class="stock-count">${product.stock} in stock</span>
-                  <span class="stock-status-text"></span>
+                <div class="meta-item">
+                  <label>Price:</label>
+                  <span class="price-value">$${Number(product.price).toFixed(2)}</span>
                 </div>
+                <div class="meta-item">
+                  <label>Category:</label>
+                  <span>${product.category_name || 'No Category'}</span>
+                </div>
+                <div class="meta-item">
+                  <label>Supplier:</label>
+                  <span>${product.supplier_name || 'No Supplier'}</span>
+                </div>
+                <div class="meta-item">
+                  <label>Stock Level:</label>
+                  <div class="stock-info-detailed">
+                    <span class="stock-badge ${stockStatus}">
+                      <i class="fas fa-box"></i> ${product.stock} units
+                    </span>
+                    <span class="stock-status-text">${stockText}</span>
+                  </div>
+                </div>
+                ${product.created_at ? `
+                  <div class="meta-item">
+                    <label>Created:</label>
+                    <span>${new Date(product.created_at).toLocaleDateString()}</span>
+                  </div>
+                ` : ''}
+                ${product.updated_at ? `
+                  <div class="meta-item">
+                    <label>Last Updated:</label>
+                    <span>${new Date(product.updated_at).toLocaleDateString()}</span>
+                  </div>
+                ` : ''}
               </div>
-              <a href="/inventory/public/products/edit/${product.id}" class="btn btn-small">
-                <i class="fas fa-edit"></i> Edit Product
-              </a>
+              
+              ${product.description ? `
+                <div class="product-description">
+                  <label>Description:</label>
+                  <p>${product.description}</p>
+                </div>
+              ` : ''}
+              
+              <div class="modal-actions">
+                <a href="/inventory/public/products/edit/${product.id}" class="btn btn-primary">
+                  <i class="fas fa-edit"></i> Edit Product
+                </a>
+                <button class="btn btn-danger" onclick="deleteProductFromModal(${product.id})">
+                  <i class="fas fa-trash"></i> Delete Product
+                </button>
+                <button class="btn btn-secondary" onclick="closeProductDetailsModal()">
+                  <i class="fas fa-times"></i> Close
+                </button>
+              </div>
             </div>
           </div>
-        `).join('');
-    }
+        `;
+      }
 
-    // Update pagination if available
-    const paginationContainer = document.querySelector('.pagination');
-    if (paginationContainer && data.pagination) {
-      paginationContainer.innerHTML = data.pagination;
-    }
+      // Function to close modal
+      window.closeProductDetailsModal = function() {
+        modal.style.display = 'none';
+        document.body.style.overflow = '';
+      };
 
-    // Re-initialize any stock bars or other dynamic elements
-    if (window.updateStockBars) {
-      setTimeout(() => window.updateStockBars(), 100);
-    }
+      // Event listeners
+      closeButton.addEventListener('click', window.closeProductDetailsModal);
 
-    // Rebind selection manager events
-    if (window.selectionManager) {
-      // First update the selection manager's tracking of visible IDs
-      if (typeof window.selectionManager._updateVisibleIds === "function") {
-        setTimeout(() => {
-          window.selectionManager._updateVisibleIds();
+      // Close modal when clicking outside
+      modal.addEventListener('click', function(e) {
+        if (e.target === modal) {
+          window.closeProductDetailsModal();
+        }
+      });
 
-          // Update visible IDs in state
-          const visibleProductIds = new Set();
-          data.products.forEach(product => {
-            visibleProductIds.add(product.id.toString());
+      // Close modal with Escape key
+      document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && modal.style.display === 'flex') {
+          window.closeProductDetailsModal();
+        }
+      });
+
+      // Bind to existing product detail buttons
+      function bindProductDetailButtons() {
+        document.querySelectorAll('.product-details-btn').forEach(button => {
+          button.addEventListener('click', function() {
+            const productId = this.getAttribute('data-product-id');
+            openProductDetails(productId);
           });
-
-          // Since _updateVisibleIds may have its own implementation, we'll make sure
-          // to directly update the visible IDs set with our current data
-          window.selectionManager.state.visibleIds = visibleProductIds;
-
-          // Refresh selection UI
-          window.selectionManager.bindEvents();
-          window.selectionManager.updateSelectionCount();
-
-          // Dispatch event to notify other components
-          const event = new CustomEvent("visibleItemsUpdated", {
-            detail: {
-              source: "inlineSort"
-            }
-          });
-          document.dispatchEvent(event);
-        }, 100);
+        });
       }
 
-      // If we were in selection mode, restore the selection state
-      if (document.querySelector('.main').classList.contains('selection-mode')) {
-        // Update the selection count display
-        window.selectionManager.updateSelectionCount();
-      }
+      // Initial binding
+      bindProductDetailButtons();
+
+      // Re-bind after dynamic content updates
+      window.bindProductDetailButtons = bindProductDetailButtons;
     }
 
-    // Rebind pagination events
-    window.filterManager.bindPaginationEvents();
-  }
+    // Initialize product details modal
+    initProductDetailsModal();
 
-  // Update hidden form fields when Apply button is clicked
-  const applyFiltersButton = document.getElementById('apply-filters');
-  if (applyFiltersButton) {
-    applyFiltersButton.addEventListener('click', function() {
-      // Get current checkbox states
-      const showActive = document.getElementById('show-active').checked;
-      const showInactive = document.getElementById('show-inactive').checked;
-      const showLowStock = document.getElementById('show-low-stock').checked;
-
-      // Update form values
-      document.getElementById('show_active_input').value = showActive ? '1' : '0';
-      document.getElementById('show_inactive_input').value = showInactive ? '1' : '0';
-
-      const stockStatusInput = document.getElementById('stock_status_input');
-      if (stockStatusInput) {
-        stockStatusInput.value = showLowStock ? 'low' : '';
-      } else if (showLowStock) {
-        const input = document.createElement('input');
-        input.type = 'hidden';
-        input.name = 'stock_status';
-        input.id = 'stock_status_input';
-        input.value = 'low';
-        document.getElementById('filter-form').appendChild(input);
-      }
-
-      // Submit the form
-      document.getElementById('filter-form').submit();
-    });
-  }
-
-  // Check if we need to show the empty state immediately (if there are no products)
-  const hasProducts = <?php echo (!empty($products) && count($products) > 0) ? 'true' : 'false'; ?>;
-  if (!hasProducts) {
-    const noResultsMsg = document.querySelector('.no-results-message');
-    const sortControls = document.getElementById('sort-controls');
-    const gridSortControls = document.getElementById('grid-sort-controls');
-    const paginationContainer = document.querySelector('.pagination-controls');
-    const selectionToolbar = document.querySelector('.selection-toolbar');
-
-    if (noResultsMsg) {
-      noResultsMsg.style.display = 'block';
-
-      // Hide both table and grid views
-      const tableView = document.getElementById('table-view');
-      const gridView = document.getElementById('grid-view');
-      if (tableView) tableView.style.display = 'none';
-      if (gridView) gridView.style.display = 'none';
-
-      // Hide sort controls, pagination, and selection toolbar when no products exist
-      // NOTE: We keep header actions visible as requested
-      if (sortControls) sortControls.style.display = 'none';
-      if (gridSortControls) gridSortControls.style.display = 'none';
-      if (paginationContainer) paginationContainer.style.display = 'none';
-      if (selectionToolbar) selectionToolbar.style.display = 'none';
-    }
-  }
+    // Function to delete product from modal
+    window.deleteProductFromModal = function(productId) {
+      handleDelete({
+        itemId: productId,
+        itemType: 'Product',
+        deleteUrl: `/inventory/public/products/delete/${productId}`,
+        redirectUrl: '/inventory/public/products',
+        customErrorMessage: 'Cannot delete this product'
+      });
+    };
+  });
 </script>
 
 <?php

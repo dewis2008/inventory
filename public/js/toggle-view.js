@@ -269,5 +269,5 @@ class ViewController {
   }
 }
 
-// Create and export a global instance
-window.viewController = new ViewController();
+// Note: ViewController instances should be created per page with specific options
+// Global instance removed to prevent conflicts with page-specific instances

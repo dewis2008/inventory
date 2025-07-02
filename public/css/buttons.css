@@ -17,6 +17,25 @@
   background-color: #5c636a;
 }
 
+.update {
+  padding: 0.8rem;
+  background-color: #28a745;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: background-color 0.2s ease;
+  margin-top: auto;
+  font-size: 0.8rem;
+  letter-spacing: 0.5px;
+  text-decoration: none;
+}
+
+.update:hover {
+  background-color: #218838;
+}
+
 /* red button */
 .btn-secondary {
   background-color: #dc3545;
@@ -117,10 +136,10 @@
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  width: 70%;
+  margin-right: 8px;
 }
 
 .products-table .btn-small:hover {
-  background-color: #6c757d;
+  background-color: #5c636a;
   transform: translateY(-1px);
 }
