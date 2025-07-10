@@ -545,6 +545,11 @@ class GridSorter {
             </span>
           </td>
           <td>
+            <button class="btn btn-small category-details-btn" data-category-id="${
+              category.id
+            }">
+              <i class="fas fa-info-circle"></i> Details
+            </button>
             <a href="/inventory/public/categories/edit/${
               category.id
             }" class="btn btn-small">
@@ -587,11 +592,18 @@ class GridSorter {
             <p class="product-count"><i class="fas fa-box"></i> ${
               category.product_count
             } products</p>
-            <a href="/inventory/public/categories/edit/${
-              category.id
-            }" class="btn btn-small">
-              <i class="fas fa-edit"></i> Edit Category
-            </a>
+            <div class="product-actions">
+              <button class="btn btn-small category-details-btn" data-category-id="${
+                category.id
+              }">
+                <i class="fas fa-info-circle"></i> Details
+              </button>
+              <a href="/inventory/public/categories/edit/${
+                category.id
+              }" class="btn btn-small">
+                <i class="fas fa-edit"></i> Edit
+              </a>
+            </div>
           </div>
         </div>
       `
@@ -622,6 +634,11 @@ class GridSorter {
 
     // Preserve sort dropdown values after content update
     this.preserveSortDropdownValues();
+
+    // Re-bind category detail buttons after dynamic content updates
+    if (window.bindCategoryDetailButtons) {
+      window.bindCategoryDetailButtons();
+    }
   }
 
   // Enhanced method to rebind pagination links ensuring they preserve sort parameters

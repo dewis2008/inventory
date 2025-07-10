@@ -62,6 +62,9 @@ elseif ($uri === 'inventory/public/categories') {
 } elseif (preg_match('/^inventory\/public\/categories\/edit\/(\d+)$/', $uri, $matches)) {
   $controller = new CategoryController($conn);
   $controller->edit($matches[1]);
+} elseif (preg_match('/^inventory\/public\/categories\/details\/(\d+)$/', $uri, $matches)) {
+  $controller = new CategoryController($conn);
+  $controller->details($matches[1]);
 } elseif (preg_match('/^inventory\/public\/categories\/delete\/(\d+)$/', $uri, $matches)) {
   $controller = new CategoryController($conn);
   $controller->delete($matches[1]);

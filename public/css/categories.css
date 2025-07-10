@@ -398,6 +398,99 @@ tr:hover .status-badge.inactive {
   padding-left: 40px;
 }
 
+/* Button styles matching products exactly */
+/* Grid view specific button styles */
+.product-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 1rem;
+}
+
+.product-actions .btn-small {
+  flex: 1;
+  justify-content: center;
+  text-align: center;
+  margin-top: 0;
+  align-self: auto;
+}
+
+/* Different styling for Details vs Edit buttons */
+.category-details-btn {
+  background-color: #17a2b8 !important;
+}
+
+.category-details-btn:hover {
+  background-color: #138496 !important;
+}
+
+/* Edit button styling */
+.btn-small[href*="edit"] {
+  background-color: #28a745 !important;
+}
+
+.btn-small[href*="edit"]:hover {
+  background-color: #218838 !important;
+}
+
+/* Table actions cell styling */
+.categories-table td:last-child {
+  white-space: nowrap;
+  padding: 8px 12px;
+  min-width: 200px;
+}
+
+/* Ensure Actions header is left-aligned like Status */
+.categories-table th:last-child {
+  text-align: left;
+}
+
+.categories-table td:last-child .btn-small {
+  margin-right: 8px;
+  min-width: 85px;
+}
+
+.categories-table td:last-child .btn-small:last-child {
+  margin-right: 0;
+}
+
+/* Consistent button sizing across views */
+.btn-small {
+  min-height: 32px;
+  box-sizing: border-box;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+/* Better hover effects for all action buttons */
+.product-actions .btn-small:hover,
+.categories-table .btn-small:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+/* Responsive grid card actions */
+@media (max-width: 768px) {
+  .product-actions {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .product-actions .btn-small {
+    width: 100%;
+  }
+
+  .categories-table td:last-child {
+    min-width: 160px;
+  }
+
+  .categories-table td:last-child .btn-small {
+    min-width: 70px;
+    font-size: 0.75rem;
+    padding: 4px 8px;
+  }
+}
+
 /* Sorting styles */
 .sortable {
   cursor: pointer;

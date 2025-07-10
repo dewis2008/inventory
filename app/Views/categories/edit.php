@@ -70,7 +70,7 @@
       <button type="button" class="btn btn-cancel" onclick="window.location.href='/inventory/public/categories'">
         <i class="fas fa-arrow-left"></i> Cancel
       </button>
-      <button type="submit" class="btn btn-primary">
+      <button type="submit" class="btn update">
         <i class="fas fa-save"></i> Update Category
       </button>
       <button type="button" class="btn btn-secondary" onclick="deleteCategory(<?php echo $category['id']; ?>)">

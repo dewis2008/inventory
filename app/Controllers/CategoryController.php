@@ -520,6 +520,55 @@ class CategoryController
     }
   }
 
+  public function details($id)
+  {
+    try {
+      $category = $this->categoryModel->getCategoryById($id);
+
+      if (!$category) {
+        if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
+          header('Content-Type: application/json');
+          http_response_code(404);
+          echo json_encode(['success' => false, 'message' => 'Category not found']);
+          exit();
+        } else {
+          $_SESSION['swal_error'] = true;
+          $_SESSION['swal_message'] = 'Category not found';
+          header('Location: /inventory/public/categories');
+          exit();
+        }
+      }
+
+      // Add product count to category details
+      $category['product_count'] = $this->categoryModel->getProductCount($id);
+
+      // If it's an AJAX request, return JSON
+      if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
+        header('Content-Type: application/json');
+        echo json_encode([
+          'success' => true,
+          'category' => $category
+        ]);
+        exit();
+      }
+
+      // For non-AJAX requests, you could render a details view
+      require_once __DIR__ . '/../Views/categories/details.php';
+    } catch (Exception $e) {
+      if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
+        header('Content-Type: application/json');
+        http_response_code(500);
+        echo json_encode(['success' => false, 'message' => 'Error fetching category details']);
+        exit();
+      } else {
+        $_SESSION['swal_error'] = true;
+        $_SESSION['swal_message'] = 'Error fetching category details';
+        header('Location: /inventory/public/categories');
+        exit();
+      }
+    }
+  }
+
   public function checkDuplicate()
   {
     // Clear any output buffer and set content type header first

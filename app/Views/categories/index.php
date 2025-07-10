@@ -12,6 +12,7 @@ require_once __DIR__ . '/../layouts/header.php';
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/shared-animations.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/filter.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/products-sort.css">
+<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/category-details-modal.css">
 
 
 <div class="main">
@@ -201,6 +202,9 @@ require_once __DIR__ . '/../layouts/header.php';
                   </span>
                 </td>
                 <td>
+                  <button class="btn btn-small category-details-btn" data-category-id="<?php echo $category['id']; ?>">
+                    <i class="fas fa-info-circle"></i> Details
+                  </button>
                   <a href="/inventory/public/categories/edit/<?php echo $category['id']; ?>" class="btn btn-small">
                     <i class="fas fa-edit"></i> Edit
                   </a>
@@ -240,9 +244,14 @@ require_once __DIR__ . '/../layouts/header.php';
                 </span>
               </div>
               <p class="product-count">Products: <?php echo htmlspecialchars($category['product_count']); ?></p>
-              <a href="/inventory/public/categories/edit/<?php echo $category['id']; ?>" class="btn btn-small">
-                <i class="fas fa-edit"></i> Edit Category
-              </a>
+              <div class="product-actions">
+                <button class="btn btn-small category-details-btn" data-category-id="<?php echo $category['id']; ?>">
+                  <i class="fas fa-info-circle"></i> Details
+                </button>
+                <a href="/inventory/public/categories/edit/<?php echo $category['id']; ?>" class="btn btn-small">
+                  <i class="fas fa-edit"></i> Edit
+                </a>
+              </div>
             </div>
           </div>
         <?php endforeach; ?>
@@ -307,6 +316,24 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 <script>
   <?php echo SweetAlert::render(); ?>
 </script>
+
+<!-- Category Details Modal -->
+<div id="category-details-modal" class="modal-overlay" style="display: none;">
+  <div class="modal-content category-details-modal">
+    <div class="modal-header">
+      <h2>Category Details</h2>
+      <button class="modal-close" id="close-details-modal">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+    <div class="modal-body" id="category-details-content">
+      <div class="loading-spinner">
+        <i class="fas fa-spinner fa-spin"></i>
+        <p>Loading category details...</p>
+      </div>
+    </div>
+  </div>
+</div>
 
 <!-- Include the required scripts in the correct order -->
 <script src="<?php echo $baseUrl; ?>/js/rows-per-page.js"></script>
@@ -871,7 +898,210 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 
     // Check for empty states - function implementation included above
     // The checkEmptyState functionality is already handled in the inline code above
+
+    // Initialize category details modal
+    initCategoryDetailsModal();
   });
+
+  // Category Details Modal Functions
+  function initCategoryDetailsModal() {
+    const modal = document.getElementById('category-details-modal');
+    const modalContent = document.getElementById('category-details-content');
+    const closeButton = document.getElementById('close-details-modal');
+
+    // Function to open modal and load category details
+    function openCategoryDetails(categoryId) {
+      modal.style.display = 'flex';
+      document.body.style.overflow = 'hidden';
+
+      // Show loading state
+      modalContent.innerHTML = `
+        <div class="loading-spinner">
+          <i class="fas fa-spinner fa-spin"></i>
+          <p>Loading category details...</p>
+        </div>
+      `;
+
+      // Fetch category details
+      fetch(`/inventory/public/categories/details/${categoryId}`, {
+          method: 'GET',
+          headers: {
+            'X-Requested-With': 'XMLHttpRequest',
+            'Content-Type': 'application/json'
+          }
+        })
+        .then(response => response.json())
+        .then(data => {
+          if (data.success) {
+            displayCategoryDetails(data.category);
+          } else {
+            modalContent.innerHTML = `
+            <div class="error-message">
+              <i class="fas fa-exclamation-triangle"></i>
+              <p>Error: ${data.message}</p>
+            </div>
+          `;
+          }
+        })
+        .catch(error => {
+          console.error('Error fetching category details:', error);
+          modalContent.innerHTML = `
+          <div class="error-message">
+            <i class="fas fa-exclamation-triangle"></i>
+            <p>Failed to load category details. Please try again.</p>
+          </div>
+        `;
+        });
+    }
+
+    // Function to display category details in modal
+    function displayCategoryDetails(category) {
+      modalContent.innerHTML = `
+        <div class="category-details-grid">
+          <div class="category-image-section">
+            <img src="${category.image || 'https://placehold.co/400x400'}" 
+                 alt="${category.name}" 
+                 class="category-detail-image">
+          </div>
+          <div class="category-info-section">
+            <div class="category-header">
+              <h3>${category.name}</h3>
+              <span class="status-badge ${category.status}">${category.status.charAt(0).toUpperCase() + category.status.slice(1)}</span>
+            </div>
+            
+            <div class="category-meta-grid">
+              <div class="meta-item">
+                <label>Product Count:</label>
+                <div class="product-count-detailed">
+                  <span class="product-count-badge">
+                    <i class="fas fa-box"></i> ${category.product_count} products
+                  </span>
+                </div>
+              </div>
+              ${category.created_at ? `
+                <div class="meta-item">
+                  <label>Created:</label>
+                  <span>${new Date(category.created_at).toLocaleDateString()}</span>
+                </div>
+              ` : ''}
+            </div>
+            
+            ${category.description ? `
+              <div class="category-description">
+                <label>Description:</label>
+                <p>${category.description}</p>
+              </div>
+            ` : ''}
+            
+            <div class="modal-actions">
+              <a href="/inventory/public/categories/edit/${category.id}" class="btn btn-primary">
+                <i class="fas fa-edit"></i> Edit Category
+              </a>
+              <button class="btn btn-danger" onclick="deleteCategoryFromModal(${category.id})">
+                <i class="fas fa-trash"></i> Delete Category
+              </button>
+              <button class="btn btn-secondary" onclick="closeCategoryDetailsModal()">
+                <i class="fas fa-times"></i> Close
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // Function to close modal
+    window.closeCategoryDetailsModal = function() {
+      modal.style.display = 'none';
+      document.body.style.overflow = '';
+    };
+
+    // Event listeners
+    closeButton.addEventListener('click', window.closeCategoryDetailsModal);
+
+    // Close modal when clicking outside
+    modal.addEventListener('click', function(e) {
+      if (e.target === modal) {
+        window.closeCategoryDetailsModal();
+      }
+    });
+
+    // Close modal with Escape key
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape' && modal.style.display === 'flex') {
+        window.closeCategoryDetailsModal();
+      }
+    });
+
+    // Bind to existing category detail buttons
+    function bindCategoryDetailButtons() {
+      document.querySelectorAll('.category-details-btn').forEach(button => {
+        button.addEventListener('click', function() {
+          const categoryId = this.getAttribute('data-category-id');
+          openCategoryDetails(categoryId);
+        });
+      });
+    }
+
+    // Initial binding
+    bindCategoryDetailButtons();
+
+    // Re-bind after dynamic content updates
+    window.bindCategoryDetailButtons = bindCategoryDetailButtons;
+  }
+
+  // Function to delete category from modal (referenced in modal actions)
+  window.deleteCategoryFromModal = function(categoryId) {
+    Swal.fire({
+      title: 'Are you sure?',
+      text: "You won't be able to revert this!",
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#d33',
+      cancelButtonColor: '#3085d6',
+      confirmButtonText: 'Yes, delete it!'
+    }).then((result) => {
+      if (result.isConfirmed) {
+        fetch(`/inventory/public/categories/delete/${categoryId}`, {
+            method: 'GET',
+            headers: {
+              'X-Requested-With': 'XMLHttpRequest',
+              'Content-Type': 'application/json'
+            }
+          })
+          .then(response => response.json())
+          .then(data => {
+            if (data.success) {
+              // Close the modal
+              window.closeCategoryDetailsModal();
+
+              // Show success message
+              Swal.fire(
+                'Deleted!',
+                'Category has been deleted.',
+                'success'
+              ).then(() => {
+                // Refresh the page to update the list
+                window.location.reload();
+              });
+            } else {
+              Swal.fire(
+                'Error!',
+                data.message || 'Failed to delete category.',
+                'error'
+              );
+            }
+          })
+          .catch(error => {
+            console.error('Error deleting category:', error);
+            Swal.fire(
+              'Error!',
+              'Failed to delete category. Please try again.',
+              'error'
+            );
+          });
+      }
+    });
+  };
 </script>
 
 <?php require_once __DIR__ . '/../layouts/footer.php'; ?>
