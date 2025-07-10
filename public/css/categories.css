@@ -303,15 +303,16 @@
 
 /* Status badges */
 .status-badge {
-  padding: 0.25rem 0.75rem;
+  padding: 4px 12px;
   border-radius: 12px;
-  font-size: 0.875rem;
+  font-size: 0.75rem;
   font-weight: 500;
-  display: flex;
+  height: 28px;
+  min-width: 80px;
+  width: 70%;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: fit-content;
-  width: auto;
 }
 
 .status-badge.active {

@@ -65,7 +65,7 @@
       <button type="button" class="btn btn-cancel" onclick="window.location.href='/inventory/public/suppliers'">
         <i class="fas fa-arrow-left"></i> Cancel
       </button>
-      <button type="submit" class="btn btn-primary">
+      <button type="submit" class="btn update">
         <i class="fas fa-save"></i> Create Supplier
       </button>
     </div>

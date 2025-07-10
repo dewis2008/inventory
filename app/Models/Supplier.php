@@ -384,7 +384,7 @@ class Supplier
       }
 
       // Check for associated products
-      if ($this->getSupplierProductCount($id) > 0) {
+      if ($this->getProductCount($id) > 0) {
         return ['success' => false, 'message' => 'Cannot delete supplier with associated products'];
       }
 
@@ -549,7 +549,7 @@ class Supplier
     return (int)$stmt->fetch(\PDO::FETCH_ASSOC)['count'];
   }
 
-  private function getSupplierProductCount($id)
+  public function getProductCount($id)
   {
     $sql = "SELECT COUNT(*) as count FROM products WHERE supplier_id = ?";
     $stmt = $this->conn->prepare($sql);

@@ -94,6 +94,9 @@ elseif ($uri === 'inventory/public/suppliers') {
 } elseif (preg_match('/^inventory\/public\/suppliers\/edit\/(\d+)$/', $uri, $matches)) {
   $controller = new SupplierController($conn);
   $controller->edit($matches[1]);
+} elseif (preg_match('/^inventory\/public\/suppliers\/details\/(\d+)$/', $uri, $matches)) {
+  $controller = new SupplierController($conn);
+  $controller->details($matches[1]);
 } elseif (preg_match('/^inventory\/public\/suppliers\/delete\/(\d+)$/', $uri, $matches)) {
   $controller = new SupplierController($conn);
   $controller->delete($matches[1]);

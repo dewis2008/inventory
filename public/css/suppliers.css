@@ -84,6 +84,20 @@
 }
 
 /* Grid view specific button styles for suppliers */
+.product-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.product-actions .btn-small {
+  flex: 1;
+  justify-content: center;
+  text-align: center;
+  margin-top: 0;
+  align-self: auto;
+}
+
 .supplier-card .btn-small,
 .supplier-card .suppliers-btn {
   margin-top: auto;
@@ -151,6 +165,83 @@
 .suppliers-btn {
   display: flex !important;
   justify-content: center;
+}
+
+/* Different styling for Details vs Edit buttons to match products */
+.btn-details {
+  background-color: #17a2b8 !important;
+  color: white !important;
+}
+
+.btn-details:hover {
+  background-color: #138496 !important;
+  color: white !important;
+}
+
+/* Edit button styling */
+.btn-small[href*="edit"] {
+  background-color: #28a745 !important;
+  color: white !important;
+}
+
+.btn-small[href*="edit"]:hover {
+  background-color: #218838 !important;
+  color: white !important;
+}
+
+/* Table actions cell styling */
+.suppliers-table td:last-child {
+  white-space: nowrap;
+  text-align: center;
+  padding: 8px 12px;
+  min-width: 200px;
+}
+
+.suppliers-table td:last-child .product-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+
+.suppliers-table td:last-child .btn-small {
+  min-width: 85px;
+}
+
+/* Consistent button sizing across views */
+.btn-small {
+  min-height: 32px;
+  box-sizing: border-box;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+/* Better hover effects for all action buttons */
+.product-actions .btn-small:hover,
+.suppliers-table .btn-small:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+/* Responsive grid card actions */
+@media (max-width: 768px) {
+  .product-actions {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .product-actions .btn-small {
+    width: 100%;
+  }
+
+  .suppliers-table td:last-child {
+    min-width: 160px;
+  }
+
+  .suppliers-table td:last-child .btn-small {
+    min-width: 70px;
+    font-size: 0.75rem;
+    padding: 4px 8px;
+  }
 }
 
 .suppliers-table .status-badge {

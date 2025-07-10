@@ -1,5 +1,10 @@
 /* Import shared empty state styles */
 @import url("empty-state.css");
+/* @import url("https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,300;1,400;1,500;1,600;1,700;1,800&display=swap");
+
+body {
+  font-family: "Open Sans", sans-serif !important;
+} */
 
 .products-grid {
   display: grid;
@@ -65,7 +70,7 @@
 }
 
 .product-category {
-  font-size: 0.75rem;
+  font-size: 12px;
   color: #666;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -73,7 +78,7 @@
 
 .product-info h3 {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: 14px;
   color: #2d3436;
   line-height: 1.4;
 }
@@ -90,7 +95,7 @@
 }
 
 .product-info p {
-  font-size: 0.875rem;
+  font-size: 14px;
   color: #666;
   line-height: 1.5;
   margin: 0;
@@ -103,7 +108,7 @@
 }
 
 .price {
-  font-size: 1.25rem;
+  font-size: 18px;
   font-weight: 600;
   color: #2d3436;
   margin: 0.5rem 0;
@@ -164,7 +169,7 @@ a {
   justify-content: space-between;
   align-items: center;
   font-family: monospace;
-  font-size: 0.875rem;
+  font-size: 14px;
 }
 
 .stock-count {
@@ -180,7 +185,7 @@ a {
 .stock-info .medium-warning {
   color: #856404;
   font-weight: 600;
-  font-size: 0.75rem;
+  font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
@@ -215,8 +220,8 @@ a {
 .status-badge {
   padding: 4px 8px;
   border-radius: 12px;
-  font-size: 0.75rem;
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .status-badge.active {
@@ -527,7 +532,7 @@ a {
   padding: 4px 12px;
   border-radius: 12px;
   font-size: 0.75rem;
-  font-weight: 500;
+  font-weight: 600;
   height: 28px;
   min-width: 80px;
   width: 70%;

@@ -8,6 +8,7 @@ require_once __DIR__ . '/../layouts/header.php';
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/filter.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/pagination.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/products-sort.css">
+<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/supplier-details-modal.css">
 
 <div class="main">
   <div class="header">
@@ -198,9 +199,14 @@ require_once __DIR__ . '/../layouts/header.php';
                   </span>
                 </td>
                 <td>
-                  <a href="/inventory/public/suppliers/edit/<?php echo $supplier['id']; ?>" class="btn btn-small">
-                    <i class="fas fa-edit"></i> Edit
-                  </a>
+                  <div class="product-actions">
+                    <button class="btn btn-small btn-details" data-supplier-id="<?php echo $supplier['id']; ?>">
+                      <i class="fas fa-info-circle"></i> Details
+                    </button>
+                    <a href="/inventory/public/suppliers/edit/<?php echo $supplier['id']; ?>" class="btn btn-small">
+                      <i class="fas fa-edit"></i> Edit
+                    </a>
+                  </div>
                 </td>
               </tr>
             <?php endforeach; ?>
@@ -234,9 +240,14 @@ require_once __DIR__ . '/../layouts/header.php';
                   <?php echo ucfirst(htmlspecialchars($supplier['status'])); ?>
                 </span>
               </div>
-              <a href="/inventory/public/suppliers/edit/<?php echo $supplier['id']; ?>" class="btn btn-small suppliers-btn">
-                <i class="fas fa-edit"></i> Edit Supplier
-              </a>
+              <div class="product-actions">
+                <button class="btn btn-small btn-details" data-supplier-id="<?php echo $supplier['id']; ?>">
+                  <i class="fas fa-info-circle"></i> Details
+                </button>
+                <a href="/inventory/public/suppliers/edit/<?php echo $supplier['id']; ?>" class="btn btn-small">
+                  <i class="fas fa-edit"></i> Edit
+                </a>
+              </div>
             </div>
           </div>
         <?php endforeach; ?>
@@ -278,6 +289,24 @@ require_once __DIR__ . '/../layouts/header.php';
     <input type="hidden" name="sort_direction" id="sort_direction_input" value="<?= htmlspecialchars($_GET['sort_direction']) ?>">
   <?php endif; ?>
 </form>
+
+<!-- Supplier Details Modal -->
+<div id="supplier-details-modal" class="modal-overlay" style="display: none;">
+  <div class="modal-content supplier-details-modal">
+    <div class="modal-header">
+      <h2>Supplier Details</h2>
+      <button class="modal-close" id="close-details-modal">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+    <div class="modal-body" id="supplier-details-content">
+      <div class="loading-spinner">
+        <i class="fas fa-spinner fa-spin"></i>
+        <p>Loading supplier details...</p>
+      </div>
+    </div>
+  </div>
+</div>
 
 <?php
 require_once __DIR__ . '/../../Helpers/SweetAlert.php';
@@ -454,9 +483,14 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
                   </span>
                 </td>
                 <td>
-                  <a href="/inventory/public/suppliers/edit/${supplier.id}" class="btn btn-small">
-                    <i class="fas fa-edit"></i> Edit
-                  </a>
+                  <div class="product-actions">
+                    <button class="btn btn-small btn-details" data-supplier-id="${supplier.id}">
+                      <i class="fas fa-info-circle"></i> Details
+                    </button>
+                    <a href="/inventory/public/suppliers/edit/${supplier.id}" class="btn btn-small">
+                      <i class="fas fa-edit"></i> Edit
+                    </a>
+                  </div>
                 </td>
               </tr>
             `).join('');
@@ -486,12 +520,22 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
                       ${supplier.status.charAt(0).toUpperCase() + supplier.status.slice(1)}
                     </span>
                   </div>
-                  <a href="/inventory/public/suppliers/edit/${supplier.id}" class="btn btn-small suppliers-btn">
-                    <i class="fas fa-edit"></i> Edit Supplier
-                  </a>
+                  <div class="product-actions">
+                    <button class="btn btn-small btn-details" data-supplier-id="${supplier.id}">
+                      <i class="fas fa-info-circle"></i> Details
+                    </button>
+                    <a href="/inventory/public/suppliers/edit/${supplier.id}" class="btn btn-small">
+                      <i class="fas fa-edit"></i> Edit
+                    </a>
+                  </div>
                 </div>
               </div>
             `).join('');
+          }
+
+          // Re-bind supplier detail buttons after updating content
+          if (window.bindSupplierDetailButtons) {
+            window.bindSupplierDetailButtons();
           }
 
           // Update pagination if available
@@ -574,7 +618,211 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
         document.getElementById('filter-form').submit();
       });
     }
+
+    // Initialize supplier details modal
+    initSupplierDetailsModal();
   });
+
+  // Supplier Details Modal Functions
+  function initSupplierDetailsModal() {
+    const modal = document.getElementById('supplier-details-modal');
+    const modalContent = document.getElementById('supplier-details-content');
+    const closeButton = document.getElementById('close-details-modal');
+
+    // Function to open modal and load supplier details
+    function openSupplierDetails(supplierId) {
+      modal.style.display = 'flex';
+      document.body.style.overflow = 'hidden';
+
+      // Show loading state
+      modalContent.innerHTML = `
+        <div class="loading-spinner">
+          <i class="fas fa-spinner fa-spin"></i>
+          <p>Loading supplier details...</p>
+        </div>
+      `;
+
+      // Fetch supplier details
+      fetch(`/inventory/public/suppliers/details/${supplierId}`, {
+          method: 'GET',
+          headers: {
+            'X-Requested-With': 'XMLHttpRequest',
+            'Content-Type': 'application/json'
+          }
+        })
+        .then(response => response.json())
+        .then(data => {
+          if (data.success) {
+            displaySupplierDetails(data.supplier);
+          } else {
+            modalContent.innerHTML = `
+            <div class="error-message">
+              <i class="fas fa-exclamation-triangle"></i>
+              <p>Error: ${data.message}</p>
+            </div>
+          `;
+          }
+        })
+        .catch(error => {
+          console.error('Error fetching supplier details:', error);
+          modalContent.innerHTML = `
+          <div class="error-message">
+            <i class="fas fa-exclamation-triangle"></i>
+            <p>Failed to load supplier details. Please try again.</p>
+          </div>
+        `;
+        });
+    }
+
+    // Function to display supplier details in modal
+    function displaySupplierDetails(supplier) {
+      modalContent.innerHTML = `
+        <div class="supplier-details-grid">
+          <div class="supplier-image-section">
+            <img src="${supplier.logo || 'https://placehold.co/400x400'}" 
+                 alt="${supplier.name}" 
+                 class="supplier-detail-image">
+          </div>
+          <div class="supplier-info-section">
+            <div class="supplier-header">
+              <h3>${supplier.name}</h3>
+              <span class="status-badge ${supplier.status}">${supplier.status.charAt(0).toUpperCase() + supplier.status.slice(1)}</span>
+            </div>
+            
+            <div class="supplier-meta-grid">
+              <div class="meta-item">
+                <label>Email:</label>
+                <span>${supplier.email}</span>
+              </div>
+              <div class="meta-item">
+                <label>Phone:</label>
+                <span>${supplier.phone || 'Not provided'}</span>
+              </div>
+              <div class="meta-item">
+                <label>Product Count:</label>
+                <div class="product-count-detailed">
+                  <span class="product-count-badge">
+                    <i class="fas fa-box"></i> ${supplier.product_count} products
+                  </span>
+                </div>
+              </div>
+              ${supplier.created_at ? `
+                <div class="meta-item">
+                  <label>Created:</label>
+                  <span>${new Date(supplier.created_at).toLocaleDateString()}</span>
+                </div>
+              ` : ''}
+            </div>
+            
+            <div class="modal-actions">
+              <a href="/inventory/public/suppliers/edit/${supplier.id}" class="btn btn-primary">
+                <i class="fas fa-edit"></i> Edit Supplier
+              </a>
+              <button class="btn btn-danger" onclick="deleteSupplierFromModal(${supplier.id})">
+                <i class="fas fa-trash"></i> Delete Supplier
+              </button>
+              <button class="btn btn-secondary" onclick="closeSupplierDetailsModal()">
+                <i class="fas fa-times"></i> Close
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // Function to close modal
+    window.closeSupplierDetailsModal = function() {
+      modal.style.display = 'none';
+      document.body.style.overflow = '';
+    };
+
+    // Event listeners
+    closeButton.addEventListener('click', window.closeSupplierDetailsModal);
+
+    // Close modal when clicking outside
+    modal.addEventListener('click', function(e) {
+      if (e.target === modal) {
+        window.closeSupplierDetailsModal();
+      }
+    });
+
+    // Close modal with Escape key
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape' && modal.style.display === 'flex') {
+        window.closeSupplierDetailsModal();
+      }
+    });
+
+    // Bind to existing supplier detail buttons
+    function bindSupplierDetailButtons() {
+      document.querySelectorAll('.btn-details[data-supplier-id]').forEach(button => {
+        button.addEventListener('click', function() {
+          const supplierId = this.getAttribute('data-supplier-id');
+          openSupplierDetails(supplierId);
+        });
+      });
+    }
+
+    // Initial binding
+    bindSupplierDetailButtons();
+
+    // Re-bind after dynamic content updates
+    window.bindSupplierDetailButtons = bindSupplierDetailButtons;
+  }
+
+  // Function to delete supplier from modal (referenced in modal actions)
+  window.deleteSupplierFromModal = function(supplierId) {
+    Swal.fire({
+      title: 'Are you sure?',
+      text: "You won't be able to revert this!",
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#d33',
+      cancelButtonColor: '#3085d6',
+      confirmButtonText: 'Yes, delete it!'
+    }).then((result) => {
+      if (result.isConfirmed) {
+        fetch(`/inventory/public/suppliers/delete/${supplierId}`, {
+            method: 'GET',
+            headers: {
+              'X-Requested-With': 'XMLHttpRequest',
+              'Content-Type': 'application/json'
+            }
+          })
+          .then(response => response.json())
+          .then(data => {
+            if (data.success) {
+              // Close the modal
+              window.closeSupplierDetailsModal();
+
+              // Show success message
+              Swal.fire(
+                'Deleted!',
+                'Supplier has been deleted.',
+                'success'
+              ).then(() => {
+                // Refresh the page to update the list
+                window.location.reload();
+              });
+            } else {
+              Swal.fire(
+                'Error!',
+                data.message || 'Failed to delete supplier.',
+                'error'
+              );
+            }
+          })
+          .catch(error => {
+            console.error('Error deleting supplier:', error);
+            Swal.fire(
+              'Error!',
+              'Failed to delete supplier. Please try again.',
+              'error'
+            );
+          });
+      }
+    });
+  };
 
   // Check if we need to show the empty state immediately (if there are no suppliers)
   if (document.querySelectorAll('.suppliers-table tbody tr, .supplier-card').length === 0) {

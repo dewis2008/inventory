@@ -12,17 +12,23 @@ include __DIR__ . '/../layouts/header.php';
   </div>
 
   <div class="dashboard-grid">
-    <div class="dashboard-card">
+    <div class="dashboard-card products">
       <div class="card-header">
-        <div>
-          <h3>Total Products</h3>
-          <p class="card-value"><?php echo $totalProducts; ?></p>
+        <div class="card-title-section">
+          <h3 class="card-title">Total Products</h3>
         </div>
-        <div class="icon-wrapper products">
+        <div class="icon-wrapper">
           <i class="fas fa-box card-icon"></i>
         </div>
       </div>
+      <div class="card-value"><?php echo $totalProducts; ?></div>
       <div class="card-footer">
+        <div class="trend-indicator">
+          <span class="trend-<?php echo $percentageChange >= 0 ? 'up' : 'down'; ?>">
+            <i class="fas fa-arrow-<?php echo $percentageChange >= 0 ? 'up' : 'down'; ?> trend-icon"></i>
+            <?php echo number_format(abs($percentageChange), 1); ?>% from last month
+          </span>
+        </div>
         <?php
         // Get current filter state from session or default values
         $filterParams = [
@@ -33,26 +39,20 @@ include __DIR__ . '/../layouts/header.php';
         // Build the products link with filter parameters
         $productsLink = "/inventory/public/products?" . http_build_query($filterParams);
         ?>
-        <a href="<?php echo htmlspecialchars($productsLink); ?>" class="view-all">View all products →</a>
-      </div>
-      <div class="card-footer">
-        <span class="trend-<?php echo $percentageChange >= 0 ? 'up' : 'down'; ?> text-<?php echo $percentageChange >= 0 ? 'success' : 'danger'; ?>">
-          <i class="fas fa-arrow-<?php echo $percentageChange >= 0 ? 'up' : 'down'; ?>"></i>
-          <?php echo number_format(abs($percentageChange), 1); ?>% from last month
-        </span>
+        <a href="<?php echo htmlspecialchars($productsLink); ?>" class="view-all">View all products</a>
       </div>
     </div>
 
-    <div class="dashboard-card">
+    <div class="dashboard-card warning">
       <div class="card-header">
-        <div>
-          <h3>Low Stock Items</h3>
-          <p class="card-value"><?php echo $lowStock; ?></p>
+        <div class="card-title-section">
+          <h3 class="card-title">Low Stock Items</h3>
         </div>
-        <div class="icon-wrapper warning">
+        <div class="icon-wrapper">
           <i class="fas fa-exclamation-triangle card-icon"></i>
         </div>
       </div>
+      <div class="card-value"><?php echo $lowStock; ?></div>
       <div class="card-footer">
         <?php
         // Create URL that specifically shows low stock items
@@ -68,37 +68,37 @@ include __DIR__ . '/../layouts/header.php';
 
         $lowStockLink .= '?' . http_build_query($filterParams);
         ?>
-        <a href="<?php echo $lowStockLink; ?>" class="view-all">View all low stock items →</a>
+        <a href="<?php echo $lowStockLink; ?>" class="view-all">View all low stock items</a>
       </div>
     </div>
 
-    <div class="dashboard-card">
+    <div class="dashboard-card categories">
       <div class="card-header">
-        <div>
-          <h3>Categories</h3>
-          <p class="card-value"><?php echo $totalCategories; ?></p>
+        <div class="card-title-section">
+          <h3 class="card-title">Categories</h3>
         </div>
-        <div class="icon-wrapper categories">
+        <div class="icon-wrapper">
           <i class="fas fa-tags card-icon"></i>
         </div>
       </div>
+      <div class="card-value"><?php echo $totalCategories; ?></div>
       <div class="card-footer">
-        <a href="/inventory/public/categories" class="view-all">Manage categories →</a>
+        <a href="/inventory/public/categories" class="view-all">Manage categories</a>
       </div>
     </div>
 
-    <div class="dashboard-card">
+    <div class="dashboard-card suppliers">
       <div class="card-header">
-        <div>
-          <h3>Total Suppliers</h3>
-          <p class="card-value"><?php echo $totalSuppliers; ?></p>
+        <div class="card-title-section">
+          <h3 class="card-title">Total Suppliers</h3>
         </div>
-        <div class="icon-wrapper suppliers">
+        <div class="icon-wrapper">
           <i class="fas fa-truck card-icon"></i>
         </div>
       </div>
+      <div class="card-value"><?php echo $totalSuppliers; ?></div>
       <div class="card-footer">
-        <a href="/inventory/public/suppliers" class="view-all">View suppliers →</a>
+        <a href="/inventory/public/suppliers" class="view-all">View suppliers</a>
       </div>
     </div>
   </div>
@@ -271,25 +271,25 @@ include __DIR__ . '/../layouts/header.php';
 
     function updateDashboardStats(data) {
       // Update total products
-      document.querySelector('.dashboard-card:nth-child(1) .card-value')
+      document.querySelector('.dashboard-card.products .card-value')
         .textContent = data.totalProducts;
 
       // Update percentage change
-      const trendElement = document.querySelector('.trend-up, .trend-down');
-      trendElement.className = `trend-${data.percentageChange >= 0 ? 'up' : 'down'} text-${data.percentageChange >= 0 ? 'success' : 'danger'}`;
+      const trendElement = document.querySelector('.dashboard-card.products .trend-indicator .trend-up, .dashboard-card.products .trend-indicator .trend-down');
+      trendElement.className = `trend-${data.percentageChange >= 0 ? 'up' : 'down'}`;
       trendElement.innerHTML = `
-            <i class="fas fa-arrow-${data.percentageChange >= 0 ? 'up' : 'down'}"></i>
+            <i class="fas fa-arrow-${data.percentageChange >= 0 ? 'up' : 'down'} trend-icon"></i>
             ${Math.abs(data.percentageChange).toFixed(1)}% from last month
         `;
 
       // Update other stats...
-      document.querySelector('.dashboard-card:nth-child(2) .card-value')
+      document.querySelector('.dashboard-card.warning .card-value')
         .textContent = data.lowStock;
 
-      document.querySelector('.dashboard-card:nth-child(3) .card-value')
+      document.querySelector('.dashboard-card.categories .card-value')
         .textContent = data.totalCategories;
 
-      document.querySelector('.dashboard-card:nth-child(4) .card-value')
+      document.querySelector('.dashboard-card.suppliers .card-value')
         .textContent = data.totalSuppliers;
     }
 

@@ -616,6 +616,55 @@ class SupplierController
     }
   }
 
+  public function details($id)
+  {
+    try {
+      $supplier = $this->supplierModel->getSupplierById($id);
+
+      if (!$supplier) {
+        if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
+          header('Content-Type: application/json');
+          http_response_code(404);
+          echo json_encode(['success' => false, 'message' => 'Supplier not found']);
+          exit();
+        } else {
+          $_SESSION['swal_error'] = true;
+          $_SESSION['swal_message'] = 'Supplier not found';
+          header('Location: /inventory/public/suppliers');
+          exit();
+        }
+      }
+
+      // Add product count to supplier details
+      $supplier['product_count'] = $this->supplierModel->getProductCount($id);
+
+      // If it's an AJAX request, return JSON
+      if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
+        header('Content-Type: application/json');
+        echo json_encode([
+          'success' => true,
+          'supplier' => $supplier
+        ]);
+        exit();
+      }
+
+      // For non-AJAX requests, you could render a details view
+      require_once __DIR__ . '/../Views/suppliers/details.php';
+    } catch (Exception $e) {
+      if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
+        header('Content-Type: application/json');
+        http_response_code(500);
+        echo json_encode(['success' => false, 'message' => 'Error fetching supplier details']);
+        exit();
+      } else {
+        $_SESSION['swal_error'] = true;
+        $_SESSION['swal_message'] = 'Error fetching supplier details';
+        header('Location: /inventory/public/suppliers');
+        exit();
+      }
+    }
+  }
+
   public function checkDuplicate()
   {
     header('Content-Type: application/json');
