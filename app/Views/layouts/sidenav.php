@@ -9,8 +9,18 @@
     <!-- User Profile Section -->
     <div class="user-profile">
         <img src="<?php echo $baseUrl; ?>/images/default-avatar.png" alt="User Avatar">
-        <div class="user-name">Deividas Pilibaitis</div>
-        <div class="user-role">Administrator</div>
+        <?php
+
+        use App\Controllers\AuthController;
+
+        $currentUser = AuthController::getCurrentUser();
+        $fullName = isset($currentUser['first_name']) && isset($currentUser['last_name'])
+            ? $currentUser['first_name'] . ' ' . $currentUser['last_name']
+            : ($currentUser['username'] ?? 'Guest');
+        $userRole = isset($currentUser['role']) ? ucfirst($currentUser['role']) : 'User';
+        ?>
+        <div class="user-name"><?php echo htmlspecialchars($fullName); ?></div>
+        <div class="user-role"><?php echo htmlspecialchars($userRole); ?></div>
     </div>
 
     <!-- Main Navigation -->
