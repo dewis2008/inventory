@@ -73,7 +73,6 @@ class SelectionManager {
         // Clear selection mode state on page refresh
         localStorage.removeItem(`${this.options.storagePrefix}SelectionMode`);
         localStorage.removeItem(`${this.options.storagePrefix}SelectedIds`);
-        console.log("Page was refreshed, selection mode cleared");
       }
     }
 
@@ -158,18 +157,12 @@ class SelectionManager {
     this.state.visibleIds.clear();
     const visibleElements = this.getVisibleElements();
 
-    // Debug log for visibility
-    console.log(`Found ${visibleElements.length} visible elements`);
-
     visibleElements.forEach((el) => {
       const id = this._getElementId(el);
       if (id) {
         this.state.visibleIds.add(id);
       }
     });
-
-    // Debug log for IDs
-    console.log(`Counted ${this.state.visibleIds.size} visible IDs`);
   }
 
   _handleItemClickWrapper(e) {

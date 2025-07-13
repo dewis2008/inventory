@@ -3,6 +3,12 @@
 /**
  * Web-based Interactive Data Generator
  * Access via browser: http://localhost/inventory/scripts/web_data_generator_menu.php
+ * 
+ * Features:
+ * - Prevents duplicate creation for categories, suppliers, products, and stock movements
+ * - Checks existing names, emails, SKUs, and reference numbers
+ * - Includes retry logic to handle collisions
+ * - Provides warnings when duplicate limits are reached
  */
 
 // Include the necessary files
@@ -151,13 +157,27 @@ function generateCategories($conn, $count)
     'Professional grade equipment'
   ];
 
+  // Get existing category names to avoid duplicates
+  $existingCategories = $categoryModel->getAllCategories();
+  $existingNames = array_column($existingCategories, 'name');
+
   $successCount = 0;
   $results = [];
+  $attempts = 0;
+  $maxAttempts = $count * 10; // Prevent infinite loops
 
-  for ($i = 0; $i < $count; $i++) {
+  while ($successCount < $count && $attempts < $maxAttempts) {
+    $attempts++;
+
     $name = $categoryNames[array_rand($categoryNames)];
-    $suffix = rand(1, 999);
-    $finalName = $count <= count($categoryNames) ? $name : "{$name} {$suffix}";
+    $suffix = rand(1, 9999);
+    $finalName = "{$name} {$suffix}";
+
+    // Check if name already exists
+    if (in_array($finalName, $existingNames)) {
+      continue; // Skip this iteration and try again
+    }
+
     $description = $descriptions[array_rand($descriptions)];
     $status = rand(1, 10) > 2 ? 'active' : 'inactive';
 
@@ -165,10 +185,15 @@ function generateCategories($conn, $count)
 
     if ($result['success']) {
       $successCount++;
+      $existingNames[] = $finalName; // Add to existing names to prevent duplicates in this batch
       $results[] = "✅ Category: {$finalName}";
     } else {
       $results[] = "❌ Failed: {$result['message']}";
     }
+  }
+
+  if ($attempts >= $maxAttempts && $successCount < $count) {
+    $results[] = "⚠️ Warning: Could only generate {$successCount} unique categories out of {$count} requested";
   }
 
   return [
@@ -197,15 +222,36 @@ function generateSuppliers($conn, $count)
   ];
 
   $domains = ['gmail.com', 'company.com', 'business.net', 'supplier.org'];
+
+  // Get existing suppliers to avoid duplicates
+  $existingSuppliers = $supplierModel->getAllSuppliers();
+  $existingNames = array_column($existingSuppliers, 'name');
+  $existingEmails = array_column($existingSuppliers, 'email');
+
   $successCount = 0;
   $results = [];
+  $attempts = 0;
+  $maxAttempts = $count * 10; // Prevent infinite loops
 
-  for ($i = 0; $i < $count; $i++) {
+  while ($successCount < $count && $attempts < $maxAttempts) {
+    $attempts++;
+
     $companyName = $companyNames[array_rand($companyNames)];
-    $suffix = rand(100, 999);
-    $finalName = $count <= count($companyNames) ? $companyName : "{$companyName} {$suffix}";
+    $suffix = rand(100, 9999);
+    $finalName = "{$companyName} {$suffix}";
 
-    $email = strtolower(str_replace([' ', '&', '.'], ['', 'and', ''], $finalName)) . rand(1, 99) . '@' . $domains[array_rand($domains)];
+    // Check if name already exists
+    if (in_array($finalName, $existingNames)) {
+      continue; // Skip this iteration and try again
+    }
+
+    $email = strtolower(str_replace([' ', '&', '.'], ['', 'and', ''], $finalName)) . rand(1, 999) . '@' . $domains[array_rand($domains)];
+
+    // Check if email already exists
+    if (in_array($email, $existingEmails)) {
+      continue; // Skip this iteration and try again
+    }
+
     $phone = '+1-' . rand(200, 999) . '-' . rand(100, 999) . '-' . rand(1000, 9999);
     $status = rand(1, 10) > 1 ? 'active' : 'inactive';
 
@@ -220,10 +266,16 @@ function generateSuppliers($conn, $count)
 
     if ($result['success']) {
       $successCount++;
+      $existingNames[] = $finalName; // Add to existing names to prevent duplicates in this batch
+      $existingEmails[] = $email; // Add to existing emails to prevent duplicates in this batch
       $results[] = "✅ Supplier: {$finalName}";
     } else {
       $results[] = "❌ Failed: {$result['message']}";
     }
+  }
+
+  if ($attempts >= $maxAttempts && $successCount < $count) {
+    $results[] = "⚠️ Warning: Could only generate {$successCount} unique suppliers out of {$count} requested";
   }
 
   return [
@@ -250,6 +302,11 @@ function generateProducts($conn, $count)
     throw new Exception('No suppliers found! Please generate suppliers first.');
   }
 
+  // Get existing products to avoid duplicates
+  $existingProducts = $productModel->getAllProducts();
+  $existingNames = array_column($existingProducts, 'name');
+  $existingSkus = array_column($existingProducts, 'sku');
+
   $productNames = [
     'Premium Widget',
     'Deluxe Gadget',
@@ -267,14 +324,30 @@ function generateProducts($conn, $count)
 
   $successCount = 0;
   $results = [];
+  $attempts = 0;
+  $maxAttempts = $count * 10; // Prevent infinite loops
 
-  for ($i = 0; $i < $count; $i++) {
+  while ($successCount < $count && $attempts < $maxAttempts) {
+    $attempts++;
+
     $baseName = $productNames[array_rand($productNames)];
     $adjective = $adjectives[array_rand($adjectives)];
     $version = $versions[array_rand($versions)];
-    $name = "{$baseName} {$adjective} {$version}";
+    $suffix = rand(100, 9999);
+    $name = "{$baseName} {$adjective} {$version} {$suffix}";
 
-    $sku = 'SKU-' . strtoupper(substr(md5($name . time() . $i), 0, 8));
+    // Check if name already exists
+    if (in_array($name, $existingNames)) {
+      continue; // Skip this iteration and try again
+    }
+
+    $sku = 'SKU-' . strtoupper(substr(md5($name . time() . $attempts), 0, 8));
+
+    // Check if SKU already exists
+    if (in_array($sku, $existingSkus)) {
+      continue; // Skip this iteration and try again
+    }
+
     $description = "High-quality {$baseName} designed for professional use.";
     $price = number_format(rand(10, 5000) + (rand(0, 99) / 100), 2, '.', '');
     $stock = rand(0, 500);
@@ -296,10 +369,16 @@ function generateProducts($conn, $count)
 
     if ($result['success']) {
       $successCount++;
+      $existingNames[] = $name; // Add to existing names to prevent duplicates in this batch
+      $existingSkus[] = $sku; // Add to existing SKUs to prevent duplicates in this batch
       $results[] = "✅ Product: {$name} (Stock: {$stock})";
     } else {
       $results[] = "❌ Failed: {$result['message']}";
     }
+  }
+
+  if ($attempts >= $maxAttempts && $successCount < $count) {
+    $results[] = "⚠️ Warning: Could only generate {$successCount} unique products out of {$count} requested";
   }
 
   return [
@@ -320,6 +399,10 @@ function generateStockMovements($conn, $count)
     throw new Exception('No products found! Please generate products first.');
   }
 
+  // Get existing stock movements to avoid duplicate references
+  $existingMovements = $stockMovementModel->getAllMovements();
+  $existingReferences = array_column($existingMovements, 'reference');
+
   $movementTypes = ['in', 'out'];
   $movementReasons = [
     'in' => ['Purchase Order #PO-', 'Stock Replenishment #SR-', 'Transfer In #TI-'],
@@ -333,8 +416,12 @@ function generateStockMovements($conn, $count)
 
   $successCount = 0;
   $results = [];
+  $attempts = 0;
+  $maxAttempts = $count * 10; // Prevent infinite loops
 
-  for ($i = 0; $i < $count; $i++) {
+  while ($successCount < $count && $attempts < $maxAttempts) {
+    $attempts++;
+
     $randomProduct = $products[array_rand($products)];
     $productId = $randomProduct['id'];
     $productName = $randomProduct['name'];
@@ -351,13 +438,20 @@ function generateStockMovements($conn, $count)
     }
 
     $reasonTemplate = $movementReasons[$type][array_rand($movementReasons[$type])];
-    $reference = $reasonTemplate . str_pad(rand(1000, 9999), 4, '0', STR_PAD_LEFT);
+    $reference = $reasonTemplate . str_pad(rand(1000, 99999), 5, '0', STR_PAD_LEFT);
+
+    // Check if reference already exists
+    if (in_array($reference, $existingReferences)) {
+      continue; // Skip this iteration and try again
+    }
+
     $note = $notes[$type][array_rand($notes[$type])];
 
     $result = $stockMovementModel->createMovement($productId, $quantity, $type, $reference, $note);
 
     if ($result['success']) {
       $successCount++;
+      $existingReferences[] = $reference; // Add to existing references to prevent duplicates in this batch
       $typeIcon = $type === 'in' ? '📈' : '📉';
       $results[] = "{$typeIcon} Movement: {$type} {$quantity} units - {$productName}";
 
@@ -377,6 +471,10 @@ function generateStockMovements($conn, $count)
     } else {
       $results[] = "❌ Failed: " . ($result['message'] ?? 'Unknown error');
     }
+  }
+
+  if ($attempts >= $maxAttempts && $successCount < $count) {
+    $results[] = "⚠️ Warning: Could only generate {$successCount} unique stock movements out of {$count} requested";
   }
 
   return [

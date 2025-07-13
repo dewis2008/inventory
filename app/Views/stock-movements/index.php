@@ -5,6 +5,7 @@
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/pagination.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/buttons.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/shared-animations.css">
+<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/products-sort.css">
 
 <div class="main">
   <h1>Stock Movements</h1>
@@ -41,38 +42,40 @@
       </button>
     </div>
 
-    <div class="filter-dropdown-wrapper">
-      <button class="btn btn-icon" id="filter-toggle">
-        <i class="fas fa-filter"></i>
-      </button>
-      <div class="filter-dropdown" id="filter-dropdown">
-        <div class="filter-options">
-          <label class="checkbox-wrapper">
-            <input type="checkbox" id="show-in" <?= $filter['show_in'] ? 'checked' : '' ?>>
-            <span class="checkbox-label">Show In</span>
-          </label>
-          <label class="checkbox-wrapper">
-            <input type="checkbox" id="show-out" <?= $filter['show_out'] ? 'checked' : '' ?>>
-            <span class="checkbox-label">Show Out</span>
-          </label>
+    <div class="filter-section">
+      <div class="filter-dropdown-wrapper">
+        <button class="btn btn-icon" id="filter-toggle">
+          <i class="fas fa-filter"></i>
+        </button>
+        <div class="filter-dropdown" id="filter-dropdown">
+          <div class="filter-options">
+            <label class="checkbox-wrapper">
+              <input type="checkbox" id="show-in" <?= $filter['show_in'] ? 'checked' : '' ?>>
+              <span class="checkbox-label">Show In</span>
+            </label>
+            <label class="checkbox-wrapper">
+              <input type="checkbox" id="show-out" <?= $filter['show_out'] ? 'checked' : '' ?>>
+              <span class="checkbox-label">Show Out</span>
+            </label>
 
-          <!-- Apply button -->
-          <button id="apply-filters" class="btn btn-primary" disabled>
-            <i class="fas fa-check"></i> Apply Filters
-          </button>
+            <!-- Apply button -->
+            <button id="apply-filters" class="btn btn-primary" disabled>
+              <i class="fas fa-check"></i> Apply Filters
+            </button>
 
-          <!-- Clear button -->
-          <button id="clear-filters" class="btn btn-small">
-            <i class="fas fa-times"></i> Clear Filters
-          </button>
+            <!-- Clear button -->
+            <button id="clear-filters" class="btn btn-small">
+              <i class="fas fa-times"></i> Clear Filters
+            </button>
+          </div>
         </div>
       </div>
-    </div>
-    <div class="filter-status-indicator" id="filter-status">
-      <span class="filter-badge">Filtered</span>
-      <button class="btn btn-small reset-filter" id="quick-reset-filter">
-        <i class="fas fa-undo"></i> Reset
-      </button>
+      <div class="filter-status-indicator" id="filter-status">
+        <span class="filter-badge">Filtered</span>
+        <button class="btn btn-small reset-filter" id="quick-reset-filter">
+          <i class="fas fa-undo"></i> Reset
+        </button>
+      </div>
     </div>
   </div>
 
@@ -86,10 +89,50 @@
     <?php endif; ?>
 
     <input type="hidden" name="per_page" id="per_page_input" value="<?= $per_page ?>">
+    <input type="hidden" name="sort_column" id="sort_column_input" value="<?= $_GET['sort_column'] ?? '' ?>">
+    <input type="hidden" name="sort_direction" id="sort_direction_input" value="<?= $_GET['sort_direction'] ?? '' ?>">
   </form>
 
   <!-- Add content-wrapper here -->
   <div class="content-wrapper">
+    <!-- Sort control for table view - always present but conditionally hidden -->
+    <div id="sort-controls" class="grid-sorting" style="<?php echo empty($movements) ? 'display: none;' : ''; ?>">
+      <div class="sort-dropdown">
+        <label for="sort-select">Sort by:</label>
+        <select id="sort-select" class="sort-select">
+          <option value="created_at-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'created_at' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Date (Newest First)</option>
+          <option value="created_at-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'created_at' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Date (Oldest First)</option>
+          <option value="product_name-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'product_name' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Product (A-Z)</option>
+          <option value="product_name-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'product_name' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Product (Z-A)</option>
+          <option value="type-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'type' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Type (In First)</option>
+          <option value="type-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'type' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Type (Out First)</option>
+          <option value="quantity-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'quantity' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Quantity (Low to High)</option>
+          <option value="quantity-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'quantity' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Quantity (High to Low)</option>
+          <option value="reference-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'reference' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Reference (A-Z)</option>
+          <option value="reference-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'reference' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Reference (Z-A)</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Sort control for grid view - always present but conditionally hidden -->
+    <div id="grid-sort-controls" class="grid-sorting" style="display: none;">
+      <div class="sort-dropdown">
+        <label for="grid-sort-select">Sort by:</label>
+        <select id="grid-sort-select" class="sort-select">
+          <option value="created_at-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'created_at' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Date (Newest First)</option>
+          <option value="created_at-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'created_at' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Date (Oldest First)</option>
+          <option value="product_name-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'product_name' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Product (A-Z)</option>
+          <option value="product_name-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'product_name' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Product (Z-A)</option>
+          <option value="type-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'type' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Type (In First)</option>
+          <option value="type-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'type' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Type (Out First)</option>
+          <option value="quantity-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'quantity' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Quantity (Low to High)</option>
+          <option value="quantity-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'quantity' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Quantity (High to Low)</option>
+          <option value="reference-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'reference' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Reference (A-Z)</option>
+          <option value="reference-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'reference' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Reference (Z-A)</option>
+        </select>
+      </div>
+    </div>
+
     <!-- Empty state message containers -->
     <div class="no-results-message" style="display: <?php echo empty($movements) && empty($search) ? 'block' : 'none'; ?>;">
       <div class="empty-state-centered">
@@ -257,64 +300,154 @@
         storagePrefix: 'stockMovements'
       });
 
-      // Initialize filter manager
-      window.filterManager = new FilterManager({
-        storagePrefix: 'stockMovements',
-        itemSelector: '.movement-card, tbody tr',
-        customFilters: {
-          showActive: 'show-in',
-          showInactive: 'show-out'
+      // Initialize custom filter manager for stock movements
+      const stockMovementsFilterManager = {
+        elements: {
+          filterToggle: document.getElementById('filter-toggle'),
+          filterDropdown: document.getElementById('filter-dropdown'),
+          showIn: document.getElementById('show-in'),
+          showOut: document.getElementById('show-out'),
+          applyFilters: document.getElementById('apply-filters'),
+          clearFilters: document.getElementById('clear-filters'),
+          filterStatus: document.getElementById('filter-status'),
+          quickResetFilter: document.getElementById('quick-reset-filter'),
+          form: document.getElementById('filter-form')
         },
-        baseUrl: '<?php echo $baseUrl; ?>'
-      });
 
-      // Update hidden form fields when checkbox states change
-      const applyFiltersButton = document.getElementById('apply-filters');
-      if (applyFiltersButton) {
-        applyFiltersButton.addEventListener('click', function() {
-          // Get current checkbox states
-          const showIn = document.getElementById('show-in').checked;
-          const showOut = document.getElementById('show-out').checked;
+        init: function() {
+          this.setupFilterToggle();
+          this.setupFilterListeners();
+          this.updateFilterStatus();
+        },
+
+        setupFilterToggle: function() {
+          if (this.elements.filterToggle && this.elements.filterDropdown) {
+            this.elements.filterToggle.addEventListener('click', () => {
+              this.elements.filterDropdown.classList.toggle('active');
+              // Close when clicked outside
+              document.addEventListener('click', (e) => {
+                if (!this.elements.filterToggle.contains(e.target) &&
+                  !this.elements.filterDropdown.contains(e.target)) {
+                  this.elements.filterDropdown.classList.remove('active');
+                }
+              }, {
+                once: true
+              });
+            });
+          }
+        },
+
+        setupFilterListeners: function() {
+          // Apply filters button
+          if (this.elements.applyFilters) {
+            this.elements.applyFilters.addEventListener('click', () => {
+              const showIn = this.elements.showIn.checked;
+              const showOut = this.elements.showOut.checked;
+
+              // Update form values
+              document.getElementById('show_in_input').value = showIn ? '1' : '0';
+              document.getElementById('show_out_input').value = showOut ? '1' : '0';
+
+              // Close dropdown
+              this.elements.filterDropdown.classList.remove('active');
+
+              // Update filter status before submitting
+              this.updateFilterStatus();
+
+              // Submit the form
+              this.elements.form.submit();
+            });
+          }
+
+          // Monitor changes to filter checkboxes
+          const filterCheckboxes = [this.elements.showIn, this.elements.showOut];
+          filterCheckboxes.forEach(checkbox => {
+            if (checkbox) {
+              checkbox.addEventListener('change', () => {
+                this.enableApplyButton();
+              });
+            }
+          });
+
+          // Clear filters button
+          if (this.elements.clearFilters) {
+            this.elements.clearFilters.addEventListener('click', () => {
+              this.clearFilters();
+            });
+          }
+
+          // Quick reset filter button
+          if (this.elements.quickResetFilter) {
+            this.elements.quickResetFilter.addEventListener('click', () => {
+              this.clearFilters();
+            });
+          }
+        },
+
+        enableApplyButton: function() {
+          if (!this.elements.applyFilters) return;
+
+          const showIn = this.elements.showIn.checked;
+          const showOut = this.elements.showOut.checked;
+          const currentShowIn = document.getElementById('show_in_input').value === '1';
+          const currentShowOut = document.getElementById('show_out_input').value === '1';
+
+          const hasChanges = (showIn !== currentShowIn) || (showOut !== currentShowOut);
+          this.elements.applyFilters.disabled = !hasChanges;
+        },
+
+        clearFilters: function() {
+          // Reset checkboxes to show both
+          if (this.elements.showIn) this.elements.showIn.checked = true;
+          if (this.elements.showOut) this.elements.showOut.checked = true;
 
           // Update form values
-          document.getElementById('show_in_input').value = showIn ? '1' : '0';
-          document.getElementById('show_out_input').value = showOut ? '1' : '0';
+          document.getElementById('show_in_input').value = '1';
+          document.getElementById('show_out_input').value = '1';
+
+          // Close dropdown
+          this.elements.filterDropdown.classList.remove('active');
+
+          // Update filter status
+          this.updateFilterStatus();
 
           // Submit the form
-          document.getElementById('filter-form').submit();
-        });
-      }
+          this.elements.form.submit();
+        },
 
-      // Monitor changes to filter checkboxes
-      const filterCheckboxes = document.querySelectorAll('#show-in, #show-out');
-      filterCheckboxes.forEach(checkbox => {
-        checkbox.addEventListener('change', function() {
-          // Enable apply button when changes are made
-          if (applyFiltersButton) {
-            applyFiltersButton.disabled = false;
+        updateFilterStatus: function() {
+          const showIn = this.elements.showIn ? this.elements.showIn.checked :
+            (document.getElementById('show_in_input').value === '1');
+          const showOut = this.elements.showOut ? this.elements.showOut.checked :
+            (document.getElementById('show_out_input').value === '1');
+
+          // Filter is applied if not showing both types
+          const isFiltered = !showIn || !showOut;
+
+          // Update the filter status indicator
+          if (this.elements.filterStatus) {
+            this.elements.filterStatus.style.display = isFiltered ? 'flex' : 'none';
           }
-        });
-      });
 
-      // Clear filters button handler
-      const clearFiltersButton = document.getElementById('clear-filters');
-      if (clearFiltersButton) {
-        clearFiltersButton.addEventListener('click', function() {
-          document.getElementById('show_in_input').value = '1';
-          document.getElementById('show_out_input').value = '1';
-          document.getElementById('filter-form').submit();
-        });
-      }
+          // Add visual indication to filter toggle
+          if (this.elements.filterToggle) {
+            if (isFiltered) {
+              this.elements.filterToggle.classList.add('filtered');
+            } else {
+              this.elements.filterToggle.classList.remove('filtered');
+            }
+          }
 
-      // Quick reset filter button handler
-      const quickResetButton = document.getElementById('quick-reset-filter');
-      if (quickResetButton) {
-        quickResetButton.addEventListener('click', function() {
-          document.getElementById('show_in_input').value = '1';
-          document.getElementById('show_out_input').value = '1';
-          document.getElementById('filter-form').submit();
-        });
-      }
+          // Enable/disable apply button
+          this.enableApplyButton();
+        }
+      };
+
+      // Initialize the custom filter manager
+      stockMovementsFilterManager.init();
+
+      // Make it globally accessible
+      window.filterManager = stockMovementsFilterManager;
 
       // Initialize AJAX search handler
       new AjaxSearchHandler({
@@ -536,6 +669,36 @@
         if (paginationControls) paginationControls.style.display = 'none';
       }
     }
+  </script>
+
+  <script src="<?php echo $baseUrl; ?>/js/grid-sort.js"></script>
+  <script>
+    // Initialize GridSorter for stock movements
+    document.addEventListener('DOMContentLoaded', function() {
+      try {
+        // Table view sorter
+        new GridSorter({
+          gridSortSelectId: "sort-select",
+          filterFormId: "filter-form",
+          searchInputId: null, // Don't handle search, let AjaxSearchHandler do it
+          ajaxEndpoint: "/inventory/public/stock-movements/search-ajax",
+          entityType: "stockMovements",
+          storagePrefix: "stockMovementsTable",
+        });
+
+        // Grid view sorter
+        new GridSorter({
+          gridSortSelectId: "grid-sort-select",
+          filterFormId: "filter-form",
+          searchInputId: null, // Don't handle search, let AjaxSearchHandler do it
+          ajaxEndpoint: "/inventory/public/stock-movements/search-ajax",
+          entityType: "stockMovements",
+          storagePrefix: "stockMovementsGrid",
+        });
+      } catch (error) {
+        console.error('Error initializing stock movements GridSorter:', error);
+      }
+    });
   </script>
 
   <?php include __DIR__ . '/../layouts/footer.php'; ?>

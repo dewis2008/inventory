@@ -34,11 +34,6 @@ class AjaxSearchHandler {
     this.debounceTimer = null;
     this.searchInProgress = false;
 
-    console.log(
-      "AjaxSearchHandler initialized for",
-      this.options.searchInputSelector
-    );
-
     this.init();
   }
 
@@ -143,27 +138,21 @@ class AjaxSearchHandler {
     // If there's already a search term, apply it immediately
     if (this.searchInput.value.trim() !== "") {
       this.lastQuery = this.searchInput.value.trim();
-      console.log("Initial search term found:", this.lastQuery);
       this.performSearch(this.lastQuery);
     }
   }
 
   bindEvents() {
-    console.log("Binding input event to:", this.options.searchInputSelector);
-
     this.searchInput.addEventListener("input", (e) => {
       const query = e.target.value.trim();
-      console.log("Input event detected:", query, "length:", query.length);
 
       // Don't search if less than min characters unless clearing
       if (query.length > 0 && query.length < this.options.minLength) {
-        console.log("Query too short, skipping search");
         return;
       }
 
       // Don't search if query hasn't changed
       if (query === this.lastQuery) {
-        console.log("Query unchanged, skipping search");
         return;
       }
 
@@ -177,7 +166,6 @@ class AjaxSearchHandler {
 
       // Set new timer
       this.debounceTimer = setTimeout(() => {
-        console.log("Debounce timer triggered, performing search for:", query);
         this.performSearch(query);
       }, this.options.debounceTime);
     });
@@ -185,27 +173,18 @@ class AjaxSearchHandler {
     // Handle form submission
     const form = this.searchInput.closest("form");
     if (form) {
-      console.log("Found form, adding submit event listener:", form);
       form.addEventListener("submit", (e) => {
         e.preventDefault();
-        console.log("Form submit event detected, preventing default");
         this.performSearch(this.searchInput.value.trim(), true);
       });
-    } else {
-      console.log("No form found for search input");
     }
   }
 
   performSearch(query, isFormSubmission = false, page = 1, extraParams = {}) {
     // If already searching, don't start another search
     if (this.searchInProgress) {
-      console.log("Search already in progress, ignoring request");
       return;
     }
-
-    console.log(
-      `Performing search for: "${query}" on endpoint: ${this.options.searchEndpoint}, page: ${page}, isFormSubmission: ${isFormSubmission}`
-    );
 
     this.searchInProgress = true;
     this.showLoadingIndicator();
@@ -312,8 +291,6 @@ class AjaxSearchHandler {
         this.hideLoadingIndicator();
 
         if (data.success) {
-          console.log("Search results received:", data);
-
           // Show success notification if present
           if (data.message) {
             Swal.fire({
@@ -337,7 +314,6 @@ class AjaxSearchHandler {
 
           this.bindPaginationEvents();
         } else {
-          console.error("Search returned an error:", data.message);
           Swal.fire({
             icon: "error",
             title: "Error",
@@ -348,7 +324,6 @@ class AjaxSearchHandler {
       })
       .catch((error) => {
         this.hideLoadingIndicator();
-        console.error("Search error:", error.message);
         Swal.fire({
           icon: "error",
           title: "Error",
@@ -394,8 +369,6 @@ class AjaxSearchHandler {
       `${this.options.paginationSelector} a`
     );
 
-    console.log("Found pagination links:", paginationLinks.length);
-
     paginationLinks.forEach((link) => {
       // Remove existing event listeners by cloning and replacing
       const newLink = link.cloneNode(true);
@@ -409,8 +382,6 @@ class AjaxSearchHandler {
           // Extract page number from the URL
           const pageMatch = newLink.href.match(/[?&]page=(\d+)/);
           const page = pageMatch ? pageMatch[1] : "1";
-
-          console.log("Pagination link clicked. Going to page:", page);
 
           // Perform search with the current query and new page number
           this.performSearch(this.lastQuery, false, page);

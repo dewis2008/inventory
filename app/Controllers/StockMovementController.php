@@ -36,6 +36,15 @@ class StockMovementController
         : true
     ];
 
+    // Extract sort parameters
+    $sort = null;
+    if (isset($_GET['sort_column']) && isset($_GET['sort_direction'])) {
+      $sort = [
+        'column' => $_GET['sort_column'],
+        'direction' => $_GET['sort_direction']
+      ];
+    }
+
     // Get filtered count first
     if (!empty($search)) {
       $filtered_count = $this->stockMovementModel->getSearchCount($search, $filter);
@@ -64,6 +73,12 @@ class StockMovementController
       $paginationParams['q'] = $search;
     }
 
+    // Add sort parameters to pagination links if present
+    if ($sort) {
+      $paginationParams['sort_column'] = $sort['column'];
+      $paginationParams['sort_direction'] = $sort['direction'];
+    }
+
     // Initialize pagination with filtered count and parameters
     $pagination = new Pagination(
       $filtered_count,
@@ -78,13 +93,15 @@ class StockMovementController
         $search,
         $per_page,
         ($page - 1) * $per_page,
-        $filter
+        $filter,
+        $sort
       );
     } else {
       $movements = $this->stockMovementModel->getAllMovements(
         $per_page,
         ($page - 1) * $per_page,
-        $filter
+        $filter,
+        $sort
       );
     }
 
@@ -186,6 +203,15 @@ class StockMovementController
         'show_out' => isset($_GET['show_out']) ? $_GET['show_out'] !== '0' : true
       ];
 
+      // Extract sort parameters
+      $sort = null;
+      if (isset($_GET['sort_column']) && isset($_GET['sort_direction'])) {
+        $sort = [
+          'column' => $_GET['sort_column'],
+          'direction' => $_GET['sort_direction']
+        ];
+      }
+
       // Get filtered count based on search and/or filters
       if (!empty($search)) {
         $filtered_count = $this->stockMovementModel->getSearchCount($search, $filter);
@@ -212,13 +238,15 @@ class StockMovementController
           $search,
           $per_page,
           $offset,
-          $filter
+          $filter,
+          $sort
         );
       } else {
         $movements = $this->stockMovementModel->getAllMovements(
           $per_page,
           $offset,
-          $filter
+          $filter,
+          $sort
         );
       }
 
@@ -236,6 +264,12 @@ class StockMovementController
       }
       if (isset($filter['show_out']) && !$filter['show_out']) {
         $paginationParams['show_out'] = '0';
+      }
+
+      // Add sort parameters to pagination links if present
+      if ($sort) {
+        $paginationParams['sort_column'] = $sort['column'];
+        $paginationParams['sort_direction'] = $sort['direction'];
       }
 
       // Initialize pagination using filtered count
@@ -271,6 +305,15 @@ class StockMovementController
       $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
       $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
 
+      // Extract sort parameters
+      $sort = null;
+      if (isset($_GET['sort_column']) && isset($_GET['sort_direction'])) {
+        $sort = [
+          'column' => $_GET['sort_column'],
+          'direction' => $_GET['sort_direction']
+        ];
+      }
+
       // Get filtered count
       $filtered_count = $this->stockMovementModel->getFilteredCount($filter);
 
@@ -285,7 +328,8 @@ class StockMovementController
       $movements = $this->stockMovementModel->getAllMovements(
         $per_page,
         ($page - 1) * $per_page,
-        $filter
+        $filter,
+        $sort
       );
 
       // Instead of returning JSON, render the view directly

@@ -14,7 +14,7 @@ class StockMovement
     $this->conn = $conn;
   }
 
-  public function getAllMovements($limit = null, $offset = null, $filter = [])
+  public function getAllMovements($limit = null, $offset = null, $filter = [], $sort = null)
   {
     $sql = "SELECT sm.*, p.name as product_name 
             FROM stock_movements sm
@@ -31,7 +31,25 @@ class StockMovement
       }
     }
 
-    $sql .= " ORDER BY sm.created_at DESC";
+    // Add sorting
+    if ($sort && is_array($sort) && !empty($sort['column']) && !empty($sort['direction'])) {
+      $validColumns = [
+        'product_name' => 'p.name',
+        'type' => 'sm.type',
+        'quantity' => 'sm.quantity',
+        'reference' => 'sm.reference',
+        'created_at' => 'sm.created_at',
+        'notes' => 'sm.notes'
+      ];
+
+      $column = $validColumns[$sort['column']] ?? 'sm.created_at';
+      $direction = strtoupper($sort['direction']) === 'ASC' ? 'ASC' : 'DESC';
+
+      $sql .= " ORDER BY {$column} {$direction}";
+    } else {
+      // Default sorting
+      $sql .= " ORDER BY sm.created_at DESC";
+    }
 
     if ($limit !== null && $offset !== null) {
       $sql .= " LIMIT :limit OFFSET :offset";
@@ -104,7 +122,7 @@ class StockMovement
     }
   }
 
-  public function searchMovements($search, $limit = null, $offset = null, $filter = [])
+  public function searchMovements($search, $limit = null, $offset = null, $filter = [], $sort = null)
   {
     $sql = "SELECT sm.*, p.name as product_name 
             FROM stock_movements sm
@@ -123,7 +141,25 @@ class StockMovement
       }
     }
 
-    $sql .= " ORDER BY sm.created_at DESC";
+    // Add sorting
+    if ($sort && is_array($sort) && !empty($sort['column']) && !empty($sort['direction'])) {
+      $validColumns = [
+        'product_name' => 'p.name',
+        'type' => 'sm.type',
+        'quantity' => 'sm.quantity',
+        'reference' => 'sm.reference',
+        'created_at' => 'sm.created_at',
+        'notes' => 'sm.notes'
+      ];
+
+      $column = $validColumns[$sort['column']] ?? 'sm.created_at';
+      $direction = strtoupper($sort['direction']) === 'ASC' ? 'ASC' : 'DESC';
+
+      $sql .= " ORDER BY {$column} {$direction}";
+    } else {
+      // Default sorting
+      $sql .= " ORDER BY sm.created_at DESC";
+    }
 
     if ($limit !== null && $offset !== null) {
       $sql .= " LIMIT :limit OFFSET :offset";

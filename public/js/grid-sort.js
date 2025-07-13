@@ -123,8 +123,20 @@ class GridSorter {
         // Set the dropdown to the saved value
         this.gridSortSelect.value = savedSortPreference;
 
-        // Apply the sort if a value was found, but only set form inputs without triggering AJAX on initial load
-        if (savedSortPreference) {
+        // Check if there are already sort parameters in the URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const currentSortColumn = urlParams.get("sort_column");
+        const currentSortDirection = urlParams.get("sort_direction");
+
+        // If there are no sort parameters in URL, apply the saved preference
+        if (!currentSortColumn && !currentSortDirection) {
+          const [column, direction] = savedSortPreference.split("-");
+          // Use a timeout to ensure the page is fully loaded before applying sort
+          setTimeout(() => {
+            this.updateSortInputs(column, direction);
+          }, 100);
+        } else {
+          // Just set form inputs quietly if URL already has sort params
           const [column, direction] = savedSortPreference.split("-");
           this.updateSortInputsQuietly(column, direction);
         }
@@ -206,6 +218,16 @@ class GridSorter {
             if (gridSortSelect) {
               gridSortSelect.value = selectedValue;
             }
+          } else if (this.options.entityType === "stockMovements") {
+            localStorage.setItem(
+              `stockMovementsGridSortPreference`,
+              selectedValue
+            );
+            // Update the grid sort dropdown if it exists
+            const gridSortSelect = document.getElementById("grid-sort-select");
+            if (gridSortSelect) {
+              gridSortSelect.value = selectedValue;
+            }
           }
         } else if (this.options.storagePrefix.includes("Grid")) {
           // If this is the grid sorter, also update the table sorter preference
@@ -225,6 +247,16 @@ class GridSorter {
             }
           } else if (this.options.entityType === "suppliers") {
             localStorage.setItem(`supplierTableSortPreference`, selectedValue);
+            // Update the table sort dropdown if it exists
+            const tableSortSelect = document.getElementById("sort-select");
+            if (tableSortSelect) {
+              tableSortSelect.value = selectedValue;
+            }
+          } else if (this.options.entityType === "stockMovements") {
+            localStorage.setItem(
+              `stockMovementsTableSortPreference`,
+              selectedValue
+            );
             // Update the table sort dropdown if it exists
             const tableSortSelect = document.getElementById("sort-select");
             if (tableSortSelect) {
@@ -346,15 +378,30 @@ class GridSorter {
     params.append("sort_column", column);
     params.append("sort_direction", direction);
 
-    // Add filter parameters
-    params.append(
-      "show_active",
-      document.getElementById("show_active_input").value
-    );
-    params.append(
-      "show_inactive",
-      document.getElementById("show_inactive_input").value
-    );
+    // Add filter parameters based on entity type
+    if (this.options.entityType === "stockMovements") {
+      // Stock movements use different filter parameters
+      const showInInput = document.getElementById("show_in_input");
+      const showOutInput = document.getElementById("show_out_input");
+
+      if (showInInput) {
+        params.append("show_in", showInInput.value);
+      }
+      if (showOutInput) {
+        params.append("show_out", showOutInput.value);
+      }
+    } else {
+      // Products, categories, suppliers use show_active/show_inactive
+      const showActiveInput = document.getElementById("show_active_input");
+      const showInactiveInput = document.getElementById("show_inactive_input");
+
+      if (showActiveInput) {
+        params.append("show_active", showActiveInput.value);
+      }
+      if (showInactiveInput) {
+        params.append("show_inactive", showInactiveInput.value);
+      }
+    }
 
     // Add stock status parameter if it exists
     const stockStatusInput = document.getElementById("stock_status_input");
@@ -388,6 +435,14 @@ class GridSorter {
         this.hideLoadingIndicator();
 
         if (data.success) {
+          // Update browser URL to maintain sort state on refresh
+          const currentUrl = new URL(window.location.href);
+          currentUrl.searchParams.set("sort_column", column);
+          currentUrl.searchParams.set("sort_direction", direction);
+
+          // Update URL without reloading the page
+          window.history.replaceState({}, "", currentUrl.toString());
+
           // Dispatch custom event with the data
           const event = new CustomEvent("gridSortComplete", {
             detail: {
@@ -404,6 +459,8 @@ class GridSorter {
             this.updateProductsDisplay(data);
           } else if (this.options.entityType === "suppliers") {
             this.updateSuppliersDisplay(data);
+          } else if (this.options.entityType === "stockMovements") {
+            this.updateStockMovementsDisplay(data);
           }
         } else {
           console.error(
@@ -1021,11 +1078,18 @@ class GridSorter {
             </span>
           </td>
           <td>
-            <a href="/inventory/public/suppliers/edit/${
-              supplier.id
-            }" class="btn btn-small">
-              <i class="fas fa-edit"></i> Edit
-            </a>
+            <div class="product-actions">
+              <button class="btn btn-small btn-details" data-supplier-id="${
+                supplier.id
+              }">
+                <i class="fas fa-info-circle"></i> Details
+              </button>
+              <a href="/inventory/public/suppliers/edit/${
+                supplier.id
+              }" class="btn btn-small">
+                <i class="fas fa-edit"></i> Edit
+              </a>
+            </div>
           </td>
         </tr>
       `
@@ -1066,11 +1130,18 @@ class GridSorter {
                 }
               </span>
             </div>
-            <a href="/inventory/public/suppliers/edit/${
-              supplier.id
-            }" class="btn btn-small suppliers-btn">
-              <i class="fas fa-edit"></i> Edit Supplier
-            </a>
+            <div class="product-actions">
+              <button class="btn btn-small btn-details" data-supplier-id="${
+                supplier.id
+              }">
+                <i class="fas fa-info-circle"></i> Details
+              </button>
+              <a href="/inventory/public/suppliers/edit/${
+                supplier.id
+              }" class="btn btn-small">
+                <i class="fas fa-edit"></i> Edit
+              </a>
+            </div>
           </div>
         </div>
       `
@@ -1095,6 +1166,165 @@ class GridSorter {
     if (
       window.filterManager &&
       typeof window.filterManager.bindPaginationEvents === "function"
+    ) {
+      window.filterManager.bindPaginationEvents();
+    }
+
+    // Preserve sort dropdown values after content update
+    this.preserveSortDropdownValues();
+
+    // Rebind supplier detail buttons after dynamic content update
+    if (typeof window.bindSupplierDetailButtons === "function") {
+      window.bindSupplierDetailButtons();
+    }
+  }
+
+  updateStockMovementsDisplay(data) {
+    const tableBody = document.querySelector(".movements-table tbody");
+    const gridContainer = document.querySelector(".movements-grid");
+    const tableWrapper = document.querySelector(".movements-table-wrapper");
+    const currentView =
+      localStorage.getItem("stockMovementsPreferredView") || "table";
+
+    // Get references to no-results messages
+    const filterNoResultsMessage = document.querySelector(
+      ".no-results-message"
+    );
+    const searchNoResultsMessage = document.querySelector(
+      ".search-no-results-message"
+    );
+
+    // Hide both no-results messages first
+    if (filterNoResultsMessage) filterNoResultsMessage.style.display = "none";
+    if (searchNoResultsMessage) searchNoResultsMessage.style.display = "none";
+
+    if (!data.movements || data.movements.length === 0) {
+      // Hide both table and grid views
+      if (tableWrapper) tableWrapper.style.display = "none";
+      if (gridContainer) gridContainer.style.display = "none";
+
+      // Hide sort controls when no results
+      const sortControls = document.getElementById("sort-controls");
+      const gridSortControls = document.getElementById("grid-sort-controls");
+      if (sortControls) sortControls.style.display = "none";
+      if (gridSortControls) gridSortControls.style.display = "none";
+
+      // Show the appropriate no results message
+      const searchInput = document.getElementById(this.options.searchInputId);
+      if (searchInput && searchInput.value.trim()) {
+        if (searchNoResultsMessage)
+          searchNoResultsMessage.style.display = "block";
+      } else {
+        if (filterNoResultsMessage)
+          filterNoResultsMessage.style.display = "block";
+      }
+      return;
+    }
+
+    // If we have results, respect the current view preference
+    if (tableWrapper) {
+      tableWrapper.style.display = currentView === "table" ? "" : "none";
+    }
+
+    if (gridContainer) {
+      gridContainer.style.display = currentView === "grid" ? "grid" : "none";
+    }
+
+    // Show sort controls when we have results
+    const sortControls = document.getElementById("sort-controls");
+    if (sortControls) sortControls.style.display = "flex";
+
+    // Update table view with sorted data
+    if (tableBody) {
+      tableBody.innerHTML = data.movements
+        .map(
+          (movement) => `
+            <tr class="filterable-item movement-${movement.type}" data-type="${
+            movement.type
+          }">
+              <td>${movement.product_name || "Unknown Product"}</td>
+              <td>
+                <span class="movement-type ${movement.type}">
+                  ${
+                    movement.type.charAt(0).toUpperCase() +
+                    movement.type.slice(1)
+                  }
+                </span>
+              </td>
+              <td>${movement.quantity}</td>
+              <td>${movement.reference || ""}</td>
+              <td>${new Date(movement.created_at).toLocaleDateString("en-US", {
+                month: "short",
+                day: "numeric",
+                year: "numeric",
+                hour: "numeric",
+                minute: "2-digit",
+                hour12: true,
+              })}</td>
+              <td>${movement.notes || ""}</td>
+            </tr>
+          `
+        )
+        .join("");
+    }
+
+    // Update grid view with sorted data
+    if (gridContainer) {
+      gridContainer.innerHTML = data.movements
+        .map(
+          (movement) => `
+            <div class="movement-card filterable-item movement-${
+              movement.type
+            }" data-type="${movement.type}">
+              <div class="movement-header ${movement.type}">
+                <span class="movement-type">
+                  <i class="fas fa-${
+                    movement.type === "in" ? "arrow-down" : "arrow-up"
+                  }"></i>
+                  ${
+                    movement.type.charAt(0).toUpperCase() +
+                    movement.type.slice(1)
+                  }
+                </span>
+                <span class="movement-date">
+                  ${new Date(movement.created_at).toLocaleDateString("en-US", {
+                    month: "short",
+                    day: "numeric",
+                    year: "numeric",
+                  })}
+                </span>
+              </div>
+              <div class="movement-content">
+                <h3>${movement.product_name || "Unknown Product"}</h3>
+                <p class="movement-quantity">
+                  ${movement.type === "in" ? "+" : "-"}${
+            movement.quantity
+          } units
+                </p>
+                <p class="movement-reference">${movement.reference || ""}</p>
+                <p class="movement-notes">${movement.notes || ""}</p>
+              </div>
+            </div>
+          `
+        )
+        .join("");
+    }
+
+    // Update pagination
+    if (data.pagination) {
+      const paginationElement = document.querySelector(".pagination");
+      if (paginationElement) {
+        paginationElement.innerHTML = data.pagination;
+      }
+    }
+
+    // Re-bind pagination events
+    this.rebindPaginationWithSortParams();
+
+    // Re-bind filter manager events if available
+    if (
+      typeof window.filterManager !== "undefined" &&
+      window.filterManager.bindPaginationEvents
     ) {
       window.filterManager.bindPaginationEvents();
     }

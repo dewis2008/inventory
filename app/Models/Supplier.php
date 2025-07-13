@@ -50,7 +50,7 @@ class Supplier
     }
 
     // Apply sorting
-    $allowed_columns = ['name', 'email', 'phone', 'status'];
+    $allowed_columns = ['name', 'email', 'phone', 'status', 'product_count'];
     $allowed_directions = ['asc', 'desc'];
 
     // Default sort
@@ -416,7 +416,7 @@ class Supplier
             OR s.phone LIKE :search3";
 
     // Apply sorting
-    $allowed_columns = ['name', 'email', 'phone', 'status'];
+    $allowed_columns = ['name', 'email', 'phone', 'status', 'product_count'];
     $allowed_directions = ['asc', 'desc'];
 
     // Default sort
