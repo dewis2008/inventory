@@ -295,67 +295,20 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
     }
   }
 
-  function submitForm(form, formData) {
-    // Show loading state
-    Swal.fire({
-      title: 'Processing...',
-      text: 'Please wait while we save your changes',
-      allowOutsideClick: false,
-      allowEscapeKey: false,
-      showConfirmButton: false,
-      willOpen: () => {
-        Swal.showLoading();
-      }
-    });
-
-    // Add minimum delay
-    const minDelay = new Promise(resolve => setTimeout(resolve, 1000));
-
-    Promise.all([
-        fetch(form.action, {
-          method: 'POST',
-          body: formData,
-          headers: {
-            'X-Requested-With': 'XMLHttpRequest'
-          }
-        }),
-        minDelay
-      ])
-      .then(([response]) => {
-        if (!response.ok) {
-          return response.json().then(data => {
-            throw new Error(data.message || 'Server error');
-          });
-        }
-        return response.json();
-      })
-      .then(data => {
-        if (data.success) {
-          Swal.fire({
-            icon: 'success',
-            title: 'Success',
-            text: data.message,
-            timer: 8000,
-            timerProgressBar: true,
-            showConfirmButton: true,
-            allowOutsideClick: false
-          }).then(() => {
-            sessionStorage.setItem('suppressNextAlert', 'true');
-            window.location.href = '/inventory/public/suppliers';
-          });
-        } else {
-          throw new Error(data.message || 'Failed to create supplier');
-        }
-      })
-      .catch(error => {
-        console.error('Error:', error);
-        Swal.fire({
-          icon: 'error',
-          title: 'Error',
-          text: error.message || 'An error occurred while saving. Please try again.',
-          showConfirmButton: true
-        });
+  async function submitForm(form, formData) {
+    try {
+      // Use the universal processing notification system
+      await processingNotification.processFormSubmission(form, 'create', 'supplier', {
+        itemName: formData.get('name') || 'Supplier'
       });
+
+      // Redirect with cache busting
+      processingNotification.redirectWithCacheBusting('/inventory/public/suppliers');
+
+    } catch (error) {
+      console.error('Error creating supplier:', error);
+      // Error notification is already handled by processFormSubmission
+    }
 
     return false;
   }

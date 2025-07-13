@@ -259,7 +259,12 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
     }
   }
 
-  function submitForm(form, formData) {
+  async function submitForm(form, formData) {
+    // Prevent double submission
+    if (isSubmitting) {
+      return false;
+    }
+
     console.log('Submitting form with data:', {
       name: formData.get('name'),
       description: formData.get('description'),
@@ -272,100 +277,31 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
     form.classList.add('form-submitting');
 
     const submitButton = form.querySelector('button[type="submit"]');
-    const originalButtonText = submitButton.innerHTML;
 
-    // Disable submit button and show loading state
-    submitButton.disabled = true;
-    submitButton.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Creating...';
-
-    // Disable all form inputs
-    const formInputs = form.querySelectorAll('input, textarea, select, button');
-    formInputs.forEach(input => input.disabled = true);
-
-    // Show loading state
-    Swal.fire({
-      title: 'Processing...',
-      text: 'Please wait while we save your changes',
-      allowOutsideClick: false,
-      allowEscapeKey: false,
-      showConfirmButton: false,
-      willOpen: () => {
-        Swal.showLoading();
-      }
-    });
-
-    // Add minimum delay
-    const minDelay = new Promise(resolve => setTimeout(resolve, 1000));
-
-    Promise.all([
-        fetch(form.action, {
-          method: 'POST',
-          body: formData,
-          headers: {
-            'X-Requested-With': 'XMLHttpRequest'
-          }
-        }),
-        minDelay
-      ])
-      .then(([response]) => {
-        console.log('Response status:', response.status);
-        console.log('Response headers:', response.headers);
-
-        // Check if response is ok
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-
-        // Check if response is JSON
-        const contentType = response.headers.get("content-type");
-        console.log('Content-Type:', contentType);
-
-        if (!contentType || !contentType.includes("application/json")) {
-          // Try to get the response text to see what we actually got
-          return response.text().then(text => {
-            console.log('Non-JSON response received:', text.substring(0, 500));
-            throw new Error("Server returned non-JSON response. Check console for details.");
-          });
-        }
-
-        return response.json();
-      })
-      .then(data => {
-        console.log('Response data:', data);
-        if (data.success) {
-          Swal.fire({
-            icon: 'success',
-            title: 'Success',
-            text: data.message,
-            timer: 8000,
-            timerProgressBar: true,
-            showConfirmButton: true,
-            allowOutsideClick: false
-          }).then(() => {
-            sessionStorage.setItem('suppressNextAlert', 'true');
-            window.location.href = '/inventory/public/categories';
-          });
-        } else {
-          throw new Error(data.message || 'Failed to create category');
-        }
-      })
-      .catch(error => {
-        console.error('Error:', error);
-
-        // Reset form state on error
-        isSubmitting = false;
-        form.classList.remove('form-submitting');
-        submitButton.disabled = false;
-        submitButton.innerHTML = originalButtonText;
-        formInputs.forEach(input => input.disabled = false);
-
-        Swal.fire({
-          icon: 'error',
-          title: 'Error',
-          text: error.message || 'An error occurred while saving. Please try again.',
-          showConfirmButton: true
-        });
+    try {
+      // Use the universal processing notification system
+      await processingNotification.processFormSubmission(form, 'create', 'category', {
+        itemName: formData.get('name') || 'Category'
       });
+
+      // Redirect with cache busting
+      processingNotification.redirectWithCacheBusting('/inventory/public/categories');
+
+    } catch (error) {
+      console.error('Error creating category:', error);
+
+      // Reset form state
+      isSubmitting = false;
+      form.classList.remove('form-submitting');
+
+      // Show error message
+      Swal.fire({
+        icon: 'error',
+        title: 'Error',
+        text: 'An error occurred while creating the category. Please try again.',
+        confirmButtonText: 'OK'
+      });
+    }
 
     return false;
   }

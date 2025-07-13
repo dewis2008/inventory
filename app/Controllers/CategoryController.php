@@ -315,6 +315,9 @@ class CategoryController
 
   public function bulkDelete()
   {
+    // Set JSON content type header first
+    header('Content-Type: application/json');
+
     try {
       $data = json_decode(file_get_contents('php://input'), true);
       $ids = $data['ids'] ?? [];
@@ -330,7 +333,7 @@ class CategoryController
           ActivityLogger::log('category', $category['name'], 'deleted');
         }
         ActivityLogger::broadcastDashboardUpdate();
-        echo json_encode(['success' => true]);
+        echo json_encode(['success' => true, 'message' => 'Categories deleted successfully']);
       } else {
         throw new Exception($result['message']);
       }

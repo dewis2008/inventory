@@ -1,0 +1,257 @@
+/* Bulk Delete Processing Notification Styles */
+
+/* Delete Confirmation Styles */
+.delete-confirmation {
+  text-align: center;
+  padding: 10px 0;
+}
+
+.delete-confirmation p {
+  margin: 8px 0;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.delete-confirmation .warning {
+  color: #e74c3c;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.bulk-delete-details {
+  margin-top: 15px;
+  padding: 10px;
+  background-color: #f8f9fa;
+  border-radius: 8px;
+  border-left: 4px solid #dc3545;
+}
+
+.bulk-delete-details p {
+  margin: 5px 0;
+  color: #6c757d;
+}
+
+/* Processing Notification Styles */
+.processing-notification {
+  text-align: center;
+  padding: 20px;
+  max-width: 400px;
+  margin: 0 auto;
+}
+
+.processing-header h4 {
+  margin: 0 0 20px 0;
+  color: #2c3e50;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.processing-details p {
+  margin: 10px 0;
+  font-size: 16px;
+  color: #34495e;
+}
+
+/* Processing Steps */
+.processing-steps {
+  margin: 20px 0;
+  text-align: left;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  margin: 8px 0;
+  padding: 8px 12px;
+  background-color: #f8f9fa;
+  border-radius: 6px;
+  transition: all 0.3s ease;
+}
+
+.step.active {
+  background-color: #e3f2fd;
+  border-left: 3px solid #2196f3;
+}
+
+.step-icon {
+  margin-right: 12px;
+  font-size: 16px;
+  min-width: 20px;
+}
+
+.step-text {
+  font-size: 14px;
+  color: #555;
+  flex: 1;
+}
+
+.step.active .step-text {
+  color: #1976d2;
+  font-weight: 500;
+}
+
+/* Progress Bar */
+.processing-progress {
+  margin: 20px 0;
+}
+
+.progress-bar {
+  width: 100%;
+  height: 6px;
+  background-color: #ecf0f1;
+  border-radius: 3px;
+  overflow: hidden;
+  margin: 10px 0;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #3498db, #2ecc71);
+  border-radius: 3px;
+  animation: progressAnimation 2s ease-in-out infinite;
+}
+
+@keyframes progressAnimation {
+  0% {
+    width: 0%;
+  }
+  50% {
+    width: 70%;
+  }
+  100% {
+    width: 100%;
+  }
+}
+
+.progress-text {
+  font-size: 13px;
+  color: #7f8c8d;
+  margin: 10px 0;
+}
+
+/* Success Notification */
+.success-notification {
+  text-align: center;
+  padding: 10px 0;
+}
+
+.success-notification p {
+  margin: 8px 0;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.success-notification small {
+  color: #27ae60;
+  font-weight: 500;
+}
+
+/* Error Notification */
+.error-notification {
+  text-align: center;
+  padding: 10px 0;
+}
+
+.error-notification p {
+  margin: 8px 0;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.error-notification small {
+  color: #e74c3c;
+  font-weight: 500;
+}
+
+/* SweetAlert2 Customizations */
+.swal2-popup {
+  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+}
+
+.swal2-title {
+  color: #2c3e50;
+  font-weight: 600;
+}
+
+.swal2-html-container {
+  color: #34495e;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* Loading spinner enhancements */
+.swal2-loader {
+  border-color: #3498db transparent #3498db transparent;
+  animation: swal2-rotate 1s linear infinite;
+}
+
+@keyframes swal2-rotate {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .processing-notification {
+    padding: 15px 10px;
+    max-width: 300px;
+  }
+
+  .processing-header h4 {
+    font-size: 16px;
+  }
+
+  .processing-details p {
+    font-size: 14px;
+  }
+
+  .step {
+    padding: 6px 10px;
+  }
+
+  .step-icon {
+    font-size: 14px;
+    margin-right: 10px;
+  }
+
+  .step-text {
+    font-size: 13px;
+  }
+}
+
+/* Animation for active steps */
+.step.active {
+  animation: stepActivate 0.5s ease-out;
+}
+
+@keyframes stepActivate {
+  0% {
+    opacity: 0;
+    transform: translateX(-20px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Pulsing animation for processing state */
+.processing-notification .processing-header h4 {
+  animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 1;
+  }
+}

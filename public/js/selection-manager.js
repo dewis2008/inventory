@@ -502,85 +502,116 @@ class SelectionManager {
     );
   }
 
+  getSelectedIds() {
+    return Array.from(this.state.selectedIds);
+  }
+
   async handleBulkDelete() {
-    const selectedIds = Array.from(this.state.selectedIds);
-    if (!selectedIds.length) return;
+    const selectedIds = this.getSelectedIds();
+
+    if (selectedIds.length === 0) {
+      return;
+    }
+
+    const itemType = this._getItemType();
+    const itemName = this._getItemName(itemType);
+    const deleteUrl = `/inventory/public/${itemType}/bulk-delete`;
+
+    // Show confirmation dialog
+    const { isConfirmed } = await Swal.fire({
+      title: `🗑️ Delete ${selectedIds.length} ${itemName}?`,
+      text: `Are you sure you want to delete ${
+        selectedIds.length
+      } ${itemName.toLowerCase()}? This action cannot be undone.`,
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonText: "Yes, delete them!",
+      cancelButtonText: "Cancel",
+      confirmButtonColor: "#dc3545",
+      cancelButtonColor: "#6c757d",
+      reverseButtons: true,
+      allowOutsideClick: false,
+      padding: "2em",
+    });
+
+    if (!isConfirmed) {
+      return;
+    }
 
     try {
-      const confirmResult = await Swal.fire({
-        title: "Delete Items?",
-        html: `<div class="delete-confirmation">
-                <p>You are about to delete ${selectedIds.length} items.</p>
-                <p class="warning">This action cannot be undone!</p>
-               </div>`,
-        icon: "warning",
-        showCancelButton: true,
-        confirmButtonColor: "#d33",
-        cancelButtonColor: "#3085d6",
-        confirmButtonText: "Yes, delete them!",
-        cancelButtonText: "Cancel",
-        allowOutsideClick: false,
-        padding: "2em",
-        showLoaderOnConfirm: true,
-        preConfirm: async () => {
-          // Show loading state
-          Swal.showLoading();
-
-          try {
-            const response = await fetch(this.options.deleteEndpoint, {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                Accept: "application/json",
-                "X-Requested-With": "XMLHttpRequest",
-              },
-              body: JSON.stringify({ ids: selectedIds }),
-            });
-
-            if (!response.ok) {
-              const data = await response.json();
-              throw new Error(
-                data.message || `HTTP error! status: ${response.status}`
-              );
-            }
-
-            const data = await response.json();
-            if (!data.success) {
-              throw new Error(data.message || "Failed to delete items");
-            }
-
-            return data;
-          } catch (error) {
-            Swal.showValidationMessage(error.message);
-            return false;
-          }
+      // Use the universal processing notification system
+      await processingNotification.processFormSubmission(
+        null, // No form for bulk delete
+        "bulk-delete",
+        itemType.slice(0, -1), // Remove 's' from plural
+        {
+          itemName: itemName,
+          count: selectedIds.length,
         },
-      });
+        {
+          url: deleteUrl,
+          method: "POST",
+          body: JSON.stringify({
+            ids: selectedIds, // Send as array, not comma-separated string
+          }),
+          headers: {
+            "Content-Type": "application/json",
+          },
+        }
+      );
 
-      if (confirmResult.isConfirmed && confirmResult.value) {
-        await Swal.fire({
-          title: "Deleted Successfully!",
-          text: `${selectedIds.length} items have been deleted.`,
-          icon: "success",
-          timer: 2000,
-          timerProgressBar: true,
-          showConfirmButton: true,
-          allowOutsideClick: false,
-          padding: "2em",
-        });
-
-        // Set flag to suppress next alert and reload
-        sessionStorage.setItem("suppressNextAlert", "true");
-        window.location.reload();
-      }
+      // Clear cache and redirect
+      this._clearCacheData();
+      processingNotification.redirectWithCacheBusting(window.location.pathname);
     } catch (error) {
-      console.error("Delete error:", error);
-      await Swal.fire({
-        title: "Error!",
-        text: error.message || "An error occurred while deleting items.",
+      console.error("Error during bulk delete:", error);
+
+      Swal.fire({
         icon: "error",
-        showConfirmButton: true,
-        padding: "2em",
+        title: "Delete Failed",
+        text: "An error occurred while deleting the selected items. Please try again.",
+        confirmButtonText: "OK",
+      });
+    }
+  }
+
+  _getItemType() {
+    // Determine item type based on current page URL
+    const path = window.location.pathname;
+    if (path.includes("/products")) return "products";
+    if (path.includes("/categories")) return "categories";
+    if (path.includes("/suppliers")) return "suppliers";
+    if (path.includes("/stock-movements")) return "movements";
+    return "items";
+  }
+
+  _getItemName(itemType) {
+    const names = {
+      products: "Products",
+      categories: "Categories",
+      suppliers: "Suppliers",
+      movements: "Stock Movements",
+      items: "Items",
+    };
+    return names[itemType] || "Items";
+  }
+
+  _clearCacheData() {
+    // Clear browser cache
+    if (window.caches) {
+      window.caches.keys().then((names) => {
+        names.forEach((name) => {
+          window.caches.delete(name);
+        });
+      });
+    }
+
+    // Clear service worker cache
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.getRegistrations().then((registrations) => {
+        registrations.forEach((registration) => {
+          registration.unregister();
+        });
       });
     }
   }

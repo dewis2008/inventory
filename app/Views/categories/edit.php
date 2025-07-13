@@ -262,83 +262,20 @@
     }
   }
 
-  function submitForm(form, formData) {
-    // Show loading state
-    Swal.fire({
-      title: 'Processing...',
-      text: 'Please wait while we save your changes',
-      allowOutsideClick: false,
-      allowEscapeKey: false,
-      showConfirmButton: false,
-      willOpen: () => {
-        Swal.showLoading();
-      }
-    });
-
-    // Add minimum delay
-    const minDelay = new Promise(resolve => setTimeout(resolve, 1000));
-
-    Promise.all([
-        fetch(form.action, {
-          method: 'POST',
-          body: formData,
-          headers: {
-            'X-Requested-With': 'XMLHttpRequest'
-          }
-        }),
-        minDelay
-      ])
-      .then(([response]) => {
-        console.log('Response status:', response.status);
-        console.log('Response headers:', response.headers);
-
-        // Check if response is ok
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-
-        // Check if response is JSON
-        const contentType = response.headers.get("content-type");
-        console.log('Content-Type:', contentType);
-
-        if (!contentType || !contentType.includes("application/json")) {
-          // Try to get the response text to see what we actually got
-          return response.text().then(text => {
-            console.log('Non-JSON response received:', text.substring(0, 500));
-            throw new Error("Server returned non-JSON response. Check console for details.");
-          });
-        }
-
-        return response.json();
-      })
-      .then(data => {
-        console.log('Response data:', data);
-        if (data.success) {
-          Swal.fire({
-            icon: 'success',
-            title: 'Success',
-            text: data.message,
-            timer: 8000,
-            timerProgressBar: true,
-            showConfirmButton: true,
-            allowOutsideClick: false
-          }).then(() => {
-            sessionStorage.setItem('suppressNextAlert', 'true');
-            window.location.href = '/inventory/public/categories';
-          });
-        } else {
-          throw new Error(data.message || 'Failed to update category');
-        }
-      })
-      .catch(error => {
-        console.error('Error:', error);
-        Swal.fire({
-          icon: 'error',
-          title: 'Error',
-          text: error.message || 'An error occurred while saving. Please try again.',
-          showConfirmButton: true
-        });
+  async function submitForm(form, formData) {
+    try {
+      // Use the universal processing notification system
+      await processingNotification.processFormSubmission(form, 'update', 'category', {
+        itemName: formData.get('name') || 'Category'
       });
+
+      // Redirect with cache busting
+      processingNotification.redirectWithCacheBusting('/inventory/public/categories');
+
+    } catch (error) {
+      console.error('Error updating category:', error);
+      // Error notification is already handled by processFormSubmission
+    }
 
     return false;
   }

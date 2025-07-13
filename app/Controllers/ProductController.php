@@ -271,13 +271,25 @@ class ProductController
 
   public function delete($id)
   {
+    // Set JSON content type header first
+    header('Content-Type: application/json');
+
     try {
       $product = $this->productModel->getProductById($id);
+      if (!$product) {
+        http_response_code(404);
+        echo json_encode(['success' => false, 'message' => 'Product not found']);
+        return;
+      }
+
       $result = $this->productModel->deleteProduct($id);
-      if ($result) {
+      if ($result['success']) {
         ActivityLogger::log('product', $product['name'], 'deleted');
         ActivityLogger::broadcastDashboardUpdate();
-        echo json_encode(['success' => true]);
+        echo json_encode(['success' => true, 'message' => 'Product deleted successfully']);
+      } else {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'message' => $result['message'] ?? 'Failed to delete product']);
       }
     } catch (Exception $e) {
       http_response_code(400);
@@ -287,6 +299,9 @@ class ProductController
 
   public function bulkDelete()
   {
+    // Set JSON content type header first
+    header('Content-Type: application/json');
+
     try {
       $data = json_decode(file_get_contents('php://input'), true);
       $ids = $data['ids'] ?? [];
@@ -302,7 +317,7 @@ class ProductController
           ActivityLogger::log('product', $product['name'], 'deleted');
         }
         ActivityLogger::broadcastDashboardUpdate();
-        echo json_encode(['success' => true]);
+        echo json_encode(['success' => true, 'message' => 'Products deleted successfully']);
       } else {
         throw new Exception($result['message']);
       }

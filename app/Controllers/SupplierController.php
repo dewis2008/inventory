@@ -423,13 +423,22 @@ class SupplierController
 
   public function delete($id)
   {
+    // Set JSON content type header first
+    header('Content-Type: application/json');
+
     try {
       $supplier = $this->supplierModel->getSupplierById($id);
+      if (!$supplier) {
+        http_response_code(404);
+        echo json_encode(['success' => false, 'message' => 'Supplier not found']);
+        return;
+      }
+
       $result = $this->supplierModel->deleteSupplier($id);
       if ($result['success']) {
         ActivityLogger::log('supplier', $supplier['name'], 'deleted');
         ActivityLogger::broadcastDashboardUpdate();
-        echo json_encode(['success' => true, 'message' => $result['message']]);
+        echo json_encode(['success' => true, 'message' => $result['message'] ?? 'Supplier deleted successfully']);
       } else {
         http_response_code(400);
         echo json_encode(['success' => false, 'message' => $result['message']]);
@@ -442,6 +451,9 @@ class SupplierController
 
   public function bulkDelete()
   {
+    // Set JSON content type header first
+    header('Content-Type: application/json');
+
     try {
       $data = json_decode(file_get_contents('php://input'), true);
       $ids = $data['ids'] ?? [];
@@ -457,7 +469,7 @@ class SupplierController
           ActivityLogger::log('supplier', $supplier['name'], 'deleted');
         }
         ActivityLogger::broadcastDashboardUpdate();
-        echo json_encode(['success' => true]);
+        echo json_encode(['success' => true, 'message' => 'Suppliers deleted successfully']);
       } else {
         throw new Exception($result['message']);
       }
