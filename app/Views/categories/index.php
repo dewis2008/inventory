@@ -519,6 +519,9 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
                   </span>
                 </td>
                 <td>
+                  <button class="btn btn-small category-details-btn" data-category-id="${category.id}">
+                    <i class="fas fa-info-circle"></i> Details
+                  </button>
                   <a href="/inventory/public/categories/edit/${category.id}" class="btn btn-small">
                     <i class="fas fa-edit"></i> Edit
                   </a>
@@ -558,9 +561,14 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
               </span>
             </div>
             <p class="product-count"><i class="fas fa-box"></i> ${category.product_count || 0} products</p>
-            <a href="/inventory/public/categories/edit/${category.id}" class="btn btn-small">
-              <i class="fas fa-edit"></i> Edit Category
-            </a>
+            <div class="product-actions">
+              <button class="btn btn-small category-details-btn" data-category-id="${category.id}">
+                <i class="fas fa-info-circle"></i> Details
+              </button>
+              <a href="/inventory/public/categories/edit/${category.id}" class="btn btn-small">
+                <i class="fas fa-edit"></i> Edit
+              </a>
+            </div>
           </div>
         </div>
         
@@ -573,6 +581,11 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
             // Rebind selection manager events safely
             if (window.selectionManager) {
               window.selectionManager.bindEvents();
+            }
+
+            // Rebind category detail button events
+            if (typeof window.bindCategoryDetailButtons === 'function') {
+              window.bindCategoryDetailButtons();
             }
 
             // Restore selection mode if it was active

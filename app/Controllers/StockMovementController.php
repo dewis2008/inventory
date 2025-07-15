@@ -22,6 +22,13 @@ class StockMovementController
 
   public function index()
   {
+    // Get current user ID
+    $userId = $_SESSION['user_id'] ?? null;
+    if (!$userId) {
+      header('Location: /inventory/public/login');
+      exit();
+    }
+
     $search = $_GET['q'] ?? ($_GET['search'] ?? '');
     $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
     $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
@@ -47,9 +54,9 @@ class StockMovementController
 
     // Get filtered count first
     if (!empty($search)) {
-      $filtered_count = $this->stockMovementModel->getSearchCount($search, $filter);
+      $filtered_count = $this->stockMovementModel->getSearchCount($userId, $search, $filter);
     } else {
-      $filtered_count = $this->stockMovementModel->getFilteredCount($filter);
+      $filtered_count = $this->stockMovementModel->getFilteredCount($userId, $filter);
     }
 
     // Calculate total pages based on filtered count
@@ -90,6 +97,7 @@ class StockMovementController
     // Get movements with pagination
     if (!empty($search)) {
       $movements = $this->stockMovementModel->searchMovements(
+        $userId,
         $search,
         $per_page,
         ($page - 1) * $per_page,
@@ -98,6 +106,7 @@ class StockMovementController
       );
     } else {
       $movements = $this->stockMovementModel->getAllMovements(
+        $userId,
         $per_page,
         ($page - 1) * $per_page,
         $filter,
@@ -114,6 +123,12 @@ class StockMovementController
 
   public function create()
   {
+    // Get current user ID
+    $userId = $_SESSION['user_id'] ?? null;
+    if (!$userId) {
+      header('Location: /inventory/public/login');
+      exit();
+    }
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       try {
         // Validate input
@@ -122,6 +137,7 @@ class StockMovementController
         }
 
         $result = $this->stockMovementModel->createMovement(
+          $userId,
           intval($_POST['product_id']),
           intval($_POST['quantity']),
           $_POST['type'],
@@ -130,7 +146,7 @@ class StockMovementController
         );
 
         if ($result['success']) {
-          $product = $this->productModel->getProductById($_POST['product_id']);
+          $product = $this->productModel->getProductById($userId, $_POST['product_id']);
           ActivityLogger::log(
             'stock movement',
             $product['name'],
@@ -138,7 +154,8 @@ class StockMovementController
             [
               'type' => $_POST['type'],
               'quantity' => $_POST['quantity']
-            ]
+            ],
+            $userId
           );
 
           $successMessage = $result['message'] ?? 'Stock movement created successfully';
@@ -186,13 +203,20 @@ class StockMovementController
     }
 
     // Get all products for the form
-    $products = $this->productModel->getAllProducts();
+    $products = $this->productModel->getAllProducts($userId);
     require_once __DIR__ . '/../Views/stock-movements/new.php';
   }
 
   public function searchAjax()
   {
     try {
+      // Get current user ID
+      $userId = $_SESSION['user_id'] ?? null;
+      if (!$userId) {
+        header('Location: /inventory/public/login');
+        exit();
+      }
+
       $search = $_GET['q'] ?? '';
       $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
       $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
@@ -214,9 +238,9 @@ class StockMovementController
 
       // Get filtered count based on search and/or filters
       if (!empty($search)) {
-        $filtered_count = $this->stockMovementModel->getSearchCount($search, $filter);
+        $filtered_count = $this->stockMovementModel->getSearchCount($userId, $search, $filter);
       } else {
-        $filtered_count = $this->stockMovementModel->getFilteredCount($filter);
+        $filtered_count = $this->stockMovementModel->getFilteredCount($userId, $filter);
       }
 
       // Calculate total pages based on filtered count
@@ -235,6 +259,7 @@ class StockMovementController
       // Get movements for current page
       if (!empty($search)) {
         $movements = $this->stockMovementModel->searchMovements(
+          $userId,
           $search,
           $per_page,
           $offset,
@@ -243,6 +268,7 @@ class StockMovementController
         );
       } else {
         $movements = $this->stockMovementModel->getAllMovements(
+          $userId,
           $per_page,
           $offset,
           $filter,
@@ -297,6 +323,13 @@ class StockMovementController
   public function filter()
   {
     try {
+      // Get current user ID
+      $userId = $_SESSION['user_id'] ?? null;
+      if (!$userId) {
+        header('Location: /inventory/public/login');
+        exit();
+      }
+
       $filter = [
         'show_in' => isset($_GET['show_in']) ? $_GET['show_in'] !== '0' : true,
         'show_out' => isset($_GET['show_out']) ? $_GET['show_out'] !== '0' : true
@@ -315,7 +348,7 @@ class StockMovementController
       }
 
       // Get filtered count
-      $filtered_count = $this->stockMovementModel->getFilteredCount($filter);
+      $filtered_count = $this->stockMovementModel->getFilteredCount($userId, $filter);
 
       // Initialize pagination with filtered count only
       $pagination = new Pagination(
@@ -326,6 +359,7 @@ class StockMovementController
 
       // Get filtered and paginated results
       $movements = $this->stockMovementModel->getAllMovements(
+        $userId,
         $per_page,
         ($page - 1) * $per_page,
         $filter,

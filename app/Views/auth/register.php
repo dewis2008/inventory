@@ -17,15 +17,70 @@
       <p>Create your account</p>
     </div>
 
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1060;"></div>
+
     <?php if (isset($error)): ?>
-      <div class="alert alert-danger" role="alert">
-        <i class="fas fa-exclamation-triangle"></i> <?= $error ?>
+      <div id="initial-error" class="notification notification-error" role="alert">
+        <div class="notification-icon">
+          <i class="fas fa-exclamation-circle"></i>
+        </div>
+        <div class="notification-content">
+          <div class="notification-title">Registration Failed</div>
+          <div class="notification-message">
+            <?php if (strpos($error, '<br>') !== false): ?>
+              <?php
+              $errors = explode('<br>', $error);
+              foreach ($errors as $index => $singleError):
+                $singleError = trim($singleError);
+                if (!empty($singleError)):
+              ?>
+                  <div class="message-item"><?= htmlspecialchars($singleError) ?></div>
+              <?php
+                endif;
+              endforeach;
+              ?>
+            <?php else: ?>
+              <?= htmlspecialchars($error) ?>
+            <?php endif; ?>
+          </div>
+        </div>
+        <button type="button" class="notification-close" onclick="dismissNotification(this.parentElement)">
+          <i class="fas fa-times"></i>
+        </button>
+        <div class="notification-progress"></div>
       </div>
     <?php endif; ?>
 
     <?php if (isset($success)): ?>
-      <div class="alert alert-success" role="alert">
-        <i class="fas fa-check-circle"></i> <?= $success ?>
+      <div id="initial-success" class="notification notification-success" role="alert">
+        <div class="notification-icon">
+          <i class="fas fa-check-circle"></i>
+        </div>
+        <div class="notification-content">
+          <div class="notification-title">Registration Successful</div>
+          <div class="notification-message">
+            <?php if (strpos($success, '<br>') !== false): ?>
+              <?php
+              $messages = explode('<br>', $success);
+              foreach ($messages as $index => $singleMessage):
+                $singleMessage = trim($singleMessage);
+                if (!empty($singleMessage)):
+              ?>
+                  <div class="message-item"><?= htmlspecialchars($singleMessage) ?></div>
+              <?php
+                endif;
+              endforeach;
+              ?>
+            <?php else: ?>
+              <?= htmlspecialchars($success) ?>
+            <?php endif; ?>
+          </div>
+        </div>
+        <button type="button" class="notification-close" onclick="dismissNotification(this.parentElement)">
+          <i class="fas fa-times"></i>
+        </button>
+        <div class="notification-progress"></div>
       </div>
     <?php endif; ?>
 
@@ -38,8 +93,8 @@
               <span class="input-group-text">
                 <i class="fas fa-user"></i>
               </span>
-              <input type="text" class="form-control" id="first_name" name="first_name" required
-                placeholder="First name"
+              <input type="text" class="form-control" id="first_name" name="first_name"
+                placeholder="First name" autocomplete="given-name"
                 value="<?= isset($_POST['first_name']) ? htmlspecialchars($_POST['first_name']) : '' ?>">
             </div>
             <div class="invalid-feedback"></div>
@@ -52,8 +107,8 @@
               <span class="input-group-text">
                 <i class="fas fa-user"></i>
               </span>
-              <input type="text" class="form-control" id="last_name" name="last_name" required
-                placeholder="Last name"
+              <input type="text" class="form-control" id="last_name" name="last_name"
+                placeholder="Last name" autocomplete="family-name"
                 value="<?= isset($_POST['last_name']) ? htmlspecialchars($_POST['last_name']) : '' ?>">
             </div>
             <div class="invalid-feedback"></div>
@@ -67,8 +122,8 @@
           <span class="input-group-text">
             <i class="fas fa-at"></i>
           </span>
-          <input type="text" class="form-control" id="username" name="username" required
-            placeholder="Choose a username"
+          <input type="text" class="form-control" id="username" name="username"
+            placeholder="Choose a username" autocomplete="new-username"
             value="<?= isset($_POST['username']) ? htmlspecialchars($_POST['username']) : '' ?>">
         </div>
         <div class="invalid-feedback"></div>
@@ -81,8 +136,8 @@
           <span class="input-group-text">
             <i class="fas fa-envelope"></i>
           </span>
-          <input type="email" class="form-control" id="email" name="email" required
-            placeholder="Enter your email address"
+          <input type="email" class="form-control" id="email" name="email"
+            placeholder="Enter your email address" autocomplete="email"
             value="<?= isset($_POST['email']) ? htmlspecialchars($_POST['email']) : '' ?>">
         </div>
         <div class="invalid-feedback"></div>
@@ -95,8 +150,8 @@
           <span class="input-group-text">
             <i class="fas fa-lock"></i>
           </span>
-          <input type="password" class="form-control" id="password" name="password" required
-            placeholder="Create a password">
+          <input type="password" class="form-control" id="password" name="password"
+            placeholder="Create a password" autocomplete="new-password">
           <button type="button" class="password-toggle" onclick="togglePassword('password', 'toggleIcon1')">
             <i class="fas fa-eye" id="toggleIcon1"></i>
           </button>
@@ -117,8 +172,8 @@
           <span class="input-group-text">
             <i class="fas fa-lock"></i>
           </span>
-          <input type="password" class="form-control" id="confirm_password" name="confirm_password" required
-            placeholder="Confirm your password">
+          <input type="password" class="form-control" id="confirm_password" name="confirm_password"
+            placeholder="Confirm your password" autocomplete="new-password">
           <button type="button" class="password-toggle" onclick="togglePassword('confirm_password', 'toggleIcon2')">
             <i class="fas fa-eye" id="toggleIcon2"></i>
           </button>
@@ -139,6 +194,94 @@
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
   <script>
+    // Form data preservation
+    const STORAGE_KEY = 'register_form_data';
+    const fieldsToSave = ['first_name', 'last_name', 'username', 'email']; // Don't save passwords
+
+    // Load saved form data on page load
+    document.addEventListener('DOMContentLoaded', function() {
+      loadFormData();
+      setupFormPersistence();
+      setupEnterKeyNavigation();
+    });
+
+    function saveFormData() {
+      const formData = {};
+      fieldsToSave.forEach(fieldId => {
+        const field = document.getElementById(fieldId);
+        if (field && field.value.trim()) {
+          formData[fieldId] = field.value;
+        }
+      });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(formData));
+    }
+
+    function loadFormData() {
+      const savedData = localStorage.getItem(STORAGE_KEY);
+      if (savedData) {
+        try {
+          const formData = JSON.parse(savedData);
+          fieldsToSave.forEach(fieldId => {
+            const field = document.getElementById(fieldId);
+            // Only restore if the field is empty (not populated from server)
+            if (field && !field.value && formData[fieldId]) {
+              field.value = formData[fieldId];
+              // Trigger input event to run validation
+              field.dispatchEvent(new Event('input'));
+            }
+          });
+        } catch (e) {
+          console.log('Error loading saved form data:', e);
+        }
+      }
+    }
+
+    function clearFormData() {
+      localStorage.removeItem(STORAGE_KEY);
+    }
+
+    function setupFormPersistence() {
+      // Save data as user types
+      fieldsToSave.forEach(fieldId => {
+        const field = document.getElementById(fieldId);
+        if (field) {
+          field.addEventListener('input', saveFormData);
+          field.addEventListener('blur', saveFormData);
+        }
+      });
+
+      // Clear saved data on successful form submission
+      document.getElementById('registerForm').addEventListener('submit', function(e) {
+        // If there are no server errors, clear the saved data
+        setTimeout(() => {
+          if (!document.querySelector('.alert-danger')) {
+            clearFormData();
+          }
+        }, 100);
+      });
+    }
+
+    function setupEnterKeyNavigation() {
+      const formInputs = document.querySelectorAll('input[type="text"], input[type="email"], input[type="password"]');
+
+      formInputs.forEach((input, index) => {
+        input.addEventListener('keydown', function(e) {
+          if (e.key === 'Enter') {
+            e.preventDefault(); // Prevent form submission
+
+            // Find next input
+            const nextIndex = index + 1;
+            if (nextIndex < formInputs.length) {
+              formInputs[nextIndex].focus();
+            } else {
+              // If it's the last input, submit the form
+              document.getElementById('registerForm').submit();
+            }
+          }
+        });
+      });
+    }
+
     function togglePassword(inputId, iconId) {
       const passwordInput = document.getElementById(inputId);
       const toggleIcon = document.getElementById(iconId);
@@ -253,12 +396,17 @@
               this.classList.remove('is-valid');
               feedback.textContent = 'Username already exists';
               validFeedback.textContent = '';
+              showValidationNotification('username', false, 'This username is already taken. Please choose a different one.');
             } else {
               this.classList.add('is-valid');
               this.classList.remove('is-invalid');
               feedback.textContent = '';
               validFeedback.textContent = 'Username is available';
             }
+          })
+          .catch(error => {
+            console.error('Username validation error:', error);
+            showNotification('error', 'Connection Error', 'Unable to verify username availability. Please try again.');
           });
       }, 500);
     });
@@ -303,26 +451,118 @@
               this.classList.remove('is-valid');
               feedback.textContent = 'Email already exists';
               validFeedback.textContent = '';
+              showValidationNotification('email', false, 'This email is already registered. Please use a different email or try logging in.');
             } else {
               this.classList.add('is-valid');
               this.classList.remove('is-invalid');
               feedback.textContent = '';
               validFeedback.textContent = 'Email is available';
             }
+          })
+          .catch(error => {
+            console.error('Email validation error:', error);
+            showNotification('error', 'Connection Error', 'Unable to verify email availability. Please try again.');
           });
       }, 500);
     });
 
-    // Auto-dismiss alerts after 5 seconds
-    setTimeout(function() {
-      const alerts = document.querySelectorAll('.alert');
-      alerts.forEach(function(alert) {
-        alert.style.opacity = '0';
-        setTimeout(function() {
-          alert.remove();
-        }, 300);
-      });
-    }, 5000);
+    // Enhanced notification system
+    function showNotification(type, title, message, duration = 6000) {
+      const notification = document.createElement('div');
+      notification.className = `notification notification-${type} dynamic`;
+      notification.setAttribute('role', 'alert');
+
+      const iconMap = {
+        'error': 'fas fa-exclamation-circle',
+        'success': 'fas fa-check-circle',
+        'warning': 'fas fa-exclamation-triangle',
+        'info': 'fas fa-info-circle'
+      };
+
+      notification.innerHTML = `
+        <div class="notification-icon">
+          <i class="${iconMap[type] || iconMap.info}"></i>
+        </div>
+        <div class="notification-content">
+          <div class="notification-title">${title}</div>
+          <div class="notification-message">${message}</div>
+        </div>
+        <button type="button" class="notification-close" onclick="dismissNotification(this.parentElement)">
+          <i class="fas fa-times"></i>
+        </button>
+        <div class="notification-progress"></div>
+      `;
+
+      // Add to container
+      const container = document.getElementById('toast-container');
+      container.appendChild(notification);
+
+      // Trigger animation
+      setTimeout(() => {
+        notification.classList.add('show');
+        startProgressBar(notification, duration);
+      }, 100);
+
+      // Auto dismiss
+      setTimeout(() => {
+        dismissNotification(notification);
+      }, duration);
+
+      return notification;
+    }
+
+    function dismissNotification(notification) {
+      if (!notification) return;
+
+      notification.classList.remove('show');
+      notification.classList.add('hiding');
+
+      setTimeout(() => {
+        if (notification.parentNode) {
+          notification.parentNode.removeChild(notification);
+        }
+      }, 300);
+    }
+
+    function startProgressBar(notification, duration) {
+      const progressBar = notification.querySelector('.notification-progress');
+      if (progressBar) {
+        progressBar.style.animationDuration = `${duration}ms`;
+        progressBar.classList.add('animate');
+      }
+    }
+
+    // Enhanced validation feedback with notifications
+    function showValidationNotification(field, isValid, message) {
+      const existingNotifications = document.querySelectorAll(`[data-field="${field}"]`);
+      existingNotifications.forEach(n => dismissNotification(n));
+
+      if (!isValid && message) {
+        const notification = showNotification('warning', 'Validation Error', message, 4000);
+        notification.setAttribute('data-field', field);
+      }
+    }
+
+    // Initialize notifications
+    document.addEventListener('DOMContentLoaded', function() {
+      // Handle initial notifications - they're already visible, just start progress bar and auto-dismiss
+      const initialError = document.getElementById('initial-error');
+      const initialSuccess = document.getElementById('initial-success');
+
+      if (initialError) {
+        startProgressBar(initialError, 7000);
+        setTimeout(() => {
+          dismissNotification(initialError);
+        }, 7000);
+      }
+
+      if (initialSuccess) {
+        startProgressBar(initialSuccess, 7000);
+        setTimeout(() => {
+          dismissNotification(initialSuccess);
+        }, 7000);
+      }
+    });
   </script>
 </body>
 

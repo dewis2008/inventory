@@ -17,11 +17,13 @@ class Supplier
     $this->imageUploader = new ImageUploader('suppliers');
   }
 
-  public function getAllSuppliers($limit = null, $offset = null, $filter = [], $sort_column = 'name', $sort_direction = 'asc')
+  public function getAllSuppliers($userId, $limit = null, $offset = null, $filter = [], $sort_column = 'name', $sort_direction = 'asc')
   {
     $sql = "SELECT s.*, 
-              (SELECT COUNT(*) FROM products WHERE supplier_id = s.id) as product_count 
-              FROM suppliers s WHERE 1=1";
+              (SELECT COUNT(*) FROM products WHERE supplier_id = s.id AND user_id = ?) as product_count 
+              FROM suppliers s WHERE s.user_id = ?";
+
+    $params = [$userId, $userId];
 
     // Apply filters if provided
     if (!empty($filter)) {
@@ -71,31 +73,37 @@ class Supplier
     if ($limit !== null && $offset !== null) {
       $sql .= " LIMIT ? OFFSET ?";
       $stmt = $this->conn->prepare($sql);
-      $stmt->bindValue(1, $limit, \PDO::PARAM_INT);
-      $stmt->bindValue(2, $offset, \PDO::PARAM_INT);
+      $stmt->bindValue(1, $userId, \PDO::PARAM_INT);
+      $stmt->bindValue(2, $userId, \PDO::PARAM_INT);
+      $stmt->bindValue(3, $limit, \PDO::PARAM_INT);
+      $stmt->bindValue(4, $offset, \PDO::PARAM_INT);
     } else {
       $stmt = $this->conn->prepare($sql);
+      $stmt->bindValue(1, $userId, \PDO::PARAM_INT);
+      $stmt->bindValue(2, $userId, \PDO::PARAM_INT);
     }
 
     $stmt->execute();
     return $stmt->fetchAll(\PDO::FETCH_ASSOC);
   }
 
-  public function getSupplierById($id)
+  public function getSupplierById($userId, $id)
   {
-    $sql = "SELECT * FROM suppliers WHERE id = ?";
+    $sql = "SELECT * FROM suppliers WHERE id = ? AND user_id = ?";
     $stmt = $this->conn->prepare($sql);
     $stmt->bindValue(1, $id, \PDO::PARAM_INT);
+    $stmt->bindValue(2, $userId, \PDO::PARAM_INT);
     $stmt->execute();
     return $stmt->fetch(\PDO::FETCH_ASSOC);
   }
 
-  public function getSupplierByEmail($email)
+  public function getSupplierByEmail($userId, $email)
   {
     try {
-      $sql = "SELECT * FROM suppliers WHERE email = ?";
+      $sql = "SELECT * FROM suppliers WHERE email = ? AND user_id = ?";
       $stmt = $this->conn->prepare($sql);
       $stmt->bindValue(1, $email, \PDO::PARAM_STR);
+      $stmt->bindValue(2, $userId, \PDO::PARAM_INT);
       $stmt->execute();
       return $stmt->fetch(\PDO::FETCH_ASSOC);
     } catch (\PDOException $e) {
@@ -104,12 +112,13 @@ class Supplier
     }
   }
 
-  public function getSupplierByPhone($phone)
+  public function getSupplierByPhone($userId, $phone)
   {
     try {
-      $sql = "SELECT * FROM suppliers WHERE phone = ? AND phone != ''";
+      $sql = "SELECT * FROM suppliers WHERE phone = ? AND phone != '' AND user_id = ?";
       $stmt = $this->conn->prepare($sql);
       $stmt->bindValue(1, $phone, \PDO::PARAM_STR);
+      $stmt->bindValue(2, $userId, \PDO::PARAM_INT);
       $stmt->execute();
       return $stmt->fetch(\PDO::FETCH_ASSOC);
     } catch (\PDOException $e) {
@@ -118,12 +127,13 @@ class Supplier
     }
   }
 
-  public function getSupplierByName($name)
+  public function getSupplierByName($userId, $name)
   {
     try {
-      $sql = "SELECT * FROM suppliers WHERE LOWER(name) = LOWER(?)";
+      $sql = "SELECT * FROM suppliers WHERE LOWER(name) = LOWER(?) AND user_id = ?";
       $stmt = $this->conn->prepare($sql);
       $stmt->bindValue(1, $name, \PDO::PARAM_STR);
+      $stmt->bindValue(2, $userId, \PDO::PARAM_INT);
       $stmt->execute();
       return $stmt->fetch(\PDO::FETCH_ASSOC);
     } catch (\PDOException $e) {
@@ -132,26 +142,26 @@ class Supplier
     }
   }
 
-  public function checkDuplicateSupplier($data, $excludeId = null)
+  public function checkDuplicateSupplier($userId, $data, $excludeId = null)
   {
     try {
       $duplicates = [];
 
       // Check for duplicate name
-      $nameCheck = $this->getSupplierByName($data['name']);
+      $nameCheck = $this->getSupplierByName($userId, $data['name']);
       if ($nameCheck && (!$excludeId || $nameCheck['id'] != $excludeId)) {
         $duplicates[] = 'A supplier with this name already exists';
       }
 
       // Check for duplicate email
-      $emailCheck = $this->getSupplierByEmail($data['email']);
+      $emailCheck = $this->getSupplierByEmail($userId, $data['email']);
       if ($emailCheck && (!$excludeId || $emailCheck['id'] != $excludeId)) {
         $duplicates[] = 'A supplier with this email already exists';
       }
 
       // Check for duplicate phone (only if phone is provided and not empty)
       if (!empty($data['phone'])) {
-        $phoneCheck = $this->getSupplierByPhone($data['phone']);
+        $phoneCheck = $this->getSupplierByPhone($userId, $data['phone']);
         if ($phoneCheck && (!$excludeId || $phoneCheck['id'] != $excludeId)) {
           $duplicates[] = 'A supplier with this phone number already exists';
         }
@@ -164,10 +174,10 @@ class Supplier
     }
   }
 
-  public function createSupplier($data, $logo = null)
+  public function createSupplier($userId, $data, $logo = null)
   {
     try {
-      // Comprehensive validation
+      // Validate required fields
       if (empty($data['name'])) {
         throw new Exception('Supplier name is required');
       }
@@ -200,8 +210,8 @@ class Supplier
         throw new Exception('Email format is invalid');
       }
 
-      // Check for duplicate supplier information
-      $duplicates = $this->checkDuplicateSupplier($data);
+      // Check for duplicates
+      $duplicates = $this->checkDuplicateSupplier($userId, $data);
       if (!empty($duplicates)) {
         throw new Exception(implode('. ', $duplicates));
       }
@@ -240,18 +250,19 @@ class Supplier
         }
       }
 
-      $sql = "INSERT INTO suppliers (name, email, phone, logo, status) VALUES (?, ?, ?, ?, ?)";
+      $sql = "INSERT INTO suppliers (user_id, name, email, phone, logo, status) VALUES (?, ?, ?, ?, ?, ?)";
       $stmt = $this->conn->prepare($sql);
 
       if (!$stmt) {
         throw new Exception('Failed to prepare database statement');
       }
 
-      $stmt->bindValue(1, $data['name'], \PDO::PARAM_STR);
-      $stmt->bindValue(2, $data['email'], \PDO::PARAM_STR);
-      $stmt->bindValue(3, $data['phone'], \PDO::PARAM_STR);
-      $stmt->bindValue(4, $data['logo'] ?? null, \PDO::PARAM_STR);
-      $stmt->bindValue(5, $data['status'], \PDO::PARAM_STR);
+      $stmt->bindValue(1, $userId, \PDO::PARAM_INT);
+      $stmt->bindValue(2, $data['name'], \PDO::PARAM_STR);
+      $stmt->bindValue(3, $data['email'], \PDO::PARAM_STR);
+      $stmt->bindValue(4, $data['phone'], \PDO::PARAM_STR);
+      $stmt->bindValue(5, $data['logo'] ?? null, \PDO::PARAM_STR);
+      $stmt->bindValue(6, $data['status'], \PDO::PARAM_STR);
 
       if ($stmt->execute()) {
         return ['success' => true, 'message' => 'Supplier created successfully'];
@@ -269,10 +280,10 @@ class Supplier
     }
   }
 
-  public function updateSupplier($id, $data)
+  public function updateSupplier($userId, $id, $data)
   {
     try {
-      // Comprehensive validation for update
+      // Validate required fields
       if (empty($data['name'])) {
         throw new Exception('Supplier name is required');
       }
@@ -305,8 +316,8 @@ class Supplier
         throw new Exception('Email format is invalid');
       }
 
-      // Check for duplicate supplier information (excluding current supplier)
-      $duplicates = $this->checkDuplicateSupplier($data, $id);
+      // Check for duplicates excluding current supplier
+      $duplicates = $this->checkDuplicateSupplier($userId, $data, $id);
       if (!empty($duplicates)) {
         throw new Exception(implode('. ', $duplicates));
       }
@@ -333,7 +344,11 @@ class Supplier
         throw new Exception('Invalid status value');
       }
 
-      $current_supplier = $this->getSupplierById($id);
+      $current_supplier = $this->getSupplierById($userId, $id);
+      if (!$current_supplier) {
+        throw new Exception('Supplier not found');
+      }
+
       $logo_path = $current_supplier['logo'];
 
       // Handle logo removal
@@ -352,16 +367,16 @@ class Supplier
         }
       }
 
-      $sql = "UPDATE suppliers SET name = :name, email = :email, phone = :phone, logo = :logo, status = :status WHERE id = :id";
+      $sql = "UPDATE suppliers SET name = :name, email = :email, phone = :phone, logo = :logo, status = :status WHERE id = :id AND user_id = :user_id";
       $stmt = $this->conn->prepare($sql);
 
-      // Use PDO bindValue instead of bind_param
       $stmt->bindValue(':name', $data['name'], \PDO::PARAM_STR);
       $stmt->bindValue(':email', $data['email'], \PDO::PARAM_STR);
       $stmt->bindValue(':phone', $data['phone'], \PDO::PARAM_STR);
       $stmt->bindValue(':logo', $logo_path, \PDO::PARAM_STR);
       $stmt->bindValue(':status', $data['status'], \PDO::PARAM_STR);
       $stmt->bindValue(':id', $id, \PDO::PARAM_INT);
+      $stmt->bindValue(':user_id', $userId, \PDO::PARAM_INT);
 
       if ($stmt->execute()) {
         return ['success' => true, 'message' => 'Supplier updated successfully'];
@@ -373,18 +388,18 @@ class Supplier
     }
   }
 
-  public function deleteSupplier($id)
+  public function deleteSupplier($userId, $id)
   {
     try {
       // Get supplier details before deletion
-      $supplier = $this->getSupplierById($id);
+      $supplier = $this->getSupplierById($userId, $id);
 
       if (!$supplier) {
         return ['success' => false, 'message' => 'Supplier not found'];
       }
 
       // Check for associated products
-      if ($this->getProductCount($id) > 0) {
+      if ($this->getProductCount($userId, $id) > 0) {
         return ['success' => false, 'message' => 'Cannot delete supplier with associated products'];
       }
 
@@ -393,8 +408,9 @@ class Supplier
         $this->imageUploader->delete($supplier['logo']);
       }
 
-      $stmt = $this->conn->prepare("DELETE FROM suppliers WHERE id = :id");
+      $stmt = $this->conn->prepare("DELETE FROM suppliers WHERE id = :id AND user_id = :user_id");
       $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+      $stmt->bindValue(':user_id', $userId, PDO::PARAM_INT);
 
       if ($stmt->execute()) {
         return ['success' => true];
@@ -406,14 +422,16 @@ class Supplier
     }
   }
 
-  public function searchSuppliers($search, $limit = null, $offset = null, $sort_column = 'name', $sort_direction = 'asc')
+  public function searchSuppliers($userId, $search, $limit = null, $offset = null, $sort_column = 'name', $sort_direction = 'asc')
   {
     $sql = "SELECT s.*, 
-            (SELECT COUNT(*) FROM products WHERE supplier_id = s.id) as product_count 
+            (SELECT COUNT(*) FROM products WHERE supplier_id = s.id AND user_id = ?) as product_count 
             FROM suppliers s 
-            WHERE s.name LIKE :search1 
-            OR s.email LIKE :search2 
-            OR s.phone LIKE :search3";
+            WHERE s.user_id = ? AND (
+                s.name LIKE ? OR 
+                s.email LIKE ? OR 
+                s.phone LIKE ?
+            )";
 
     // Apply sorting
     $allowed_columns = ['name', 'email', 'phone', 'status', 'product_count'];
@@ -435,20 +453,21 @@ class Supplier
     $sql .= " ORDER BY " . $order_by;
 
     if ($limit !== null && $offset !== null) {
-      $sql .= " LIMIT :limit OFFSET :offset";
+      $sql .= " LIMIT ? OFFSET ?";
     }
 
     $stmt = $this->conn->prepare($sql);
     $searchTerm = "%{$search}%";
 
-    // Use PDO bindValue instead of bind_param
-    $stmt->bindValue(':search1', $searchTerm, PDO::PARAM_STR);
-    $stmt->bindValue(':search2', $searchTerm, PDO::PARAM_STR);
-    $stmt->bindValue(':search3', $searchTerm, PDO::PARAM_STR);
+    $stmt->bindValue(1, $userId, PDO::PARAM_INT);
+    $stmt->bindValue(2, $userId, PDO::PARAM_INT);
+    $stmt->bindValue(3, $searchTerm, PDO::PARAM_STR);
+    $stmt->bindValue(4, $searchTerm, PDO::PARAM_STR);
+    $stmt->bindValue(5, $searchTerm, PDO::PARAM_STR);
 
     if ($limit !== null && $offset !== null) {
-      $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
-      $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+      $stmt->bindValue(6, $limit, PDO::PARAM_INT);
+      $stmt->bindValue(7, $offset, PDO::PARAM_INT);
     }
 
     try {
@@ -460,24 +479,27 @@ class Supplier
     }
   }
 
-  public function bulkDelete($ids)
+  public function bulkDelete($userId, $ids)
   {
     try {
       $this->conn->beginTransaction();
 
       // Get suppliers info before deletion for activity log
-      $stmt = $this->conn->prepare("SELECT * FROM suppliers WHERE id IN (" . str_repeat('?,', count($ids) - 1) . "?)");
+      $placeholders = str_repeat('?,', count($ids) - 1) . '?';
+      $stmt = $this->conn->prepare("SELECT * FROM suppliers WHERE id IN ($placeholders) AND user_id = ?");
       foreach ($ids as $i => $id) {
         $stmt->bindValue($i + 1, $id, PDO::PARAM_INT);
       }
+      $stmt->bindValue(count($ids) + 1, $userId, PDO::PARAM_INT);
       $stmt->execute();
       $suppliers = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
       // Check for products linked to suppliers
-      $stmt = $this->conn->prepare("SELECT COUNT(*) FROM products WHERE supplier_id IN (" . str_repeat('?,', count($ids) - 1) . "?)");
+      $stmt = $this->conn->prepare("SELECT COUNT(*) FROM products WHERE supplier_id IN ($placeholders) AND user_id = ?");
       foreach ($ids as $i => $id) {
         $stmt->bindValue($i + 1, $id, PDO::PARAM_INT);
       }
+      $stmt->bindValue(count($ids) + 1, $userId, PDO::PARAM_INT);
       $stmt->execute();
       $productCount = $stmt->fetchColumn();
 
@@ -486,10 +508,11 @@ class Supplier
       }
 
       // Delete suppliers
-      $stmt = $this->conn->prepare("DELETE FROM suppliers WHERE id IN (" . str_repeat('?,', count($ids) - 1) . "?)");
+      $stmt = $this->conn->prepare("DELETE FROM suppliers WHERE id IN ($placeholders) AND user_id = ?");
       foreach ($ids as $i => $id) {
         $stmt->bindValue($i + 1, $id, PDO::PARAM_INT);
       }
+      $stmt->bindValue(count($ids) + 1, $userId, PDO::PARAM_INT);
 
       if ($stmt->execute()) {
         $this->conn->commit();
@@ -506,36 +529,40 @@ class Supplier
     }
   }
 
-  public function count()
+  public function count($userId)
   {
-    $stmt = $this->conn->prepare("SELECT COUNT(*) FROM suppliers");
-    $stmt->execute();
+    $stmt = $this->conn->prepare("SELECT COUNT(*) FROM suppliers WHERE user_id = ?");
+    $stmt->execute([$userId]);
     return (int)$stmt->fetchColumn();
   }
 
-  public function countSearchResults($search)
+  public function countSearchResults($userId, $search)
   {
     $sql = "SELECT COUNT(*) as count 
             FROM suppliers s 
-            WHERE s.name LIKE :search1 
-            OR s.email LIKE :search2 
-            OR s.phone LIKE :search3";
+            WHERE s.user_id = ? AND (
+                s.name LIKE ? OR 
+                s.email LIKE ? OR 
+                s.phone LIKE ?
+            )";
 
     $stmt = $this->conn->prepare($sql);
 
     $searchTerm = "%{$search}%";
-    $stmt->bindValue(':search1', $searchTerm, PDO::PARAM_STR);
-    $stmt->bindValue(':search2', $searchTerm, PDO::PARAM_STR);
-    $stmt->bindValue(':search3', $searchTerm, PDO::PARAM_STR);
+    $stmt->bindValue(1, $userId, PDO::PARAM_INT);
+    $stmt->bindValue(2, $searchTerm, PDO::PARAM_STR);
+    $stmt->bindValue(3, $searchTerm, PDO::PARAM_STR);
+    $stmt->bindValue(4, $searchTerm, PDO::PARAM_STR);
 
     $stmt->execute();
     $result = $stmt->fetch(PDO::FETCH_ASSOC);
     return $result['count'];
   }
 
-  public function getFilteredCount($filters)
+  public function getFilteredCount($userId, $filters)
   {
-    $sql = "SELECT COUNT(*) as count FROM suppliers WHERE 1=1";
+    $sql = "SELECT COUNT(*) as count FROM suppliers WHERE user_id = ?";
+    $params = [$userId];
 
     if (isset($filters['show_active']) && !$filters['show_active']) {
       $sql .= " AND status = 'inactive'";
@@ -545,15 +572,16 @@ class Supplier
     }
 
     $stmt = $this->conn->prepare($sql);
-    $stmt->execute();
+    $stmt->execute($params);
     return (int)$stmt->fetch(\PDO::FETCH_ASSOC)['count'];
   }
 
-  public function getProductCount($id)
+  public function getProductCount($userId, $id)
   {
-    $sql = "SELECT COUNT(*) as count FROM products WHERE supplier_id = ?";
+    $sql = "SELECT COUNT(*) as count FROM products WHERE supplier_id = ? AND user_id = ?";
     $stmt = $this->conn->prepare($sql);
     $stmt->bindValue(1, $id, \PDO::PARAM_INT);
+    $stmt->bindValue(2, $userId, \PDO::PARAM_INT);
     $stmt->execute();
     return $stmt->fetchColumn();
   }

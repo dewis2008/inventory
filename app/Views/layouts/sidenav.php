@@ -33,48 +33,38 @@
     $productsLink = "/inventory/public/products";
 
     // Check if we're already on a products page and extract filter parameters
-    if (strpos($_SERVER['REQUEST_URI'], '/inventory/public/products') !== false && strpos($_SERVER['REQUEST_URI'], '/new') === false) {
-        $currentUrl = parse_url($_SERVER['REQUEST_URI']);
-        if (isset($currentUrl['query'])) {
-            $productsLink .= "?" . $currentUrl['query'];
-        } else {
-            // Default parameters if no query string
-            $productsLink .= "?show_active=1&show_inactive=1";
+    if (strpos($_SERVER['REQUEST_URI'], '/inventory/public/products') !== false) {
+        $currentQuery = $_SERVER['QUERY_STRING'] ?? '';
+
+        // Parse current query string
+        parse_str($currentQuery, $currentParams);
+
+        // Extract only filter-related parameters (exclude page, per_page, sort parameters)
+        $filterParams = [];
+        $filterKeys = ['q', 'search', 'show_active', 'show_inactive', 'stock_status'];
+
+        foreach ($filterKeys as $key) {
+            if (isset($currentParams[$key]) && $currentParams[$key] !== '') {
+                $filterParams[$key] = $currentParams[$key];
+            }
         }
-    } else {
-        // Default parameters when coming from other pages
-        $productsLink .= "?show_active=1&show_inactive=1";
+
+        // Add filter parameters to the link if any exist
+        if (!empty($filterParams)) {
+            $productsLink .= '?' . http_build_query($filterParams);
+        }
     }
     ?>
-    <a href="<?php echo $productsLink; ?>" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/products') !== false && strpos($_SERVER['REQUEST_URI'], '/new') === false) ? 'class="active"' : ''; ?>>
+    <a href="<?= $productsLink ?>" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/products') !== false) ? 'class="active"' : ''; ?>>
         <i class="fas fa-box"></i> Products
     </a>
-    <!-- Replace the existing Categories link with this code -->
-    <?php
-    // Build categories link that preserves current filter state
-    $categoriesLink = "/inventory/public/categories";
-
-    // Check if we're already on a categories page and extract filter parameters
-    if (strpos($_SERVER['REQUEST_URI'], '/inventory/public/categories') !== false && strpos($_SERVER['REQUEST_URI'], '/new') === false) {
-        $currentUrl = parse_url($_SERVER['REQUEST_URI']);
-        if (isset($currentUrl['query'])) {
-            $categoriesLink .= "?" . $currentUrl['query'];
-        } else {
-            // Default parameters if no query string
-            $categoriesLink .= "?show_active=1&show_inactive=1";
-        }
-    } else {
-        // Default parameters when coming from other pages
-        $categoriesLink .= "?show_active=1&show_inactive=1";
-    }
-    ?>
-    <a href="<?php echo $categoriesLink; ?>" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/categories') !== false && strpos($_SERVER['REQUEST_URI'], '/new') === false) ? 'class="active"' : ''; ?>>
+    <a href="/inventory/public/categories" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/categories') !== false) ? 'class="active"' : ''; ?>>
         <i class="fas fa-tags"></i> Categories
     </a>
-    <a href="/inventory/public/suppliers" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/suppliers') !== false && strpos($_SERVER['REQUEST_URI'], '/new') === false) ? 'class="active"' : ''; ?>>
+    <a href="/inventory/public/suppliers" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/suppliers') !== false) ? 'class="active"' : ''; ?>>
         <i class="fas fa-truck"></i> Suppliers
     </a>
-    <a href="/inventory/public/stock-movements" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/stock-movements') !== false && strpos($_SERVER['REQUEST_URI'], '/new') === false) ? 'class="active"' : ''; ?>>
+    <a href="/inventory/public/stock-movements" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/stock-movements') !== false) ? 'class="active"' : ''; ?>>
         <i class="fas fa-exchange-alt"></i> Stock Movements
     </a>
     <a href="/inventory/public/reports" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/reports') !== false) ? 'class="active"' : ''; ?>>
@@ -106,5 +96,5 @@
     </div>
 </div>
 
-<!-- Overlay for mobile menu -->
-<div class="menu-overlay"></div>
+<!-- Mobile Overlay -->
+<div class="mobile-overlay"></div>

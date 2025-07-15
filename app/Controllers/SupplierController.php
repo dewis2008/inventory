@@ -18,6 +18,9 @@ class SupplierController
 
   public function index()
   {
+    // Get user ID from session
+    $userId = $_SESSION['user_id'] ?? null;
+
     // Get parameters from URL
     $search = $_GET['q'] ?? '';
     $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
@@ -50,13 +53,13 @@ class SupplierController
     ];
 
     // Get total count
-    $total_suppliers = $this->supplierModel->count();
+    $total_suppliers = $this->supplierModel->count($userId);
 
     // Get filtered suppliers count
     if (!empty($search)) {
-      $filtered_count = $this->supplierModel->countSearchResults($search);
+      $filtered_count = $this->supplierModel->countSearchResults($userId, $search);
     } else if ($filter['show_active'] !== true || $filter['show_inactive'] !== true) {
-      $filtered_count = $this->supplierModel->getFilteredCount($filter);
+      $filtered_count = $this->supplierModel->getFilteredCount($userId, $filter);
     } else {
       $filtered_count = $total_suppliers;
     }
@@ -101,6 +104,7 @@ class SupplierController
     // Get suppliers with pagination
     if (!empty($search)) {
       $suppliers = $this->supplierModel->searchSuppliers(
+        $userId,
         $search,
         $per_page,
         ($page - 1) * $per_page,
@@ -109,6 +113,7 @@ class SupplierController
       );
     } else {
       $suppliers = $this->supplierModel->getAllSuppliers(
+        $userId,
         $per_page,
         ($page - 1) * $per_page,
         $filter,
@@ -125,6 +130,13 @@ class SupplierController
   {
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       try {
+        // Get current user ID
+        $userId = $_SESSION['user_id'] ?? null;
+        if (!$userId) {
+          header('Location: /inventory/public/login');
+          exit();
+        }
+
         // Comprehensive server-side validation
         $name = trim($_POST['name'] ?? '');
         $email = trim($_POST['email'] ?? '');
@@ -180,7 +192,7 @@ class SupplierController
           'status' => $status
         ];
 
-        $duplicates = $this->supplierModel->checkDuplicateSupplier($supplierData);
+        $duplicates = $this->supplierModel->checkDuplicateSupplier($userId, $supplierData);
         if (!empty($duplicates)) {
           throw new Exception(implode('. ', $duplicates));
         }
@@ -222,11 +234,11 @@ class SupplierController
           'logo' => null
         ];
 
-        $result = $this->supplierModel->createSupplier($supplierData, $_FILES['logo'] ?? null);
+        $result = $this->supplierModel->createSupplier($userId, $supplierData, $_FILES['logo'] ?? null);
 
         if ($result['success']) {
-          ActivityLogger::log('supplier', $name, 'created');
-          ActivityLogger::broadcastDashboardUpdate();
+          ActivityLogger::log('supplier', $name, 'created', null, $userId);
+          ActivityLogger::broadcastDashboardUpdate([], $userId);
 
           // Check if this is an AJAX request
           if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) == 'xmlhttprequest') {
@@ -270,7 +282,10 @@ class SupplierController
 
   public function edit($id)
   {
-    $supplier = $this->supplierModel->getSupplierById($id);
+    // Get user ID from session
+    $userId = $_SESSION['user_id'] ?? null;
+
+    $supplier = $this->supplierModel->getSupplierById($userId, $id);
 
     if (!$supplier) {
       $_SESSION['swal_error'] = true;
@@ -336,7 +351,7 @@ class SupplierController
           'status' => $status
         ];
 
-        $duplicates = $this->supplierModel->checkDuplicateSupplier($supplierData, $id);
+        $duplicates = $this->supplierModel->checkDuplicateSupplier($userId, $supplierData, $id);
         if (!empty($duplicates)) {
           throw new Exception(implode('. ', $duplicates));
         }
@@ -377,11 +392,11 @@ class SupplierController
           'status' => $status
         ];
 
-        $result = $this->supplierModel->updateSupplier($id, $supplierData);
+        $result = $this->supplierModel->updateSupplier($userId, $id, $supplierData);
 
         if ($result['success']) {
-          ActivityLogger::log('supplier', $_POST['name'], 'updated');
-          ActivityLogger::broadcastDashboardUpdate();
+          ActivityLogger::log('supplier', $_POST['name'], 'updated', null, $userId);
+          ActivityLogger::broadcastDashboardUpdate([], $userId);
 
           // Check if this is an AJAX request
           if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) == 'xmlhttprequest') {
@@ -426,18 +441,26 @@ class SupplierController
     // Set JSON content type header first
     header('Content-Type: application/json');
 
+    // Get current user ID
+    $userId = $_SESSION['user_id'] ?? null;
+    if (!$userId) {
+      http_response_code(401);
+      echo json_encode(['success' => false, 'message' => 'Authentication required']);
+      return;
+    }
+
     try {
-      $supplier = $this->supplierModel->getSupplierById($id);
+      $supplier = $this->supplierModel->getSupplierById($userId, $id);
       if (!$supplier) {
         http_response_code(404);
         echo json_encode(['success' => false, 'message' => 'Supplier not found']);
         return;
       }
 
-      $result = $this->supplierModel->deleteSupplier($id);
+      $result = $this->supplierModel->deleteSupplier($userId, $id);
       if ($result['success']) {
-        ActivityLogger::log('supplier', $supplier['name'], 'deleted');
-        ActivityLogger::broadcastDashboardUpdate();
+        ActivityLogger::log('supplier', $supplier['name'], 'deleted', null, $userId);
+        ActivityLogger::broadcastDashboardUpdate([], $userId);
         echo json_encode(['success' => true, 'message' => $result['message'] ?? 'Supplier deleted successfully']);
       } else {
         http_response_code(400);
@@ -454,6 +477,14 @@ class SupplierController
     // Set JSON content type header first
     header('Content-Type: application/json');
 
+    // Get current user ID
+    $userId = $_SESSION['user_id'] ?? null;
+    if (!$userId) {
+      http_response_code(401);
+      echo json_encode(['success' => false, 'message' => 'Authentication required']);
+      return;
+    }
+
     try {
       $data = json_decode(file_get_contents('php://input'), true);
       $ids = $data['ids'] ?? [];
@@ -462,13 +493,13 @@ class SupplierController
         throw new Exception('No suppliers selected');
       }
 
-      $result = $this->supplierModel->bulkDelete($ids);
+      $result = $this->supplierModel->bulkDelete($userId, $ids);
 
       if ($result['success']) {
         foreach ($result['suppliers'] as $supplier) {
-          ActivityLogger::log('supplier', $supplier['name'], 'deleted');
+          ActivityLogger::log('supplier', $supplier['name'], 'deleted', null, $userId);
         }
-        ActivityLogger::broadcastDashboardUpdate();
+        ActivityLogger::broadcastDashboardUpdate([], $userId);
         echo json_encode(['success' => true, 'message' => 'Suppliers deleted successfully']);
       } else {
         throw new Exception($result['message']);
@@ -492,7 +523,18 @@ class SupplierController
 
   public function searchAjax()
   {
+    // Set JSON content type header first
+    header('Content-Type: application/json');
+
     try {
+      // Get user ID from session and check authentication
+      $userId = $_SESSION['user_id'] ?? null;
+      if (!$userId) {
+        http_response_code(401);
+        echo json_encode(['success' => false, 'message' => 'Authentication required']);
+        return;
+      }
+
       $search = $_GET['q'] ?? '';
       $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
       $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
@@ -514,7 +556,7 @@ class SupplierController
       }
 
       // Get filtered count
-      $filtered_count = $this->supplierModel->countSearchResults($search);
+      $filtered_count = $this->supplierModel->countSearchResults($userId, $search);
 
       // Calculate total pages
       $total_pages = ceil($filtered_count / $per_page);
@@ -546,6 +588,7 @@ class SupplierController
 
       // Get suppliers for current page
       $suppliers = $this->supplierModel->searchSuppliers(
+        $userId,
         $search,
         $per_page,
         ($page - 1) * $per_page,
@@ -554,7 +597,6 @@ class SupplierController
       );
 
       // Return JSON response
-      header('Content-Type: application/json');
       echo json_encode([
         'success' => true,
         'suppliers' => $suppliers,
@@ -571,6 +613,9 @@ class SupplierController
   public function filter()
   {
     try {
+      // Get user ID from session
+      $userId = $_SESSION['user_id'] ?? null;
+
       $filter = [
         'show_active' => isset($_GET['show_active']) ? $_GET['show_active'] !== '0' : true,
         'show_inactive' => isset($_GET['show_inactive']) ? $_GET['show_inactive'] !== '0' : true
@@ -580,10 +625,10 @@ class SupplierController
       $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
 
       // Get total count
-      $total_suppliers = $this->supplierModel->count();
+      $total_suppliers = $this->supplierModel->count($userId);
 
       // Get filtered count
-      $filtered_count = $this->supplierModel->getFilteredCount($filter);
+      $filtered_count = $this->supplierModel->getFilteredCount($userId, $filter);
 
       // Calculate total pages
       $total_pages = ceil($filtered_count / $per_page);
@@ -613,6 +658,7 @@ class SupplierController
 
       // Get filtered and paginated results
       $suppliers = $this->supplierModel->getAllSuppliers(
+        $userId,
         $per_page,
         ($page - 1) * $per_page,
         $filter
@@ -630,8 +676,11 @@ class SupplierController
 
   public function details($id)
   {
+    // Get current user ID
+    $userId = $_SESSION['user_id'] ?? null;
+
     try {
-      $supplier = $this->supplierModel->getSupplierById($id);
+      $supplier = $this->supplierModel->getSupplierById($userId, $id);
 
       if (!$supplier) {
         if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
@@ -648,7 +697,7 @@ class SupplierController
       }
 
       // Add product count to supplier details
-      $supplier['product_count'] = $this->supplierModel->getProductCount($id);
+      $supplier['product_count'] = $this->supplierModel->getProductCount($userId, $id);
 
       // If it's an AJAX request, return JSON
       if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
@@ -681,6 +730,14 @@ class SupplierController
   {
     header('Content-Type: application/json');
 
+    // Get current user ID
+    $userId = $_SESSION['user_id'] ?? null;
+    if (!$userId) {
+      http_response_code(401);
+      echo json_encode(['success' => false, 'message' => 'Authentication required']);
+      return;
+    }
+
     try {
       $input = json_decode(file_get_contents('php://input'), true);
 
@@ -697,7 +754,7 @@ class SupplierController
 
       // Check for duplicate name
       if (!empty($name)) {
-        $nameCheck = $this->supplierModel->getSupplierByName($name);
+        $nameCheck = $this->supplierModel->getSupplierByName($userId, $name);
         if ($nameCheck && (!$excludeId || $nameCheck['id'] != $excludeId)) {
           $duplicates['name'] = 'A supplier with this name already exists';
         }
@@ -705,7 +762,7 @@ class SupplierController
 
       // Check for duplicate email
       if (!empty($email)) {
-        $emailCheck = $this->supplierModel->getSupplierByEmail($email);
+        $emailCheck = $this->supplierModel->getSupplierByEmail($userId, $email);
         if ($emailCheck && (!$excludeId || $emailCheck['id'] != $excludeId)) {
           $duplicates['email'] = 'A supplier with this email already exists';
         }
@@ -713,7 +770,7 @@ class SupplierController
 
       // Check for duplicate phone
       if (!empty($phone)) {
-        $phoneCheck = $this->supplierModel->getSupplierByPhone($phone);
+        $phoneCheck = $this->supplierModel->getSupplierByPhone($userId, $phone);
         if ($phoneCheck && (!$excludeId || $phoneCheck['id'] != $excludeId)) {
           $duplicates['phone'] = 'A supplier with this phone number already exists';
         }

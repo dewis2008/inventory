@@ -1,7 +1,15 @@
 document.addEventListener("DOMContentLoaded", function () {
   const mobileMenuBtn = document.querySelector(".mobile-menu-btn");
   const sidenav = document.querySelector(".sidenav");
-  const overlay = document.querySelector(".menu-overlay");
+  const overlay = document.querySelector(".mobile-overlay"); // Changed from .menu-overlay to .mobile-overlay
+
+  // Add null checks to prevent errors
+  if (!mobileMenuBtn || !sidenav || !overlay) {
+    console.warn(
+      "Sidenav elements not found. Expected mobile menu structure not present."
+    );
+    return;
+  }
 
   // Toggle menu
   mobileMenuBtn.addEventListener("click", function () {

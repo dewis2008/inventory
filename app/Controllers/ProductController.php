@@ -47,9 +47,16 @@ class ProductController
       ];
     }
 
+    // Get current user ID
+    $userId = $_SESSION['user_id'] ?? null;
+    if (!$userId) {
+      header('Location: /inventory/public/login');
+      exit();
+    }
+
     // Get total and filtered counts
-    $total_products = $this->productModel->count();
-    $filtered_products = $this->productModel->getFilteredCount($filter, $search);
+    $total_products = $this->productModel->count($userId);
+    $filtered_products = $this->productModel->getFilteredCount($userId, $filter, $search);
 
     // Calculate total pages
     $total_pages = ceil($filtered_products / $per_page);
@@ -90,6 +97,7 @@ class ProductController
 
     // Get paginated results with sorting
     $products = $this->productModel->getAllProducts(
+      $userId,
       $per_page,
       $offset,
       $filter,
@@ -98,8 +106,8 @@ class ProductController
     );
 
     // Get categories and suppliers for dropdowns
-    $categories = $this->categoryModel->getAllCategories();
-    $suppliers = $this->supplierModel->getAllSuppliers();
+    $categories = $this->categoryModel->getAllCategories($userId);
+    $suppliers = $this->supplierModel->getAllSuppliers($userId);
 
     require_once __DIR__ . '/../Views/products/index.php';
   }
@@ -119,7 +127,19 @@ class ProductController
           header('Content-Type: application/json');
         }
 
+        $userId = $_SESSION['user_id'] ?? null;
+        if (!$userId) {
+          if ($isAjax) {
+            http_response_code(401);
+            echo json_encode(['success' => false, 'message' => 'Authentication required']);
+          } else {
+            header('Location: /inventory/public/login');
+          }
+          exit();
+        }
+
         $result = $this->productModel->addProduct(
+          $userId,
           $_POST['name'],
           $_POST['sku'],
           $_POST['description'],
@@ -132,8 +152,8 @@ class ProductController
         );
 
         if ($result['success']) {
-          ActivityLogger::log('product', $_POST['name'], 'created');
-          ActivityLogger::broadcastDashboardUpdate();
+          ActivityLogger::log('product', $_POST['name'], 'created', null, $userId);
+          ActivityLogger::broadcastDashboardUpdate([], $userId);
 
           $successMessage = $result['message'] ?? 'Product created successfully';
 
@@ -181,14 +201,26 @@ class ProductController
     }
 
     // If not POST, load the form
-    $categories = $this->categoryModel->getAllCategories();
-    $suppliers = $this->supplierModel->getAllSuppliers();
+    $userId = $_SESSION['user_id'] ?? null;
+    if (!$userId) {
+      header('Location: /inventory/public/login');
+      exit();
+    }
+
+    $categories = $this->categoryModel->getAllCategories($userId);
+    $suppliers = $this->supplierModel->getAllSuppliers($userId);
     require_once __DIR__ . '/../Views/products/new.php';
   }
 
   public function edit($id)
   {
-    $product = $this->productModel->getProductById($id);
+    $userId = $_SESSION['user_id'] ?? null;
+    if (!$userId) {
+      header('Location: /inventory/public/login');
+      exit();
+    }
+
+    $product = $this->productModel->getProductById($userId, $id);
 
     if (!$product) {
       $_SESSION['swal_error'] = true;
@@ -204,6 +236,7 @@ class ProductController
         }
 
         $result = $this->productModel->updateProduct(
+          $userId,
           $id,
           $_POST['name'],
           $_POST['sku'],
@@ -217,8 +250,8 @@ class ProductController
         );
 
         if ($result['success']) {
-          ActivityLogger::log('product', $_POST['name'], 'updated');
-          ActivityLogger::broadcastDashboardUpdate();
+          ActivityLogger::log('product', $_POST['name'], 'updated', null, $userId);
+          ActivityLogger::broadcastDashboardUpdate([], $userId);
 
           $successMessage = $result['message'] ?? 'Product updated successfully';
 
@@ -264,8 +297,8 @@ class ProductController
       }
     }
 
-    $categories = $this->categoryModel->getAllCategories();
-    $suppliers = $this->supplierModel->getAllSuppliers();
+    $categories = $this->categoryModel->getAllCategories($userId);
+    $suppliers = $this->supplierModel->getAllSuppliers($userId);
     require_once __DIR__ . '/../Views/products/edit.php';
   }
 
@@ -274,18 +307,25 @@ class ProductController
     // Set JSON content type header first
     header('Content-Type: application/json');
 
+    $userId = $_SESSION['user_id'] ?? null;
+    if (!$userId) {
+      http_response_code(401);
+      echo json_encode(['success' => false, 'message' => 'Authentication required']);
+      return;
+    }
+
     try {
-      $product = $this->productModel->getProductById($id);
+      $product = $this->productModel->getProductById($userId, $id);
       if (!$product) {
         http_response_code(404);
         echo json_encode(['success' => false, 'message' => 'Product not found']);
         return;
       }
 
-      $result = $this->productModel->deleteProduct($id);
+      $result = $this->productModel->deleteProduct($userId, $id);
       if ($result['success']) {
-        ActivityLogger::log('product', $product['name'], 'deleted');
-        ActivityLogger::broadcastDashboardUpdate();
+        ActivityLogger::log('product', $product['name'], 'deleted', null, $userId);
+        ActivityLogger::broadcastDashboardUpdate([], $userId);
         echo json_encode(['success' => true, 'message' => 'Product deleted successfully']);
       } else {
         http_response_code(400);
@@ -310,13 +350,20 @@ class ProductController
         throw new Exception('No products selected');
       }
 
-      $result = $this->productModel->bulkDelete($ids);
+      $userId = $_SESSION['user_id'] ?? null;
+      if (!$userId) {
+        http_response_code(401);
+        echo json_encode(['success' => false, 'message' => 'Authentication required']);
+        return;
+      }
+
+      $result = $this->productModel->bulkDelete($userId, $ids);
 
       if ($result['success']) {
         foreach ($result['products'] as $product) {
-          ActivityLogger::log('product', $product['name'], 'deleted');
+          ActivityLogger::log('product', $product['name'], 'deleted', null, $userId);
         }
-        ActivityLogger::broadcastDashboardUpdate();
+        ActivityLogger::broadcastDashboardUpdate([], $userId);
         echo json_encode(['success' => true, 'message' => 'Products deleted successfully']);
       } else {
         throw new Exception($result['message']);
@@ -329,7 +376,18 @@ class ProductController
 
   public function searchAjax()
   {
+    // Set JSON content type header first
+    header('Content-Type: application/json');
+
     try {
+      // Get user ID first
+      $userId = $_SESSION['user_id'] ?? null;
+      if (!$userId) {
+        http_response_code(401);
+        echo json_encode(['success' => false, 'message' => 'Authentication required']);
+        return;
+      }
+
       $search = isset($_GET['q']) ? trim($_GET['q']) : '';
       $page = isset($_GET['page']) ? max(1, intval($_GET['page'])) : 1;
       $perPage = isset($_GET['per_page']) ? max(1, intval($_GET['per_page'])) : 16;
@@ -353,7 +411,7 @@ class ProductController
       }
 
       // Get total filtered count
-      $total = $this->productModel->getFilteredCount($filter, $search);
+      $total = $this->productModel->getFilteredCount($userId, $filter, $search);
 
       // Calculate total pages
       $total_pages = ceil($total / $perPage);
@@ -398,10 +456,9 @@ class ProductController
       );
 
       // Get products for current page with sorting
-      $products = $this->productModel->getAllProducts($perPage, ($page - 1) * $perPage, $filter, $search, $sort);
+      $products = $this->productModel->getAllProducts($userId, $perPage, ($page - 1) * $perPage, $filter, $search, $sort);
 
-      // Return JSON response
-      header('Content-Type: application/json');
+      // Return JSON response (header already set at the beginning)
       echo json_encode([
         'success' => true,
         'products' => $products,
@@ -409,7 +466,6 @@ class ProductController
         'pagination' => $pagination->render()
       ]);
     } catch (Exception $e) {
-      header('Content-Type: application/json');
       http_response_code(400);
       echo json_encode(['success' => false, 'message' => $e->getMessage()]);
     }
@@ -417,8 +473,14 @@ class ProductController
 
   public function details($id)
   {
+    $userId = $_SESSION['user_id'] ?? null;
+    if (!$userId) {
+      header('Location: /inventory/public/login');
+      exit();
+    }
+
     try {
-      $product = $this->productModel->getProductById($id);
+      $product = $this->productModel->getProductById($userId, $id);
 
       if (!$product) {
         if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {

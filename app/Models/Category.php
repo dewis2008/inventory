@@ -17,18 +17,18 @@ class Category
     $this->imageUploader = new ImageUploader('categories');
   }
 
-  public function getAllCategories($limit = null, $offset = 0, $filter = null, $search = '', $sort = null)
+  public function getAllCategories($userId, $limit = null, $offset = 0, $filter = null, $search = '', $sort = null)
   {
     try {
       // Special handling for product count sorting - we need to join with products table
       if ($sort && is_array($sort) && $sort['column'] === 'product_count') {
-        return $this->getCategoriesWithProductCounts($limit, $offset, $filter, $search, $sort);
+        return $this->getCategoriesWithProductCounts($userId, $limit, $offset, $filter, $search, $sort);
       }
 
       // Start building the SQL query with placeholders
-      $sql = "SELECT id, name, description, image, status, created_at FROM categories";
+      $sql = "SELECT id, name, description, image, status, created_at FROM categories WHERE user_id = ?";
       $whereConditions = [];
-      $params = [];
+      $params = [$userId];
 
       // Add status filter
       if ($filter) {
@@ -55,7 +55,7 @@ class Category
 
       // Add WHERE clause if there are conditions
       if (!empty($whereConditions)) {
-        $sql .= " WHERE " . implode(' AND ', $whereConditions);
+        $sql .= " AND " . implode(' AND ', $whereConditions);
       }
 
       // Add sorting
@@ -63,10 +63,10 @@ class Category
         $validColumns = [
           'name' => 'name',
           'status' => 'status',
-          'description' => 'description'
+          'created_at' => 'created_at'
         ];
 
-        $column = isset($validColumns[$sort['column']]) ? $validColumns[$sort['column']] : 'name';
+        $column = $validColumns[$sort['column']] ?? 'name';
         $direction = strtoupper($sort['direction']) === 'DESC' ? 'DESC' : 'ASC';
 
         $sql .= " ORDER BY {$column} {$direction}";
@@ -75,26 +75,29 @@ class Category
         $sql .= " ORDER BY name ASC";
       }
 
-      // Add LIMIT and OFFSET directly
+      // Add limit and offset
       if ($limit !== null) {
         $sql .= " LIMIT " . intval($limit) . " OFFSET " . intval($offset);
       }
 
       $stmt = $this->conn->prepare($sql);
 
-      // Bind parameters using positional placeholders
-      if (!empty($params)) {
-        for ($i = 0; $i < count($params); $i++) {
-          $stmt->bindValue($i + 1, $params[$i]);
-        }
+      // Bind parameters
+      foreach ($params as $i => $param) {
+        $stmt->bindValue($i + 1, $param, PDO::PARAM_STR);
       }
 
       $stmt->execute();
-      $categories = $stmt->fetchAll(PDO::FETCH_ASSOC);
+      $result = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-      return $categories;
+      // Add product count to each category for display
+      foreach ($result as &$category) {
+        $category['product_count'] = $this->getProductCount($userId, $category['id']);
+      }
+
+      return $result;
     } catch (Exception $e) {
-      error_log("Error in getAllCategories: " . $e->getMessage() . "\nStack trace: " . $e->getTraceAsString());
+      error_log("Error in getAllCategories: " . $e->getMessage());
       return [];
     }
   }
@@ -102,17 +105,18 @@ class Category
   /**
    * Get categories with product counts for sorting by product count
    */
-  private function getCategoriesWithProductCounts($limit = null, $offset = 0, $filter = null, $search = '', $sort = null)
+  private function getCategoriesWithProductCounts($userId, $limit = null, $offset = 0, $filter = null, $search = '', $sort = null)
   {
     try {
       // Build a query that includes product counts via JOIN
       $sql = "SELECT c.id, c.name, c.description, c.image, c.status, c.created_at, 
             COUNT(p.id) as product_count 
             FROM categories c 
-            LEFT JOIN products p ON c.id = p.category_id";
+            LEFT JOIN products p ON c.id = p.category_id AND p.user_id = ?
+            WHERE c.user_id = ?";
 
       $whereConditions = [];
-      $params = [];
+      $params = [$userId, $userId];
 
       // Add status filter
       if ($filter) {
@@ -138,7 +142,7 @@ class Category
 
       // Add WHERE clause if there are conditions
       if (!empty($whereConditions)) {
-        $sql .= " WHERE " . implode(' AND ', $whereConditions);
+        $sql .= " AND " . implode(' AND ', $whereConditions);
       }
 
       // Add GROUP BY to make the COUNT work correctly
@@ -163,24 +167,19 @@ class Category
       $stmt = $this->conn->prepare($sql);
 
       // Bind parameters
-      if (!empty($params)) {
-        for ($i = 0; $i < count($params); $i++) {
-          $stmt->bindValue($i + 1, $params[$i]);
-        }
+      foreach ($params as $i => $param) {
+        $stmt->bindValue($i + 1, $param, PDO::PARAM_STR);
       }
 
       $stmt->execute();
-      $categories = $stmt->fetchAll(PDO::FETCH_ASSOC);
-      error_log("Categories with product counts found: " . count($categories));
-
-      return $categories;
+      return $stmt->fetchAll(PDO::FETCH_ASSOC);
     } catch (Exception $e) {
-      error_log("Error in getCategoriesWithProductCounts: " . $e->getMessage() . "\nStack trace: " . $e->getTraceAsString());
+      error_log("Error in getCategoriesWithProductCounts: " . $e->getMessage());
       return [];
     }
   }
 
-  public function addCategory($name, $description, $image = null, $status = 'active')
+  public function addCategory($userId, $name, $description, $image = null, $status = 'active')
   {
     try {
       if (!$this->conn) {
@@ -194,7 +193,7 @@ class Category
 
       try {
         // Check for duplicate name within transaction
-        if ($this->categoryNameExists($name)) {
+        if ($this->categoryNameExists($userId, $name)) {
           error_log("CategoryModel: Duplicate name found for: $name");
           $this->conn->rollback();
           return ['success' => false, 'message' => 'A category with this name already exists'];
@@ -219,9 +218,10 @@ class Category
           error_log("CategoryModel: No image uploaded or upload error. Image data: " . json_encode($image));
         }
 
-        $sql = "INSERT INTO categories (name, description, image, status) VALUES (:name, :description, :image, :status)";
+        $sql = "INSERT INTO categories (user_id, name, description, image, status) VALUES (:user_id, :name, :description, :image, :status)";
         $stmt = $this->conn->prepare($sql);
 
+        $stmt->bindValue(':user_id', $userId, \PDO::PARAM_INT);
         $stmt->bindValue(':name', $name, \PDO::PARAM_STR);
         $stmt->bindValue(':description', $description, \PDO::PARAM_STR);
         $stmt->bindValue(':image', $image_path, \PDO::PARAM_STR);
@@ -257,16 +257,16 @@ class Category
     }
   }
 
-  public function updateCategory($id, $name, $description, $new_image, $status)
+  public function updateCategory($userId, $id, $name, $description, $new_image, $status)
   {
     try {
-      $current_category = $this->getCategoryById($id);
+      $current_category = $this->getCategoryById($userId, $id);
       if (!$current_category) {
         return ['success' => false, 'message' => 'Category not found'];
       }
 
       // Check for duplicate name (excluding current category)
-      if ($this->categoryNameExistsExcluding($name, $id)) {
+      if ($this->categoryNameExistsExcluding($userId, $name, $id)) {
         return ['success' => false, 'message' => 'A category with this name already exists'];
       }
 
@@ -299,7 +299,7 @@ class Category
         }
       }
 
-      $sql = "UPDATE categories SET name = :name, description = :description, image = :image, status = :status WHERE id = :id";
+      $sql = "UPDATE categories SET name = :name, description = :description, image = :image, status = :status WHERE id = :id AND user_id = :user_id";
       $stmt = $this->conn->prepare($sql);
 
       $stmt->bindValue(':name', $name, \PDO::PARAM_STR);
@@ -307,172 +307,133 @@ class Category
       $stmt->bindValue(':image', $image_to_update, \PDO::PARAM_STR);
       $stmt->bindValue(':status', $status, \PDO::PARAM_STR);
       $stmt->bindValue(':id', $id, \PDO::PARAM_INT);
+      $stmt->bindValue(':user_id', $userId, \PDO::PARAM_INT);
 
       if ($stmt->execute()) {
         return ['success' => true, 'message' => 'Category updated successfully'];
       }
 
-      return ['success' => false, 'message' => $stmt->errorInfo()[2]];
+      return ['success' => false, 'message' => 'Failed to update category'];
     } catch (Exception $e) {
+      error_log("CategoryModel: Error updating category: " . $e->getMessage());
       return ['success' => false, 'message' => 'Failed to update category: ' . $e->getMessage()];
     }
   }
 
-  public function deleteCategory($category_id)
+  public function deleteCategory($userId, $id)
   {
     try {
-      // Start a transaction to ensure data consistency
-      $this->conn->beginTransaction();
+      // Check for associated products
+      if ($this->getProductCount($userId, $id) > 0) {
+        return ['success' => false, 'message' => 'Cannot delete category with associated products'];
+      }
 
-      // Check if category exists and get its data (including image)
-      $category = $this->getCategoryById($category_id);
+      $category = $this->getCategoryById($userId, $id);
       if (!$category) {
-        $this->conn->rollback();
         return ['success' => false, 'message' => 'Category not found'];
       }
 
-      // Check for products using PDO
-      $stmt = $this->conn->prepare("SELECT COUNT(*) FROM products WHERE category_id = :id");
-      $stmt->bindValue(':id', $category_id, PDO::PARAM_INT);
-      $stmt->execute();
-      $product_count = $stmt->fetchColumn();
-
-      if ($product_count > 0) {
-        $this->conn->rollback();
-        return [
-          'success' => false,
-          'message' => 'Cannot delete category because it contains products'
-        ];
+      // Delete category image if exists
+      if ($category['image']) {
+        $this->imageUploader->delete($category['image']);
       }
 
-      // Delete the category from database
-      $stmt = $this->conn->prepare("DELETE FROM categories WHERE id = :id");
-      $stmt->bindValue(':id', $category_id, PDO::PARAM_INT);
+      $stmt = $this->conn->prepare("DELETE FROM categories WHERE id = ? AND user_id = ?");
+      $stmt->bindValue(1, $id, \PDO::PARAM_INT);
+      $stmt->bindValue(2, $userId, \PDO::PARAM_INT);
 
       if ($stmt->execute()) {
-        // Verify deletion actually happened
-        $deletedRows = $stmt->rowCount();
-        if ($deletedRows > 0) {
-          // Delete the associated image file if it exists
-          if (!empty($category['image'])) {
-            try {
-              $this->imageUploader->delete($category['image']);
-              error_log("CategoryModel: Successfully deleted image file: " . $category['image']);
-            } catch (Exception $imageError) {
-              error_log("CategoryModel: Failed to delete image file: " . $category['image'] . " - " . $imageError->getMessage());
-              // Don't fail the entire operation if image deletion fails
-              // The database record is already deleted, so we'll continue
-            }
-          }
-
-          $this->conn->commit();
-          return ['success' => true, 'message' => 'Category deleted successfully'];
-        } else {
-          $this->conn->rollback();
-          return ['success' => false, 'message' => 'Category was not deleted - no rows affected'];
-        }
+        return ['success' => true];
       }
 
-      $this->conn->rollback();
       return ['success' => false, 'message' => 'Failed to delete category'];
     } catch (Exception $e) {
-      if ($this->conn->inTransaction()) {
-        $this->conn->rollback();
-      }
-      error_log("Error deleting category ID $category_id: " . $e->getMessage());
       return ['success' => false, 'message' => $e->getMessage()];
     }
   }
 
-  public function getCategoryById($id)
+  public function getCategoryById($userId, $id)
   {
-    $sql = "SELECT id, name, description, image, status FROM categories WHERE id = ?";
+    $sql = "SELECT * FROM categories WHERE id = ? AND user_id = ?";
     $stmt = $this->conn->prepare($sql);
-
-    // Use PDO bindValue instead of bind_param
     $stmt->bindValue(1, $id, \PDO::PARAM_INT);
+    $stmt->bindValue(2, $userId, \PDO::PARAM_INT);
     $stmt->execute();
-
     return $stmt->fetch(\PDO::FETCH_ASSOC);
   }
 
-  public function searchCategories($search, $limit = null, $offset = 0)
+  public function searchCategories($userId, $search, $limit = null, $offset = 0)
   {
     $sql = "SELECT id, name, description, image, status, created_at FROM categories 
-            WHERE name LIKE :search OR description LIKE :search 
+            WHERE user_id = ? AND (name LIKE ? OR description LIKE ?) 
             ORDER BY name ASC";
 
+    $params = [$userId, "%$search%", "%$search%"];
+
     if ($limit !== null) {
-      $sql .= " LIMIT :limit OFFSET :offset";
+      $sql .= " LIMIT ? OFFSET ?";
+      $params[] = $limit;
+      $params[] = $offset;
     }
 
     $stmt = $this->conn->prepare($sql);
-    $stmt->bindValue(':search', "%$search%");
-
-    if ($limit !== null) {
-      $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
-      $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+    foreach ($params as $i => $param) {
+      $stmt->bindValue($i + 1, $param, is_int($param) ? PDO::PARAM_INT : PDO::PARAM_STR);
     }
 
     $stmt->execute();
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
   }
 
-  public function checkDuplicateName($name, $excludeId = null)
+  public function checkDuplicateName($userId, $name, $excludeId = null)
   {
     if ($excludeId) {
-      return $this->categoryNameExistsExcluding($name, $excludeId);
+      return $this->categoryNameExistsExcluding($userId, $name, $excludeId);
     } else {
-      return $this->categoryNameExists($name);
+      return $this->categoryNameExists($userId, $name);
     }
   }
 
-  private function categoryNameExists($name)
+  private function categoryNameExists($userId, $name)
   {
-    $stmt = $this->conn->prepare("SELECT id FROM categories WHERE name = ?");
+    $stmt = $this->conn->prepare("SELECT id FROM categories WHERE name = ? AND user_id = ?");
     $stmt->bindValue(1, $name, \PDO::PARAM_STR);
+    $stmt->bindValue(2, $userId, \PDO::PARAM_INT);
     $stmt->execute();
     return $stmt->rowCount() > 0;
   }
 
-  private function categoryNameExistsExcluding($name, $excludeId)
+  private function categoryNameExistsExcluding($userId, $name, $excludeId)
   {
-    $stmt = $this->conn->prepare("SELECT id FROM categories WHERE name = ? AND id != ?");
+    $stmt = $this->conn->prepare("SELECT id FROM categories WHERE name = ? AND id != ? AND user_id = ?");
     $stmt->bindValue(1, $name, \PDO::PARAM_STR);
     $stmt->bindValue(2, $excludeId, \PDO::PARAM_INT);
+    $stmt->bindValue(3, $userId, \PDO::PARAM_INT);
     $stmt->execute();
     return $stmt->rowCount() > 0;
   }
 
-  private function getProductCountByCategory($category_id)
-  {
-    $sql = "SELECT COUNT(*) as count FROM products WHERE category_id = ?";
-    $stmt = $this->conn->prepare($sql);
-    $stmt->bind_param("i", $category_id);
-    $stmt->execute();
-    $result = $stmt->get_result();
-    $row = $result->fetch_assoc();
-    return $row['count'];
-  }
-
-  public function bulkDelete($ids)
+  public function bulkDelete($userId, $ids)
   {
     try {
       $this->conn->beginTransaction();
 
       // Get categories info before deletion for activity log and image deletion
-      $stmt = $this->conn->prepare("SELECT * FROM categories WHERE id IN (" . str_repeat('?,', count($ids) - 1) . "?)");
+      $placeholders = str_repeat('?,', count($ids) - 1) . '?';
+      $stmt = $this->conn->prepare("SELECT * FROM categories WHERE id IN ($placeholders) AND user_id = ?");
       foreach ($ids as $i => $id) {
         $stmt->bindValue($i + 1, $id, PDO::PARAM_INT);
       }
+      $stmt->bindValue(count($ids) + 1, $userId, PDO::PARAM_INT);
       $stmt->execute();
       $categories = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
       // Check for products in categories
-      $stmt = $this->conn->prepare("SELECT COUNT(*) FROM products WHERE category_id IN (" . str_repeat('?,', count($ids) - 1) . "?)");
+      $stmt = $this->conn->prepare("SELECT COUNT(*) FROM products WHERE category_id IN ($placeholders) AND user_id = ?");
       foreach ($ids as $i => $id) {
         $stmt->bindValue($i + 1, $id, PDO::PARAM_INT);
       }
+      $stmt->bindValue(count($ids) + 1, $userId, PDO::PARAM_INT);
       $stmt->execute();
       $productCount = $stmt->fetchColumn();
 
@@ -481,10 +442,11 @@ class Category
       }
 
       // Delete categories from database
-      $stmt = $this->conn->prepare("DELETE FROM categories WHERE id IN (" . str_repeat('?,', count($ids) - 1) . "?)");
+      $stmt = $this->conn->prepare("DELETE FROM categories WHERE id IN ($placeholders) AND user_id = ?");
       foreach ($ids as $i => $id) {
         $stmt->bindValue($i + 1, $id, PDO::PARAM_INT);
       }
+      $stmt->bindValue(count($ids) + 1, $userId, PDO::PARAM_INT);
 
       if ($stmt->execute()) {
         // Delete associated image files
@@ -496,7 +458,6 @@ class Category
             } catch (Exception $imageError) {
               error_log("CategoryModel: Failed to delete image file during bulk delete: " . $category['image'] . " - " . $imageError->getMessage());
               // Don't fail the entire operation if image deletion fails
-              // The database records are already deleted, so we'll continue
             }
           }
         }
@@ -515,78 +476,51 @@ class Category
     }
   }
 
-  public function count()
+  public function count($userId)
   {
-    $stmt = $this->conn->prepare("SELECT COUNT(*) FROM categories");
-    $stmt->execute();
+    $stmt = $this->conn->prepare("SELECT COUNT(*) FROM categories WHERE user_id = ?");
+    $stmt->execute([$userId]);
     return (int)$stmt->fetchColumn();
   }
 
-  public function getFilteredCount($filter = null, $search = '')
+  public function getTotalCategories($userId, $filter = null, $search = null)
   {
-    try {
-      // Start building the SQL query with placeholders
-      $sql = "SELECT COUNT(*) FROM categories";
-      $whereConditions = [];
-      $params = [];
+    $sql = "SELECT COUNT(*) as total FROM categories WHERE user_id = ?";
+    $params = [$userId];
 
-      // Add status filter
-      if ($filter) {
-        $statusConditions = [];
-        if (!empty($filter['show_active'])) {
-          $statusConditions[] = "status = 'active'";
-        }
-        if (!empty($filter['show_inactive'])) {
-          $statusConditions[] = "status = 'inactive'";
-        }
-
-        if (!empty($statusConditions)) {
-          $whereConditions[] = '(' . implode(' OR ', $statusConditions) . ')';
-        }
-      }
-
-      // Add search condition with proper parameter placeholders
-      if (!empty($search)) {
-        // Use question mark placeholders for proper parameter binding
-        $whereConditions[] = "(name LIKE ? OR description LIKE ?)";
-        $params[] = "%" . $search . "%";
-        $params[] = "%" . $search . "%";
-      }
-
-      // Add WHERE clause if there are conditions
-      if (!empty($whereConditions)) {
-        $sql .= " WHERE " . implode(' AND ', $whereConditions);
-      }
-
-      error_log("Category count SQL: " . $sql);
-      error_log("Category count params: " . json_encode($params));
-
-      $stmt = $this->conn->prepare($sql);
-
-      // Bind parameters using positional placeholders
-      if (!empty($params)) {
-        for ($i = 0; $i < count($params); $i++) {
-          $stmt->bindValue($i + 1, $params[$i]);
-        }
-      }
-
-      $stmt->execute();
-      $count = (int)$stmt->fetchColumn();
-      error_log("Total count: " . $count);
-
-      return $count;
-    } catch (Exception $e) {
-      error_log("Error in getFilteredCount: " . $e->getMessage() . "\nStack trace: " . $e->getTraceAsString());
-      return 0;
+    // Apply search conditions if search is provided
+    if ($search) {
+      $sql .= " AND (name LIKE ? OR description LIKE ?)";
+      $searchTerm = '%' . $search . '%';
+      $params[] = $searchTerm;
+      $params[] = $searchTerm;
     }
+
+    // Apply filters
+    if ($filter) {
+      if (isset($filter['show_active']) && isset($filter['show_inactive'])) {
+        if ($filter['show_active'] && !$filter['show_inactive']) {
+          $sql .= " AND status = 'active'";
+        } elseif (!$filter['show_active'] && $filter['show_inactive']) {
+          $sql .= " AND status = 'inactive'";
+        }
+        // If both are true or both are false, show all
+      }
+    }
+
+    $stmt = $this->conn->prepare($sql);
+    $stmt->execute($params);
+    $result = $stmt->fetch(\PDO::FETCH_ASSOC);
+    return (int)$result['total'];
   }
 
-  public function getProductCount($category_id)
+  public function getProductCount($userId, $category_id)
   {
     try {
-      $sql = "SELECT COUNT(*) as count FROM products WHERE category_id = :category_id";
+      $sql = "SELECT COUNT(*) as count FROM products WHERE category_id = ? AND user_id = ?";
       $stmt = $this->conn->prepare($sql);
-      $stmt->bindValue(':category_id', $category_id, PDO::PARAM_INT);
+      $stmt->bindValue(1, $category_id, PDO::PARAM_INT);
+      $stmt->bindValue(2, $userId, PDO::PARAM_INT);
       $stmt->execute();
       return (int)$stmt->fetchColumn();
     } catch (Exception $e) {

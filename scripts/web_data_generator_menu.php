@@ -1,10 +1,11 @@
 <?php
 
 /**
- * Web-based Interactive Data Generator
+ * Web-based Interactive Data Generator with Multi-Tenancy Support
  * Access via browser: http://localhost/inventory/scripts/web_data_generator_menu.php
  * 
  * Features:
+ * - Multi-tenant support - choose which account to add data to
  * - Prevents duplicate creation for categories, suppliers, products, and stock movements
  * - Checks existing names, emails, SKUs, and reference numbers
  * - Includes retry logic to handle collisions
@@ -19,6 +20,7 @@ use App\Models\Product;
 use App\Models\Category;
 use App\Models\Supplier;
 use App\Models\StockMovement;
+use App\Models\User;
 
 // Set content type
 header('Content-Type: text/html; charset=UTF-8');
@@ -32,7 +34,22 @@ if (isset($_POST['action'])) {
     $response = ['success' => false, 'message' => '', 'data' => []];
 
     switch ($_POST['action']) {
+      case 'get_users':
+        $userModel = new User($conn);
+        $users = $userModel->getAllUsers();
+
+        $response = [
+          'success' => true,
+          'data' => $users
+        ];
+        break;
+
       case 'get_stats':
+        $userId = intval($_POST['user_id'] ?? 0);
+        if ($userId <= 0) {
+          throw new Exception('Please select a valid user account.');
+        }
+
         $categoryModel = new Category($conn);
         $supplierModel = new Supplier($conn);
         $productModel = new Product($conn);
@@ -41,15 +58,20 @@ if (isset($_POST['action'])) {
         $response = [
           'success' => true,
           'data' => [
-            'categories' => $categoryModel->count(),
-            'suppliers' => $supplierModel->count(),
-            'products' => $productModel->count(),
-            'movements' => $stockMovementModel->count()
+            'categories' => $categoryModel->count($userId),
+            'suppliers' => $supplierModel->count($userId),
+            'products' => $productModel->count($userId),
+            'movements' => $stockMovementModel->count($userId)
           ]
         ];
         break;
 
       case 'generate':
+        $userId = intval($_POST['user_id'] ?? 0);
+        if ($userId <= 0) {
+          throw new Exception('Please select a valid user account.');
+        }
+
         $type = $_POST['type'] ?? '';
         $count = intval($_POST['count'] ?? 10);
 
@@ -59,19 +81,19 @@ if (isset($_POST['action'])) {
 
         switch ($type) {
           case 'categories':
-            $response = generateCategories($conn, $count);
+            $response = generateCategories($conn, $userId, $count);
             break;
           case 'suppliers':
-            $response = generateSuppliers($conn, $count);
+            $response = generateSuppliers($conn, $userId, $count);
             break;
           case 'products':
-            $response = generateProducts($conn, $count);
+            $response = generateProducts($conn, $userId, $count);
             break;
           case 'movements':
-            $response = generateStockMovements($conn, $count);
+            $response = generateStockMovements($conn, $userId, $count);
             break;
           case 'complete':
-            $response = generateCompleteDataset($conn, $_POST);
+            $response = generateCompleteDataset($conn, $userId, $_POST);
             break;
           default:
             throw new Exception('Invalid generation type');
@@ -79,23 +101,28 @@ if (isset($_POST['action'])) {
         break;
 
       case 'delete':
+        $userId = intval($_POST['user_id'] ?? 0);
+        if ($userId <= 0) {
+          throw new Exception('Please select a valid user account.');
+        }
+
         $type = $_POST['type'] ?? '';
 
         switch ($type) {
           case 'products':
-            $response = deleteAllProducts($conn);
+            $response = deleteAllProducts($conn, $userId);
             break;
           case 'categories':
-            $response = deleteAllCategories($conn);
+            $response = deleteAllCategories($conn, $userId);
             break;
           case 'suppliers':
-            $response = deleteAllSuppliers($conn);
+            $response = deleteAllSuppliers($conn, $userId);
             break;
           case 'movements':
-            $response = deleteAllStockMovements($conn);
+            $response = deleteAllStockMovements($conn, $userId);
             break;
           case 'everything':
-            $response = deleteEverything($conn);
+            $response = deleteEverything($conn, $userId);
             break;
           default:
             throw new Exception('Invalid delete type');
@@ -118,7 +145,7 @@ if (isset($_POST['action'])) {
 }
 
 // Generator functions
-function generateCategories($conn, $count)
+function generateCategories($conn, $userId, $count)
 {
   $categoryModel = new Category($conn);
   $categoryNames = [
@@ -158,7 +185,7 @@ function generateCategories($conn, $count)
   ];
 
   // Get existing category names to avoid duplicates
-  $existingCategories = $categoryModel->getAllCategories();
+  $existingCategories = $categoryModel->getAllCategories($userId);
   $existingNames = array_column($existingCategories, 'name');
 
   $successCount = 0;
@@ -181,7 +208,7 @@ function generateCategories($conn, $count)
     $description = $descriptions[array_rand($descriptions)];
     $status = rand(1, 10) > 2 ? 'active' : 'inactive';
 
-    $result = $categoryModel->addCategory($finalName, $description, null, $status);
+    $result = $categoryModel->addCategory($userId, $finalName, $description, null, $status);
 
     if ($result['success']) {
       $successCount++;
@@ -203,7 +230,7 @@ function generateCategories($conn, $count)
   ];
 }
 
-function generateSuppliers($conn, $count)
+function generateSuppliers($conn, $userId, $count)
 {
   $supplierModel = new Supplier($conn);
   $companyNames = [
@@ -224,7 +251,7 @@ function generateSuppliers($conn, $count)
   $domains = ['gmail.com', 'company.com', 'business.net', 'supplier.org'];
 
   // Get existing suppliers to avoid duplicates
-  $existingSuppliers = $supplierModel->getAllSuppliers();
+  $existingSuppliers = $supplierModel->getAllSuppliers($userId);
   $existingNames = array_column($existingSuppliers, 'name');
   $existingEmails = array_column($existingSuppliers, 'email');
 
@@ -262,7 +289,7 @@ function generateSuppliers($conn, $count)
       'status' => $status
     ];
 
-    $result = $supplierModel->createSupplier($data);
+    $result = $supplierModel->createSupplier($userId, $data);
 
     if ($result['success']) {
       $successCount++;
@@ -285,14 +312,14 @@ function generateSuppliers($conn, $count)
   ];
 }
 
-function generateProducts($conn, $count)
+function generateProducts($conn, $userId, $count)
 {
   $productModel = new Product($conn);
   $categoryModel = new Category($conn);
   $supplierModel = new Supplier($conn);
 
-  $categories = $categoryModel->getAllCategories();
-  $suppliers = $supplierModel->getAllSuppliers();
+  $categories = $categoryModel->getAllCategories($userId);
+  $suppliers = $supplierModel->getAllSuppliers($userId);
 
   if (empty($categories)) {
     throw new Exception('No categories found! Please generate categories first.');
@@ -303,7 +330,7 @@ function generateProducts($conn, $count)
   }
 
   // Get existing products to avoid duplicates
-  $existingProducts = $productModel->getAllProducts();
+  $existingProducts = $productModel->getAllProducts($userId);
   $existingNames = array_column($existingProducts, 'name');
   $existingSkus = array_column($existingProducts, 'sku');
 
@@ -356,6 +383,7 @@ function generateProducts($conn, $count)
     $status = rand(1, 10) > 2 ? 'active' : 'inactive';
 
     $result = $productModel->addProduct(
+      $userId,
       $name,
       $sku,
       $description,
@@ -388,19 +416,19 @@ function generateProducts($conn, $count)
   ];
 }
 
-function generateStockMovements($conn, $count)
+function generateStockMovements($conn, $userId, $count)
 {
   $productModel = new Product($conn);
   $stockMovementModel = new StockMovement($conn);
 
-  $products = $productModel->getAllProducts();
+  $products = $productModel->getAllProducts($userId);
 
   if (empty($products)) {
     throw new Exception('No products found! Please generate products first.');
   }
 
   // Get existing stock movements to avoid duplicate references
-  $existingMovements = $stockMovementModel->getAllMovements();
+  $existingMovements = $stockMovementModel->getAllMovements($userId);
   $existingReferences = array_column($existingMovements, 'reference');
 
   $movementTypes = ['in', 'out'];
@@ -447,7 +475,7 @@ function generateStockMovements($conn, $count)
 
     $note = $notes[$type][array_rand($notes[$type])];
 
-    $result = $stockMovementModel->createMovement($productId, $quantity, $type, $reference, $note);
+    $result = $stockMovementModel->createMovement($userId, $productId, $quantity, $type, $reference, $note);
 
     if ($result['success']) {
       $successCount++;
@@ -484,7 +512,7 @@ function generateStockMovements($conn, $count)
   ];
 }
 
-function generateCompleteDataset($conn, $params)
+function generateCompleteDataset($conn, $userId, $params)
 {
   $categories = intval($params['categories'] ?? 15);
   $suppliers = intval($params['suppliers'] ?? 10);
@@ -493,16 +521,16 @@ function generateCompleteDataset($conn, $params)
 
   $results = [];
 
-  $catResult = generateCategories($conn, $categories);
+  $catResult = generateCategories($conn, $userId, $categories);
   $results['categories'] = $catResult;
 
-  $supResult = generateSuppliers($conn, $suppliers);
+  $supResult = generateSuppliers($conn, $userId, $suppliers);
   $results['suppliers'] = $supResult;
 
-  $prodResult = generateProducts($conn, $products);
+  $prodResult = generateProducts($conn, $userId, $products);
   $results['products'] = $prodResult;
 
-  $movResult = generateStockMovements($conn, $movements);
+  $movResult = generateStockMovements($conn, $userId, $movements);
   $results['movements'] = $movResult;
 
   return [
@@ -513,17 +541,17 @@ function generateCompleteDataset($conn, $params)
 }
 
 // Delete functions
-function deleteAllProducts($conn)
+function deleteAllProducts($conn, $userId)
 {
   try {
     // First delete all stock movements to maintain referential integrity
-    $stmt = $conn->prepare("DELETE FROM stock_movements");
-    $stmt->execute();
+    $stmt = $conn->prepare("DELETE FROM stock_movements WHERE user_id = ?");
+    $stmt->execute([$userId]);
     $movementsDeleted = $stmt->rowCount();
 
     // Then delete all products
-    $stmt = $conn->prepare("DELETE FROM products");
-    $stmt->execute();
+    $stmt = $conn->prepare("DELETE FROM products WHERE user_id = ?");
+    $stmt->execute([$userId]);
     $productsDeleted = $stmt->rowCount();
 
     return [
@@ -539,22 +567,22 @@ function deleteAllProducts($conn)
   }
 }
 
-function deleteAllCategories($conn)
+function deleteAllCategories($conn, $userId)
 {
   try {
     // First delete all stock movements
-    $stmt = $conn->prepare("DELETE FROM stock_movements");
-    $stmt->execute();
+    $stmt = $conn->prepare("DELETE FROM stock_movements WHERE user_id = ?");
+    $stmt->execute([$userId]);
     $movementsDeleted = $stmt->rowCount();
 
     // Then delete all products
-    $stmt = $conn->prepare("DELETE FROM products");
-    $stmt->execute();
+    $stmt = $conn->prepare("DELETE FROM products WHERE user_id = ?");
+    $stmt->execute([$userId]);
     $productsDeleted = $stmt->rowCount();
 
     // Finally delete all categories
-    $stmt = $conn->prepare("DELETE FROM categories");
-    $stmt->execute();
+    $stmt = $conn->prepare("DELETE FROM categories WHERE user_id = ?");
+    $stmt->execute([$userId]);
     $categoriesDeleted = $stmt->rowCount();
 
     return [
@@ -574,22 +602,22 @@ function deleteAllCategories($conn)
   }
 }
 
-function deleteAllSuppliers($conn)
+function deleteAllSuppliers($conn, $userId)
 {
   try {
     // First delete all stock movements
-    $stmt = $conn->prepare("DELETE FROM stock_movements");
-    $stmt->execute();
+    $stmt = $conn->prepare("DELETE FROM stock_movements WHERE user_id = ?");
+    $stmt->execute([$userId]);
     $movementsDeleted = $stmt->rowCount();
 
     // Then delete all products
-    $stmt = $conn->prepare("DELETE FROM products");
-    $stmt->execute();
+    $stmt = $conn->prepare("DELETE FROM products WHERE user_id = ?");
+    $stmt->execute([$userId]);
     $productsDeleted = $stmt->rowCount();
 
     // Finally delete all suppliers
-    $stmt = $conn->prepare("DELETE FROM suppliers");
-    $stmt->execute();
+    $stmt = $conn->prepare("DELETE FROM suppliers WHERE user_id = ?");
+    $stmt->execute([$userId]);
     $suppliersDeleted = $stmt->rowCount();
 
     return [
@@ -609,11 +637,11 @@ function deleteAllSuppliers($conn)
   }
 }
 
-function deleteAllStockMovements($conn)
+function deleteAllStockMovements($conn, $userId)
 {
   try {
-    $stmt = $conn->prepare("DELETE FROM stock_movements");
-    $stmt->execute();
+    $stmt = $conn->prepare("DELETE FROM stock_movements WHERE user_id = ?");
+    $stmt->execute([$userId]);
     $movementsDeleted = $stmt->rowCount();
 
     return [
@@ -629,24 +657,24 @@ function deleteAllStockMovements($conn)
   }
 }
 
-function deleteEverything($conn)
+function deleteEverything($conn, $userId)
 {
   try {
     // Delete in proper order to maintain referential integrity
-    $stmt = $conn->prepare("DELETE FROM stock_movements");
-    $stmt->execute();
+    $stmt = $conn->prepare("DELETE FROM stock_movements WHERE user_id = ?");
+    $stmt->execute([$userId]);
     $movementsDeleted = $stmt->rowCount();
 
-    $stmt = $conn->prepare("DELETE FROM products");
-    $stmt->execute();
+    $stmt = $conn->prepare("DELETE FROM products WHERE user_id = ?");
+    $stmt->execute([$userId]);
     $productsDeleted = $stmt->rowCount();
 
-    $stmt = $conn->prepare("DELETE FROM categories");
-    $stmt->execute();
+    $stmt = $conn->prepare("DELETE FROM categories WHERE user_id = ?");
+    $stmt->execute([$userId]);
     $categoriesDeleted = $stmt->rowCount();
 
-    $stmt = $conn->prepare("DELETE FROM suppliers");
-    $stmt->execute();
+    $stmt = $conn->prepare("DELETE FROM suppliers WHERE user_id = ?");
+    $stmt->execute([$userId]);
     $suppliersDeleted = $stmt->rowCount();
 
     return [
@@ -715,10 +743,51 @@ function deleteEverything($conn)
       opacity: 0.9;
     }
 
+    .user-selection {
+      background: #e8f5e8;
+      padding: 20px;
+      border-bottom: 2px solid #4CAF50;
+    }
+
+    .user-selection h3 {
+      margin-bottom: 15px;
+      color: #2e7d32;
+      text-align: center;
+    }
+
+    .user-select-container {
+      max-width: 400px;
+      margin: 0 auto;
+    }
+
+    .user-select-container label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: bold;
+      color: #2e7d32;
+    }
+
+    .user-select-container select {
+      width: 100%;
+      padding: 12px;
+      border: 2px solid #4CAF50;
+      border-radius: 8px;
+      font-size: 16px;
+      background: white;
+      color: #333;
+    }
+
+    .user-select-container select:focus {
+      outline: none;
+      border-color: #45a049;
+      box-shadow: 0 0 0 3px rgba(76, 175, 80, 0.2);
+    }
+
     .stats-panel {
       background: #f8f9fa;
       padding: 20px;
       border-bottom: 1px solid #dee2e6;
+      display: none;
     }
 
     .stats-grid {
@@ -758,6 +827,7 @@ function deleteEverything($conn)
 
     .main-content {
       padding: 30px;
+      display: none;
     }
 
     .generator-grid {
@@ -931,6 +1001,13 @@ function deleteEverything($conn)
     .info {
       color: #007bff;
     }
+
+    .no-user-selected {
+      text-align: center;
+      padding: 40px;
+      color: #666;
+      font-style: italic;
+    }
   </style>
 </head>
 
@@ -941,7 +1018,19 @@ function deleteEverything($conn)
       <p>Generate sample data for your inventory management system</p>
     </div>
 
-    <div class="stats-panel">
+    <!-- User Selection Panel -->
+    <div class="user-selection">
+      <h3>👤 Select Account/User</h3>
+      <div class="user-select-container">
+        <label for="user-select">Choose which account to add data to:</label>
+        <select id="user-select">
+          <option value="">-- Select User Account --</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Stats Panel -->
+    <div class="stats-panel" id="stats-panel">
       <h3 style="margin-bottom: 20px; text-align: center;">📊 Current Database Statistics</h3>
       <div class="stats-grid" id="stats-grid">
         <div class="stat-card">
@@ -967,7 +1056,13 @@ function deleteEverything($conn)
       </div>
     </div>
 
-    <div class="main-content">
+    <!-- Main Content -->
+    <div class="main-content" id="main-content">
+      <div class="no-user-selected" id="no-user-selected">
+        <h3>Please select a user account above to continue</h3>
+        <p>Choose which account you want to generate data for from the dropdown menu.</p>
+      </div>
+
       <div class="generator-grid">
         <!-- Categories Generator -->
         <div class="generator-card">
@@ -1074,7 +1169,7 @@ function deleteEverything($conn)
           <!-- Delete Everything -->
           <div class="generator-card" style="border: 2px solid #dc3545; grid-column: 1 / -1; background: linear-gradient(135deg, #dc3545, #c82333); color: white;">
             <h3 style="color: white;">💥 Delete Everything</h3>
-            <p style="color: rgba(255, 255, 255, 0.9);">⚠️ WARNING: This will delete ALL data from your inventory system!</p>
+            <p style="color: rgba(255, 255, 255, 0.9);">⚠️ WARNING: This will delete ALL data from the selected user account!</p>
             <button class="btn btn-danger" onclick="deleteData('everything')" style="background: #fff; color: #dc3545; font-weight: bold;">Delete Everything</button>
           </div>
         </div>
@@ -1094,18 +1189,82 @@ function deleteEverything($conn)
   </div>
 
   <script>
-    // Load stats on page load
+    let currentUserId = null;
+
+    // Load users on page load
     document.addEventListener('DOMContentLoaded', function() {
-      loadStats();
+      loadUsers();
     });
 
-    function loadStats() {
+    function loadUsers() {
       fetch('', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/x-www-form-urlencoded',
           },
-          body: 'action=get_stats'
+          body: 'action=get_users'
+        })
+        .then(response => response.json())
+        .then(data => {
+          if (data.success) {
+            const userSelect = document.getElementById('user-select');
+            userSelect.innerHTML = '<option value="">-- Select User Account --</option>';
+
+            data.data.forEach(user => {
+              const option = document.createElement('option');
+              option.value = user.id;
+              option.textContent = `${user.username} (${user.first_name} ${user.last_name}) - ${user.role}`;
+              userSelect.appendChild(option);
+            });
+
+            // Add event listener for user selection change
+            userSelect.addEventListener('change', function() {
+              const selectedUserId = this.value;
+              if (selectedUserId) {
+                currentUserId = parseInt(selectedUserId);
+                showMainContent();
+                loadStats();
+              } else {
+                currentUserId = null;
+                hideMainContent();
+              }
+            });
+          }
+        })
+        .catch(error => {
+          console.error('Error loading users:', error);
+        });
+    }
+
+    function showMainContent() {
+      document.getElementById('stats-panel').style.display = 'block';
+      document.getElementById('main-content').style.display = 'block';
+      document.getElementById('no-user-selected').style.display = 'none';
+    }
+
+    function hideMainContent() {
+      document.getElementById('stats-panel').style.display = 'none';
+      document.getElementById('main-content').style.display = 'none';
+      document.getElementById('no-user-selected').style.display = 'block';
+
+      // Reset stats
+      document.getElementById('categories-count').textContent = '-';
+      document.getElementById('suppliers-count').textContent = '-';
+      document.getElementById('products-count').textContent = '-';
+      document.getElementById('movements-count').textContent = '-';
+    }
+
+    function loadStats() {
+      if (!currentUserId) {
+        return;
+      }
+
+      fetch('', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+          body: `action=get_stats&user_id=${currentUserId}`
         })
         .then(response => response.json())
         .then(data => {
@@ -1114,6 +1273,8 @@ function deleteEverything($conn)
             document.getElementById('suppliers-count').textContent = data.data.suppliers;
             document.getElementById('products-count').textContent = data.data.products;
             document.getElementById('movements-count').textContent = data.data.movements;
+          } else {
+            console.error('Error loading stats:', data.message);
           }
         })
         .catch(error => {
@@ -1122,6 +1283,11 @@ function deleteEverything($conn)
     }
 
     function generateData(type) {
+      if (!currentUserId) {
+        alert('Please select a user account first.');
+        return;
+      }
+
       const countInput = document.getElementById(type + '-count-input');
       const count = parseInt(countInput.value);
 
@@ -1137,7 +1303,7 @@ function deleteEverything($conn)
           headers: {
             'Content-Type': 'application/x-www-form-urlencoded',
           },
-          body: `action=generate&type=${type}&count=${count}`
+          body: `action=generate&type=${type}&count=${count}&user_id=${currentUserId}`
         })
         .then(response => response.json())
         .then(data => {
@@ -1158,6 +1324,11 @@ function deleteEverything($conn)
     }
 
     function generateCompleteDataset() {
+      if (!currentUserId) {
+        alert('Please select a user account first.');
+        return;
+      }
+
       const categories = parseInt(document.getElementById('complete-categories').value);
       const suppliers = parseInt(document.getElementById('complete-suppliers').value);
       const products = parseInt(document.getElementById('complete-products').value);
@@ -1170,7 +1341,7 @@ function deleteEverything($conn)
           headers: {
             'Content-Type': 'application/x-www-form-urlencoded',
           },
-          body: `action=generate&type=complete&categories=${categories}&suppliers=${suppliers}&products=${products}&movements=${movements}`
+          body: `action=generate&type=complete&categories=${categories}&suppliers=${suppliers}&products=${products}&movements=${movements}&user_id=${currentUserId}`
         })
         .then(response => response.json())
         .then(data => {
@@ -1191,23 +1362,28 @@ function deleteEverything($conn)
     }
 
     function deleteData(type) {
+      if (!currentUserId) {
+        alert('Please select a user account first.');
+        return;
+      }
+
       let confirmMessage = '';
 
       switch (type) {
         case 'products':
-          confirmMessage = 'Are you sure you want to delete ALL products and their stock movements? This action cannot be undone!';
+          confirmMessage = 'Are you sure you want to delete ALL products and their stock movements for the selected user? This action cannot be undone!';
           break;
         case 'categories':
-          confirmMessage = 'Are you sure you want to delete ALL categories, products, and stock movements? This action cannot be undone!';
+          confirmMessage = 'Are you sure you want to delete ALL categories, products, and stock movements for the selected user? This action cannot be undone!';
           break;
         case 'suppliers':
-          confirmMessage = 'Are you sure you want to delete ALL suppliers, products, and stock movements? This action cannot be undone!';
+          confirmMessage = 'Are you sure you want to delete ALL suppliers, products, and stock movements for the selected user? This action cannot be undone!';
           break;
         case 'movements':
-          confirmMessage = 'Are you sure you want to delete ALL stock movements? This action cannot be undone!';
+          confirmMessage = 'Are you sure you want to delete ALL stock movements for the selected user? This action cannot be undone!';
           break;
         case 'everything':
-          confirmMessage = '⚠️ DANGER ⚠️\n\nThis will delete EVERYTHING from your inventory system:\n- All categories\n- All suppliers\n- All products\n- All stock movements\n\nThis action CANNOT be undone!\n\nAre you absolutely sure?';
+          confirmMessage = '⚠️ DANGER ⚠️\n\nThis will delete EVERYTHING from the selected user account:\n- All categories\n- All suppliers\n- All products\n- All stock movements\n\nThis action CANNOT be undone!\n\nAre you absolutely sure?';
           break;
       }
 
@@ -1217,10 +1393,10 @@ function deleteEverything($conn)
 
       // Double confirmation for delete everything
       if (type === 'everything') {
-        if (!confirm('FINAL WARNING: You are about to delete ALL data. Type "DELETE" in the next prompt to confirm.')) {
+        if (!confirm('FINAL WARNING: You are about to delete ALL data for the selected user. Type "DELETE" in the next prompt to confirm.')) {
           return;
         }
-        const finalConfirm = prompt('Type "DELETE" to confirm deletion of all data:');
+        const finalConfirm = prompt('Type "DELETE" to confirm deletion of all data for the selected user:');
         if (finalConfirm !== 'DELETE') {
           alert('Deletion cancelled - confirmation text did not match.');
           return;
@@ -1234,7 +1410,7 @@ function deleteEverything($conn)
           headers: {
             'Content-Type': 'application/x-www-form-urlencoded',
           },
-          body: `action=delete&type=${type}`
+          body: `action=delete&type=${type}&user_id=${currentUserId}`
         })
         .then(response => response.json())
         .then(data => {

@@ -22,7 +22,7 @@ class AuthController
   public function showLogin()
   {
     // If user is already logged in, redirect to dashboard
-    if (isset($_SESSION['user_id'])) {
+    if ($this->isLoggedIn()) {
       header('Location: /inventory/public/dashboard');
       exit();
     }
@@ -61,13 +61,7 @@ class AuthController
 
       if ($user) {
         // Set session variables
-        $_SESSION['user_id'] = $user['id'];
-        $_SESSION['username'] = $user['username'];
-        $_SESSION['email'] = $user['email'];
-        $_SESSION['first_name'] = $user['first_name'];
-        $_SESSION['last_name'] = $user['last_name'];
-        $_SESSION['role'] = $user['role'];
-        $_SESSION['logged_in'] = true;
+        $this->setUserSession($user);
 
         // Redirect to dashboard
         header('Location: /inventory/public/dashboard');
@@ -187,11 +181,10 @@ class AuthController
    */
   public function logout()
   {
-    // Destroy session
-    session_destroy();
+    // Clear all session variables
+    $this->clearUserSession();
 
-    // Start new session for flash message
-    session_start();
+    // Set flash message
     $_SESSION['success'] = 'You have been logged out successfully.';
 
     header('Location: /inventory/public/login');
@@ -224,12 +217,12 @@ class AuthController
     }
 
     return [
-      'id' => $_SESSION['user_id'],
-      'username' => $_SESSION['username'],
-      'email' => $_SESSION['email'],
-      'first_name' => $_SESSION['first_name'],
-      'last_name' => $_SESSION['last_name'],
-      'role' => $_SESSION['role']
+      'id' => $_SESSION['user_id'] ?? null,
+      'username' => $_SESSION['username'] ?? null,
+      'email' => $_SESSION['email'] ?? null,
+      'first_name' => $_SESSION['first_name'] ?? null,
+      'last_name' => $_SESSION['last_name'] ?? null,
+      'role' => $_SESSION['role'] ?? null
     ];
   }
 
@@ -295,5 +288,33 @@ class AuthController
 
     $exists = $this->userModel->checkDuplicateEmail($email, $excludeId);
     echo json_encode(['exists' => $exists]);
+  }
+
+  /**
+   * Set user session
+   */
+  private function setUserSession($user)
+  {
+    $_SESSION['user_id'] = $user['id'];
+    $_SESSION['username'] = $user['username'];
+    $_SESSION['email'] = $user['email'];
+    $_SESSION['first_name'] = $user['first_name'];
+    $_SESSION['last_name'] = $user['last_name'];
+    $_SESSION['role'] = $user['role'];
+    $_SESSION['logged_in'] = true;
+  }
+
+  /**
+   * Clear user session
+   */
+  private function clearUserSession()
+  {
+    unset($_SESSION['user_id']);
+    unset($_SESSION['username']);
+    unset($_SESSION['email']);
+    unset($_SESSION['first_name']);
+    unset($_SESSION['last_name']);
+    unset($_SESSION['role']);
+    unset($_SESSION['logged_in']);
   }
 }

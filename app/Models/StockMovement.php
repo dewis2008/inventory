@@ -14,12 +14,14 @@ class StockMovement
     $this->conn = $conn;
   }
 
-  public function getAllMovements($limit = null, $offset = null, $filter = [], $sort = null)
+  public function getAllMovements($userId, $limit = null, $offset = null, $filter = [], $sort = null)
   {
     $sql = "SELECT sm.*, p.name as product_name 
             FROM stock_movements sm
             JOIN products p ON sm.product_id = p.id
-            WHERE 1=1";
+            WHERE sm.user_id = ? AND p.user_id = ?";
+
+    $params = [$userId, $userId];
 
     // Apply filters if provided
     if (!empty($filter)) {
@@ -52,48 +54,54 @@ class StockMovement
     }
 
     if ($limit !== null && $offset !== null) {
-      $sql .= " LIMIT :limit OFFSET :offset";
+      $sql .= " LIMIT ? OFFSET ?";
+      $params[] = $limit;
+      $params[] = $offset;
     }
 
     $stmt = $this->conn->prepare($sql);
 
-    if ($limit !== null && $offset !== null) {
-      $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
-      $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+    // Bind all parameters
+    foreach ($params as $i => $param) {
+      $stmt->bindValue($i + 1, $param, is_int($param) ? PDO::PARAM_INT : PDO::PARAM_STR);
     }
 
     $stmt->execute();
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
   }
 
-  public function createMovement($productId, $quantity, $type, $reference = null, $notes = null)
+  public function createMovement($userId, $productId, $quantity, $type, $reference = null, $notes = null)
   {
     try {
       $this->conn->beginTransaction();
 
-      // First check current stock if type is 'out'
-      if ($type === 'out') {
-        $sql = "SELECT stock FROM products WHERE id = :product_id";
-        $stmt = $this->conn->prepare($sql);
-        $stmt->bindValue(':product_id', $productId, PDO::PARAM_INT);
-        $stmt->execute();
-        $currentStock = $stmt->fetchColumn();
+      // First check that product belongs to user and get current stock if type is 'out'
+      $sql = "SELECT stock FROM products WHERE id = ? AND user_id = ?";
+      $stmt = $this->conn->prepare($sql);
+      $stmt->bindValue(1, $productId, PDO::PARAM_INT);
+      $stmt->bindValue(2, $userId, PDO::PARAM_INT);
+      $stmt->execute();
+      $currentStock = $stmt->fetchColumn();
 
-        if ($currentStock < $quantity) {
-          throw new Exception('Insufficient stock. Current stock: ' . $currentStock);
-        }
+      if ($currentStock === false) {
+        throw new Exception('Product not found or access denied');
+      }
+
+      if ($type === 'out' && $currentStock < $quantity) {
+        throw new Exception('Insufficient stock. Current stock: ' . $currentStock);
       }
 
       // Insert movement
-      $sql = "INSERT INTO stock_movements (product_id, quantity, type, reference, notes) 
-                    VALUES (:product_id, :quantity, :type, :reference, :notes)";
+      $sql = "INSERT INTO stock_movements (user_id, product_id, quantity, type, reference, notes) 
+                    VALUES (?, ?, ?, ?, ?, ?)";
 
       $stmt = $this->conn->prepare($sql);
-      $stmt->bindValue(':product_id', $productId, PDO::PARAM_INT);
-      $stmt->bindValue(':quantity', $quantity, PDO::PARAM_INT);
-      $stmt->bindValue(':type', $type, PDO::PARAM_STR);
-      $stmt->bindValue(':reference', $reference, PDO::PARAM_STR);
-      $stmt->bindValue(':notes', $notes, PDO::PARAM_STR);
+      $stmt->bindValue(1, $userId, PDO::PARAM_INT);
+      $stmt->bindValue(2, $productId, PDO::PARAM_INT);
+      $stmt->bindValue(3, $quantity, PDO::PARAM_INT);
+      $stmt->bindValue(4, $type, PDO::PARAM_STR);
+      $stmt->bindValue(5, $reference, PDO::PARAM_STR);
+      $stmt->bindValue(6, $notes, PDO::PARAM_STR);
 
       if (!$stmt->execute()) {
         throw new Exception('Failed to create movement');
@@ -101,12 +109,13 @@ class StockMovement
 
       // Update product stock
       $sql = "UPDATE products 
-                    SET stock = stock " . ($type === 'in' ? '+' : '-') . " :quantity 
-                    WHERE id = :product_id";
+                    SET stock = stock " . ($type === 'in' ? '+' : '-') . " ? 
+                    WHERE id = ? AND user_id = ?";
 
       $stmt = $this->conn->prepare($sql);
-      $stmt->bindValue(':quantity', $quantity, PDO::PARAM_INT);
-      $stmt->bindValue(':product_id', $productId, PDO::PARAM_INT);
+      $stmt->bindValue(1, $quantity, PDO::PARAM_INT);
+      $stmt->bindValue(2, $productId, PDO::PARAM_INT);
+      $stmt->bindValue(3, $userId, PDO::PARAM_INT);
 
       if (!$stmt->execute()) {
         throw new Exception('Failed to update product stock');
@@ -122,14 +131,15 @@ class StockMovement
     }
   }
 
-  public function searchMovements($search, $limit = null, $offset = null, $filter = [], $sort = null)
+  public function searchMovements($userId, $search, $limit = null, $offset = null, $filter = [], $sort = null)
   {
     $sql = "SELECT sm.*, p.name as product_name 
             FROM stock_movements sm
             JOIN products p ON sm.product_id = p.id
-            WHERE (p.name LIKE :search1 
-            OR sm.reference LIKE :search2 
-            OR sm.notes LIKE :search3)";
+            WHERE sm.user_id = ? AND p.user_id = ? 
+            AND (p.name LIKE ? OR sm.reference LIKE ? OR sm.notes LIKE ?)";
+
+    $params = [$userId, $userId, "%$search%", "%$search%", "%$search%"];
 
     // Apply filters if provided
     if (!empty($filter)) {
@@ -162,18 +172,14 @@ class StockMovement
     }
 
     if ($limit !== null && $offset !== null) {
-      $sql .= " LIMIT :limit OFFSET :offset";
+      $sql .= " LIMIT ? OFFSET ?";
+      $params[] = $limit;
+      $params[] = $offset;
     }
 
     $stmt = $this->conn->prepare($sql);
-    $searchTerm = "%{$search}%";
-    $stmt->bindValue(':search1', $searchTerm, PDO::PARAM_STR);
-    $stmt->bindValue(':search2', $searchTerm, PDO::PARAM_STR);
-    $stmt->bindValue(':search3', $searchTerm, PDO::PARAM_STR);
-
-    if ($limit !== null && $offset !== null) {
-      $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
-      $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+    foreach ($params as $i => $param) {
+      $stmt->bindValue($i + 1, $param, is_int($param) ? PDO::PARAM_INT : PDO::PARAM_STR);
     }
 
     $stmt->execute();
@@ -183,17 +189,19 @@ class StockMovement
   /**
    * Get the count of stock movements matching a search term
    * 
+   * @param int $userId The user ID
    * @param string $search The search term to look for
    * @return int The count of matching movements
    */
-  public function getSearchCount($search, $filter = [])
+  public function getSearchCount($userId, $search, $filter = [])
   {
     $sql = "SELECT COUNT(*) as count
             FROM stock_movements sm
             JOIN products p ON sm.product_id = p.id
-            WHERE (p.name LIKE :search1 
-            OR sm.reference LIKE :search2 
-            OR sm.notes LIKE :search3)";
+            WHERE sm.user_id = ? AND p.user_id = ?
+            AND (p.name LIKE ? OR sm.reference LIKE ? OR sm.notes LIKE ?)";
+
+    $params = [$userId, $userId, "%$search%", "%$search%", "%$search%"];
 
     // Apply filters if provided
     if (!empty($filter)) {
@@ -206,20 +214,21 @@ class StockMovement
     }
 
     $stmt = $this->conn->prepare($sql);
-    $searchTerm = "%{$search}%";
-    $stmt->bindValue(':search1', $searchTerm, PDO::PARAM_STR);
-    $stmt->bindValue(':search2', $searchTerm, PDO::PARAM_STR);
-    $stmt->bindValue(':search3', $searchTerm, PDO::PARAM_STR);
+    foreach ($params as $i => $param) {
+      $stmt->bindValue($i + 1, $param, PDO::PARAM_STR);
+    }
     $stmt->execute();
     return (int)$stmt->fetch(PDO::FETCH_ASSOC)['count'];
   }
 
-  public function getFilteredCount($filters)
+  public function getFilteredCount($userId, $filters)
   {
     $sql = "SELECT COUNT(*) as count 
             FROM stock_movements sm
             JOIN products p ON sm.product_id = p.id 
-            WHERE 1=1";
+            WHERE sm.user_id = ? AND p.user_id = ?";
+
+    $params = [$userId, $userId];
 
     if (isset($filters['show_in']) && !$filters['show_in']) {
       $sql .= " AND sm.type != 'in'";
@@ -229,14 +238,14 @@ class StockMovement
     }
 
     $stmt = $this->conn->prepare($sql);
-    $stmt->execute();
+    $stmt->execute($params);
     return (int)$stmt->fetch(\PDO::FETCH_ASSOC)['count'];
   }
 
-  public function count()
+  public function count($userId)
   {
-    $stmt = $this->conn->prepare("SELECT COUNT(*) FROM stock_movements");
-    $stmt->execute();
+    $stmt = $this->conn->prepare("SELECT COUNT(*) FROM stock_movements WHERE user_id = ?");
+    $stmt->execute([$userId]);
     return (int)$stmt->fetchColumn();
   }
 }

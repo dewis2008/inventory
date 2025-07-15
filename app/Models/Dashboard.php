@@ -17,23 +17,24 @@ class Dashboard
     $this->conn = $conn;
   }
 
-  public function getSalesData($interval = '6')
+  public function getSalesData($userId, $interval = '6')
   {
     $query = "SELECT 
-            DATE_FORMAT(created_at, '%Y-%m') as yearMonth,
-            DATE_FORMAT(created_at, '%b') as month,
+            DATE_FORMAT(sm.created_at, '%Y-%m') as yearMonth,
+            DATE_FORMAT(sm.created_at, '%b') as month,
             SUM(CASE 
-                WHEN type = 'in' THEN quantity 
-                WHEN type = 'out' THEN -quantity 
+                WHEN sm.type = 'in' THEN sm.quantity 
+                WHEN sm.type = 'out' THEN -sm.quantity 
                 ELSE 0 
             END) as total
-            FROM stock_movements 
-            WHERE created_at >= DATE_SUB(NOW(), INTERVAL ? MONTH)
+            FROM stock_movements sm
+            WHERE sm.user_id = ? AND sm.created_at >= DATE_SUB(NOW(), INTERVAL ? MONTH)
             GROUP BY yearMonth, month
             ORDER BY yearMonth ASC";
 
     $stmt = $this->conn->prepare($query);
-    $stmt->bindValue(1, $interval, PDO::PARAM_INT);
+    $stmt->bindValue(1, $userId, PDO::PARAM_INT);
+    $stmt->bindValue(2, $interval, PDO::PARAM_INT);
     $stmt->execute();
 
     $result = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -71,43 +72,47 @@ class Dashboard
     return $salesData;
   }
 
-  public function getMonthlyProductCount($month, $year)
+  public function getMonthlyProductCount($userId, $month, $year)
   {
     $query = "SELECT COUNT(*) as count 
                FROM products 
-               WHERE MONTH(created_at) = :month 
-               AND YEAR(created_at) = :year";
+               WHERE user_id = ? AND MONTH(created_at) = ? 
+               AND YEAR(created_at) = ?";
 
     $stmt = $this->conn->prepare($query);
-    $stmt->bindParam(':month', $month);
-    $stmt->bindParam(':year', $year);
+    $stmt->bindValue(1, $userId, PDO::PARAM_INT);
+    $stmt->bindValue(2, $month, PDO::PARAM_INT);
+    $stmt->bindValue(3, $year, PDO::PARAM_INT);
     $stmt->execute();
 
     return $stmt->fetch(PDO::FETCH_ASSOC)['count'];
   }
 
-  public function getLowStockProducts()
+  public function getLowStockProducts($userId)
   {
     $query = "SELECT COUNT(*) as count 
              FROM products 
-             WHERE stock <= :threshold";
+             WHERE user_id = ? AND stock <= ?";
 
     $stmt = $this->conn->prepare($query);
-    $stmt->bindValue(':threshold', LOW_STOCK_THRESHOLD);
+    $stmt->bindValue(1, $userId, PDO::PARAM_INT);
+    $stmt->bindValue(2, LOW_STOCK_THRESHOLD, PDO::PARAM_INT);
     $stmt->execute();
 
     return $stmt->fetch(PDO::FETCH_ASSOC)['count'];
   }
 
-  public function getRecentActivities($limit = 10)
+  public function getRecentActivities($userId, $limit = 10)
   {
     try {
       $query = "SELECT * FROM activity_log 
+                 WHERE user_id = ?
                  ORDER BY timestamp DESC 
-                 LIMIT :limit";
+                 LIMIT ?";
 
       $stmt = $this->conn->prepare($query);
-      $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+      $stmt->bindValue(1, $userId, PDO::PARAM_INT);
+      $stmt->bindValue(2, $limit, PDO::PARAM_INT);
       $stmt->execute();
 
       return $stmt->fetchAll(PDO::FETCH_ASSOC);

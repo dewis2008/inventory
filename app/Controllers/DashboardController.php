@@ -24,8 +24,14 @@ class DashboardController
 
   public function index()
   {
+    $userId = $_SESSION['user_id'] ?? null;
+    if (!$userId) {
+      header('Location: /inventory/public/login');
+      exit();
+    }
+
     // Get sales data
-    $salesData = $this->dashboardModel->getSalesData();
+    $salesData = $this->dashboardModel->getSalesData($userId);
 
     // Get current and last month counts
     $currentMonth = date('m');
@@ -33,8 +39,8 @@ class DashboardController
     $lastMonth = date('m', strtotime('-1 month'));
     $lastYear = date('Y', strtotime('-1 month'));
 
-    $currentMonthCount = $this->dashboardModel->getMonthlyProductCount($currentMonth, $currentYear);
-    $lastMonthCount = $this->dashboardModel->getMonthlyProductCount($lastMonth, $lastYear);
+    $currentMonthCount = $this->dashboardModel->getMonthlyProductCount($userId, $currentMonth, $currentYear);
+    $lastMonthCount = $this->dashboardModel->getMonthlyProductCount($userId, $lastMonth, $lastYear);
 
     // Calculate percentage change
     $percentageChange = 0;
@@ -43,13 +49,13 @@ class DashboardController
     }
 
     // Get totals without caching - these are simple COUNT queries
-    $totalProducts = count($this->productModel->getAllProducts());
-    $totalCategories = count($this->categoryModel->getAllCategories());
-    $totalSuppliers = count($this->supplierModel->getAllSuppliers());
-    $lowStock = $this->dashboardModel->getLowStockProducts();
+    $totalProducts = $this->productModel->count($userId);
+    $totalCategories = $this->categoryModel->count($userId);
+    $totalSuppliers = $this->supplierModel->count($userId);
+    $lowStock = $this->dashboardModel->getLowStockProducts($userId);
 
     // Get recent activities
-    $recentActivities = $this->dashboardModel->getRecentActivities(10);
+    $recentActivities = $this->dashboardModel->getRecentActivities($userId, 10);
 
     // Prepare data for the view
     $viewData = [
@@ -67,14 +73,19 @@ class DashboardController
 
   public function getChartData($period)
   {
+    $userId = $_SESSION['user_id'] ?? null;
+    if (!$userId) {
+      return ['success' => false, 'message' => 'Authentication required'];
+    }
+
     // Get sales data for the chart
-    $salesData = $this->dashboardModel->getSalesData($period);
+    $salesData = $this->dashboardModel->getSalesData($userId, $period);
 
     // Get current dashboard stats without caching
-    $totalProducts = count($this->productModel->getAllProducts());
-    $totalCategories = count($this->categoryModel->getAllCategories());
-    $totalSuppliers = count($this->supplierModel->getAllSuppliers());
-    $lowStock = $this->dashboardModel->getLowStockProducts();
+    $totalProducts = $this->productModel->count($userId);
+    $totalCategories = $this->categoryModel->count($userId);
+    $totalSuppliers = $this->supplierModel->count($userId);
+    $lowStock = $this->dashboardModel->getLowStockProducts($userId);
 
     // Calculate percentage change
     $currentMonth = date('m');
@@ -82,8 +93,8 @@ class DashboardController
     $lastMonth = date('m', strtotime('-1 month'));
     $lastYear = date('Y', strtotime('-1 month'));
 
-    $currentMonthCount = $this->dashboardModel->getMonthlyProductCount($currentMonth, $currentYear);
-    $lastMonthCount = $this->dashboardModel->getMonthlyProductCount($lastMonth, $lastYear);
+    $currentMonthCount = $this->dashboardModel->getMonthlyProductCount($userId, $currentMonth, $currentYear);
+    $lastMonthCount = $this->dashboardModel->getMonthlyProductCount($userId, $lastMonth, $lastYear);
 
     $percentageChange = 0;
     if ($lastMonthCount > 0) {

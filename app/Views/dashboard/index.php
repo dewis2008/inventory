@@ -370,40 +370,37 @@ include __DIR__ . '/../layouts/header.php';
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
   document.addEventListener('DOMContentLoaded', function() {
-    const ws = new WebSocket('ws://localhost:8080');
     const ctx = document.getElementById('salesChart').getContext('2d');
     let chart;
 
-    ws.onopen = function() {
-      console.log('Connected to WebSocket server');
-      const initialData = <?php echo json_encode($salesData); ?>;
-      initChart(initialData);
+    // Initialize chart with data from PHP
+    const initialData = <?php echo json_encode($salesData); ?>;
+    initChart(initialData);
 
-      // Add window resize listener for responsive chart
-      let resizeTimeout;
-      window.addEventListener('resize', function() {
-        clearTimeout(resizeTimeout);
-        resizeTimeout = setTimeout(function() {
-          if (chart) {
-            const wrapper = chart.canvas.parentNode;
-            const screenWidth = window.innerWidth;
+    // Add window resize listener for responsive chart
+    let resizeTimeout;
+    window.addEventListener('resize', function() {
+      clearTimeout(resizeTimeout);
+      resizeTimeout = setTimeout(function() {
+        if (chart) {
+          const wrapper = chart.canvas.parentNode;
+          const screenWidth = window.innerWidth;
 
-            if (screenWidth <= 480) {
-              wrapper.style.height = '250px';
-            } else if (screenWidth <= 768) {
-              wrapper.style.height = '300px';
-            } else if (screenWidth <= 1024) {
-              wrapper.style.height = '350px';
-            } else {
-              wrapper.style.height = '400px';
-            }
-
-            chart.resize();
+          if (screenWidth <= 480) {
+            wrapper.style.height = '250px';
+          } else if (screenWidth <= 768) {
+            wrapper.style.height = '300px';
+          } else if (screenWidth <= 1024) {
+            wrapper.style.height = '350px';
+          } else {
+            wrapper.style.height = '400px';
           }
-        }, 250);
-      });
-      updateInsights(initialData);
-    };
+
+          chart.resize();
+        }
+      }, 250);
+    });
+    updateInsights(initialData);
 
     function initChart(data) {
       // Create enhanced gradient for the line
@@ -677,21 +674,7 @@ include __DIR__ . '/../layouts/header.php';
       });
     }
 
-    ws.onerror = function(error) {
-      console.error('WebSocket Error:', error);
-    };
 
-    ws.onmessage = function(event) {
-      console.log('Received update:', event.data);
-      const data = JSON.parse(event.data);
-      updateDashboardStats(data);
-      if (data.chartData) {
-        updateChart(data.chartData);
-      }
-      if (data.recentActivities) {
-        updateRecentActivities(data.recentActivities);
-      }
-    };
 
     function updateDashboardStats(data) {
       // Update total products
@@ -891,18 +874,6 @@ include __DIR__ . '/../layouts/header.php';
 
               // Update dashboard stats with the complete result object
               updateDashboardStats(result);
-
-              // Send WebSocket update
-              ws.send(JSON.stringify({
-                type: 'chart-update',
-                data: result.data,
-                totalProducts: result.totalProducts,
-                totalCategories: result.totalCategories,
-                totalSuppliers: result.totalSuppliers,
-                lowStock: result.lowStock,
-                percentageChange: result.percentageChange,
-                period: period
-              }));
             }
           });
 
