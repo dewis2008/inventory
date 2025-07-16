@@ -182,7 +182,10 @@ require_once __DIR__ . '/../layouts/header.php';
                   <div class="selection-indicator">
                     <i class="fas fa-check"></i>
                   </div>
-                  <img src="<?php echo htmlspecialchars($supplier['logo'] ?: 'https://placehold.co/300x300'); ?>"
+                  <?php
+                  $logoSrc = (!empty($supplier['logo'])) ? $baseUrl . '/' . htmlspecialchars($supplier['logo']) : 'https://placehold.co/300x300';
+                  ?>
+                  <img src="<?php echo $logoSrc; ?>"
                     alt="<?php echo htmlspecialchars($supplier['name']); ?>">
                 </td>
                 <td><?php echo htmlspecialchars($supplier['name']); ?></td>
@@ -223,7 +226,10 @@ require_once __DIR__ . '/../layouts/header.php';
               <i class="fas fa-check"></i>
             </div>
             <div class="supplier-logo">
-              <img src="<?php echo htmlspecialchars($supplier['logo'] ?: 'https://placehold.co/300x300'); ?>"
+              <?php
+              $logoSrc = (!empty($supplier['logo'])) ? $baseUrl . '/' . htmlspecialchars($supplier['logo']) : 'https://placehold.co/300x300';
+              ?>
+              <img src="<?php echo $logoSrc; ?>"
                 alt="<?php echo htmlspecialchars($supplier['name']); ?>">
             </div>
             <div class="supplier-info">
@@ -234,7 +240,7 @@ require_once __DIR__ . '/../layouts/header.php';
               </div>
               <div class="supplier-meta">
                 <span class="product-count">
-                  <i class="fas fa-box"></i> <?php echo $supplier['product_count']; ?>
+                  <i class="fas fa-box"></i> <?php echo $supplier['product_count'] ?? 0; ?>
                 </span>
                 <span class="status-badge <?php echo htmlspecialchars($supplier['status']); ?>">
                   <?php echo ucfirst(htmlspecialchars($supplier['status'])); ?>
@@ -316,6 +322,7 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 </script>
 <script src="<?php echo $baseUrl; ?>/js/rows-per-page.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/selection-manager.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/delete-handler.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/toggle-view.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/filter-manager.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/ajax-search-handler.js"></script>
@@ -467,7 +474,7 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
                   <div class="selection-indicator">
                     <i class="fas fa-check"></i>
                   </div>
-                  <img src="${supplier.logo || 'https://placehold.co/300x300'}" alt="${supplier.name}">
+                  <img src="${supplier.logo ? window.filterManager.options.baseUrl + '/' + supplier.logo : 'https://placehold.co/300x300'}" alt="${supplier.name}">
                 </td>
                 <td>${supplier.name}</td>
                 <td>${supplier.email}</td>
@@ -504,7 +511,7 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
                   <i class="fas fa-check"></i>
                 </div>
                 <div class="supplier-logo">
-                  <img src="${supplier.logo || 'https://placehold.co/300x300'}" alt="${supplier.name}">
+                  <img src="${supplier.logo ? window.filterManager.options.baseUrl + '/' + supplier.logo : 'https://placehold.co/300x300'}" alt="${supplier.name}">
                 </div>
                 <div class="supplier-info">
                   <h3>${supplier.name}</h3>
@@ -679,7 +686,7 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
       modalContent.innerHTML = `
         <div class="supplier-details-grid">
           <div class="supplier-image-section">
-            <img src="${supplier.logo || 'https://placehold.co/400x400'}" 
+            <img src="${supplier.logo ? window.filterManager.options.baseUrl + '/' + supplier.logo : 'https://placehold.co/400x400'}" 
                  alt="${supplier.name}" 
                  class="supplier-detail-image">
           </div>
@@ -772,55 +779,16 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 
   // Function to delete supplier from modal (referenced in modal actions)
   window.deleteSupplierFromModal = function(supplierId) {
-    Swal.fire({
-      title: 'Are you sure?',
-      text: "You won't be able to revert this!",
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonColor: '#d33',
-      cancelButtonColor: '#3085d6',
-      confirmButtonText: 'Yes, delete it!'
-    }).then((result) => {
-      if (result.isConfirmed) {
-        fetch(`/inventory/public/suppliers/delete/${supplierId}`, {
-            method: 'GET',
-            headers: {
-              'X-Requested-With': 'XMLHttpRequest',
-              'Content-Type': 'application/json'
-            }
-          })
-          .then(response => response.json())
-          .then(data => {
-            if (data.success) {
-              // Close the modal
-              window.closeSupplierDetailsModal();
+    // Close the modal first
+    window.closeSupplierDetailsModal();
 
-              // Show success message
-              Swal.fire(
-                'Deleted!',
-                'Supplier has been deleted.',
-                'success'
-              ).then(() => {
-                // Refresh the page to update the list
-                window.location.reload();
-              });
-            } else {
-              Swal.fire(
-                'Error!',
-                data.message || 'Failed to delete supplier.',
-                'error'
-              );
-            }
-          })
-          .catch(error => {
-            console.error('Error deleting supplier:', error);
-            Swal.fire(
-              'Error!',
-              'Failed to delete supplier. Please try again.',
-              'error'
-            );
-          });
-      }
+    // Use the unified delete handler with processing notifications
+    handleDelete({
+      itemId: supplierId,
+      itemType: 'Supplier',
+      deleteUrl: `/inventory/public/suppliers/delete/${supplierId}`,
+      redirectUrl: '/inventory/public/suppliers',
+      customErrorMessage: 'Cannot delete this supplier'
     });
   };
 

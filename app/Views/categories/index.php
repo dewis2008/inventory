@@ -338,6 +338,8 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 <!-- Include the required scripts in the correct order -->
 <script src="<?php echo $baseUrl; ?>/js/rows-per-page.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/selection-manager.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/processing-notification.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/delete-handler.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/toggle-view.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/filter-manager.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/ajax-search-handler.js"></script>
@@ -1064,55 +1066,16 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 
   // Function to delete category from modal (referenced in modal actions)
   window.deleteCategoryFromModal = function(categoryId) {
-    Swal.fire({
-      title: 'Are you sure?',
-      text: "You won't be able to revert this!",
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonColor: '#d33',
-      cancelButtonColor: '#3085d6',
-      confirmButtonText: 'Yes, delete it!'
-    }).then((result) => {
-      if (result.isConfirmed) {
-        fetch(`/inventory/public/categories/delete/${categoryId}`, {
-            method: 'GET',
-            headers: {
-              'X-Requested-With': 'XMLHttpRequest',
-              'Content-Type': 'application/json'
-            }
-          })
-          .then(response => response.json())
-          .then(data => {
-            if (data.success) {
-              // Close the modal
-              window.closeCategoryDetailsModal();
+    // Close the modal first
+    window.closeCategoryDetailsModal();
 
-              // Show success message
-              Swal.fire(
-                'Deleted!',
-                'Category has been deleted.',
-                'success'
-              ).then(() => {
-                // Refresh the page to update the list
-                window.location.reload();
-              });
-            } else {
-              Swal.fire(
-                'Error!',
-                data.message || 'Failed to delete category.',
-                'error'
-              );
-            }
-          })
-          .catch(error => {
-            console.error('Error deleting category:', error);
-            Swal.fire(
-              'Error!',
-              'Failed to delete category. Please try again.',
-              'error'
-            );
-          });
-      }
+    // Use the unified delete handler with processing notifications
+    handleDelete({
+      itemId: categoryId,
+      itemType: 'Category',
+      deleteUrl: `/inventory/public/categories/delete/${categoryId}`,
+      redirectUrl: '/inventory/public/categories',
+      customErrorMessage: 'Cannot delete this category'
     });
   };
 </script>

@@ -545,6 +545,13 @@ class ProductController
       return;
     }
 
+    $userId = $_SESSION['user_id'] ?? null;
+    if (!$userId) {
+      http_response_code(401);
+      echo json_encode(['success' => false, 'message' => 'Authentication required']);
+      return;
+    }
+
     $name = $input['name'] ?? '';
     $sku = $input['sku'] ?? '';
     $excludeId = $input['excludeId'] ?? null;
@@ -554,7 +561,7 @@ class ProductController
     try {
       // Check for duplicate name
       if (!empty($name)) {
-        $nameExists = $this->productModel->checkDuplicateName($name, $excludeId);
+        $nameExists = $this->productModel->checkDuplicateName($userId, $name, $excludeId);
         if ($nameExists) {
           $duplicates['name'] = 'A product with this name already exists';
         }
@@ -562,7 +569,7 @@ class ProductController
 
       // Check for duplicate SKU
       if (!empty($sku)) {
-        $skuExists = $this->productModel->checkDuplicateSku($sku, $excludeId);
+        $skuExists = $this->productModel->checkDuplicateSku($userId, $sku, $excludeId);
         if ($skuExists) {
           $duplicates['sku'] = 'A product with this SKU already exists';
         }

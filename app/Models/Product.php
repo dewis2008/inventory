@@ -3,10 +3,12 @@
 namespace App\Models;
 
 use App\Helpers\ImageUploader;
+use App\Helpers\DatabaseSchemaHelper;
 use Exception;
 use PDO;
 
 require_once __DIR__ . '/../Helpers/Constants.php';
+require_once __DIR__ . '/../Helpers/DatabaseSchemaHelper.php';
 
 class Product
 {
@@ -23,11 +25,18 @@ class Product
   {
     $sql = "SELECT p.*, c.name AS category_name, s.name AS supplier_name 
             FROM products p
-            LEFT JOIN categories c ON p.category_id = c.id AND c.user_id = ?
-            LEFT JOIN suppliers s ON p.supplier_id = s.id AND s.user_id = ?
-            WHERE p.user_id = ?";
+            LEFT JOIN categories c ON p.category_id = c.id
+            LEFT JOIN suppliers s ON p.supplier_id = s.id
+            WHERE 1=1";
 
-    $params = [$userId, $userId, $userId];
+    $params = [];
+
+    // Add user filtering if column exists
+    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'products', $userId, 'p');
+    if ($userWhere) {
+      $sql .= $userWhere;
+      $params[] = $userId;
+    }
 
     // Apply search condition if provided
     if ($search) {
@@ -76,65 +85,63 @@ class Product
         'stock' => 'p.stock',
         'category' => 'c.name',
         'supplier' => 's.name',
-        'status' => 'p.status'
+        'status' => 'p.status',
+        'created_at' => 'p.created_at'
       ];
 
-      $column = $validColumns[$sort['column']] ?? 'p.name';
-      $direction = strtoupper($sort['direction']) === 'DESC' ? 'DESC' : 'ASC';
+      $column = $validColumns[$sort['column']] ?? 'p.created_at';
+      $direction = strtoupper($sort['direction']) === 'ASC' ? 'ASC' : 'DESC';
 
       $sql .= " ORDER BY {$column} {$direction}";
     } else {
       // Default sorting
-      $sql .= " ORDER BY p.name ASC";
+      $sql .= " ORDER BY p.created_at DESC";
     }
 
-    if ($limit !== null) {
-      $sql .= " LIMIT ?";
-      $params[] = (int)$limit;
-
-      if ($offset !== null) {
-        $sql .= " OFFSET ?";
-        $params[] = (int)$offset;
-      }
+    if ($limit !== null && $offset !== null) {
+      $sql .= " LIMIT ? OFFSET ?";
+      $params[] = $limit;
+      $params[] = $offset;
     }
 
     $stmt = $this->conn->prepare($sql);
 
     // Bind all parameters
     foreach ($params as $i => $param) {
-      $stmt->bindValue($i + 1, $param);
+      $stmt->bindValue($i + 1, $param, is_int($param) ? PDO::PARAM_INT : PDO::PARAM_STR);
     }
 
-    return $this->executeAndFetch($stmt);
+    $stmt->execute();
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
   }
 
   public function countSearchResults($userId, $search)
   {
     $sql = "SELECT COUNT(*) as total 
-            FROM products p 
-            LEFT JOIN categories c ON p.category_id = c.id AND c.user_id = ?
-            LEFT JOIN suppliers s ON p.supplier_id = s.id AND s.user_id = ?
-            WHERE p.user_id = ? AND (
+            FROM products p
+            LEFT JOIN categories c ON p.category_id = c.id
+            LEFT JOIN suppliers s ON p.supplier_id = s.id
+            WHERE (
                 p.name LIKE ? OR 
                 p.sku LIKE ? OR 
+                p.description LIKE ? OR
                 c.name LIKE ? OR
-                s.name LIKE ? OR
-                p.description LIKE ?
+                s.name LIKE ?
             )";
 
+    $params = [];
+    $searchTerm = '%' . $search . '%';
+    $params = [$searchTerm, $searchTerm, $searchTerm, $searchTerm, $searchTerm];
+
+    // Add user filtering if column exists
+    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'products', $userId, 'p');
+    if ($userWhere) {
+      $sql .= $userWhere;
+      $params[] = $userId;
+    }
+
     $stmt = $this->conn->prepare($sql);
-    $searchTerm = "%{$search}%";
-
-    $stmt->bindValue(1, $userId, \PDO::PARAM_INT);
-    $stmt->bindValue(2, $userId, \PDO::PARAM_INT);
-    $stmt->bindValue(3, $userId, \PDO::PARAM_INT);
-    $stmt->bindValue(4, $searchTerm, \PDO::PARAM_STR);
-    $stmt->bindValue(5, $searchTerm, \PDO::PARAM_STR);
-    $stmt->bindValue(6, $searchTerm, \PDO::PARAM_STR);
-    $stmt->bindValue(7, $searchTerm, \PDO::PARAM_STR);
-    $stmt->bindValue(8, $searchTerm, \PDO::PARAM_STR);
-
-    $stmt->execute();
+    $stmt->execute($params);
     $result = $stmt->fetch(\PDO::FETCH_ASSOC);
     return (int)$result['total'];
   }
@@ -145,8 +152,15 @@ class Product
       return $this->countSearchResults($userId, $search);
     }
 
-    $sql = "SELECT COUNT(*) as total FROM products WHERE user_id = ?";
-    $params = [$userId];
+    $sql = "SELECT COUNT(*) as total FROM products WHERE 1=1";
+    $params = [];
+
+    // Add user filtering if column exists
+    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'products', $userId);
+    if ($userWhere) {
+      $sql .= $userWhere;
+      $params[] = $userId;
+    }
 
     if ($filter === 'low-stock') {
       $sql .= " AND stock <= " . \LOW_STOCK_THRESHOLD;
@@ -162,15 +176,23 @@ class Product
   {
     $sql = "SELECT p.*, c.name as category_name, s.name as supplier_name 
                     FROM products p 
-                    LEFT JOIN categories c ON p.category_id = c.id AND c.user_id = ?
-                    LEFT JOIN suppliers s ON p.supplier_id = s.id AND s.user_id = ?
-                    WHERE p.id = ? AND p.user_id = ?";
+                    LEFT JOIN categories c ON p.category_id = c.id
+                    LEFT JOIN suppliers s ON p.supplier_id = s.id
+                    WHERE p.id = ?";
+
+    $params = [$id];
+
+    // Add user filtering if column exists
+    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'products', $userId, 'p');
+    if ($userWhere) {
+      $sql .= $userWhere;
+      $params[] = $userId;
+    }
 
     $stmt = $this->conn->prepare($sql);
-    $stmt->bindValue(1, $userId, \PDO::PARAM_INT);
-    $stmt->bindValue(2, $userId, \PDO::PARAM_INT);
-    $stmt->bindValue(3, $id, \PDO::PARAM_INT);
-    $stmt->bindValue(4, $userId, \PDO::PARAM_INT);
+    foreach ($params as $i => $param) {
+      $stmt->bindValue($i + 1, $param, \PDO::PARAM_INT);
+    }
     $stmt->execute();
 
     return $stmt->fetch(\PDO::FETCH_ASSOC);
@@ -179,18 +201,37 @@ class Product
   public function addProduct($userId, $name, $sku, $description, $price, $stock, $category_id, $supplier_id, $image, $status = 'active')
   {
     try {
-      // Verify that category and supplier belong to the user
+      // Verify that category belongs to the user (if user_id column exists in categories)
       if ($category_id) {
-        $categoryCheck = $this->conn->prepare("SELECT id FROM categories WHERE id = ? AND user_id = ?");
-        $categoryCheck->execute([$category_id, $userId]);
+        $categorySql = "SELECT id FROM categories WHERE id = ?";
+        $categoryParams = [$category_id];
+
+        $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'categories', $userId);
+        if ($userWhere) {
+          $categorySql .= $userWhere;
+          $categoryParams[] = $userId;
+        }
+
+        $categoryCheck = $this->conn->prepare($categorySql);
+        $categoryCheck->execute($categoryParams);
         if (!$categoryCheck->fetch()) {
           throw new Exception("Invalid category selected");
         }
       }
 
+      // Verify that supplier exists (suppliers might not have user_id filtering)
       if ($supplier_id) {
-        $supplierCheck = $this->conn->prepare("SELECT id FROM suppliers WHERE id = ? AND user_id = ?");
-        $supplierCheck->execute([$supplier_id, $userId]);
+        $supplierSql = "SELECT id FROM suppliers WHERE id = ?";
+        $supplierParams = [$supplier_id];
+
+        $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'suppliers', $userId);
+        if ($userWhere) {
+          $supplierSql .= $userWhere;
+          $supplierParams[] = $userId;
+        }
+
+        $supplierCheck = $this->conn->prepare($supplierSql);
+        $supplierCheck->execute($supplierParams);
         if (!$supplierCheck->fetch()) {
           throw new Exception("Invalid supplier selected");
         }
@@ -205,21 +246,18 @@ class Product
         }
       }
 
-      $sql = "INSERT INTO products (user_id, name, sku, description, price, stock, category_id, supplier_id, image, status) 
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+      // Build adaptive INSERT query
+      $baseColumns = ['name', 'sku', 'description', 'price', 'stock', 'category_id', 'supplier_id', 'image', 'status'];
+      $columns = DatabaseSchemaHelper::getInsertColumns($this->conn, 'products', $baseColumns, $userId);
+      $values = DatabaseSchemaHelper::getInsertValues($this->conn, 'products', [$name, $sku, $description, $price, $stock, $category_id, $supplier_id, $image_path, $status], $userId);
+      $placeholders = DatabaseSchemaHelper::getInsertPlaceholders($this->conn, 'products', count($baseColumns), $userId);
 
+      $sql = "INSERT INTO products (" . implode(', ', $columns) . ") VALUES ({$placeholders})";
       $stmt = $this->conn->prepare($sql);
 
-      $stmt->bindValue(1, $userId, \PDO::PARAM_INT);
-      $stmt->bindValue(2, $name, \PDO::PARAM_STR);
-      $stmt->bindValue(3, $sku, \PDO::PARAM_STR);
-      $stmt->bindValue(4, $description, \PDO::PARAM_STR);
-      $stmt->bindValue(5, $price, \PDO::PARAM_STR);
-      $stmt->bindValue(6, $stock, \PDO::PARAM_INT);
-      $stmt->bindValue(7, $category_id, \PDO::PARAM_INT);
-      $stmt->bindValue(8, $supplier_id, \PDO::PARAM_INT);
-      $stmt->bindValue(9, $image_path, \PDO::PARAM_STR);
-      $stmt->bindValue(10, $status, \PDO::PARAM_STR);
+      foreach ($values as $i => $value) {
+        $stmt->bindValue($i + 1, $value, is_int($value) ? \PDO::PARAM_INT : \PDO::PARAM_STR);
+      }
 
       if ($stmt->execute()) {
         return ['success' => true, 'message' => 'Product added successfully'];
@@ -239,18 +277,37 @@ class Product
         throw new Exception('Product not found');
       }
 
-      // Verify that category and supplier belong to the user
+      // Verify that category belongs to the user (if user_id column exists)
       if ($category_id) {
-        $categoryCheck = $this->conn->prepare("SELECT id FROM categories WHERE id = ? AND user_id = ?");
-        $categoryCheck->execute([$category_id, $userId]);
+        $categorySql = "SELECT id FROM categories WHERE id = ?";
+        $categoryParams = [$category_id];
+
+        $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'categories', $userId);
+        if ($userWhere) {
+          $categorySql .= $userWhere;
+          $categoryParams[] = $userId;
+        }
+
+        $categoryCheck = $this->conn->prepare($categorySql);
+        $categoryCheck->execute($categoryParams);
         if (!$categoryCheck->fetch()) {
           throw new Exception("Invalid category selected");
         }
       }
 
+      // Verify that supplier exists (suppliers might not have user_id filtering)
       if ($supplier_id) {
-        $supplierCheck = $this->conn->prepare("SELECT id FROM suppliers WHERE id = ? AND user_id = ?");
-        $supplierCheck->execute([$supplier_id, $userId]);
+        $supplierSql = "SELECT id FROM suppliers WHERE id = ?";
+        $supplierParams = [$supplier_id];
+
+        $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'suppliers', $userId);
+        if ($userWhere) {
+          $supplierSql .= $userWhere;
+          $supplierParams[] = $userId;
+        }
+
+        $supplierCheck = $this->conn->prepare($supplierSql);
+        $supplierCheck->execute($supplierParams);
         if (!$supplierCheck->fetch()) {
           throw new Exception("Invalid supplier selected");
         }
@@ -294,21 +351,22 @@ class Product
       $sql = "UPDATE products 
               SET name = ?, sku = ?, category_id = ?, supplier_id = ?, 
                   price = ?, stock = ?, description = ?, image = ?, status = ? 
-              WHERE id = ? AND user_id = ?";
+              WHERE id = ?";
+
+      $params = [$name, $sku, $category_id, $supplier_id, $price, $stock, $description, $image_path, $status, $id];
+
+      // Add user filtering if column exists
+      $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'products', $userId);
+      if ($userWhere) {
+        $sql .= $userWhere;
+        $params[] = $userId;
+      }
 
       $stmt = $this->conn->prepare($sql);
 
-      $stmt->bindValue(1, $name, \PDO::PARAM_STR);
-      $stmt->bindValue(2, $sku, \PDO::PARAM_STR);
-      $stmt->bindValue(3, $category_id, \PDO::PARAM_INT);
-      $stmt->bindValue(4, $supplier_id, \PDO::PARAM_INT);
-      $stmt->bindValue(5, $price, \PDO::PARAM_STR);
-      $stmt->bindValue(6, $stock, \PDO::PARAM_INT);
-      $stmt->bindValue(7, $description, \PDO::PARAM_STR);
-      $stmt->bindValue(8, $image_path, \PDO::PARAM_STR);
-      $stmt->bindValue(9, $status, \PDO::PARAM_STR);
-      $stmt->bindValue(10, $id, \PDO::PARAM_INT);
-      $stmt->bindValue(11, $userId, \PDO::PARAM_INT);
+      foreach ($params as $i => $param) {
+        $stmt->bindValue($i + 1, $param, is_int($param) ? \PDO::PARAM_INT : \PDO::PARAM_STR);
+      }
 
       if ($stmt->execute()) {
         return ['success' => true, 'message' => 'Product updated successfully'];
@@ -323,174 +381,97 @@ class Product
   public function deleteProduct($userId, $id)
   {
     try {
-      // Start transaction
       $this->conn->beginTransaction();
 
-      // Get product info before deletion for activity log
-      $product = $this->getProductById($userId, $id);
+      // Delete related stock movements first
+      $sql = "DELETE FROM stock_movements WHERE product_id = ?";
+      $params = [$id];
 
-      if (!$product) {
-        throw new Exception("Product not found");
+      $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'stock_movements', $userId);
+      if ($userWhere) {
+        $sql .= $userWhere;
+        $params[] = $userId;
       }
 
-      // Delete product image if exists
-      if ($product['image']) {
-        $this->imageUploader->delete($product['image']);
+      $stmt = $this->conn->prepare($sql);
+      $stmt->execute($params);
+
+      // Now delete the product
+      $sql = "DELETE FROM products WHERE id = ?";
+      $params = [$id];
+
+      $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'products', $userId);
+      if ($userWhere) {
+        $sql .= $userWhere;
+        $params[] = $userId;
       }
 
-      // First delete related stock movements
-      $stmt = $this->conn->prepare("DELETE FROM stock_movements WHERE product_id = ? AND user_id = ?");
-      $stmt->bindValue(1, $id, \PDO::PARAM_INT);
-      $stmt->bindValue(2, $userId, \PDO::PARAM_INT);
-      $stmt->execute();
+      $stmt = $this->conn->prepare($sql);
+      $stmt->execute($params);
 
-      // Then delete the product
-      $stmt = $this->conn->prepare("DELETE FROM products WHERE id = ? AND user_id = ?");
-      $stmt->bindValue(1, $id, \PDO::PARAM_INT);
-      $stmt->bindValue(2, $userId, \PDO::PARAM_INT);
-
-      if ($stmt->execute()) {
-        // If successful, commit transaction
+      if ($stmt->rowCount() > 0) {
         $this->conn->commit();
-        return ['success' => true];
+        return ['success' => true, 'message' => 'Product deleted successfully'];
+      } else {
+        $this->conn->rollback();
+        return ['success' => false, 'message' => 'Product not found or could not be deleted'];
       }
-
-      // If we get here, something went wrong
-      $this->conn->rollBack();
-      return ['success' => false, 'message' => 'Failed to delete product'];
     } catch (Exception $e) {
-      // If any error occurs, rollback the transaction
-      if ($this->conn->inTransaction()) {
-        $this->conn->rollBack();
-      }
-      return ['success' => false, 'message' => "Failed to delete product: " . $e->getMessage()];
+      $this->conn->rollback();
+      return ['success' => false, 'message' => $e->getMessage()];
     }
   }
 
   public function bulkDelete($userId, $ids)
   {
     try {
+      if (empty($ids) || !is_array($ids)) {
+        throw new Exception('No products selected for deletion');
+      }
+
       $this->conn->beginTransaction();
 
-      // Get products info before deletion for activity log
       $placeholders = str_repeat('?,', count($ids) - 1) . '?';
-      $stmt = $this->conn->prepare("SELECT * FROM products WHERE id IN ($placeholders) AND user_id = ?");
-      foreach ($ids as $i => $id) {
-        $stmt->bindValue($i + 1, $id, PDO::PARAM_INT);
-      }
-      $stmt->bindValue(count($ids) + 1, $userId, PDO::PARAM_INT);
-      $stmt->execute();
-      $products = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-      // Delete product images
-      foreach ($products as $product) {
-        if ($product['image']) {
-          $this->imageUploader->delete($product['image']);
-        }
+      // Delete related stock movements first
+      $sql = "DELETE FROM stock_movements WHERE product_id IN ($placeholders)";
+      $params = $ids;
+
+      $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'stock_movements', $userId);
+      if ($userWhere) {
+        $sql .= $userWhere;
+        $params[] = $userId;
       }
 
-      // Delete related stock movements
-      $stmt = $this->conn->prepare("DELETE FROM stock_movements WHERE product_id IN ($placeholders) AND user_id = ?");
-      foreach ($ids as $i => $id) {
-        $stmt->bindValue($i + 1, $id, PDO::PARAM_INT);
-      }
-      $stmt->bindValue(count($ids) + 1, $userId, PDO::PARAM_INT);
-      $stmt->execute();
+      $stmt = $this->conn->prepare($sql);
+      $stmt->execute($params);
 
-      // Delete products
-      $stmt = $this->conn->prepare("DELETE FROM products WHERE id IN ($placeholders) AND user_id = ?");
-      foreach ($ids as $i => $id) {
-        $stmt->bindValue($i + 1, $id, PDO::PARAM_INT);
-      }
-      $stmt->bindValue(count($ids) + 1, $userId, PDO::PARAM_INT);
+      // Delete the products
+      $sql = "DELETE FROM products WHERE id IN ($placeholders)";
+      $params = $ids;
 
-      if ($stmt->execute()) {
-        $this->conn->commit();
-        return ['success' => true, 'products' => $products];
+      $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'products', $userId);
+      if ($userWhere) {
+        $sql .= $userWhere;
+        $params[] = $userId;
       }
 
-      $this->conn->rollBack();
-      return ['success' => false, 'message' => 'Failed to delete products'];
+      $stmt = $this->conn->prepare($sql);
+      $stmt->execute($params);
+
+      $deletedCount = $stmt->rowCount();
+
+      $this->conn->commit();
+
+      return [
+        'success' => true,
+        'message' => "Successfully deleted {$deletedCount} product(s)",
+        'deleted_count' => $deletedCount
+      ];
     } catch (Exception $e) {
-      if ($this->conn->inTransaction()) {
-        $this->conn->rollBack();
-      }
+      $this->conn->rollback();
       return ['success' => false, 'message' => $e->getMessage()];
     }
-  }
-
-  private function executeAndFetch($stmt)
-  {
-    try {
-      $stmt->execute();
-      $items = [];
-      while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
-        $row['status'] = $row['status'] ?? 'active';
-        $items[] = $row;
-      }
-      return $items;
-    } catch (Exception $e) {
-      error_log("Database error: " . $e->getMessage());
-      return [];
-    }
-  }
-
-  public function count($userId)
-  {
-    $stmt = $this->conn->prepare("SELECT COUNT(*) FROM products WHERE user_id = ?");
-    $stmt->execute([$userId]);
-    return $stmt->fetchColumn();
-  }
-
-  public function getFilteredCount($userId, $filter = null, $search = null)
-  {
-    // Build the SQL query to count filtered results
-    $sql = "SELECT COUNT(*) as total FROM products p
-            LEFT JOIN categories c ON p.category_id = c.id AND c.user_id = ?
-            LEFT JOIN suppliers s ON p.supplier_id = s.id AND s.user_id = ?
-            WHERE p.user_id = ?";
-
-    $params = [$userId, $userId, $userId];
-
-    // Apply search conditions if search is provided
-    if ($search) {
-      $sql .= " AND (p.name LIKE ? 
-                OR p.sku LIKE ? 
-                OR c.name LIKE ?
-                OR s.name LIKE ?
-                OR p.description LIKE ?)";
-
-      $searchTerm = '%' . $search . '%';
-      $params[] = $searchTerm;
-      $params[] = $searchTerm;
-      $params[] = $searchTerm;
-      $params[] = $searchTerm;
-      $params[] = $searchTerm;
-    }
-
-    // Apply filters
-    if ($filter) {
-      $activeCondition = $filter['show_active'] ? "p.status = 'active'" : "0=1";
-      $inactiveCondition = $filter['show_inactive'] ? "p.status = 'inactive'" : "0=1";
-
-      $sql .= " AND (($activeCondition) OR ($inactiveCondition))";
-
-      // Apply stock filter
-      if (isset($filter['stock_status']) && $filter['stock_status'] === 'low') {
-        $sql .= " AND p.stock <= 25";
-      }
-    }
-
-    $stmt = $this->conn->prepare($sql);
-
-    // Bind parameters
-    foreach ($params as $i => $param) {
-      $stmt->bindValue($i + 1, $param, \PDO::PARAM_STR);
-    }
-
-    $stmt->execute();
-    $result = $stmt->fetch(\PDO::FETCH_ASSOC);
-    return (int)$result['total'];
   }
 
   /**
@@ -499,8 +480,15 @@ class Product
   public function checkDuplicateName($userId, $name, $excludeId = null)
   {
     try {
-      $sql = "SELECT id FROM products WHERE LOWER(name) = LOWER(?) AND user_id = ?";
-      $params = [trim($name), $userId];
+      $sql = "SELECT id FROM products WHERE LOWER(name) = LOWER(?)";
+      $params = [trim((string)($name ?? ''))];
+
+      // Add user filtering if column exists
+      $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'products', $userId);
+      if ($userWhere) {
+        $sql .= $userWhere;
+        $params[] = $userId;
+      }
 
       if ($excludeId) {
         $sql .= " AND id != ?";
@@ -522,8 +510,15 @@ class Product
   public function checkDuplicateSku($userId, $sku, $excludeId = null)
   {
     try {
-      $sql = "SELECT id FROM products WHERE UPPER(sku) = UPPER(?) AND user_id = ?";
-      $params = [trim($sku), $userId];
+      $sql = "SELECT id FROM products WHERE UPPER(sku) = UPPER(?)";
+      $params = [trim((string)($sku ?? ''))];
+
+      // Add user filtering if column exists
+      $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'products', $userId);
+      if ($userWhere) {
+        $sql .= $userWhere;
+        $params[] = $userId;
+      }
 
       if ($excludeId) {
         $sql .= " AND id != ?";
@@ -537,5 +532,94 @@ class Product
     } catch (Exception $e) {
       return false;
     }
+  }
+
+  /**
+   * Get total count of all products for a user
+   */
+  public function count($userId)
+  {
+    $sql = "SELECT COUNT(*) FROM products WHERE 1=1";
+    $params = [];
+
+    // Add user filtering if column exists
+    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'products', $userId);
+    if ($userWhere) {
+      $sql .= $userWhere;
+      $params[] = $userId;
+    }
+
+    $stmt = $this->conn->prepare($sql);
+    $stmt->execute($params);
+    return $stmt->fetchColumn();
+  }
+
+  /**
+   * Get filtered count of products based on filters and search
+   */
+  public function getFilteredCount($userId, $filter = null, $search = null)
+  {
+    // Build the SQL query to count filtered results
+    $sql = "SELECT COUNT(*) as total FROM products p
+            LEFT JOIN categories c ON p.category_id = c.id
+            LEFT JOIN suppliers s ON p.supplier_id = s.id
+            WHERE 1=1";
+
+    $params = [];
+
+    // Add user filtering if column exists
+    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'products', $userId, 'p');
+    if ($userWhere) {
+      $sql .= $userWhere;
+      $params[] = $userId;
+    }
+
+    // Apply search conditions if search is provided
+    if ($search) {
+      $sql .= " AND (p.name LIKE ? 
+                OR p.sku LIKE ? 
+                OR p.description LIKE ?
+                OR c.name LIKE ?
+                OR s.name LIKE ?)";
+
+      $searchTerm = '%' . $search . '%';
+      $params[] = $searchTerm;
+      $params[] = $searchTerm;
+      $params[] = $searchTerm;
+      $params[] = $searchTerm;
+      $params[] = $searchTerm;
+    }
+
+    // Apply filters
+    if ($filter) {
+      if (isset($filter['show_active']) || isset($filter['show_inactive'])) {
+        $conditions = [];
+        if (!empty($filter['show_active'])) {
+          $conditions[] = "p.status = 'active'";
+        }
+        if (!empty($filter['show_inactive'])) {
+          $conditions[] = "p.status = 'inactive'";
+        }
+        if ($conditions) {
+          $sql .= " AND (" . implode(" OR ", $conditions) . ")";
+        }
+      }
+
+      // Apply stock filter
+      if (isset($filter['stock_status']) && $filter['stock_status'] === 'low') {
+        $sql .= " AND p.stock <= 25";
+      }
+    }
+
+    $stmt = $this->conn->prepare($sql);
+
+    // Bind parameters
+    foreach ($params as $i => $param) {
+      $stmt->bindValue($i + 1, $param, \PDO::PARAM_STR);
+    }
+
+    $stmt->execute();
+    $result = $stmt->fetch(\PDO::FETCH_ASSOC);
+    return (int)$result['total'];
   }
 }

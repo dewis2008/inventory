@@ -28,13 +28,12 @@ class Dashboard
                 ELSE 0 
             END) as total
             FROM stock_movements sm
-            WHERE sm.user_id = ? AND sm.created_at >= DATE_SUB(NOW(), INTERVAL ? MONTH)
+            WHERE sm.created_at >= DATE_SUB(NOW(), INTERVAL ? MONTH)
             GROUP BY yearMonth, month
             ORDER BY yearMonth ASC";
 
     $stmt = $this->conn->prepare($query);
-    $stmt->bindValue(1, $userId, PDO::PARAM_INT);
-    $stmt->bindValue(2, $interval, PDO::PARAM_INT);
+    $stmt->bindValue(1, $interval, PDO::PARAM_INT);
     $stmt->execute();
 
     $result = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -76,13 +75,12 @@ class Dashboard
   {
     $query = "SELECT COUNT(*) as count 
                FROM products 
-               WHERE user_id = ? AND MONTH(created_at) = ? 
+               WHERE MONTH(created_at) = ? 
                AND YEAR(created_at) = ?";
 
     $stmt = $this->conn->prepare($query);
-    $stmt->bindValue(1, $userId, PDO::PARAM_INT);
-    $stmt->bindValue(2, $month, PDO::PARAM_INT);
-    $stmt->bindValue(3, $year, PDO::PARAM_INT);
+    $stmt->bindValue(1, $month, PDO::PARAM_INT);
+    $stmt->bindValue(2, $year, PDO::PARAM_INT);
     $stmt->execute();
 
     return $stmt->fetch(PDO::FETCH_ASSOC)['count'];
@@ -92,27 +90,53 @@ class Dashboard
   {
     $query = "SELECT COUNT(*) as count 
              FROM products 
-             WHERE user_id = ? AND stock <= ?";
+             WHERE stock <= ?";
 
     $stmt = $this->conn->prepare($query);
-    $stmt->bindValue(1, $userId, PDO::PARAM_INT);
-    $stmt->bindValue(2, LOW_STOCK_THRESHOLD, PDO::PARAM_INT);
+    $stmt->bindValue(1, LOW_STOCK_THRESHOLD, PDO::PARAM_INT);
     $stmt->execute();
 
     return $stmt->fetch(PDO::FETCH_ASSOC)['count'];
   }
 
-  public function getRecentActivities($userId, $limit = 10)
+  public function getRecentActivities($userId = null, $limit = 10)
   {
     try {
-      $query = "SELECT * FROM activity_log 
-                 WHERE user_id = ?
-                 ORDER BY timestamp DESC 
-                 LIMIT ?";
+      // If userId is provided and user_id column exists, filter by user
+      if ($userId !== null) {
+        // Check if user_id column exists
+        $stmt = $this->conn->prepare("SHOW COLUMNS FROM activity_log LIKE 'user_id'");
+        $stmt->execute();
+        $hasUserIdColumn = $stmt->rowCount() > 0;
 
-      $stmt = $this->conn->prepare($query);
-      $stmt->bindValue(1, $userId, PDO::PARAM_INT);
-      $stmt->bindValue(2, $limit, PDO::PARAM_INT);
+        if ($hasUserIdColumn) {
+          $query = "SELECT * FROM activity_log 
+                    WHERE user_id = ? OR user_id IS NULL
+                    ORDER BY timestamp DESC 
+                    LIMIT ?";
+
+          $stmt = $this->conn->prepare($query);
+          $stmt->bindValue(1, $userId, PDO::PARAM_INT);
+          $stmt->bindValue(2, $limit, PDO::PARAM_INT);
+        } else {
+          // Fallback to general query if user_id column doesn't exist
+          $query = "SELECT * FROM activity_log 
+                    ORDER BY timestamp DESC 
+                    LIMIT ?";
+
+          $stmt = $this->conn->prepare($query);
+          $stmt->bindValue(1, $limit, PDO::PARAM_INT);
+        }
+      } else {
+        // General query for all activities
+        $query = "SELECT * FROM activity_log 
+                  ORDER BY timestamp DESC 
+                  LIMIT ?";
+
+        $stmt = $this->conn->prepare($query);
+        $stmt->bindValue(1, $limit, PDO::PARAM_INT);
+      }
+
       $stmt->execute();
 
       return $stmt->fetchAll(PDO::FETCH_ASSOC);

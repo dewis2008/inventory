@@ -712,6 +712,8 @@ class SupplierController
       // For non-AJAX requests, you could render a details view
       require_once __DIR__ . '/../Views/suppliers/details.php';
     } catch (Exception $e) {
+      error_log('Error in SupplierController::details: ' . $e->getMessage());
+
       if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
         header('Content-Type: application/json');
         http_response_code(500);

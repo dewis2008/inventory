@@ -32,8 +32,11 @@ class ActivityLogger
         }
       }
 
-      // Add user_id to activity log if provided
-      if ($userId) {
+      // Check if user_id column exists in activity_log table
+      $hasUserIdColumn = self::checkUserIdColumnExists();
+
+      // Add user_id to activity log if provided and column exists
+      if ($userId && $hasUserIdColumn) {
         $query = "INSERT INTO activity_log (item_type, item_name, action, user_id) 
                    VALUES (:item_type, :item_name, :action, :user_id)";
         $stmt = self::$conn->prepare($query);
@@ -51,11 +54,11 @@ class ActivityLogger
       }
 
       if ($stmt->execute()) {
-        // Get the latest activities after logging (tenant-specific if userId provided)
+        // Get the latest activities after logging (tenant-specific if userId provided and column exists)
         $dashboardModel = new Dashboard(self::$conn);
-        $recentActivities = $userId ?
+        $recentActivities = ($userId && $hasUserIdColumn) ?
           $dashboardModel->getRecentActivities($userId, 10) :
-          $dashboardModel->getRecentActivities(10);
+          $dashboardModel->getRecentActivities(null, 10);
 
         // Broadcast through WebSocket with user context
         self::broadcastDashboardUpdate([
@@ -76,5 +79,20 @@ class ActivityLogger
     // WebSocket functionality has been removed
     // This method is kept for backward compatibility but no longer performs any action
     return true;
+  }
+
+  /**
+   * Check if the activity_log table has a user_id column
+   */
+  private static function checkUserIdColumnExists()
+  {
+    try {
+      $stmt = self::$conn->prepare("SHOW COLUMNS FROM activity_log LIKE 'user_id'");
+      $stmt->execute();
+      return $stmt->rowCount() > 0;
+    } catch (\Exception $e) {
+      error_log("Error checking user_id column: " . $e->getMessage());
+      return false;
+    }
   }
 }

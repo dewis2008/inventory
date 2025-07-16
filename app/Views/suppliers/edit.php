@@ -61,7 +61,7 @@
 
     <div class="form-group">
       <label>Logo</label>
-      <?php if ($supplier['logo']): ?>
+      <?php if (isset($supplier['logo']) && $supplier['logo']): ?>
         <div class="current-logo">
           <img src="<?php echo $baseUrl . '/' . htmlspecialchars($supplier['logo']); ?>" alt="Current logo">
           <div class="logo-delete-option">

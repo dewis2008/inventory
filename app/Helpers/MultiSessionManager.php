@@ -153,6 +153,9 @@ class MultiSessionManager
       // Set as current session
       $_SESSION[$keys['current']] = $userId;
 
+      // Note: Tenant context should already be set by the login process
+      // We don't override it here to preserve the user's actual tenant
+
       // Update legacy session variables for backward compatibility
       self::setLegacySessionVars($user);
 
@@ -404,13 +407,27 @@ class MultiSessionManager
       ");
       $stmt->execute([$browserSessionId, $userId]);
 
-      return $stmt->fetchColumn() > 0;
+      $isLoggedIn = $stmt->fetchColumn() > 0;
+
+      // If user is logged in but tenant context is missing, try to restore it
+      if ($isLoggedIn && !isset($_SESSION['tenant_id'])) {
+        self::restoreTenantContext($userId);
+      }
+
+      return $isLoggedIn;
     } catch (Exception $e) {
       error_log("MultiSessionManager::isLoggedIn error: " . $e->getMessage());
 
       // Fallback to legacy session check
-      return isset($_SESSION[$keys['sessions']][$userId]) &&
+      $isLoggedIn = isset($_SESSION[$keys['sessions']][$userId]) &&
         $_SESSION[$keys['sessions']][$userId]['logged_in'] === true;
+
+      // Try to restore tenant context for legacy sessions too
+      if ($isLoggedIn && !isset($_SESSION['tenant_id'])) {
+        self::restoreTenantContext($userId);
+      }
+
+      return $isLoggedIn;
     }
   }
 
@@ -426,7 +443,7 @@ class MultiSessionManager
       $browserSessionId = self::getBrowserSessionId();
 
       $stmt = $conn->prepare("
-        SELECT us.user_id, u.username, u.first_name, u.last_name, u.email, us.login_time
+        SELECT us.user_id, u.username, u.first_name, u.last_name, u.email, us.created_at as login_time
         FROM user_sessions us
         JOIN users u ON us.user_id = u.id
         WHERE us.browser_session_id = ? AND us.is_active = 1
@@ -568,5 +585,35 @@ class MultiSessionManager
     unset($_SESSION['first_name']);
     unset($_SESSION['last_name']);
     unset($_SESSION['logged_in']);
+  }
+
+  /**
+   * Restore tenant context for logged-in user
+   */
+  private static function restoreTenantContext($userId)
+  {
+    try {
+      // Get user's email to look up their tenant
+      $conn = self::getConnection();
+      $stmt = $conn->prepare("SELECT email FROM users WHERE id = ?");
+      $stmt->execute([$userId]);
+      $user = $stmt->fetch(\PDO::FETCH_ASSOC);
+
+      if ($user && $user['email']) {
+        // Use IndividualUserTenant to get tenant info
+        require_once __DIR__ . '/../../config/individual_user_tenant.php';
+        $userTenant = \IndividualUserTenant::getUserTenant($user['email']);
+
+        if ($userTenant) {
+          // Restore tenant context
+          require_once __DIR__ . '/../../config/tenant_bootstrap.php';
+          \TenantBootstrap::setTenantContext($userTenant['tenant_id']);
+          return true;
+        }
+      }
+    } catch (Exception $e) {
+      error_log("Failed to restore tenant context for user {$userId}: " . $e->getMessage());
+    }
+    return false;
   }
 }

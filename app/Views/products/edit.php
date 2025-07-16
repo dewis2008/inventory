@@ -392,7 +392,23 @@
         })
       });
 
+      // Check if response is ok
+      if (!response.ok) {
+        if (response.status === 401) {
+          // Authentication required - redirect to login
+          window.location.href = '/inventory/public/login';
+          return {};
+        }
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
       const data = await response.json();
+
+      // Check for authentication requirement
+      if (data.requireLogin) {
+        window.location.href = '/inventory/public/login';
+        return {};
+      }
 
       if (data.success) {
         return data.duplicates || {};

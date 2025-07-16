@@ -27,7 +27,35 @@ use App\Controllers\AuthController;
 use App\Helpers\ActivityLogger;
 use App\Helpers\MultiSessionManager;
 
-$conn = getConnection();
+// Simple routing
+$uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+$uri = trim($uri, '/');
+
+// Check if this is a public route
+$publicRoutes = [
+  'inventory/public/login',
+  'inventory/public/register',
+  'inventory/public/auth/check-duplicate-username',
+  'inventory/public/auth/check-duplicate-email'
+];
+
+$isPublicRoute = in_array($uri, $publicRoutes);
+
+// For public routes, get connection (will use master for auth)
+if ($isPublicRoute) {
+  $conn = getConnection();
+} else {
+  // For protected routes, check authentication first using MultiSessionManager
+  require_once __DIR__ . '/../app/Helpers/MultiSessionManager.php';
+  if (!MultiSessionManager::isLoggedIn()) {
+    // User not authenticated, redirect to login
+    header('Location: /inventory/public/login');
+    exit();
+  }
+
+  // User is authenticated, get their tenant connection
+  $conn = getConnection();
+}
 
 // Initialize multi-session support
 MultiSessionManager::initialize();
@@ -35,10 +63,6 @@ MultiSessionManager::setConnection($conn);
 
 // Set the database connection for ActivityLogger
 ActivityLogger::setConnection($conn);
-
-// Simple routing
-$uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
-$uri = trim($uri, '/');
 
 // Authentication routes (public - no login required)
 if ($uri === 'inventory/public/login') {
@@ -70,6 +94,13 @@ if ($uri === 'inventory/public/login') {
 } elseif ($uri === 'inventory/public/auth/active-sessions') {
   $controller = new AuthController($conn);
   $controller->getActiveSessions();
+} elseif ($uri === 'inventory/public/account/delete') {
+  $controller = new AuthController($conn);
+  if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $controller->deleteAccount();
+  } else {
+    $controller->showDeleteAccount();
+  }
 }
 // Protected routes (require authentication)
 elseif ($uri === 'inventory/public' || $uri === 'inventory/public/products') {
