@@ -121,9 +121,7 @@ class AuthController
     if (empty($username)) {
       $errors[] = 'Username is required';
     } elseif (strlen($username) < 3) {
-      $errors[] = 'Username must be at least 3 characters long';
-    } elseif (!preg_match('/^[a-zA-Z0-9_]+$/', $username)) {
-      $errors[] = 'Username can only contain letters, numbers, and underscores';
+      $errors[] = 'Username must be at least 3 characters';
     }
 
     if (empty($email)) {
@@ -200,14 +198,6 @@ class AuthController
   }
 
   /**
-   * Check if user is admin
-   */
-  public static function isAdmin()
-  {
-    return self::isLoggedIn() && isset($_SESSION['role']) && $_SESSION['role'] === 'admin';
-  }
-
-  /**
    * Get current user data
    */
   public static function getCurrentUser()
@@ -221,8 +211,7 @@ class AuthController
       'username' => $_SESSION['username'] ?? null,
       'email' => $_SESSION['email'] ?? null,
       'first_name' => $_SESSION['first_name'] ?? null,
-      'last_name' => $_SESSION['last_name'] ?? null,
-      'role' => $_SESSION['role'] ?? null
+      'last_name' => $_SESSION['last_name'] ?? null
     ];
   }
 
@@ -234,20 +223,6 @@ class AuthController
     if (!self::isLoggedIn()) {
       $_SESSION['error'] = 'Please log in to access this page.';
       header('Location: /inventory/public/login');
-      exit();
-    }
-  }
-
-  /**
-   * Require admin role (redirect to dashboard if not admin)
-   */
-  public static function requireAdmin()
-  {
-    self::requireLogin();
-
-    if (!self::isAdmin()) {
-      $_SESSION['error'] = 'You do not have permission to access this page.';
-      header('Location: /inventory/public/dashboard');
       exit();
     }
   }
@@ -300,7 +275,6 @@ class AuthController
     $_SESSION['email'] = $user['email'];
     $_SESSION['first_name'] = $user['first_name'];
     $_SESSION['last_name'] = $user['last_name'];
-    $_SESSION['role'] = $user['role'];
     $_SESSION['logged_in'] = true;
   }
 
@@ -314,7 +288,6 @@ class AuthController
     unset($_SESSION['email']);
     unset($_SESSION['first_name']);
     unset($_SESSION['last_name']);
-    unset($_SESSION['role']);
     unset($_SESSION['logged_in']);
   }
 }

@@ -1213,7 +1213,7 @@ function deleteEverything($conn, $userId)
             data.data.forEach(user => {
               const option = document.createElement('option');
               option.value = user.id;
-              option.textContent = `${user.username} (${user.first_name} ${user.last_name}) - ${user.role}`;
+              option.textContent = `${user.username} (${user.first_name} ${user.last_name})`;
               userSelect.appendChild(option);
             });
 

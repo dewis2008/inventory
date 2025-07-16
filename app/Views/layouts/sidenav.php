@@ -17,10 +17,8 @@
         $fullName = isset($currentUser['first_name']) && isset($currentUser['last_name'])
             ? $currentUser['first_name'] . ' ' . $currentUser['last_name']
             : ($currentUser['username'] ?? 'Guest');
-        $userRole = isset($currentUser['role']) ? ucfirst($currentUser['role']) : 'User';
         ?>
         <div class="user-name"><?php echo htmlspecialchars($fullName); ?></div>
-        <div class="user-role"><?php echo htmlspecialchars($userRole); ?></div>
     </div>
 
     <!-- Main Navigation -->

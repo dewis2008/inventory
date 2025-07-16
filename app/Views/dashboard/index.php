@@ -8,7 +8,7 @@ include __DIR__ . '/../layouts/header.php';
 <div class="main">
   <div class="dashboard-container">
     <div class="dashboard-header">
-      <h1>Welcome Back, Admin</h1>
+      <h1>Welcome Back</h1>
       <p class="current-date"><?php echo date('l, d M Y'); ?></p>
     </div>
 

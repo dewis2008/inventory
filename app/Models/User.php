@@ -17,7 +17,7 @@ class User
   /**
    * Create a new user
    */
-  public function createUser($username, $email, $password, $firstName, $lastName, $role = 'user')
+  public function createUser($username, $email, $password, $firstName, $lastName)
   {
     // Check if username or email already exists
     if ($this->checkDuplicateUsername($username)) {
@@ -30,11 +30,11 @@ class User
 
     $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
 
-    $sql = "INSERT INTO users (username, email, password_hash, first_name, last_name, role, status) 
-                VALUES (?, ?, ?, ?, ?, ?, 'active')";
+    $sql = "INSERT INTO users (username, email, password_hash, first_name, last_name, status) 
+                VALUES (?, ?, ?, ?, ?, 'active')";
 
     $stmt = $this->conn->prepare($sql);
-    $success = $stmt->execute([$username, $email, $hashedPassword, $firstName, $lastName, $role]);
+    $success = $stmt->execute([$username, $email, $hashedPassword, $firstName, $lastName]);
 
     if ($success) {
       return $this->conn->lastInsertId();
@@ -72,7 +72,7 @@ class User
    */
   public function getUserById($id)
   {
-    $sql = "SELECT id, username, email, first_name, last_name, role, status, created_at, updated_at, last_login 
+    $sql = "SELECT id, username, email, first_name, last_name, status, created_at, updated_at, last_login 
                 FROM users WHERE id = ?";
     $stmt = $this->conn->prepare($sql);
     $stmt->execute([$id]);
@@ -85,7 +85,7 @@ class User
    */
   public function getUserByUsername($username)
   {
-    $sql = "SELECT id, username, email, first_name, last_name, role, status, created_at, updated_at, last_login 
+    $sql = "SELECT id, username, email, first_name, last_name, status, created_at, updated_at, last_login 
                 FROM users WHERE username = ?";
     $stmt = $this->conn->prepare($sql);
     $stmt->execute([$username]);
@@ -98,7 +98,7 @@ class User
    */
   public function getUserByEmail($email)
   {
-    $sql = "SELECT id, username, email, first_name, last_name, role, status, created_at, updated_at, last_login 
+    $sql = "SELECT id, username, email, first_name, last_name, status, created_at, updated_at, last_login 
                 FROM users WHERE email = ?";
     $stmt = $this->conn->prepare($sql);
     $stmt->execute([$email]);
@@ -159,7 +159,7 @@ class User
    */
   public function getAllUsers($limit = null, $offset = null, $filter = [], $search = '')
   {
-    $sql = "SELECT id, username, email, first_name, last_name, role, status, created_at, updated_at, last_login 
+    $sql = "SELECT id, username, email, first_name, last_name, status, created_at, updated_at, last_login 
                 FROM users WHERE 1=1";
 
     $params = [];
@@ -175,11 +175,6 @@ class User
     }
 
     // Apply filters
-    if (isset($filter['role']) && $filter['role'] !== '') {
-      $sql .= " AND role = ?";
-      $params[] = $filter['role'];
-    }
-
     if (isset($filter['status']) && $filter['status'] !== '') {
       $sql .= " AND status = ?";
       $params[] = $filter['status'];
@@ -221,11 +216,6 @@ class User
     }
 
     // Apply filters
-    if (isset($filter['role']) && $filter['role'] !== '') {
-      $sql .= " AND role = ?";
-      $params[] = $filter['role'];
-    }
-
     if (isset($filter['status']) && $filter['status'] !== '') {
       $sql .= " AND status = ?";
       $params[] = $filter['status'];
@@ -240,7 +230,7 @@ class User
   /**
    * Update user information
    */
-  public function updateUser($id, $username, $email, $firstName, $lastName, $role = null, $status = null)
+  public function updateUser($id, $username, $email, $firstName, $lastName, $status = null)
   {
     // Check for duplicates excluding current user
     if ($this->checkDuplicateUsername($username, $id)) {
@@ -253,11 +243,6 @@ class User
 
     $sql = "UPDATE users SET username = ?, email = ?, first_name = ?, last_name = ?, updated_at = NOW()";
     $params = [$username, $email, $firstName, $lastName];
-
-    if ($role !== null) {
-      $sql .= ", role = ?";
-      $params[] = $role;
-    }
 
     if ($status !== null) {
       $sql .= ", status = ?";
@@ -319,23 +304,5 @@ class User
     }
 
     return $errors;
-  }
-
-  /**
-   * Check if user has admin role
-   */
-  public function isAdmin($userId)
-  {
-    $user = $this->getUserById($userId);
-    return $user && $user['role'] === 'admin';
-  }
-
-  /**
-   * Get user's role
-   */
-  public function getUserRole($userId)
-  {
-    $user = $this->getUserById($userId);
-    return $user ? $user['role'] : null;
   }
 }
