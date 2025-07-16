@@ -1,4 +1,23 @@
 RewriteEngine On
+
+# Prevent browser caching of dynamic content
+<IfModule mod_headers.c>
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+    Header set Pragma "no-cache"
+    Header set Expires 0
+</IfModule>
+
+# Ensure proper session handling
+php_value session.cookie_httponly 1
+php_value session.use_only_cookies 1
+
+# Disable browser sync hints
+<IfModule mod_headers.c>
+    Header unset X-Frame-Options
+    Header set X-Frame-Options "SAMEORIGIN"
+</IfModule>
+
+# URL Rewriting
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^(.*)$ index.php [QSA,L]

@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Models\User;
+use App\Helpers\MultiSessionManager;
 use Exception;
 
 class AuthController
@@ -22,7 +23,7 @@ class AuthController
   public function showLogin()
   {
     // If user is already logged in, redirect to dashboard
-    if ($this->isLoggedIn()) {
+    if (MultiSessionManager::isLoggedIn()) {
       header('Location: /inventory/public/dashboard');
       exit();
     }
@@ -60,12 +61,24 @@ class AuthController
       $user = $this->userModel->login($username, $password);
 
       if ($user) {
-        // Set session variables
-        $this->setUserSession($user);
+        // Create user session using MultiSessionManager
+        try {
+          MultiSessionManager::createUserSession($user);
 
-        // Redirect to dashboard
-        header('Location: /inventory/public/dashboard');
-        exit();
+          // Redirect to dashboard
+          header('Location: /inventory/public/dashboard');
+          exit();
+        } catch (Exception $e) {
+          error_log("Session creation failed: " . $e->getMessage());
+          error_log("Stack trace: " . $e->getTraceAsString());
+
+          // Fallback to legacy session creation
+          $this->setLegacyUserSession($user);
+
+          // Redirect to dashboard
+          header('Location: /inventory/public/dashboard');
+          exit();
+        }
       } else {
         $_SESSION['error'] = 'Invalid username or password';
         header('Location: /inventory/public/login');
@@ -84,7 +97,7 @@ class AuthController
   public function showRegister()
   {
     // If user is already logged in, redirect to dashboard
-    if (isset($_SESSION['user_id'])) {
+    if (MultiSessionManager::isLoggedIn()) {
       header('Location: /inventory/public/dashboard');
       exit();
     }
@@ -179,13 +192,29 @@ class AuthController
    */
   public function logout()
   {
-    // Clear all session variables
-    $this->clearUserSession();
+    // Get logout type from query parameter (current or all)
+    $logoutType = $_GET['type'] ?? 'current';
 
-    // Set flash message
-    $_SESSION['success'] = 'You have been logged out successfully.';
+    if ($logoutType === 'all') {
+      // Clear all sessions
+      MultiSessionManager::clearAllSessions();
+      $_SESSION['success'] = 'All accounts have been logged out successfully.';
+    } else {
+      // Remove only current user session
+      $currentUserId = MultiSessionManager::getCurrentUserId();
+      if ($currentUserId) {
+        MultiSessionManager::removeUserSession($currentUserId);
+        $_SESSION['success'] = 'You have been logged out successfully.';
+      }
+    }
 
-    header('Location: /inventory/public/login');
+    // If no more active sessions, redirect to login
+    if (MultiSessionManager::getSessionCount() === 0) {
+      header('Location: /inventory/public/login');
+    } else {
+      // Redirect to dashboard with remaining active session
+      header('Location: /inventory/public/dashboard');
+    }
     exit();
   }
 
@@ -194,7 +223,7 @@ class AuthController
    */
   public static function isLoggedIn()
   {
-    return isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true;
+    return MultiSessionManager::isLoggedIn();
   }
 
   /**
@@ -202,17 +231,7 @@ class AuthController
    */
   public static function getCurrentUser()
   {
-    if (!self::isLoggedIn()) {
-      return null;
-    }
-
-    return [
-      'id' => $_SESSION['user_id'] ?? null,
-      'username' => $_SESSION['username'] ?? null,
-      'email' => $_SESSION['email'] ?? null,
-      'first_name' => $_SESSION['first_name'] ?? null,
-      'last_name' => $_SESSION['last_name'] ?? null
-    ];
+    return MultiSessionManager::getCurrentUser();
   }
 
   /**
@@ -220,7 +239,7 @@ class AuthController
    */
   public static function requireLogin()
   {
-    if (!self::isLoggedIn()) {
+    if (!MultiSessionManager::isLoggedIn()) {
       $_SESSION['error'] = 'Please log in to access this page.';
       header('Location: /inventory/public/login');
       exit();
@@ -266,9 +285,56 @@ class AuthController
   }
 
   /**
-   * Set user session
+   * Switch to a different user session
    */
-  private function setUserSession($user)
+  public function switchSession()
+  {
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+      header('Location: /inventory/public/dashboard');
+      exit();
+    }
+
+    $userId = $_POST['user_id'] ?? null;
+
+    if (!$userId) {
+      $_SESSION['error'] = 'Invalid session switch request.';
+      header('Location: /inventory/public/dashboard');
+      exit();
+    }
+
+    if (MultiSessionManager::switchToSession($userId)) {
+      $_SESSION['success'] = 'Successfully switched to account.';
+    } else {
+      $_SESSION['error'] = 'Failed to switch session. Session may have expired.';
+    }
+
+    header('Location: /inventory/public/dashboard');
+    exit();
+  }
+
+  /**
+   * Get active sessions for current browser
+   */
+  public function getActiveSessions()
+  {
+    header('Content-Type: application/json');
+
+    $sessions = MultiSessionManager::getActiveSessions();
+    $currentUserId = MultiSessionManager::getCurrentUserId();
+
+    $response = [
+      'sessions' => $sessions,
+      'current_user_id' => $currentUserId,
+      'session_count' => count($sessions)
+    ];
+
+    echo json_encode($response);
+  }
+
+  /**
+   * Fallback method to set legacy user session
+   */
+  private function setLegacyUserSession($user)
   {
     $_SESSION['user_id'] = $user['id'];
     $_SESSION['username'] = $user['username'];
@@ -276,18 +342,5 @@ class AuthController
     $_SESSION['first_name'] = $user['first_name'];
     $_SESSION['last_name'] = $user['last_name'];
     $_SESSION['logged_in'] = true;
-  }
-
-  /**
-   * Clear user session
-   */
-  private function clearUserSession()
-  {
-    unset($_SESSION['user_id']);
-    unset($_SESSION['username']);
-    unset($_SESSION['email']);
-    unset($_SESSION['first_name']);
-    unset($_SESSION['last_name']);
-    unset($_SESSION['logged_in']);
   }
 }

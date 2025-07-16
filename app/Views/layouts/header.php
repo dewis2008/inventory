@@ -12,6 +12,7 @@ $baseUrl = '/inventory/public';
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <script src="<?php echo $baseUrl; ?>/js/processing-notification.js"></script>
   <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/sidenav.css">
+  <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/account-switcher.css">
   <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/pagination.css">
   <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/buttons.css">
   <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/bulk-delete-processing.css">

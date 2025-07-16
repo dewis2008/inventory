@@ -1,4 +1,18 @@
 <?php
+// Configure session for better security and isolation
+ini_set('session.cookie_httponly', 1);
+ini_set('session.use_only_cookies', 1);
+ini_set('session.cookie_secure', 0); // Set to 1 if using HTTPS
+ini_set('session.entropy_length', 32);
+ini_set('session.entropy_file', '/dev/urandom');
+ini_set('session.hash_function', 'sha256');
+ini_set('session.hash_bits_per_character', 5);
+
+// Generate a unique session name based on the current script path
+// This helps prevent session conflicts between different applications
+$sessionName = 'INVENTORY_' . substr(md5(__DIR__), 0, 8);
+session_name($sessionName);
+
 session_start();
 require_once __DIR__ . '/../app/bootstrap.php';
 require_once __DIR__ . '/../vendor/autoload.php';
@@ -11,8 +25,13 @@ use App\Controllers\StockMovementController;
 use App\Controllers\DashboardController;
 use App\Controllers\AuthController;
 use App\Helpers\ActivityLogger;
+use App\Helpers\MultiSessionManager;
 
 $conn = getConnection();
+
+// Initialize multi-session support
+MultiSessionManager::initialize();
+MultiSessionManager::setConnection($conn);
 
 // Set the database connection for ActivityLogger
 ActivityLogger::setConnection($conn);
@@ -45,6 +64,12 @@ if ($uri === 'inventory/public/login') {
 } elseif ($uri === 'inventory/public/auth/check-duplicate-email') {
   $controller = new AuthController($conn);
   $controller->checkDuplicateEmail();
+} elseif ($uri === 'inventory/public/auth/switch-session') {
+  $controller = new AuthController($conn);
+  $controller->switchSession();
+} elseif ($uri === 'inventory/public/auth/active-sessions') {
+  $controller = new AuthController($conn);
+  $controller->getActiveSessions();
 }
 // Protected routes (require authentication)
 elseif ($uri === 'inventory/public' || $uri === 'inventory/public/products') {
