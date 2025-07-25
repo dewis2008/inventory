@@ -589,4 +589,70 @@ class Supplier
 
     return $duplicates;
   }
+
+  /**
+   * Bulk delete suppliers
+   */
+  public function bulkDelete($userId, $ids)
+  {
+    try {
+      if (empty($ids) || !is_array($ids)) {
+        throw new Exception('No supplier IDs provided');
+      }
+
+      // First, get all suppliers to be deleted for logging purposes
+      $suppliersToDelete = [];
+      foreach ($ids as $id) {
+        $supplier = $this->getSupplierById($userId, $id);
+        if ($supplier) {
+          // Check if supplier has products
+          $productCount = $this->getProductCountForSupplier($userId, $id);
+          if ($productCount > 0) {
+            throw new Exception("Cannot delete supplier '{$supplier['name']}' because it has {$productCount} associated products");
+          }
+          $suppliersToDelete[] = $supplier;
+        }
+      }
+
+      if (empty($suppliersToDelete)) {
+        throw new Exception('No valid suppliers found to delete');
+      }
+
+      // Create placeholders for the IN clause
+      $placeholders = str_repeat('?,', count($ids) - 1) . '?';
+
+      $sql = "DELETE FROM suppliers WHERE id IN ({$placeholders})";
+      $params = $ids;
+
+      // Add user filtering if column exists
+      $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'suppliers', $userId);
+      if ($userWhere) {
+        $sql .= $userWhere;
+        $params[] = $userId;
+      }
+
+      $stmt = $this->conn->prepare($sql);
+
+      foreach ($params as $i => $param) {
+        $stmt->bindValue($i + 1, $param, is_int($param) ? \PDO::PARAM_INT : \PDO::PARAM_STR);
+      }
+
+      if ($stmt->execute()) {
+        $deletedCount = $stmt->rowCount();
+        if ($deletedCount > 0) {
+          return [
+            'success' => true,
+            'message' => "Successfully deleted {$deletedCount} supplier(s)",
+            'suppliers' => $suppliersToDelete
+          ];
+        } else {
+          throw new Exception('No suppliers were deleted');
+        }
+      } else {
+        throw new Exception('Failed to execute delete query');
+      }
+    } catch (Exception $e) {
+      return ['success' => false, 'message' => $e->getMessage()];
+    }
+  }
 }

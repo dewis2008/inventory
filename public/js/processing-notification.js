@@ -5,8 +5,39 @@
 
 class ProcessingNotification {
   constructor() {
+    // Singleton pattern - prevent multiple instances
+    if (ProcessingNotification.instance) {
+      console.warn(
+        "ProcessingNotification instance already exists, returning existing instance"
+      );
+      return ProcessingNotification.instance;
+    }
+
     this.isProcessing = false;
     this.currentOperation = null;
+    this.notificationQueue = new Set(); // Track active notifications
+
+    ProcessingNotification.instance = this;
+    return this;
+  }
+
+  /**
+   * Check if notification with same content is already active
+   */
+  _isDuplicateNotification(title, operation) {
+    const key = `${operation}-${title}`;
+    if (this.notificationQueue.has(key)) {
+      console.warn(`Duplicate notification prevented: ${key}`);
+      return true;
+    }
+    this.notificationQueue.add(key);
+
+    // Auto-cleanup after reasonable time
+    setTimeout(() => {
+      this.notificationQueue.delete(key);
+    }, 8000);
+
+    return false;
   }
 
   /**
@@ -14,11 +45,18 @@ class ProcessingNotification {
    */
   showCreateNotification(itemType, itemName = null) {
     const displayName = itemName || this._getDisplayName(itemType);
+    const title = `🔄 Creating ${displayName}...`;
+
+    // Check for duplicate notification
+    if (this._isDuplicateNotification(title, "create")) {
+      return Promise.resolve();
+    }
+
     this.currentOperation = "create";
     this.isProcessing = true;
 
     return this._showNotification({
-      title: `🔄 Creating ${displayName}...`,
+      title: title,
       steps: [
         { icon: "📝", text: "Validating form data" },
         { icon: "💾", text: "Saving to database" },
@@ -36,11 +74,18 @@ class ProcessingNotification {
    */
   showUpdateNotification(itemType, itemName = null) {
     const displayName = itemName || this._getDisplayName(itemType);
+    const title = `🔄 Updating ${displayName}...`;
+
+    // Check for duplicate notification
+    if (this._isDuplicateNotification(title, "update")) {
+      return Promise.resolve();
+    }
+
     this.currentOperation = "update";
     this.isProcessing = true;
 
     return this._showNotification({
-      title: `🔄 Updating ${displayName}...`,
+      title: title,
       steps: [
         { icon: "🔍", text: "Validating changes" },
         { icon: "💾", text: "Saving updates" },
@@ -127,6 +172,112 @@ class ProcessingNotification {
   }
 
   /**
+   * Show processing notification for account deletion operations
+   */
+  showAccountDeletionNotification(userEmail = null, additionalInfo = null) {
+    this.currentOperation = "account-deletion";
+    this.isProcessing = true;
+
+    const emailText = userEmail ? ` for ${userEmail}` : "";
+    const additionalInfoText = additionalInfo ? ` (${additionalInfo})` : "";
+
+    return this._showNotification({
+      title: `🔄 Deleting Account${emailText}...`,
+      steps: [
+        { icon: "🔐", text: "Clearing user sessions" },
+        { icon: "🗑️", text: "Removing database and files" },
+        { icon: "🧹", text: "Cleaning up uploaded files" },
+        { icon: "📊", text: "Updating system records" },
+        { icon: "🔒", text: "Securing deletion audit trail" },
+        { icon: "✅", text: "Finalizing account deletion" },
+      ],
+      progressText: `Please wait while we permanently delete your account${additionalInfoText}...`,
+      minDelay: 2500,
+    });
+  }
+
+  /**
+   * Show success notification for account deletion
+   */
+  showAccountDeletionSuccessNotification(
+    userEmail = null,
+    additionalDetails = null
+  ) {
+    this.isProcessing = false;
+    this.currentOperation = null;
+
+    const emailText = userEmail ? ` (${userEmail})` : "";
+    const detailsHtml = additionalDetails
+      ? `<div class="mt-3"><small class="text-muted">${additionalDetails}</small></div>`
+      : "";
+
+    return Swal.fire({
+      title: "✅ Account Successfully Deleted",
+      html: `<div class="account-deletion-success">
+              <p><strong>Your account${emailText} has been permanently deleted.</strong></p>
+              <p>All associated data, including your inventory database, products, categories, suppliers, and uploaded files have been completely removed from our system.</p>
+              <div class="alert alert-info" style="margin: 15px 0;">
+                <i class="fas fa-info-circle"></i> Thank you for using our inventory management system. We hope to serve you again in the future.
+              </div>
+              ${detailsHtml}
+              <p><small>You will be redirected to the login page...</small></p>
+             </div>`,
+      icon: "success",
+      timer: 8000,
+      timerProgressBar: true,
+      showConfirmButton: true,
+      confirmButtonText: "OK",
+      allowOutsideClick: false,
+      padding: "2em",
+      customClass: {
+        popup: "account-deletion-success-popup",
+        title: "text-success",
+        confirmButton: "btn btn-success",
+      },
+    });
+  }
+
+  /**
+   * Show error notification for account deletion
+   */
+  showAccountDeletionErrorNotification(
+    error,
+    userEmail = null,
+    additionalInfo = null
+  ) {
+    this.isProcessing = false;
+    this.currentOperation = null;
+
+    const emailText = userEmail ? ` for ${userEmail}` : "";
+    const additionalInfoHtml = additionalInfo
+      ? `<div class="mt-3"><small class="text-muted">${additionalInfo}</small></div>`
+      : "";
+
+    return Swal.fire({
+      title: `❌ Account Deletion Failed`,
+      html: `<div class="account-deletion-error">
+              <p>An error occurred while trying to delete your account${emailText}.</p>
+              <div class="alert alert-danger" style="margin: 15px 0;">
+                <strong>Error:</strong> ${
+                  error.message || error || "Unknown error occurred"
+                }
+              </div>
+              <p><small>Please try logging in again to retry the deletion process, or contact support if the problem persists.</small></p>
+              ${additionalInfoHtml}
+             </div>`,
+      icon: "error",
+      showConfirmButton: true,
+      confirmButtonText: "OK",
+      padding: "2em",
+      customClass: {
+        popup: "account-deletion-error-popup",
+        title: "text-danger",
+        confirmButton: "btn btn-danger",
+      },
+    });
+  }
+
+  /**
    * Show success notification after operation completion
    */
   showSuccessNotification(
@@ -165,6 +316,10 @@ class ProcessingNotification {
       case "bulk-delete":
         successTitle = "✅ Bulk Delete Complete!";
         successMessage = `<strong>${displayName}</strong> have been successfully deleted.`;
+        break;
+      case "account-deletion":
+        successTitle = "✅ Account Deleted Successfully!";
+        successMessage = `Your account and all associated data have been permanently deleted.`;
         break;
       case "stock-movement":
         successTitle = "✅ Movement Complete!";
@@ -281,6 +436,11 @@ class ProcessingNotification {
           itemType,
           itemName,
           count
+        );
+      } else if (operation === "account-deletion") {
+        notificationPromise = this.showAccountDeletionNotification(
+          options.userEmail,
+          options.additionalInfo
         );
       } else {
         throw new Error(`Unsupported operation: ${operation}`);
@@ -410,6 +570,8 @@ class ProcessingNotification {
       "stock-movement": "Stock Movement",
       movement: "Stock Movement",
       stock: "Stock Movement",
+      "account-deletion": "Account",
+      account: "Account",
     };
     return (
       names[itemType] || itemType.charAt(0).toUpperCase() + itemType.slice(1)
@@ -430,6 +592,8 @@ class ProcessingNotification {
       case "delete":
         return "Delete";
       case "bulk-delete":
+        return "Delete";
+      case "account-deletion":
         return "Delete";
       default:
         return "processed";
@@ -492,9 +656,15 @@ class ProcessingNotification {
   }
 }
 
-// Create global instance
+// Create global instance (singleton pattern will ensure only one instance)
 window.ProcessingNotification = ProcessingNotification;
-window.processingNotification = new ProcessingNotification();
+if (!window.processingNotification) {
+  window.processingNotification = new ProcessingNotification();
+} else {
+  console.log(
+    "ProcessingNotification instance already exists, using existing one"
+  );
+}
 
 // Export for module systems
 if (typeof module !== "undefined" && module.exports) {

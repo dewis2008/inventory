@@ -281,6 +281,89 @@ class User
   }
 
   /**
+   * Permanently delete user account and all associated data
+   * WARNING: This permanently deletes all user data and cannot be undone!
+   */
+  public function permanentlyDeleteUserAccount($userId)
+  {
+    try {
+      $this->conn->beginTransaction();
+
+      // 1. Delete user sessions
+      $stmt = $this->conn->prepare("DELETE FROM user_sessions WHERE user_id = ?");
+      $stmt->execute([$userId]);
+
+      // 2. Delete activity logs for this user
+      $stmt = $this->conn->prepare("DELETE FROM activity_log WHERE user_id = ?");
+      $stmt->execute([$userId]);
+
+      // 3. Delete stock movements (these reference products)
+      $stmt = $this->conn->prepare("DELETE FROM stock_movements WHERE product_id IN (SELECT id FROM products WHERE user_id = ?)");
+      $stmt->execute([$userId]);
+
+      // 4. Get product images before deleting products
+      $stmt = $this->conn->prepare("SELECT image FROM products WHERE user_id = ? AND image IS NOT NULL");
+      $stmt->execute([$userId]);
+      $productImages = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
+      // 5. Delete products
+      $stmt = $this->conn->prepare("DELETE FROM products WHERE user_id = ?");
+      $stmt->execute([$userId]);
+
+      // 6. Get category images before deleting categories
+      $stmt = $this->conn->prepare("SELECT image FROM categories WHERE user_id = ? AND image IS NOT NULL");
+      $stmt->execute([$userId]);
+      $categoryImages = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
+      // 7. Delete categories
+      $stmt = $this->conn->prepare("DELETE FROM categories WHERE user_id = ?");
+      $stmt->execute([$userId]);
+
+      // 8. Get supplier images before deleting suppliers
+      $stmt = $this->conn->prepare("SELECT image FROM suppliers WHERE user_id = ? AND image IS NOT NULL");
+      $stmt->execute([$userId]);
+      $supplierImages = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
+      // 9. Delete suppliers
+      $stmt = $this->conn->prepare("DELETE FROM suppliers WHERE user_id = ?");
+      $stmt->execute([$userId]);
+
+      // 10. Finally delete the user
+      $stmt = $this->conn->prepare("DELETE FROM users WHERE id = ?");
+      $stmt->execute([$userId]);
+
+      $this->conn->commit();
+
+      // 11. Delete physical files (outside transaction)
+      $this->deleteUploadedFiles(array_merge($productImages, $categoryImages, $supplierImages));
+
+      return [
+        'success' => true,
+        'message' => 'Account and all associated data deleted successfully'
+      ];
+    } catch (Exception $e) {
+      $this->conn->rollback();
+      throw new Exception("Failed to delete user account: " . $e->getMessage());
+    }
+  }
+
+  /**
+   * Delete uploaded files from filesystem
+   */
+  private function deleteUploadedFiles($imagePaths)
+  {
+    foreach ($imagePaths as $imagePath) {
+      if (!empty($imagePath)) {
+        $fullPath = __DIR__ . '/../../public/uploads/' . $imagePath;
+        if (file_exists($fullPath)) {
+          unlink($fullPath);
+          error_log("Deleted uploaded file: {$fullPath}");
+        }
+      }
+    }
+  }
+
+  /**
    * Validate password strength
    */
   public function validatePassword($password)

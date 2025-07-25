@@ -114,14 +114,26 @@ class MultiSessionManager
   public static function createUserSession($user)
   {
     self::initialize();
-    $conn = self::getConnection();
-    $browserSessionId = self::getBrowserSessionId();
     $userId = $user['id'];
     $keys = self::getSessionKeys();
 
+    // Always set legacy session variables first for immediate compatibility
+    self::setLegacySessionVars($user);
+    $_SESSION[$keys['current']] = $userId;
+
+    // Ensure tenant context is maintained
+    if (!isset($_SESSION['tenant_id'])) {
+      self::restoreTenantContext($userId);
+    }
+
     try {
+      // Use master connection for user_sessions table
+      require_once __DIR__ . '/../../config/database.php';
+      $masterConn = getMasterConnection();
+      $browserSessionId = self::getBrowserSessionId();
+
       // Check if user already has an active session for this browser
-      $stmt = $conn->prepare("
+      $stmt = $masterConn->prepare("
         SELECT id FROM user_sessions 
         WHERE browser_session_id = ? AND user_id = ? AND is_active = 1
       ");
@@ -129,7 +141,7 @@ class MultiSessionManager
 
       if (!$stmt->fetch()) {
         // Insert new session record
-        $stmt = $conn->prepare("
+        $stmt = $masterConn->prepare("
           INSERT INTO user_sessions 
           (browser_session_id, user_id, user_agent, ip_address) 
           VALUES (?, ?, ?, ?)
@@ -142,7 +154,7 @@ class MultiSessionManager
         ]);
       } else {
         // Update last activity for existing session
-        $stmt = $conn->prepare("
+        $stmt = $masterConn->prepare("
           UPDATE user_sessions 
           SET last_activity = CURRENT_TIMESTAMP 
           WHERE browser_session_id = ? AND user_id = ? AND is_active = 1
@@ -150,19 +162,10 @@ class MultiSessionManager
         $stmt->execute([$browserSessionId, $userId]);
       }
 
-      // Set as current session
-      $_SESSION[$keys['current']] = $userId;
-
-      // Note: Tenant context should already be set by the login process
-      // We don't override it here to preserve the user's actual tenant
-
-      // Update legacy session variables for backward compatibility
-      self::setLegacySessionVars($user);
-
       return $browserSessionId . '_' . $userId;
     } catch (Exception $e) {
       error_log("MultiSessionManager::createUserSession error: " . $e->getMessage());
-      // Fallback to old method if database fails
+      // Don't fail if database operations fail - legacy session is already set
       return self::createUserSessionFallback($user);
     }
   }
@@ -176,25 +179,39 @@ class MultiSessionManager
     $keys = self::getSessionKeys();
 
     try {
-      $conn = self::getConnection();
+      // Check session in master database and get user from tenant database
+      require_once __DIR__ . '/../../config/database.php';
+      $masterConn = getMasterConnection();
       $browserSessionId = self::getBrowserSessionId();
 
-      // Check if the user session exists for this browser
-      $stmt = $conn->prepare("
-        SELECT u.id, u.username, u.email, u.first_name, u.last_name
-        FROM user_sessions us
-        JOIN users u ON us.user_id = u.id
-        WHERE us.browser_session_id = ? AND us.user_id = ? AND us.is_active = 1
-      ");
+      // Check if the user session exists for this browser in master database
+      $stmt = $masterConn->prepare("
+          SELECT us.user_id
+          FROM user_sessions us
+          WHERE us.browser_session_id = ? AND us.user_id = ? AND us.is_active = 1
+        ");
       $stmt->execute([$browserSessionId, $userId]);
+      $sessionExists = $stmt->fetch(\PDO::FETCH_ASSOC);
+      if (!$sessionExists) {
+        return false;
+      }
+
+      // Get user data from tenant database
+      $conn = self::getConnection();
+      $stmt = $conn->prepare("
+        SELECT id, username, email, first_name, last_name
+        FROM users
+        WHERE id = ?
+      ");
+      $stmt->execute([$userId]);
       $user = $stmt->fetch(\PDO::FETCH_ASSOC);
 
       if (!$user) {
         return false;
       }
 
-      // Update last activity for this session
-      $stmt = $conn->prepare("
+      // Update last activity for this session in master database
+      $stmt = $masterConn->prepare("
         UPDATE user_sessions 
         SET last_activity = CURRENT_TIMESTAMP 
         WHERE browser_session_id = ? AND user_id = ? AND is_active = 1
@@ -233,11 +250,22 @@ class MultiSessionManager
     $keys = self::getSessionKeys();
 
     try {
-      $conn = self::getConnection();
+      // Use a fresh master connection for session management to avoid conflicts
+      $masterConn = new \PDO(
+        "mysql:unix_socket=/Applications/XAMPP/xamppfiles/var/mysql/mysql.sock;dbname=inventory_master;charset=utf8mb4",
+        'root',
+        '',
+        [
+          \PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION,
+          \PDO::ATTR_DEFAULT_FETCH_MODE => \PDO::FETCH_ASSOC,
+          \PDO::ATTR_AUTOCOMMIT => true
+        ]
+      );
+
       $browserSessionId = self::getBrowserSessionId();
 
       // Deactivate session in database
-      $stmt = $conn->prepare("
+      $stmt = $masterConn->prepare("
         UPDATE user_sessions 
         SET is_active = 0 
         WHERE browser_session_id = ? AND user_id = ?
@@ -279,11 +307,22 @@ class MultiSessionManager
     $keys = self::getSessionKeys();
 
     try {
-      $conn = self::getConnection();
+      // Use a fresh master connection for session management to avoid conflicts
+      $masterConn = new \PDO(
+        "mysql:unix_socket=/Applications/XAMPP/xamppfiles/var/mysql/mysql.sock;dbname=inventory_master;charset=utf8mb4",
+        'root',
+        '',
+        [
+          \PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION,
+          \PDO::ATTR_DEFAULT_FETCH_MODE => \PDO::FETCH_ASSOC,
+          \PDO::ATTR_AUTOCOMMIT => true
+        ]
+      );
+
       $browserSessionId = self::getBrowserSessionId();
 
       // Deactivate all sessions for this browser
-      $stmt = $conn->prepare("
+      $stmt = $masterConn->prepare("
         UPDATE user_sessions 
         SET is_active = 0 
         WHERE browser_session_id = ?
@@ -338,27 +377,42 @@ class MultiSessionManager
     $userId = $_SESSION[$keys['current']];
 
     try {
-      $conn = self::getConnection();
+      // First check if we have a valid session in master database
+      require_once __DIR__ . '/../../config/database.php';
+      $masterConn = getMasterConnection();
       $browserSessionId = self::getBrowserSessionId();
 
-      $stmt = $conn->prepare("
-        SELECT u.id, u.username, u.email, u.first_name, u.last_name
+      $stmt = $masterConn->prepare("
+        SELECT us.user_id, us.is_active
         FROM user_sessions us
-        JOIN users u ON us.user_id = u.id
         WHERE us.browser_session_id = ? AND us.user_id = ? AND us.is_active = 1
       ");
       $stmt->execute([$browserSessionId, $userId]);
+      $sessionExists = $stmt->fetch(\PDO::FETCH_ASSOC);
+
+      if (!$sessionExists) {
+        return null;
+      }
+
+      // Update last activity in master database
+      $stmt = $masterConn->prepare("
+        UPDATE user_sessions 
+        SET last_activity = CURRENT_TIMESTAMP 
+        WHERE browser_session_id = ? AND user_id = ? AND is_active = 1
+      ");
+      $stmt->execute([$browserSessionId, $userId]);
+
+      // Get user data from tenant database
+      $conn = self::getConnection();
+      $stmt = $conn->prepare("
+        SELECT id, username, email, first_name, last_name
+        FROM users
+        WHERE id = ?
+      ");
+      $stmt->execute([$userId]);
       $user = $stmt->fetch(\PDO::FETCH_ASSOC);
 
       if ($user) {
-        // Update last activity
-        $stmt = $conn->prepare("
-          UPDATE user_sessions 
-          SET last_activity = CURRENT_TIMESTAMP 
-          WHERE browser_session_id = ? AND user_id = ? AND is_active = 1
-        ");
-        $stmt->execute([$browserSessionId, $userId]);
-
         return $user;
       }
 
@@ -371,7 +425,7 @@ class MultiSessionManager
         $sessionData = $_SESSION[$keys['sessions']][$userId];
         return [
           'id' => $sessionData['user_id'],
-          'username' => $sessionData['username'],
+          'username' => $sessionData['username'] ?? $sessionData['email'],
           'email' => $sessionData['email'],
           'first_name' => $sessionData['first_name'],
           'last_name' => $sessionData['last_name']
@@ -390,17 +444,22 @@ class MultiSessionManager
     self::initialize();
     $keys = self::getSessionKeys();
 
+    // First check legacy session variables for immediate fallback
+    $legacyLoggedIn = isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true && isset($_SESSION['user_id']);
+
     if (!isset($_SESSION[$keys['current']])) {
-      return false;
+      return $legacyLoggedIn;
     }
 
     $userId = $_SESSION[$keys['current']];
 
     try {
-      $conn = self::getConnection();
+      // Check sessions in the master database
+      require_once __DIR__ . '/../../config/database.php';
+      $masterConn = getMasterConnection();
       $browserSessionId = self::getBrowserSessionId();
 
-      $stmt = $conn->prepare("
+      $stmt = $masterConn->prepare("
         SELECT COUNT(*) 
         FROM user_sessions us
         WHERE us.browser_session_id = ? AND us.user_id = ? AND us.is_active = 1
@@ -409,25 +468,36 @@ class MultiSessionManager
 
       $isLoggedIn = $stmt->fetchColumn() > 0;
 
-      // If user is logged in but tenant context is missing, try to restore it
-      if ($isLoggedIn && !isset($_SESSION['tenant_id'])) {
+      // If database check fails but legacy session is valid, prefer legacy
+      if (!$isLoggedIn && $legacyLoggedIn) {
+        return true;
+      }
+
+      // If user is logged in but tenant context is missing, try to restore it ONCE
+      if ($isLoggedIn && !isset($_SESSION['tenant_id']) && !isset($_SESSION['_tenant_restoration_attempted'])) {
+        $_SESSION['_tenant_restoration_attempted'] = true; // Prevent infinite loops
         self::restoreTenantContext($userId);
+        unset($_SESSION['_tenant_restoration_attempted']); // Clear flag after attempt
       }
 
       return $isLoggedIn;
     } catch (Exception $e) {
       error_log("MultiSessionManager::isLoggedIn error: " . $e->getMessage());
 
-      // Fallback to legacy session check
-      $isLoggedIn = isset($_SESSION[$keys['sessions']][$userId]) &&
-        $_SESSION[$keys['sessions']][$userId]['logged_in'] === true;
+      // Fallback to legacy session check with more comprehensive validation
+      $legacyCheck = $legacyLoggedIn || (
+        isset($_SESSION[$keys['sessions']][$userId]) &&
+        $_SESSION[$keys['sessions']][$userId]['logged_in'] === true
+      );
 
-      // Try to restore tenant context for legacy sessions too
-      if ($isLoggedIn && !isset($_SESSION['tenant_id'])) {
+      // Try to restore tenant context for legacy sessions too (but only once)
+      if ($legacyCheck && !isset($_SESSION['tenant_id']) && !isset($_SESSION['_tenant_restoration_attempted'])) {
+        $_SESSION['_tenant_restoration_attempted'] = true; // Prevent infinite loops
         self::restoreTenantContext($userId);
+        unset($_SESSION['_tenant_restoration_attempted']); // Clear flag after attempt
       }
 
-      return $isLoggedIn;
+      return $legacyCheck;
     }
   }
 
@@ -439,27 +509,41 @@ class MultiSessionManager
     self::initialize();
 
     try {
-      $conn = self::getConnection();
+      // Get active sessions from master database
+      require_once __DIR__ . '/../../config/database.php';
+      $masterConn = getMasterConnection();
       $browserSessionId = self::getBrowserSessionId();
 
-      $stmt = $conn->prepare("
-        SELECT us.user_id, u.username, u.first_name, u.last_name, u.email, us.created_at as login_time
+      $stmt = $masterConn->prepare("
+        SELECT us.user_id, us.created_at as login_time
         FROM user_sessions us
-        JOIN users u ON us.user_id = u.id
         WHERE us.browser_session_id = ? AND us.is_active = 1
         ORDER BY us.last_activity DESC
       ");
       $stmt->execute([$browserSessionId]);
 
       $sessions = [];
+      $tenantConn = self::getConnection();
+
       while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
-        $sessions[] = [
-          'user_id' => $row['user_id'],
-          'username' => $row['username'],
-          'full_name' => $row['first_name'] . ' ' . $row['last_name'],
-          'email' => $row['email'],
-          'login_time' => strtotime($row['login_time'])
-        ];
+        // Get user details from tenant database
+        $userStmt = $tenantConn->prepare("
+          SELECT username, first_name, last_name, email 
+          FROM users 
+          WHERE id = ?
+        ");
+        $userStmt->execute([$row['user_id']]);
+        $userRow = $userStmt->fetch(\PDO::FETCH_ASSOC);
+
+        if ($userRow) {
+          $sessions[] = [
+            'user_id' => $row['user_id'],
+            'username' => $userRow['username'],
+            'full_name' => $userRow['first_name'] . ' ' . $userRow['last_name'],
+            'email' => $userRow['email'],
+            'login_time' => strtotime($row['login_time'])
+          ];
+        }
       }
 
       return $sessions;
@@ -593,23 +677,40 @@ class MultiSessionManager
   private static function restoreTenantContext($userId)
   {
     try {
-      // Get user's email to look up their tenant
-      $conn = self::getConnection();
-      $stmt = $conn->prepare("SELECT email FROM users WHERE id = ?");
+      // For individual user tenant system, we need to find which tenant this user belongs to
+      // by checking the global_users and tenants tables in the master database
+      require_once __DIR__ . '/../../config/database.php';
+      $masterConn = getMasterConnection();
+
+      // Find the user's tenant by looking up their tenant_users relationship
+      $stmt = $masterConn->prepare("
+        SELECT 
+          t.id as tenant_id,
+          t.name as tenant_name,
+          t.database_name,
+          gu.email
+        FROM tenant_users tu
+        JOIN tenants t ON tu.tenant_id = t.id  
+        JOIN global_users gu ON t.admin_user_id = gu.id
+        WHERE tu.user_id = ? AND tu.status = 'active' AND t.status = 'active'
+        LIMIT 1
+      ");
       $stmt->execute([$userId]);
-      $user = $stmt->fetch(\PDO::FETCH_ASSOC);
+      $tenantInfo = $stmt->fetch(\PDO::FETCH_ASSOC);
 
-      if ($user && $user['email']) {
-        // Use IndividualUserTenant to get tenant info
-        require_once __DIR__ . '/../../config/individual_user_tenant.php';
-        $userTenant = \IndividualUserTenant::getUserTenant($user['email']);
+      if ($tenantInfo) {
+        // Restore tenant context using the bootstrap
+        require_once __DIR__ . '/../../config/tenant_bootstrap.php';
+        $success = \TenantBootstrap::setTenantContext($tenantInfo['tenant_id']);
 
-        if ($userTenant) {
-          // Restore tenant context
-          require_once __DIR__ . '/../../config/tenant_bootstrap.php';
-          \TenantBootstrap::setTenantContext($userTenant['tenant_id']);
+        if ($success) {
+          error_log("Successfully restored tenant context for user {$userId} to tenant {$tenantInfo['tenant_id']}");
           return true;
+        } else {
+          error_log("Failed to set tenant context for user {$userId} to tenant {$tenantInfo['tenant_id']}");
         }
+      } else {
+        error_log("No tenant found for user ID: {$userId}");
       }
     } catch (Exception $e) {
       error_log("Failed to restore tenant context for user {$userId}: " . $e->getMessage());

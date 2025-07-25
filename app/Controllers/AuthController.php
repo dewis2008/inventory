@@ -35,15 +35,63 @@ class AuthController
   {
     // If user is already logged in, redirect to dashboard
     if (MultiSessionManager::isLoggedIn()) {
+      // Double-check that tenant context is set
+      if (!isset($_SESSION['tenant_id'])) {
+        $currentUserId = MultiSessionManager::getCurrentUserId();
+        if ($currentUserId) {
+          // Try to restore tenant context before redirecting
+          try {
+            // For individual user system, we need to find the tenant through master database
+            $masterConn = getMasterConnection();
+            $stmt = $masterConn->prepare("
+              SELECT 
+                t.id as tenant_id,
+                t.name as tenant_name,
+                t.database_name,
+                gu.email
+              FROM tenant_users tu
+              JOIN tenants t ON tu.tenant_id = t.id  
+              JOIN global_users gu ON t.admin_user_id = gu.id
+              WHERE tu.user_id = ? AND tu.status = 'active' AND t.status = 'active'
+              LIMIT 1
+            ");
+            $stmt->execute([$currentUserId]);
+            $tenantInfo = $stmt->fetch(\PDO::FETCH_ASSOC);
+
+            if ($tenantInfo) {
+              require_once __DIR__ . '/../../config/tenant_bootstrap.php';
+              \TenantBootstrap::setTenantContext($tenantInfo['tenant_id']);
+            } else {
+              // User/tenant relationship not found, clear the session
+              MultiSessionManager::clearAllSessions();
+              goto show_login_form;
+            }
+          } catch (Exception $e) {
+            error_log("Failed to restore tenant context in showLogin: " . $e->getMessage());
+            // Clear the potentially broken session
+            MultiSessionManager::clearAllSessions();
+            // Don't redirect, show login form instead
+            goto show_login_form;
+          }
+        }
+      }
+
       header('Location: /inventory/public/dashboard');
       exit();
     }
 
+    show_login_form:
     $error = $_SESSION['error'] ?? null;
     unset($_SESSION['error']);
 
     $success = $_SESSION['success'] ?? null;
     unset($_SESSION['success']);
+
+    // Handle SweetAlert messages from account deletion
+    $swal_success = $_SESSION['swal_success'] ?? false;
+    $swal_error = $_SESSION['swal_error'] ?? false;
+    $swal_message = $_SESSION['swal_message'] ?? null;
+    unset($_SESSION['swal_success'], $_SESSION['swal_error'], $_SESSION['swal_message']);
 
     require_once __DIR__ . '/../Views/auth/login.php';
   }
@@ -58,27 +106,49 @@ class AuthController
       exit();
     }
 
-    $email = trim($_POST['username'] ?? ''); // Using email as username
+    $identifier = trim($_POST['username'] ?? ''); // Can be username or email
     $password = $_POST['password'] ?? '';
 
     // Validate input
-    if (empty($email) || empty($password)) {
-      $_SESSION['error'] = 'Please enter both email and password';
+    if (empty($identifier) || empty($password)) {
+      $_SESSION['error'] = 'Please enter both username/email and password';
       header('Location: /inventory/public/login');
       exit();
     }
 
     try {
-      // Use individual user tenant login
+      // Use individual user tenant login with username or email support
       require_once __DIR__ . '/../../config/individual_user_tenant.php';
-      $result = \IndividualUserTenant::loginUser($email, $password);
+      $result = \IndividualUserTenant::loginUser($identifier, $password);
 
       if ($result['success']) {
         $user = $result['user'];
+        $tenantInfo = $result['tenant_info'];
+
+        // Ensure tenant context is properly set
+        if (!isset($_SESSION['tenant_id']) || $_SESSION['tenant_id'] != $tenantInfo['tenant_id']) {
+          require_once __DIR__ . '/../../config/tenant_bootstrap.php';
+          \TenantBootstrap::setTenantContext($tenantInfo['tenant_id']);
+        }
 
         // Create user session using MultiSessionManager
         try {
-          MultiSessionManager::createUserSession($user);
+          $sessionId = MultiSessionManager::createUserSession($user);
+
+          // Regenerate session ID for security
+          session_regenerate_id(true);
+
+          // Double-check session establishment with multiple verification methods
+          $isSessionValid = (
+            MultiSessionManager::isLoggedIn() ||
+            (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true && isset($_SESSION['user_id']))
+          );
+
+          if (!$isSessionValid) {
+            error_log("Session verification failed after creation, using fallback");
+            // Force legacy session creation as fallback
+            $this->setLegacyUserSession($user, $tenantInfo);
+          }
 
           $_SESSION['success'] = 'Welcome to your personal inventory system!';
           header('Location: /inventory/public/dashboard');
@@ -86,8 +156,11 @@ class AuthController
         } catch (Exception $e) {
           error_log("Session creation failed: " . $e->getMessage());
 
-          // Fallback to legacy session creation
-          $this->setLegacyUserSession($user);
+          // Fallback to legacy session creation with explicit tenant context
+          $this->setLegacyUserSession($user, $tenantInfo);
+
+          // Regenerate session ID for security
+          session_regenerate_id(true);
 
           $_SESSION['success'] = 'Welcome to your personal inventory system!';
           header('Location: /inventory/public/dashboard');
@@ -487,37 +560,100 @@ class AuthController
       }
 
       $email = $currentUser['email'];
+      $userId = $currentUser['id'];
 
-      // Use individual user tenant deletion
+      // Log the account deletion activity BEFORE clearing sessions and deleting database
+      if ($this->userModel !== null) {
+        try {
+          require_once __DIR__ . '/../Helpers/ActivityLogger.php';
+          \App\Helpers\ActivityLogger::log(
+            'account',
+            $currentUser['username'] ?? $email,
+            'account_deletion_initiated',
+            [
+              'email' => $email,
+              'deletion_time' => date('Y-m-d H:i:s'),
+              'ip_address' => $_SERVER['REMOTE_ADDR'] ?? 'unknown'
+            ],
+            $userId
+          );
+        } catch (Exception $e) {
+          // Don't fail deletion if logging fails
+          error_log("Failed to log account deletion activity: " . $e->getMessage());
+        }
+      }
+
+      // FIRST: Clear all sessions to close any database connections
+      MultiSessionManager::clearAllSessions();
+
+      // SECOND: Clear tenant context to close tenant database connections
+      require_once __DIR__ . '/../../config/tenant_bootstrap.php';
+      \TenantBootstrap::clearTenantContext();
+
+      // THIRD: Now delete the account and database
       require_once __DIR__ . '/../../config/individual_user_tenant.php';
       $result = \IndividualUserTenant::deleteUserAccount($email, $password);
 
       if ($result['success']) {
-        // Clear all sessions before redirecting
-        MultiSessionManager::clearAllSessions();
+        // Clear any remaining session data
+        session_destroy();
+        session_start();
 
-        // Clear tenant context
-        require_once __DIR__ . '/../../config/tenant_bootstrap.php';
-        \TenantBootstrap::clearTenantContext();
-
-        $_SESSION['success'] = 'Your account and all associated data have been permanently deleted.';
+        // Enhanced success notification with more details
+        $_SESSION['swal_success'] = true;
+        $_SESSION['swal_message'] = 'Account Successfully Deleted|Your account and all associated data have been permanently deleted. Thank you for using our inventory management system. We hope to serve you again in the future.|' .
+          'Email: ' . ($result['deleted_email'] ?? 'N/A') . ' | ' .
+          'Database: ' . ($result['deleted_database'] ?? 'Removed') . ' | ' .
+          'Deletion completed: ' . ($result['deletion_timestamp'] ?? date('Y-m-d H:i:s'));
         header('Location: /inventory/public/login');
         exit();
       } else {
-        $_SESSION['error'] = 'Account deletion failed. Please try again.';
-        header('Location: /inventory/public/account/delete');
+        // If deletion failed, we still have sessions cleared, redirect to login
+        session_destroy();
+        session_start();
+        $_SESSION['swal_error'] = true;
+        $_SESSION['swal_message'] = 'Account Deletion Failed|' . ($result['message'] ?? 'Unknown error occurred') . '|Please try logging in again to retry the deletion process.';
+        header('Location: /inventory/public/login');
         exit();
       }
     } catch (Exception $e) {
-      error_log("Account deletion error: " . $e->getMessage());
+      $userEmail = isset($currentUser['email']) ? $currentUser['email'] : 'unknown';
+      error_log("Account deletion error for {$userEmail}: " . $e->getMessage());
 
-      if (strpos($e->getMessage(), 'Invalid password') !== false) {
-        $_SESSION['error'] = 'Invalid password. Please enter your current password to delete your account.';
-      } else {
-        $_SESSION['error'] = 'Account deletion failed: ' . $e->getMessage();
+      // Clear session context and redirect to login for safety
+      session_destroy();
+      session_start();
+
+      // Check if this is a transaction error but the account might actually be deleted
+      if (strpos($e->getMessage(), 'There is no active transaction') !== false) {
+        // This might be a false error - check if account actually exists
+        try {
+          require_once __DIR__ . '/../../config/individual_user_tenant.php';
+          $userTenant = \IndividualUserTenant::getUserTenant($userEmail);
+          if (!$userTenant) {
+            // Account was actually deleted successfully, show success message
+            $_SESSION['swal_success'] = true;
+            $_SESSION['swal_message'] = 'Account Successfully Deleted|Your account and all associated data have been permanently deleted despite a minor technical issue.|The deletion process completed successfully.';
+            header('Location: /inventory/public/login');
+            exit();
+          }
+        } catch (Exception $checkError) {
+          error_log("Could not verify account deletion status: " . $checkError->getMessage());
+        }
       }
 
-      header('Location: /inventory/public/account/delete');
+      if (strpos($e->getMessage(), 'Invalid password') !== false) {
+        $_SESSION['swal_error'] = true;
+        $_SESSION['swal_message'] = 'Invalid Password|The password you entered is incorrect.|Please log in again and try deleting your account with the correct password.';
+      } elseif (strpos($e->getMessage(), 'not found') !== false) {
+        $_SESSION['swal_error'] = true;
+        $_SESSION['swal_message'] = 'Account Not Found|Your account was not found or has already been deleted.|No further action is required.';
+      } else {
+        $_SESSION['swal_error'] = true;
+        $_SESSION['swal_message'] = 'Account Deletion Error|' . $e->getMessage() . '|Please try logging in again to retry the deletion process.';
+      }
+
+      header('Location: /inventory/public/login');
       exit();
     }
   }
@@ -525,7 +661,7 @@ class AuthController
   /**
    * Fallback method to set legacy user session
    */
-  private function setLegacyUserSession($user)
+  private function setLegacyUserSession($user, $tenantInfo = null)
   {
     $_SESSION['user_id'] = $user['id'];
     $_SESSION['username'] = $user['username'];
@@ -533,5 +669,12 @@ class AuthController
     $_SESSION['first_name'] = $user['first_name'];
     $_SESSION['last_name'] = $user['last_name'];
     $_SESSION['logged_in'] = true;
+
+    // Ensure tenant context is set if provided
+    if ($tenantInfo) {
+      $_SESSION['tenant_id'] = $tenantInfo['tenant_id'];
+      $_SESSION['tenant_name'] = $tenantInfo['tenant_name'];
+      $_SESSION['tenant_database'] = $tenantInfo['database_name'];
+    }
   }
 }

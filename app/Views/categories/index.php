@@ -338,7 +338,6 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 <!-- Include the required scripts in the correct order -->
 <script src="<?php echo $baseUrl; ?>/js/rows-per-page.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/selection-manager.js"></script>
-<script src="<?php echo $baseUrl; ?>/js/processing-notification.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/delete-handler.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/toggle-view.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/filter-manager.js"></script>

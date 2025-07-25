@@ -61,14 +61,15 @@
 
     <div class="form-group">
       <label>Logo</label>
-      <?php if (isset($supplier['logo']) && $supplier['logo']): ?>
+      <?php if (isset($supplier['image']) && $supplier['image']): ?>
         <div class="current-logo">
-          <img src="<?php echo $baseUrl . '/' . htmlspecialchars($supplier['logo']); ?>" alt="Current logo">
+          <img src="<?php echo $baseUrl . '/' . htmlspecialchars($supplier['image']); ?>" alt="Current logo">
           <div class="logo-delete-option">
             <label class="checkbox-wrapper">
-              <input type="checkbox" name="remove_logo" value="1">
+              <input type="checkbox" name="remove_image" value="1" id="remove-image-checkbox">
               <span class="checkbox-label">Remove current logo</span>
             </label>
+            <input type="hidden" name="remove_image_state" id="remove-image-state" value="0">
           </div>
         </div>
       <?php endif; ?>
@@ -288,6 +289,15 @@
     const nameInput = document.querySelector('input[name="name"]');
     const emailInput = document.querySelector('input[name="email"]');
     const phoneInput = document.querySelector('input[name="phone"]');
+
+    // Sync checkbox with hidden field
+    const removeImageCheckbox = document.getElementById('remove-image-checkbox');
+    const removeImageState = document.getElementById('remove-image-state');
+    if (removeImageCheckbox && removeImageState) {
+      removeImageCheckbox.addEventListener('change', function() {
+        removeImageState.value = this.checked ? '1' : '0';
+      });
+    }
 
     // Real-time name validation
     if (nameInput) {

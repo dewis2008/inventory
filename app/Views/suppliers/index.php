@@ -183,7 +183,7 @@ require_once __DIR__ . '/../layouts/header.php';
                     <i class="fas fa-check"></i>
                   </div>
                   <?php
-                  $logoSrc = (!empty($supplier['logo'])) ? $baseUrl . '/' . htmlspecialchars($supplier['logo']) : 'https://placehold.co/300x300';
+                  $logoSrc = (!empty($supplier['image'])) ? $baseUrl . '/' . htmlspecialchars($supplier['image']) : 'https://placehold.co/300x300';
                   ?>
                   <img src="<?php echo $logoSrc; ?>"
                     alt="<?php echo htmlspecialchars($supplier['name']); ?>">
@@ -227,7 +227,7 @@ require_once __DIR__ . '/../layouts/header.php';
             </div>
             <div class="supplier-logo">
               <?php
-              $logoSrc = (!empty($supplier['logo'])) ? $baseUrl . '/' . htmlspecialchars($supplier['logo']) : 'https://placehold.co/300x300';
+              $logoSrc = (!empty($supplier['image'])) ? $baseUrl . '/' . htmlspecialchars($supplier['image']) : 'https://placehold.co/300x300';
               ?>
               <img src="<?php echo $logoSrc; ?>"
                 alt="<?php echo htmlspecialchars($supplier['name']); ?>">
@@ -474,7 +474,7 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
                   <div class="selection-indicator">
                     <i class="fas fa-check"></i>
                   </div>
-                  <img src="${supplier.logo ? window.filterManager.options.baseUrl + '/' + supplier.logo : 'https://placehold.co/300x300'}" alt="${supplier.name}">
+                  <img src="${supplier.image ? window.filterManager.options.baseUrl + '/' + supplier.image : 'https://placehold.co/300x300'}" alt="${supplier.name}">
                 </td>
                 <td>${supplier.name}</td>
                 <td>${supplier.email}</td>
@@ -511,7 +511,7 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
                   <i class="fas fa-check"></i>
                 </div>
                 <div class="supplier-logo">
-                  <img src="${supplier.logo ? window.filterManager.options.baseUrl + '/' + supplier.logo : 'https://placehold.co/300x300'}" alt="${supplier.name}">
+                  <img src="${supplier.image ? window.filterManager.options.baseUrl + '/' + supplier.image : 'https://placehold.co/300x300'}" alt="${supplier.name}">
                 </div>
                 <div class="supplier-info">
                   <h3>${supplier.name}</h3>
@@ -686,7 +686,7 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
       modalContent.innerHTML = `
         <div class="supplier-details-grid">
           <div class="supplier-image-section">
-            <img src="${supplier.logo ? window.filterManager.options.baseUrl + '/' + supplier.logo : 'https://placehold.co/400x400'}" 
+            <img src="${supplier.image ? window.filterManager.options.baseUrl + '/' + supplier.image : 'https://placehold.co/400x400'}" 
                  alt="${supplier.name}" 
                  class="supplier-detail-image">
           </div>

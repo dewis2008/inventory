@@ -57,11 +57,38 @@ class ImageUploader
     }
 
     if ($file['error'] !== UPLOAD_ERR_OK) {
-      throw new \Exception("File upload failed");
+      $errorMessage = "File upload failed";
+      switch ($file['error']) {
+        case UPLOAD_ERR_INI_SIZE:
+          $errorMessage = "File size exceeds PHP upload_max_filesize limit (" . ini_get('upload_max_filesize') . ")";
+          break;
+        case UPLOAD_ERR_FORM_SIZE:
+          $errorMessage = "File size exceeds form MAX_FILE_SIZE limit";
+          break;
+        case UPLOAD_ERR_PARTIAL:
+          $errorMessage = "File was only partially uploaded";
+          break;
+        case UPLOAD_ERR_NO_TMP_DIR:
+          $errorMessage = "Temporary folder is missing";
+          break;
+        case UPLOAD_ERR_CANT_WRITE:
+          $errorMessage = "Failed to write file to disk";
+          break;
+        case UPLOAD_ERR_EXTENSION:
+          $errorMessage = "File upload stopped by extension";
+          break;
+      }
+      throw new \Exception($errorMessage);
     }
 
-    if ($file['size'] > $this->maxFileSize) {
-      throw new \Exception("File size exceeds maximum limit of 5MB");
+    // Get PHP upload limit and use the smaller of our limit or PHP's limit
+    $phpMaxSize = $this->parseSize(ini_get('upload_max_filesize'));
+    $maxSize = min($this->maxFileSize, $phpMaxSize);
+
+    if ($file['size'] > $maxSize) {
+      $maxSizeFormatted = $this->formatBytes($maxSize);
+      error_log("ImageUploader: File size (" . $this->formatBytes($file['size']) . ") exceeds limit (" . $maxSizeFormatted . ")");
+      throw new \Exception("File size must not exceed " . $maxSizeFormatted);
     }
 
     $fileInfo = pathinfo($file['name']);
@@ -101,12 +128,6 @@ class ImageUploader
     $subdirectory = basename($cleanBaseDir);
     $relativePath = 'uploads/' . $subdirectory . '/' . $fileName;
 
-    // Log the upload for debugging
-    error_log("ImageUploader: Successfully uploaded file to: " . $relativePath);
-    error_log("ImageUploader: Base upload dir: " . $this->baseUploadDir);
-    error_log("ImageUploader: Subdirectory: " . $subdirectory);
-    error_log("ImageUploader: Full upload path: " . $uploadPath);
-
     return $relativePath;
   }
 
@@ -119,5 +140,40 @@ class ImageUploader
       }
     }
     return true;
+  }
+
+  /**
+   * Parse a size string (like "2M") to bytes
+   */
+  private function parseSize($size)
+  {
+    $size = trim($size);
+    $last = strtolower(substr($size, -1, 1));
+    $value = (int)substr($size, 0, -1);
+
+    switch ($last) {
+      case 'g':
+        $value *= 1024;
+      case 'm':
+        $value *= 1024;
+      case 'k':
+        $value *= 1024;
+    }
+
+    return $value;
+  }
+
+  /**
+   * Format bytes to human readable format
+   */
+  private function formatBytes($size)
+  {
+    $units = array('B', 'KB', 'MB', 'GB');
+
+    for ($i = 0; $size > 1024 && $i < count($units) - 1; $i++) {
+      $size /= 1024;
+    }
+
+    return round($size, 2) . ' ' . $units[$i];
   }
 }

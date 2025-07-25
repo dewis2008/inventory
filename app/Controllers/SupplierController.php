@@ -231,10 +231,10 @@ class SupplierController
           'email' => $email,
           'phone' => $phone,
           'status' => $status,
-          'logo' => null
+          'logo' => $_FILES['logo'] ?? null
         ];
 
-        $result = $this->supplierModel->createSupplier($userId, $supplierData, $_FILES['logo'] ?? null);
+        $result = $this->supplierModel->createSupplier($userId, $supplierData);
 
         if ($result['success']) {
           ActivityLogger::log('supplier', $name, 'created', null, $userId);
@@ -389,7 +389,9 @@ class SupplierController
           'name' => $name,
           'email' => $email,
           'phone' => $phone,
-          'status' => $status
+          'status' => $status,
+          'logo' => $_FILES['logo'] ?? null,
+          'remove_image' => $_POST['remove_image'] ?? $_POST['remove_image_state'] ?? null
         ];
 
         $result = $this->supplierModel->updateSupplier($userId, $id, $supplierData);
@@ -801,6 +803,7 @@ class SupplierController
     if ($file['error'] !== UPLOAD_ERR_OK) {
       switch ($file['error']) {
         case UPLOAD_ERR_INI_SIZE:
+          return 'Logo file size exceeds the maximum allowed limit (' . ini_get('upload_max_filesize') . ')';
         case UPLOAD_ERR_FORM_SIZE:
           return 'Logo file size exceeds the maximum allowed limit';
         case UPLOAD_ERR_PARTIAL:
@@ -816,10 +819,13 @@ class SupplierController
       }
     }
 
-    // Validate file size (5MB max)
-    $maxSize = 5 * 1024 * 1024; // 5MB in bytes
+    // Get the smaller of PHP's limit or our limit
+    $phpMaxSize = $this->parseSize(ini_get('upload_max_filesize'));
+    $maxSize = min(5 * 1024 * 1024, $phpMaxSize); // 5MB or PHP limit, whichever is smaller
+
     if ($file['size'] > $maxSize) {
-      return 'Logo file size must not exceed 5MB';
+      $maxSizeFormatted = $this->formatBytes($maxSize);
+      return 'Logo file size must not exceed ' . $maxSizeFormatted;
     }
 
     // Validate file type
@@ -857,5 +863,40 @@ class SupplierController
     }
 
     return null; // No errors
+  }
+
+  /**
+   * Parse a size string (like "2M") to bytes
+   */
+  private function parseSize($size)
+  {
+    $size = trim($size);
+    $last = strtolower(substr($size, -1, 1));
+    $value = (int)substr($size, 0, -1);
+
+    switch ($last) {
+      case 'g':
+        $value *= 1024;
+      case 'm':
+        $value *= 1024;
+      case 'k':
+        $value *= 1024;
+    }
+
+    return $value;
+  }
+
+  /**
+   * Format bytes to human readable format
+   */
+  private function formatBytes($size)
+  {
+    $units = array('B', 'KB', 'MB', 'GB');
+
+    for ($i = 0; $size > 1024 && $i < count($units) - 1; $i++) {
+      $size /= 1024;
+    }
+
+    return round($size, 2) . ' ' . $units[$i];
   }
 }

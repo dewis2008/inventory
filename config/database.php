@@ -63,8 +63,13 @@ function getConnection($tenantId = null)
       strpos($uri, 'auth') !== false
     );
 
-    if ($isPublicPage) {
-      // For public pages, return master connection (for auth operations)
+    // Also check if this is account deletion in progress
+    $isDeletionInProgress = (
+      strpos($uri, '/account/delete') !== false
+    );
+
+    if ($isPublicPage || $isDeletionInProgress) {
+      // For public pages or account deletion, return master connection (for auth operations)
       return $manager->getMasterConnection();
     }
 
@@ -72,7 +77,32 @@ function getConnection($tenantId = null)
     throw new \Exception('Please log in to access your personal inventory.');
   }
 
-  return $manager->getTenantConnection($tenantId);
+  // Check if tenant exists before trying to get connection
+  try {
+    return $manager->getTenantConnection($tenantId);
+  } catch (Exception $e) {
+    // If tenant doesn't exist (possibly deleted during account deletion), return master connection
+    if (
+      strpos($e->getMessage(), 'Tenant not found') !== false ||
+      strpos($e->getMessage(), 'inactive') !== false
+    ) {
+
+      // Check if this is happening during account deletion
+      $uri = $_SERVER['REQUEST_URI'] ?? '';
+      $isDeletionContext = (
+        strpos($uri, '/account/delete') !== false ||
+        strpos($uri, '/logout') !== false
+      );
+
+      if ($isDeletionContext) {
+        error_log("Tenant {$tenantId} not found during deletion/logout context, using master connection");
+        return $manager->getMasterConnection();
+      }
+    }
+
+    // Re-throw the exception for other cases
+    throw $e;
+  }
 }
 
 /**

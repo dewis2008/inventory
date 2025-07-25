@@ -54,7 +54,20 @@ if ($isPublicRoute) {
   }
 
   // User is authenticated, get their tenant connection
-  $conn = getConnection();
+  // For account deletion, we need special handling if tenant is being deleted
+  try {
+    $conn = getConnection();
+  } catch (Exception $e) {
+    // If we can't get tenant connection and this is account deletion, use master connection
+    if (
+      $uri === 'inventory/public/account/delete' &&
+      strpos($e->getMessage(), 'Please log in to access') !== false
+    ) {
+      $conn = getMasterConnection();
+    } else {
+      throw $e;
+    }
+  }
 }
 
 // Initialize multi-session support
@@ -95,11 +108,24 @@ if ($uri === 'inventory/public/login') {
   $controller = new AuthController($conn);
   $controller->getActiveSessions();
 } elseif ($uri === 'inventory/public/account/delete') {
-  $controller = new AuthController($conn);
-  if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $controller->deleteAccount();
-  } else {
-    $controller->showDeleteAccount();
+  // Account deletion requires special handling due to tenant deletion
+  try {
+    AuthController::requireLogin();
+    $controller = new AuthController($conn);
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+      $controller->deleteAccount();
+    } else {
+      $controller->showDeleteAccount();
+    }
+  } catch (Exception $e) {
+    // If tenant context is lost during deletion process, redirect to login
+    if (strpos($e->getMessage(), 'Please log in to access') !== false) {
+      $_SESSION['error'] = 'Session expired during account deletion. Please log in again.';
+      header('Location: /inventory/public/login');
+      exit();
+    } else {
+      throw $e;
+    }
   }
 }
 // Protected routes (require authentication)
@@ -257,6 +283,10 @@ elseif ($uri === 'inventory/public/stock-movements') {
   $data = $controller->getChartData($period);
   header('Content-Type: application/json');
   echo json_encode($data);
+  exit();
+} elseif ($uri === 'inventory/public/settings') {
+  AuthController::requireLogin();
+  include __DIR__ . '/../app/settings.php';
   exit();
 } else {
   // Default route - redirect to login if not authenticated, or dashboard if authenticated

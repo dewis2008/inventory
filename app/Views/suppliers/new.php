@@ -51,7 +51,7 @@
         accept="image/jpeg,image/jpg,image/png,image/gif"
         title="Upload a logo image (JPG, PNG, GIF - max 5MB)">
       <small class="form-text">Supported formats: JPG, JPEG, PNG, GIF</small>
-      <small class="form-text">Max file size: 5MB, Min dimensions: 50x50px</small>
+      <small class="form-text">Max file size: <?php echo ini_get('upload_max_filesize'); ?>B, Min dimensions: 50x50px</small>
     </div>
     <div class="form-group">
       <label>Status</label>
@@ -164,7 +164,20 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
     // Validate logo file (if provided)
     if (logo && logo.size > 0) {
       const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif'];
-      const maxSize = 5 * 1024 * 1024; // 5MB
+      // Get PHP's upload limit - convert to bytes
+      const phpLimit = '<?php echo ini_get("upload_max_filesize"); ?>';
+      let maxSize = 2 * 1024 * 1024; // Default to 2MB
+
+      // Parse PHP limit
+      const unit = phpLimit.slice(-1).toLowerCase();
+      const value = parseInt(phpLimit.slice(0, -1));
+      if (unit === 'm') {
+        maxSize = value * 1024 * 1024;
+      } else if (unit === 'k') {
+        maxSize = value * 1024;
+      } else if (unit === 'g') {
+        maxSize = value * 1024 * 1024 * 1024;
+      }
 
       if (!allowedTypes.includes(logo.type)) {
         showValidationError('Logo must be a valid image file (JPG, JPEG, PNG, or GIF)', 'logo');
@@ -172,7 +185,8 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
       }
 
       if (logo.size > maxSize) {
-        showValidationError('Logo file size must not exceed 5MB', 'logo');
+        const maxSizeMB = (maxSize / (1024 * 1024)).toFixed(1);
+        showValidationError(`Logo file size must not exceed ${maxSizeMB}MB`, 'logo');
         return false;
       }
 

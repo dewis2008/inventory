@@ -414,4 +414,12 @@ class Category
   {
     return $this->getProductCountForCategory($userId, $categoryId);
   }
+
+  /**
+   * Check if category name already exists (public method for AJAX requests)
+   */
+  public function checkDuplicateName($userId, $name, $excludeId = null)
+  {
+    return $this->categoryNameExists($userId, $name, $excludeId);
+  }
 }

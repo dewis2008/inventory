@@ -75,13 +75,13 @@ class IndividualUserTenant
       $masterConn->exec("CREATE DATABASE `{$databaseName}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
 
       // 5. Create schema in the new tenant database
-      $tenantConn = new PDO(
+      $tenantConn = new \PDO(
         "mysql:unix_socket=/Applications/XAMPP/xamppfiles/var/mysql/mysql.sock;dbname={$databaseName};charset=utf8mb4",
         'root',
         '',
         [
-          PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-          PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+          \PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION,
+          \PDO::ATTR_DEFAULT_FETCH_MODE => \PDO::FETCH_ASSOC,
         ]
       );
 
@@ -176,7 +176,22 @@ class IndividualUserTenant
    */
   public static function deleteUserAccount($email, $password = null)
   {
-    $masterConn = getMasterConnection();
+    // Get a fresh master connection to avoid any transaction issues
+    try {
+      $masterConn = new \PDO(
+        "mysql:unix_socket=/Applications/XAMPP/xamppfiles/var/mysql/mysql.sock;dbname=inventory_master;charset=utf8mb4",
+        'root',
+        '',
+        [
+          \PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION,
+          \PDO::ATTR_DEFAULT_FETCH_MODE => \PDO::FETCH_ASSOC,
+          \PDO::ATTR_AUTOCOMMIT => true // Enable autocommit to avoid transaction conflicts
+        ]
+      );
+    } catch (Exception $e) {
+      throw new Exception("Failed to connect to master database: " . $e->getMessage());
+    }
+
     $transactionActive = false;
 
     try {
@@ -197,6 +212,13 @@ class IndividualUserTenant
         }
       }
 
+      // Check if there's an active transaction and roll it back if necessary
+      if ($masterConn->inTransaction()) {
+        error_log("Rolling back existing transaction before account deletion");
+        $masterConn->rollback();
+      }
+
+      // Start fresh transaction
       $masterConn->beginTransaction();
       $transactionActive = true;
 
@@ -204,10 +226,10 @@ class IndividualUserTenant
       $tenantId = $userTenant['tenant_id'];
       $databaseName = $userTenant['database_name'];
 
-      // 2. Remove uploaded files from tenant database
+      // 2. Remove uploaded files from tenant database (before dropping database)
       self::cleanupTenantFiles($databaseName);
 
-      // 3. Delete tenant database first (before removing master records)
+      // 3. Delete tenant database
       $masterConn->exec("DROP DATABASE IF EXISTS `{$databaseName}`");
 
       // 4. Remove tenant configurations
@@ -245,20 +267,26 @@ class IndividualUserTenant
       $stmt = $masterConn->prepare("DELETE FROM global_users WHERE id = ?");
       $stmt->execute([$globalUserId]);
 
+      // Commit transaction
       $masterConn->commit();
       $transactionActive = false;
 
+      error_log("Account deletion completed successfully for {$email} - Database: {$databaseName}");
+
       return [
         'success' => true,
-        'message' => 'Account and all associated data deleted successfully',
+        'message' => 'Account and all associated data deleted successfully. Thank you for using our inventory management system.',
         'deleted_database' => $databaseName,
-        'deleted_user_id' => $globalUserId
+        'deleted_user_id' => $globalUserId,
+        'deleted_email' => $email,
+        'deletion_timestamp' => date('Y-m-d H:i:s')
       ];
     } catch (Exception $e) {
       // Rollback transaction if active
-      if ($transactionActive) {
+      if ($transactionActive && isset($masterConn) && $masterConn->inTransaction()) {
         try {
           $masterConn->rollback();
+          error_log("Transaction rolled back during account deletion for {$email}");
         } catch (Exception $rollbackError) {
           error_log("Rollback failed during account deletion: " . $rollbackError->getMessage());
         }
@@ -266,32 +294,74 @@ class IndividualUserTenant
 
       error_log("Account deletion failed for {$email}: " . $e->getMessage());
       throw new Exception("Failed to delete account: " . $e->getMessage());
+    } finally {
+      // Ensure connection is closed
+      if (isset($masterConn)) {
+        $masterConn = null;
+      }
     }
   }
 
   /**
    * Login user and set their tenant context
    */
-  public static function loginUser($email, $password)
+  public static function loginUser($identifier, $password)
   {
     try {
       $masterConn = getMasterConnection();
+      $globalUser = null;
+      $userTenant = null;
 
-      // Get user from global_users table
-      $stmt = $masterConn->prepare("
-                SELECT id, email, password_hash, first_name, last_name 
-                FROM global_users 
-                WHERE email = ? AND status = 'active'
-            ");
-      $stmt->execute([$email]);
-      $globalUser = $stmt->fetch();
+      // First try to find user by email (identifier is email)
+      if (filter_var($identifier, FILTER_VALIDATE_EMAIL)) {
+        $stmt = $masterConn->prepare("
+                    SELECT id, email, password_hash, first_name, last_name 
+                    FROM global_users 
+                    WHERE email = ? AND status = 'active'
+                ");
+        $stmt->execute([$identifier]);
+        $globalUser = $stmt->fetch();
 
-      if (!$globalUser || !password_verify($password, $globalUser['password_hash'])) {
-        return ['success' => false, 'message' => 'Invalid email or password'];
+        if ($globalUser) {
+          $userTenant = self::getUserTenant($identifier);
+        }
+      } else {
+        // Try to find user by username (search across all tenant databases)
+        $stmt = $masterConn->prepare("
+                    SELECT id, email, password_hash, first_name, last_name 
+                    FROM global_users 
+                    WHERE status = 'active'
+                ");
+        $stmt->execute();
+        $globalUsers = $stmt->fetchAll();
+
+        // Check each user's tenant database for matching username
+        foreach ($globalUsers as $user) {
+          $tenant = self::getUserTenant($user['email']);
+          if ($tenant) {
+            try {
+              $tenantConn = getConnection($tenant['tenant_id']);
+              $stmt = $tenantConn->prepare("SELECT * FROM users WHERE username = ? AND id = ?");
+              $stmt->execute([$identifier, $tenant['tenant_user_id']]);
+              $tenantUser = $stmt->fetch();
+
+              if ($tenantUser) {
+                $globalUser = $user;
+                $userTenant = $tenant;
+                break;
+              }
+            } catch (Exception $e) {
+              // Skip this tenant if connection fails
+              continue;
+            }
+          }
+        }
       }
 
-      // Get user's tenant information
-      $userTenant = self::getUserTenant($email);
+      if (!$globalUser || !password_verify($password, $globalUser['password_hash'])) {
+        return ['success' => false, 'message' => 'Invalid username/email or password'];
+      }
+
       if (!$userTenant) {
         return ['success' => false, 'message' => 'User account setup incomplete'];
       }
@@ -451,13 +521,14 @@ class IndividualUserTenant
   {
     try {
       // Connect to tenant database to get file paths
-      $tenantConn = new PDO(
+      $tenantConn = new \PDO(
         "mysql:unix_socket=/Applications/XAMPP/xamppfiles/var/mysql/mysql.sock;dbname={$databaseName};charset=utf8mb4",
         'root',
         '',
         [
-          PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-          PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+          \PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION,
+          \PDO::ATTR_DEFAULT_FETCH_MODE => \PDO::FETCH_ASSOC,
+          \PDO::ATTR_TIMEOUT => 5 // Add timeout to prevent hanging
         ]
       );
 
@@ -485,6 +556,9 @@ class IndividualUserTenant
         // Suppliers table might not exist, continue
       }
 
+      // Close connection explicitly
+      $tenantConn = null;
+
       // Delete physical files
       foreach ($uploadPaths as $path) {
         if (!empty($path)) {
@@ -496,7 +570,7 @@ class IndividualUserTenant
         }
       }
     } catch (Exception $e) {
-      error_log("Error cleaning up tenant files: " . $e->getMessage());
+      error_log("Error cleaning up tenant files for database {$databaseName}: " . $e->getMessage());
       // Don't fail the entire deletion process if file cleanup fails
     }
   }

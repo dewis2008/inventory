@@ -8,6 +8,7 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
   <link rel="stylesheet" href="/inventory/public/css/login.css">
+  <link rel="stylesheet" href="/inventory/public/css/account-deletion-notifications.css">
 </head>
 
 <body>
@@ -92,7 +93,7 @@
             <i class="fas fa-user"></i>
           </span>
           <input type="text" class="form-control" id="username" name="username"
-            placeholder="Enter your username or email" autocomplete="off">
+            placeholder="Enter your username or email" autocomplete="off" required>
         </div>
       </div>
 
@@ -103,7 +104,7 @@
             <i class="fas fa-lock"></i>
           </span>
           <input type="password" class="form-control" id="password" name="password"
-            placeholder="Enter your password" autocomplete="off">
+            placeholder="Enter your password" autocomplete="off" required>
           <button type="button" class="password-toggle" onclick="togglePassword()">
             <i class="fas fa-eye" id="toggleIcon"></i>
           </button>
@@ -255,6 +256,88 @@
           dismissNotification(initialSuccess);
         }, 6000);
       }
+
+      // Handle SweetAlert messages from account deletion
+      <?php if (isset($swal_success) && $swal_success && isset($swal_message)): ?>
+        <?php
+        $messageParts = explode('|', $swal_message);
+        $title = $messageParts[0] ?? 'Account Successfully Deleted';
+        $message = $messageParts[1] ?? 'Your account has been permanently deleted.';
+        $details = $messageParts[2] ?? '';
+        ?>
+        Swal.fire({
+          title: "✅ <?php echo htmlspecialchars($title); ?>",
+          html: `<div class="account-deletion-success">
+                  <p><strong><?php echo htmlspecialchars($message); ?></strong></p>
+                  
+                  <div class="alert alert-success">
+                    <i class="fas fa-check-circle"></i>
+                    <strong>Deletion Complete</strong><br>
+                    All your data including inventory database, products, categories, suppliers, and uploaded files have been completely removed from our system.
+                  </div>
+                  
+                  <?php if (!empty($details)): ?>
+                  <div class="alert alert-info">
+                    <i class="fas fa-info-circle"></i>
+                    <strong>Deletion Details:</strong><br>
+                    <small><?php echo htmlspecialchars($details); ?></small>
+                  </div>
+                  <?php endif; ?>
+                  
+                  <div style="margin-top: 20px; padding: 15px; background-color: #f8f9fa; border-radius: 8px; border-left: 4px solid #007bff;">
+                    <i class="fas fa-heart" style="color: #007bff;"></i>
+                    <strong>Thank you for using our inventory management system.</strong><br>
+                    <small>We hope to serve you again in the future!</small>
+                  </div>
+                 </div>`,
+          icon: "success",
+          confirmButtonText: "OK",
+          allowOutsideClick: false,
+          width: 650,
+          padding: "2.5em",
+          customClass: {
+            popup: "account-deletion-success-popup",
+            title: "text-success",
+            confirmButton: "btn btn-success btn-lg",
+          },
+        });
+      <?php elseif (isset($swal_error) && $swal_error && isset($swal_message)): ?>
+        <?php
+        $messageParts = explode('|', $swal_message);
+        $title = $messageParts[0] ?? 'Account Deletion Failed';
+        $message = $messageParts[1] ?? 'An error occurred during account deletion.';
+        $details = $messageParts[2] ?? '';
+        ?>
+        Swal.fire({
+          title: "❌ <?php echo htmlspecialchars($title); ?>",
+          html: `<div class="account-deletion-error">
+                  <p><strong><?php echo htmlspecialchars($message); ?></strong></p>
+                  
+                  <div class="alert alert-danger">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <strong>Deletion Failed</strong><br>
+                    Your account data remains intact and no changes have been made.
+                  </div>
+                  
+                  <?php if (!empty($details)): ?>
+                  <div class="alert alert-info">
+                    <i class="fas fa-info-circle"></i>
+                    <strong>Next Steps:</strong><br>
+                    <small><?php echo htmlspecialchars($details); ?></small>
+                  </div>
+                  <?php endif; ?>
+                 </div>`,
+          icon: "error",
+          confirmButtonText: "OK",
+          width: 650,
+          padding: "2.5em",
+          customClass: {
+            popup: "account-deletion-error-popup",
+            title: "text-danger",
+            confirmButton: "btn btn-danger btn-lg",
+          },
+        });
+      <?php endif; ?>
     });
   </script>
 </body>
