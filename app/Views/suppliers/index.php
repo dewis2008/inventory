@@ -110,7 +110,7 @@ require_once __DIR__ . '/../layouts/header.php';
   </div>
   <div class="content-wrapper">
     <!-- Sort control for table view - always present but conditionally hidden -->
-    <div id="sort-controls" class="grid-sorting" style="<?php echo empty($suppliers) ? 'display: none;' : ''; ?>">
+    <div id="sort-controls" class="grid-sorting" style="<?php echo empty($suppliers) ? 'display: none;' : 'display: flex;'; ?>">
       <div class="sort-dropdown">
         <label for="sort-select">Sort by:</label>
         <select id="sort-select" class="sort-select">

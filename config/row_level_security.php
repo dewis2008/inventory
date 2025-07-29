@@ -162,6 +162,10 @@ class RowLevelSecurityManager
         FOR EACH ROW
         BEGIN
             DECLARE current_tenant INT;
+            DECLARE product_count INT;
+            DECLARE max_products INT;
+            DECLARE tenant_db_name VARCHAR(255);
+            
             SET current_tenant = @current_tenant_id;
             
             IF current_tenant IS NULL THEN
@@ -171,6 +175,26 @@ class RowLevelSecurityManager
             -- Validate user belongs to current tenant
             IF NOT validate_tenant_access(NEW.user_id) THEN
                 SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Access denied: User does not belong to current tenant';
+            END IF;
+            
+            -- Check product limit
+            SET tenant_db_name = CONCAT('tenant_', current_tenant);
+            
+            -- Get max_products from master database
+            SET @sql = CONCAT('SELECT config_value INTO @max_products FROM master_inventory.tenant_configurations WHERE tenant_id = ', current_tenant, ' AND config_key = ''max_products''');
+            PREPARE stmt FROM @sql;
+            EXECUTE stmt;
+            DEALLOCATE PREPARE stmt;
+            
+            SET max_products = CAST(@max_products AS UNSIGNED);
+            
+            IF max_products IS NOT NULL AND max_products > 0 THEN
+                -- Count current products for the user
+                SELECT COUNT(*) INTO product_count FROM products WHERE user_id = NEW.user_id;
+                
+                IF product_count >= max_products THEN
+                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = CONCAT('Product limit reached. Maximum allowed: ', max_products);
+                END IF;
             END IF;
         END
         ";
@@ -217,6 +241,10 @@ class RowLevelSecurityManager
         FOR EACH ROW
         BEGIN
             DECLARE current_tenant INT;
+            DECLARE category_count INT;
+            DECLARE max_categories INT;
+            DECLARE tenant_db_name VARCHAR(255);
+            
             SET current_tenant = @current_tenant_id;
             
             IF current_tenant IS NULL THEN
@@ -225,6 +253,26 @@ class RowLevelSecurityManager
             
             IF NOT validate_tenant_access(NEW.user_id) THEN
                 SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Access denied: User does not belong to current tenant';
+            END IF;
+            
+            -- Check category limit
+            SET tenant_db_name = CONCAT('tenant_', current_tenant);
+            
+            -- Get max_categories from master database
+            SET @sql = CONCAT('SELECT config_value INTO @max_categories FROM master_inventory.tenant_configurations WHERE tenant_id = ', current_tenant, ' AND config_key = ''max_categories''');
+            PREPARE stmt FROM @sql;
+            EXECUTE stmt;
+            DEALLOCATE PREPARE stmt;
+            
+            SET max_categories = CAST(@max_categories AS UNSIGNED);
+            
+            IF max_categories IS NOT NULL AND max_categories > 0 THEN
+                -- Count current categories for the user
+                SELECT COUNT(*) INTO category_count FROM categories WHERE user_id = NEW.user_id;
+                
+                IF category_count >= max_categories THEN
+                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = CONCAT('Category limit reached. Maximum allowed: ', max_categories);
+                END IF;
             END IF;
         END
         ";
@@ -268,6 +316,10 @@ class RowLevelSecurityManager
         FOR EACH ROW
         BEGIN
             DECLARE current_tenant INT;
+            DECLARE supplier_count INT;
+            DECLARE max_suppliers INT;
+            DECLARE tenant_db_name VARCHAR(255);
+            
             SET current_tenant = @current_tenant_id;
             
             IF current_tenant IS NULL THEN
@@ -276,6 +328,26 @@ class RowLevelSecurityManager
             
             IF NOT validate_tenant_access(NEW.user_id) THEN
                 SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Access denied: User does not belong to current tenant';
+            END IF;
+            
+            -- Check supplier limit
+            SET tenant_db_name = CONCAT('tenant_', current_tenant);
+            
+            -- Get max_suppliers from master database
+            SET @sql = CONCAT('SELECT config_value INTO @max_suppliers FROM master_inventory.tenant_configurations WHERE tenant_id = ', current_tenant, ' AND config_key = ''max_suppliers''');
+            PREPARE stmt FROM @sql;
+            EXECUTE stmt;
+            DEALLOCATE PREPARE stmt;
+            
+            SET max_suppliers = CAST(@max_suppliers AS UNSIGNED);
+            
+            IF max_suppliers IS NOT NULL AND max_suppliers > 0 THEN
+                -- Count current suppliers for the user
+                SELECT COUNT(*) INTO supplier_count FROM suppliers WHERE user_id = NEW.user_id;
+                
+                IF supplier_count >= max_suppliers THEN
+                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = CONCAT('Supplier limit reached. Maximum allowed: ', max_suppliers);
+                END IF;
             END IF;
         END
         ";

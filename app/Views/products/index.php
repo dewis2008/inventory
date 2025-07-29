@@ -100,8 +100,8 @@ require_once __DIR__ . '/../layouts/header.php';
 
   <!-- Add content-wrapper here -->
   <div class="content-wrapper">
-    <!-- Sort control for all views - always present but conditionally hidden -->
-    <div id="sort-controls" class="grid-sorting" style="<?php echo (empty($products) || count($products) === 0) ? 'display: none;' : ''; ?>">
+    <!-- Sort control for table view - always present but conditionally hidden -->
+    <div id="sort-controls" class="grid-sorting" style="<?php echo (empty($products) || count($products) === 0) ? 'display: none;' : 'display: flex;'; ?>">
       <div class="sort-dropdown">
         <label for="sort-select">Sort by:</label>
         <select id="sort-select" class="sort-select">

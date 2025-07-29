@@ -119,9 +119,55 @@ class Category
     return $stmt->fetch(\PDO::FETCH_ASSOC);
   }
 
+  /**
+   * Check if adding a new category would exceed the tenant's category limit
+   */
+  private function checkCategoryLimit($userId)
+  {
+    try {
+      // Get current tenant ID from session or context
+      $tenantId = $_SESSION['tenant_id'] ?? null;
+      if (!$tenantId) {
+        // If no tenant context, skip limit check (for backwards compatibility)
+        return;
+      }
+
+      // Get tenant configurations
+      $masterConn = getMasterConnection();
+      require_once __DIR__ . '/Tenant.php';
+      $tenantModel = new Tenant($masterConn);
+      $configs = $tenantModel->getTenantConfigurations($tenantId);
+
+      // Check if max_categories limit exists
+      if (!isset($configs['max_categories'])) {
+        // No limit configured, allow creation
+        return;
+      }
+
+      $maxCategories = (int)$configs['max_categories'];
+
+      // Count current categories for the user
+      $currentCount = $this->count($userId);
+
+      if ($currentCount >= $maxCategories) {
+        throw new Exception("Category limit reached. You can have a maximum of {$maxCategories} categories. Please delete some categories or upgrade your plan to add more.");
+      }
+    } catch (Exception $e) {
+      // If it's our custom limit exception, re-throw it
+      if (strpos($e->getMessage(), 'Category limit reached') !== false) {
+        throw $e;
+      }
+      // For other errors (like missing tenant info), log and continue
+      error_log("Error checking category limit: " . $e->getMessage());
+    }
+  }
+
   public function addCategory($userId, $name, $description, $image = null, $status = 'active')
   {
     try {
+      // Check category limit before adding
+      $this->checkCategoryLimit($userId);
+
       if (!$this->conn) {
         throw new Exception("Database connection not established");
       }

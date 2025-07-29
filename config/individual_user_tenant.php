@@ -499,6 +499,8 @@ class IndividualUserTenant
     $configs = [
       ['max_users', '1', 'integer'],
       ['max_products', '10000', 'integer'],
+      ['max_categories', '1000', 'integer'],
+      ['max_suppliers', '1000', 'integer'],
       ['storage_limit_mb', '1000', 'integer'],
       ['backup_enabled', 'true', 'boolean'],
       ['api_access_enabled', 'true', 'boolean']

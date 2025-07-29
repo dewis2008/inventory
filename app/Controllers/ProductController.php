@@ -360,8 +360,11 @@ class ProductController
       $result = $this->productModel->bulkDelete($userId, $ids);
 
       if ($result['success']) {
-        foreach ($result['products'] as $product) {
-          ActivityLogger::log('product', $product['name'], 'deleted', null, $userId);
+        // Log activity for each deleted product if products data is available
+        if (isset($result['products']) && is_array($result['products'])) {
+          foreach ($result['products'] as $product) {
+            ActivityLogger::log('product', $product['name'], 'deleted', null, $userId);
+          }
         }
         ActivityLogger::broadcastDashboardUpdate([], $userId);
         echo json_encode(['success' => true, 'message' => 'Products deleted successfully']);

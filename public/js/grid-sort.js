@@ -564,9 +564,17 @@ class GridSorter {
       gridContainer.style.display = currentView === "grid" ? "grid" : "none";
     }
 
-    // Show sort controls when we have results
+    // Show appropriate sort controls based on current view when we have results
     const sortControls = document.getElementById("sort-controls");
-    if (sortControls) sortControls.style.display = "flex";
+    const gridSortControls = document.getElementById("grid-sort-controls");
+
+    if (currentView === "table") {
+      if (sortControls) sortControls.style.display = "flex";
+      if (gridSortControls) gridSortControls.style.display = "none";
+    } else if (currentView === "grid") {
+      if (sortControls) sortControls.style.display = "none";
+      if (gridSortControls) gridSortControls.style.display = "flex";
+    }
 
     // Update table view with sorted data
     if (tableBody) {
@@ -795,9 +803,17 @@ class GridSorter {
       gridContainer.style.display = currentView === "grid" ? "grid" : "none";
     }
 
-    // Show sort controls when we have results
+    // Show appropriate sort controls based on current view when we have results
     const sortControls = document.getElementById("sort-controls");
-    if (sortControls) sortControls.style.display = "";
+    const gridSortControls = document.getElementById("grid-sort-controls");
+
+    if (currentView === "table") {
+      if (sortControls) sortControls.style.display = "flex";
+      if (gridSortControls) gridSortControls.style.display = "none";
+    } else if (currentView === "grid") {
+      if (sortControls) sortControls.style.display = "none";
+      if (gridSortControls) gridSortControls.style.display = "flex";
+    }
 
     // Update table view with sorted data
     if (tableBody) {
@@ -1041,9 +1057,17 @@ class GridSorter {
       gridContainer.style.display = currentView === "grid" ? "grid" : "none";
     }
 
-    // Show sort controls when we have results
+    // Show appropriate sort controls based on current view when we have results
     const sortControls = document.getElementById("sort-controls");
-    if (sortControls) sortControls.style.display = "";
+    const gridSortControls = document.getElementById("grid-sort-controls");
+
+    if (currentView === "table") {
+      if (sortControls) sortControls.style.display = "flex";
+      if (gridSortControls) gridSortControls.style.display = "none";
+    } else if (currentView === "grid") {
+      if (sortControls) sortControls.style.display = "none";
+      if (gridSortControls) gridSortControls.style.display = "flex";
+    }
 
     // Update table view with sorted data
     if (tableBody) {
@@ -1230,9 +1254,17 @@ class GridSorter {
       gridContainer.style.display = currentView === "grid" ? "grid" : "none";
     }
 
-    // Show sort controls when we have results
+    // Show appropriate sort controls based on current view when we have results
     const sortControls = document.getElementById("sort-controls");
-    if (sortControls) sortControls.style.display = "flex";
+    const gridSortControls = document.getElementById("grid-sort-controls");
+
+    if (currentView === "table") {
+      if (sortControls) sortControls.style.display = "flex";
+      if (gridSortControls) gridSortControls.style.display = "none";
+    } else if (currentView === "grid") {
+      if (sortControls) sortControls.style.display = "none";
+      if (gridSortControls) gridSortControls.style.display = "flex";
+    }
 
     // Update table view with sorted data
     if (tableBody) {

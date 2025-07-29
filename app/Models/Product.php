@@ -198,9 +198,55 @@ class Product
     return $stmt->fetch(\PDO::FETCH_ASSOC);
   }
 
+  /**
+   * Check if adding a new product would exceed the tenant's product limit
+   */
+  private function checkProductLimit($userId)
+  {
+    try {
+      // Get current tenant ID from session or context
+      $tenantId = $_SESSION['tenant_id'] ?? null;
+      if (!$tenantId) {
+        // If no tenant context, skip limit check (for backwards compatibility)
+        return;
+      }
+
+      // Get tenant configurations
+      $masterConn = getMasterConnection();
+      require_once __DIR__ . '/Tenant.php';
+      $tenantModel = new Tenant($masterConn);
+      $configs = $tenantModel->getTenantConfigurations($tenantId);
+
+      // Check if max_products limit exists
+      if (!isset($configs['max_products'])) {
+        // No limit configured, allow creation
+        return;
+      }
+
+      $maxProducts = (int)$configs['max_products'];
+
+      // Count current products for the user
+      $currentCount = $this->count($userId);
+
+      if ($currentCount >= $maxProducts) {
+        throw new Exception("Product limit reached. You can have a maximum of {$maxProducts} products. Please delete some products or upgrade your plan to add more.");
+      }
+    } catch (Exception $e) {
+      // If it's our custom limit exception, re-throw it
+      if (strpos($e->getMessage(), 'Product limit reached') !== false) {
+        throw $e;
+      }
+      // For other errors (like missing tenant info), log and continue
+      error_log("Error checking product limit: " . $e->getMessage());
+    }
+  }
+
   public function addProduct($userId, $name, $sku, $description, $price, $stock, $category_id, $supplier_id, $image, $status = 'active')
   {
     try {
+      // Check product limit before adding
+      $this->checkProductLimit($userId);
+
       // Verify that category belongs to the user (if user_id column exists in categories)
       if ($category_id) {
         $categorySql = "SELECT id FROM categories WHERE id = ?";
@@ -433,6 +479,20 @@ class Product
 
       $placeholders = str_repeat('?,', count($ids) - 1) . '?';
 
+      // First, fetch the product details before deletion for activity logging
+      $sql = "SELECT id, name FROM products WHERE id IN ($placeholders)";
+      $params = $ids;
+
+      $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'products', $userId);
+      if ($userWhere) {
+        $sql .= $userWhere;
+        $params[] = $userId;
+      }
+
+      $stmt = $this->conn->prepare($sql);
+      $stmt->execute($params);
+      $productsToDelete = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
       // Delete related stock movements first
       $sql = "DELETE FROM stock_movements WHERE product_id IN ($placeholders)";
       $params = $ids;
@@ -466,7 +526,8 @@ class Product
       return [
         'success' => true,
         'message' => "Successfully deleted {$deletedCount} product(s)",
-        'deleted_count' => $deletedCount
+        'deleted_count' => $deletedCount,
+        'products' => $productsToDelete
       ];
     } catch (Exception $e) {
       $this->conn->rollback();
