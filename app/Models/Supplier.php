@@ -35,6 +35,11 @@ class Supplier
     $sql .= " WHERE 1=1";
     $params = [];
 
+    // Bind user ID for the products join condition first to preserve placeholder order
+    if ($productUserWhere && $userId !== null) {
+      $params[] = $userId;
+    }
+
     // Add user filtering for suppliers if column exists
     $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'suppliers', $userId, 's');
     if ($userWhere) {
@@ -104,8 +109,26 @@ class Supplier
       $sql .= $productUserWhere;
     }
 
-    $sql .= " WHERE (s.name LIKE ? OR s.email LIKE ? OR s.phone LIKE ? OR s.description LIKE ?)";
-    $params = ["%$search%", "%$search%", "%$search%", "%$search%"];
+    // Prepare params in the same order as placeholders appear in the SQL
+    $params = [];
+
+    // First placeholder comes from the JOIN condition if present
+    if ($productUserWhere && $userId !== null) {
+      $params[] = $userId;
+    }
+
+    // Build search WHERE with columns that exist
+    $sql .= " WHERE (s.name LIKE ? OR s.email LIKE ? OR s.phone LIKE ?";
+    $params[] = "%$search%";
+    $params[] = "%$search%";
+    $params[] = "%$search%";
+
+    // Only include description if the column exists
+    if (\App\Helpers\DatabaseSchemaHelper::hasColumn($this->conn, 'suppliers', 'description')) {
+      $sql .= " OR s.description LIKE ?";
+      $params[] = "%$search%";
+    }
+    $sql .= ")";
 
     // Add user filtering for suppliers if column exists
     $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'suppliers', $userId, 's');

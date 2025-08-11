@@ -557,46 +557,75 @@ class SupplierController
         $sort_direction = 'asc';
       }
 
-      // Get filtered count
-      $filtered_count = $this->supplierModel->countSearchResults($userId, $search);
-
-      // Calculate total pages
-      $total_pages = ceil($filtered_count / $per_page);
-
-      // Create pagination params
-      $paginationParams = [
-        'per_page' => $per_page
+      // Parse filter parameters for non-search mode
+      $filter = [
+        'show_active' => isset($_GET['show_active']) ? $_GET['show_active'] !== '0' : true,
+        'show_inactive' => isset($_GET['show_inactive']) ? $_GET['show_inactive'] !== '0' : true
       ];
 
-      // Add search parameter to pagination links if present
+      $paginationParams = ['per_page' => $per_page];
+
       if (!empty($search)) {
+        // Count and fetch using search
+        $filtered_count = $this->supplierModel->countSearchResults($userId, $search);
+        $total_pages = max(1, (int)ceil($filtered_count / $per_page));
+
         $paginationParams['q'] = $search;
+        if (isset($_GET['sort_column']) && isset($_GET['sort_direction'])) {
+          $paginationParams['sort_column'] = $sort_column;
+          $paginationParams['sort_direction'] = $sort_direction;
+        }
+
+        $pagination = new FilteredPagination(
+          $page,
+          $total_pages,
+          $filtered_count,
+          $per_page,
+          $paginationParams
+        );
+
+        $suppliers = $this->supplierModel->searchSuppliers(
+          $userId,
+          $search,
+          $per_page,
+          ($page - 1) * $per_page,
+          $sort_column,
+          $sort_direction
+        );
+      } else {
+        // No search term: use filter-based count and fetch
+        $filtered_count = $this->supplierModel->getFilteredCount($userId, $filter);
+        $total_pages = max(1, (int)ceil($filtered_count / $per_page));
+
+        // Add filter parameters to pagination
+        if (isset($_GET['show_active'])) {
+          $paginationParams['show_active'] = $_GET['show_active'];
+        }
+        if (isset($_GET['show_inactive'])) {
+          $paginationParams['show_inactive'] = $_GET['show_inactive'];
+        }
+        if (isset($_GET['sort_column']) && isset($_GET['sort_direction'])) {
+          $paginationParams['sort_column'] = $sort_column;
+          $paginationParams['sort_direction'] = $sort_direction;
+        }
+
+        $pagination = new FilteredPagination(
+          $page,
+          $total_pages,
+          $filtered_count,
+          $per_page,
+          $paginationParams
+        );
+
+        $suppliers = $this->supplierModel->getAllSuppliers(
+          $userId,
+          $per_page,
+          ($page - 1) * $per_page,
+          $filter,
+          $sort_column,
+          $sort_direction
+        );
       }
-
-      // Add sort parameters to pagination links if present
-      if (isset($_GET['sort_column']) && isset($_GET['sort_direction'])) {
-        $paginationParams['sort_column'] = $sort_column;
-        $paginationParams['sort_direction'] = $sort_direction;
-      }
-
-      // Initialize FilteredPagination
-      $pagination = new FilteredPagination(
-        $page,
-        $total_pages,
-        $filtered_count,
-        $per_page,
-        $paginationParams
-      );
-
-      // Get suppliers for current page
-      $suppliers = $this->supplierModel->searchSuppliers(
-        $userId,
-        $search,
-        $per_page,
-        ($page - 1) * $per_page,
-        $sort_column,
-        $sort_direction
-      );
 
       // Return JSON response
       echo json_encode([

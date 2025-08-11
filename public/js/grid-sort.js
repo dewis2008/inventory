@@ -1082,7 +1082,9 @@ class GridSorter {
               <i class="fas fa-check"></i>
             </div>
             <img src="${
-              supplier.logo || "https://placehold.co/300x300"
+              supplier.image
+                ? window.filterManager.options.baseUrl + "/" + supplier.image
+                : "https://placehold.co/300x300"
             }" alt="${supplier.name}">
           </td>
           <td>${supplier.name}</td>
@@ -1134,7 +1136,9 @@ class GridSorter {
           </div>
           <div class="supplier-logo">
             <img src="${
-              supplier.logo || "https://placehold.co/300x300"
+              supplier.image
+                ? window.filterManager.options.baseUrl + "/" + supplier.image
+                : "https://placehold.co/300x300"
             }" alt="${supplier.name}">
           </div>
           <div class="supplier-info">
