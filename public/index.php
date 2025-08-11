@@ -1,4 +1,8 @@
 <?php
+// Load security configuration and apply headers
+require_once __DIR__ . '/../config/security.php';
+SecurityConfig::applySecurityHeaders();
+
 // Configure session for better security and isolation
 ini_set('session.cookie_httponly', 1);
 ini_set('session.use_only_cookies', 1);
@@ -25,7 +29,6 @@ use App\Controllers\StockMovementController;
 use App\Controllers\DashboardController;
 use App\Controllers\AuthController;
 use App\Helpers\ActivityLogger;
-use App\Helpers\MultiSessionManager;
 
 // Simple routing
 $uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
@@ -45,9 +48,12 @@ $isPublicRoute = in_array($uri, $publicRoutes);
 if ($isPublicRoute) {
   $conn = getConnection();
 } else {
-  // For protected routes, check authentication first using MultiSessionManager
-  require_once __DIR__ . '/../app/Helpers/MultiSessionManager.php';
-  if (!MultiSessionManager::isLoggedIn()) {
+  // For protected routes, check authentication first
+  if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+  }
+
+  if (!isset($_SESSION['user_id']) || empty($_SESSION['user_id'])) {
     // User not authenticated, redirect to login
     header('Location: /inventory/public/login');
     exit();
@@ -69,10 +75,6 @@ if ($isPublicRoute) {
     }
   }
 }
-
-// Initialize multi-session support
-MultiSessionManager::initialize();
-MultiSessionManager::setConnection($conn);
 
 // Set the database connection for ActivityLogger
 ActivityLogger::setConnection($conn);
@@ -101,12 +103,6 @@ if ($uri === 'inventory/public/login') {
 } elseif ($uri === 'inventory/public/auth/check-duplicate-email') {
   $controller = new AuthController($conn);
   $controller->checkDuplicateEmail();
-} elseif ($uri === 'inventory/public/auth/switch-session') {
-  $controller = new AuthController($conn);
-  $controller->switchSession();
-} elseif ($uri === 'inventory/public/auth/active-sessions') {
-  $controller = new AuthController($conn);
-  $controller->getActiveSessions();
 } elseif ($uri === 'inventory/public/account/delete') {
   // Account deletion requires special handling due to tenant deletion
   try {

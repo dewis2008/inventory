@@ -627,6 +627,23 @@ class SupplierController
         );
       }
 
+      // Ensure suppliers is an array and add product count to each supplier if not already present
+      if (!is_array($suppliers)) {
+        $suppliers = [];
+      }
+
+      foreach ($suppliers as &$supplier) {
+        // Ensure all required fields are present
+        $supplier['id'] = (int)($supplier['id'] ?? 0);
+        $supplier['name'] = $supplier['name'] ?? '';
+        $supplier['email'] = $supplier['email'] ?? '';
+        $supplier['phone'] = $supplier['phone'] ?? '';
+        $supplier['status'] = $supplier['status'] ?? 'active';
+        $supplier['image'] = $supplier['image'] ?? '';
+        $supplier['product_count'] = (int)($supplier['product_count'] ?? 0);
+      }
+      unset($supplier); // Break the reference
+
       // Return JSON response
       echo json_encode([
         'success' => true,
@@ -635,7 +652,8 @@ class SupplierController
         'pagination' => $pagination->render()
       ]);
     } catch (Exception $e) {
-      header('Content-Type: application/json');
+      error_log('SupplierController::searchAjax error: ' . $e->getMessage());
+      error_log('SupplierController::searchAjax trace: ' . $e->getTraceAsString());
       http_response_code(400);
       echo json_encode(['success' => false, 'message' => $e->getMessage()]);
     }
@@ -761,17 +779,34 @@ class SupplierController
 
   public function checkDuplicate()
   {
-    header('Content-Type: application/json');
-
     // Get current user ID
     $userId = $_SESSION['user_id'] ?? null;
     if (!$userId) {
+      header('Content-Type: application/json');
       http_response_code(401);
       echo json_encode(['success' => false, 'message' => 'Authentication required']);
       return;
     }
 
+    header('Content-Type: application/json');
+
     try {
+      // Check if it's a simple name duplicate check (like categories)
+      if (isset($_POST['name'])) {
+        $name = $_POST['name'] ?? '';
+        $excludeId = $_POST['exclude_id'] ?? null;
+
+        if (empty($name)) {
+          echo json_encode(['exists' => false]);
+          return;
+        }
+
+        $exists = $this->supplierModel->checkDuplicateName($userId, $name, $excludeId);
+        echo json_encode(['exists' => $exists]);
+        return;
+      }
+
+      // Handle comprehensive duplicate check with JSON input
       $input = json_decode(file_get_contents('php://input'), true);
 
       if (!$input) {

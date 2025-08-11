@@ -22,7 +22,6 @@ use App\Models\Product;
 use App\Models\Category;
 use App\Models\Supplier;
 use App\Models\StockMovement;
-use App\Models\User;
 use App\Models\Tenant;
 
 // Set content type
@@ -58,8 +57,11 @@ if (isset($_POST['action'])) {
         // Set tenant context and get tenant-specific connection
         TenantBootstrap::setTenantContext($tenantId);
         $tenantConn = getConnection($tenantId);
-        $userModel = new User($tenantConn);
-        $users = $userModel->getAllUsers();
+
+        // Get users directly from database
+        $stmt = $tenantConn->prepare("SELECT id, username, email, first_name, last_name, status, created_at, updated_at, last_login FROM users ORDER BY created_at DESC");
+        $stmt->execute();
+        $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         $response = [
           'success' => true,

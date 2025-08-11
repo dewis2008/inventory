@@ -546,8 +546,15 @@ class Supplier
    */
   public function countSearchResults($userId, $search)
   {
-    $sql = "SELECT COUNT(*) FROM suppliers WHERE (name LIKE ? OR email LIKE ? OR phone LIKE ? OR description LIKE ?)";
-    $params = ["%$search%", "%$search%", "%$search%", "%$search%"];
+    $sql = "SELECT COUNT(*) FROM suppliers WHERE (name LIKE ? OR email LIKE ? OR phone LIKE ?";
+    $params = ["%$search%", "%$search%", "%$search%"];
+
+    // Only include description if the column exists
+    if (\App\Helpers\DatabaseSchemaHelper::hasColumn($this->conn, 'suppliers', 'description')) {
+      $sql .= " OR description LIKE ?";
+      $params[] = "%$search%";
+    }
+    $sql .= ")";
 
     // Add user filtering if column exists
     $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'suppliers', $userId);
@@ -622,6 +629,32 @@ class Supplier
     $stmt = $this->conn->prepare($sql);
     $stmt->execute($params);
     return $stmt->fetch(\PDO::FETCH_ASSOC);
+  }
+
+  /**
+   * Check if category name already exists (public method for AJAX requests)
+   */
+  public function checkDuplicateName($userId, $name, $excludeId = null)
+  {
+    $sql = "SELECT id FROM suppliers WHERE LOWER(name) = LOWER(?)";
+    $params = [trim($name)];
+
+    // Add user filtering if column exists
+    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'suppliers', $userId);
+    if ($userWhere) {
+      $sql .= $userWhere;
+      $params[] = $userId;
+    }
+
+    if ($excludeId) {
+      $sql .= " AND id != ?";
+      $params[] = $excludeId;
+    }
+
+    $stmt = $this->conn->prepare($sql);
+    $stmt->execute($params);
+
+    return $stmt->fetch(\PDO::FETCH_ASSOC) !== false;
   }
 
   public function checkDuplicateSupplier($userId, $supplierData, $excludeId = null)

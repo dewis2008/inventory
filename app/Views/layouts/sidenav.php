@@ -12,50 +12,13 @@
         <?php
 
         use App\Controllers\AuthController;
-        use App\Helpers\MultiSessionManager;
 
         $currentUser = AuthController::getCurrentUser();
         $fullName = isset($currentUser['first_name']) && isset($currentUser['last_name'])
             ? $currentUser['first_name'] . ' ' . $currentUser['last_name']
             : ($currentUser['username'] ?? 'Guest');
-
-        $activeSessions = MultiSessionManager::getActiveSessions();
-        $currentUserId = MultiSessionManager::getCurrentUserId();
-        $sessionCount = count($activeSessions);
         ?>
         <div class="user-name"><?php echo htmlspecialchars($fullName); ?></div>
-
-        <?php if ($sessionCount > 1): ?>
-            <div class="account-switcher">
-                <button class="account-switcher-btn" onclick="toggleAccountSwitcher()">
-                    <i class="fas fa-users"></i> Switch Account (<?php echo $sessionCount; ?>)
-                </button>
-                <div class="account-list" id="accountList">
-                    <?php foreach ($activeSessions as $session): ?>
-                        <div class="account-item <?php echo ($session['user_id'] == $currentUserId) ? 'current' : ''; ?>"
-                            onclick="switchToAccount(<?php echo $session['user_id']; ?>)">
-                            <div class="account-info">
-                                <div class="account-name"><?php echo htmlspecialchars($session['full_name']); ?></div>
-                                <div class="account-username">@<?php echo htmlspecialchars($session['username']); ?></div>
-                            </div>
-                            <?php if ($session['user_id'] == $currentUserId): ?>
-                                <div class="current-indicator">
-                                    <i class="fas fa-check-circle"></i>
-                                </div>
-                            <?php endif; ?>
-                        </div>
-                    <?php endforeach; ?>
-                    <div class="account-actions">
-                        <button class="add-account-btn" onclick="addNewAccount()">
-                            <i class="fas fa-plus"></i> Add Account
-                        </button>
-                        <button class="logout-all-btn" onclick="logoutAll()">
-                            <i class="fas fa-sign-out-alt"></i> Logout All
-                        </button>
-                    </div>
-                </div>
-            </div>
-        <?php endif; ?>
     </div>
 
     <!-- Main Navigation -->
@@ -125,15 +88,9 @@
         <a href="/inventory/public/stock-movements/new" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/stock-movements/new') !== false) ? 'class="active"' : ''; ?>>
             <i class="fas fa-exchange-alt"></i> Add Movement
         </a>
-        <?php if ($sessionCount > 1): ?>
-            <a href="/inventory/public/logout" onclick="return confirmLogout(event)">
-                <i class="fas fa-sign-out-alt"></i> Logout Current
-            </a>
-        <?php else: ?>
-            <a href="/inventory/public/logout">
-                <i class="fas fa-sign-out-alt"></i> Logout
-            </a>
-        <?php endif; ?>
+        <a href="/inventory/public/logout">
+            <i class="fas fa-sign-out-alt"></i> Logout
+        </a>
     </div>
 </div>
 

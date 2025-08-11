@@ -21,38 +21,6 @@
     <!-- Toast Notification Container -->
     <div id="toast-container" class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1060;"></div>
 
-    <?php if (isset($error)): ?>
-      <div id="initial-error" class="notification notification-error" role="alert">
-        <div class="notification-icon">
-          <i class="fas fa-exclamation-circle"></i>
-        </div>
-        <div class="notification-content">
-          <div class="notification-title">Authentication Failed</div>
-          <div class="notification-message">
-            <?php if (strpos($error, '<br>') !== false): ?>
-              <?php
-              $errors = explode('<br>', $error);
-              foreach ($errors as $index => $singleError):
-                $singleError = trim($singleError);
-                if (!empty($singleError)):
-              ?>
-                  <div class="message-item"><?= htmlspecialchars($singleError) ?></div>
-              <?php
-                endif;
-              endforeach;
-              ?>
-            <?php else: ?>
-              <?= htmlspecialchars($error) ?>
-            <?php endif; ?>
-          </div>
-        </div>
-        <button type="button" class="notification-close" onclick="dismissNotification(this.parentElement)">
-          <i class="fas fa-times"></i>
-        </button>
-        <div class="notification-progress"></div>
-      </div>
-    <?php endif; ?>
-
     <?php if (isset($success)): ?>
       <div id="initial-success" class="notification notification-success" role="alert">
         <div class="notification-icon">
@@ -92,9 +60,15 @@
           <span class="input-group-text">
             <i class="fas fa-user"></i>
           </span>
-          <input type="text" class="form-control" id="username" name="username"
-            placeholder="Enter your username or email" autocomplete="off" required>
+          <input type="text" class="form-control <?php echo isset($errors['username']) ? 'is-invalid' : ''; ?>" id="username" name="username"
+            placeholder="Enter your username or email" autocomplete="off" value="<?php echo htmlspecialchars($formData['username'] ?? $_POST['username'] ?? ''); ?>">
         </div>
+        <?php if (isset($errors['username'])): ?>
+          <div class="field-error">
+            <i class="fas fa-exclamation-circle"></i>
+            <?= htmlspecialchars($errors['username']) ?>
+          </div>
+        <?php endif; ?>
       </div>
 
       <div class="form-group">
@@ -103,13 +77,23 @@
           <span class="input-group-text">
             <i class="fas fa-lock"></i>
           </span>
-          <input type="password" class="form-control" id="password" name="password"
-            placeholder="Enter your password" autocomplete="off" required>
-          <button type="button" class="password-toggle" onclick="togglePassword()">
-            <i class="fas fa-eye" id="toggleIcon"></i>
-          </button>
+          <input type="password" class="form-control <?php echo isset($errors['password']) ? 'is-invalid' : ''; ?>" id="password" name="password"
+            placeholder="Enter your password" autocomplete="off">
         </div>
+        <?php if (isset($errors['password'])): ?>
+          <div class="field-error">
+            <i class="fas fa-exclamation-circle"></i>
+            <?= htmlspecialchars($errors['password']) ?>
+          </div>
+        <?php endif; ?>
       </div>
+
+      <?php if (isset($errors['general'])): ?>
+        <div class="general-error">
+          <i class="fas fa-exclamation-triangle"></i>
+          <?= htmlspecialchars($errors['general']) ?>
+        </div>
+      <?php endif; ?>
 
       <button type="submit" class="btn btn-login">
         <i class="fas fa-sign-in-alt"></i> Sign In
@@ -129,12 +113,23 @@
       clearFormOnLoad();
     });
 
-    // Clear form inputs when page loads
+    // Clear form inputs when page loads (only if no errors)
     function clearFormOnLoad() {
-      setTimeout(() => {
-        document.getElementById('username').value = '';
-        document.getElementById('password').value = '';
-      }, 100);
+      // Only clear form if there are no validation errors and no preserved form data
+      const hasErrors = document.querySelector('.field-error, .general-error');
+      const hasPreservedUsername = document.getElementById('username').value.trim() !== '';
+
+      if (!hasErrors && !hasPreservedUsername) {
+        setTimeout(() => {
+          document.getElementById('username').value = '';
+          document.getElementById('password').value = '';
+        }, 100);
+      } else {
+        // If there are errors or preserved data, only clear the password for security
+        setTimeout(() => {
+          document.getElementById('password').value = '';
+        }, 100);
+      }
     }
 
     function setupEnterKeyNavigation() {
@@ -156,19 +151,6 @@
           }
         });
       });
-    }
-
-    function togglePassword() {
-      const passwordInput = document.getElementById('password');
-      const toggleIcon = document.getElementById('toggleIcon');
-
-      if (passwordInput.type === 'password') {
-        passwordInput.type = 'text';
-        toggleIcon.className = 'fas fa-eye-slash';
-      } else {
-        passwordInput.type = 'password';
-        toggleIcon.className = 'fas fa-eye';
-      }
     }
 
     // Enhanced notification system
@@ -240,15 +222,7 @@
     // Initialize notifications
     document.addEventListener('DOMContentLoaded', function() {
       // Handle initial notifications - they're already visible, just start progress bar and auto-dismiss
-      const initialError = document.getElementById('initial-error');
       const initialSuccess = document.getElementById('initial-success');
-
-      if (initialError) {
-        startProgressBar(initialError, 6000);
-        setTimeout(() => {
-          dismissNotification(initialError);
-        }, 6000);
-      }
 
       if (initialSuccess) {
         startProgressBar(initialSuccess, 6000);

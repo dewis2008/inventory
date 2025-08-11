@@ -20,16 +20,50 @@ class Category
     $this->imageUploader = new ImageUploader('categories');
   }
 
-  public function getAllCategories($userId, $limit = null, $offset = null, $filter = [], $sort = null)
+  public function getAllCategories($userId, $limit = null, $offset = null, $filter = [], $sort = null, $search = '')
   {
-    $sql = "SELECT * FROM categories WHERE 1=1";
-    $params = [];
+    // Check if we need to sort by product count
+    $needsProductCountJoin = $sort && isset($sort['column']) && $sort['column'] === 'product_count';
 
-    // Add user filtering if column exists
-    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'categories', $userId);
+    if ($needsProductCountJoin) {
+      // Use a subquery to get product counts for sorting
+      $sql = "SELECT c.*, COALESCE(pc.product_count, 0) as product_count 
+              FROM categories c
+              LEFT JOIN (
+                SELECT category_id, COUNT(*) as product_count 
+                FROM products p2
+                WHERE 1=1";
+
+      $params = [];
+
+      // Add user filtering for products subquery if column exists
+      $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'products', $userId, 'p2');
+      if ($userWhere) {
+        $sql .= $userWhere;
+        $params[] = $userId;
+      }
+
+      $sql .= " GROUP BY category_id
+              ) pc ON c.id = pc.category_id
+              WHERE 1=1";
+    } else {
+      $sql = "SELECT c.* FROM categories c WHERE 1=1";
+      $params = [];
+    }
+
+    // Add user filtering for categories if column exists
+    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'categories', $userId, 'c');
     if ($userWhere) {
       $sql .= $userWhere;
       $params[] = $userId;
+    }
+
+    // Apply search condition if provided
+    if ($search) {
+      $sql .= " AND (c.name LIKE ? OR c.description LIKE ?)";
+      $searchTerm = '%' . $search . '%';
+      $params[] = $searchTerm;
+      $params[] = $searchTerm;
     }
 
     // Apply filters
@@ -37,10 +71,10 @@ class Category
       if (isset($filter['show_active']) || isset($filter['show_inactive'])) {
         $conditions = [];
         if (!empty($filter['show_active'])) {
-          $conditions[] = "status = 'active'";
+          $conditions[] = "c.status = 'active'";
         }
         if (!empty($filter['show_inactive'])) {
-          $conditions[] = "status = 'inactive'";
+          $conditions[] = "c.status = 'inactive'";
         }
         if ($conditions) {
           $sql .= " AND (" . implode(" OR ", $conditions) . ")";
@@ -51,17 +85,18 @@ class Category
     // Apply sorting
     if ($sort && is_array($sort) && !empty($sort['column']) && !empty($sort['direction'])) {
       $validColumns = [
-        'name' => 'name',
-        'status' => 'status',
-        'created_at' => 'created_at'
+        'name' => 'c.name',
+        'status' => 'c.status',
+        'created_at' => 'c.created_at',
+        'product_count' => $needsProductCountJoin ? 'product_count' : 'c.created_at'
       ];
 
-      $column = $validColumns[$sort['column']] ?? 'created_at';
+      $column = $validColumns[$sort['column']] ?? 'c.created_at';
       $direction = strtoupper($sort['direction']) === 'ASC' ? 'ASC' : 'DESC';
 
       $sql .= " ORDER BY {$column} {$direction}";
     } else {
-      $sql .= " ORDER BY name ASC";
+      $sql .= " ORDER BY c.name ASC";
     }
 
     if ($limit !== null && $offset !== null) {
@@ -80,7 +115,7 @@ class Category
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
   }
 
-  public function getTotalCategories($userId, $filter = null)
+  public function getTotalCategories($userId, $filter = null, $search = '')
   {
     $sql = "SELECT COUNT(*) as total FROM categories WHERE 1=1";
     $params = [];
@@ -90,6 +125,30 @@ class Category
     if ($userWhere) {
       $sql .= $userWhere;
       $params[] = $userId;
+    }
+
+    // Apply search condition if provided
+    if ($search) {
+      $sql .= " AND (name LIKE ? OR description LIKE ?)";
+      $searchTerm = '%' . $search . '%';
+      $params[] = $searchTerm;
+      $params[] = $searchTerm;
+    }
+
+    // Apply filters
+    if ($filter) {
+      if (isset($filter['show_active']) || isset($filter['show_inactive'])) {
+        $conditions = [];
+        if (!empty($filter['show_active'])) {
+          $conditions[] = "status = 'active'";
+        }
+        if (!empty($filter['show_inactive'])) {
+          $conditions[] = "status = 'inactive'";
+        }
+        if ($conditions) {
+          $sql .= " AND (" . implode(" OR ", $conditions) . ")";
+        }
+      }
     }
 
     $stmt = $this->conn->prepare($sql);

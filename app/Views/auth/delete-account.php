@@ -189,6 +189,11 @@
       background-color: #d4edda;
     }
 
+    /* Progress bar animation fix */
+    #deletion-progress-bar {
+      transition: width 0.6s ease-in-out !important;
+    }
+
     /* Custom SweetAlert Styles */
     .account-deletion-warning {
       border-radius: 15px !important;
@@ -407,6 +412,11 @@
         const steps = ['step-1', 'step-2', 'step-3', 'step-4', 'step-5'];
         const progressBar = document.getElementById('deletion-progress-bar');
 
+        // Initialize progress bar
+        if (progressBar) {
+          progressBar.style.width = '0%';
+        }
+
         steps.forEach((stepId, index) => {
           setTimeout(() => {
             const step = document.getElementById(stepId);
@@ -420,10 +430,12 @@
               }, 400);
             }
 
-            // Update progress bar
+            // Update progress bar with animation
             if (progressBar) {
               const progress = ((index + 1) / steps.length) * 100;
-              progressBar.style.width = progress + '%';
+              setTimeout(() => {
+                progressBar.style.width = progress + '%';
+              }, 100);
             }
           }, index * 500);
         });

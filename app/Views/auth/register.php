@@ -20,38 +20,6 @@
     <!-- Toast Notification Container -->
     <div id="toast-container" class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1060;"></div>
 
-    <?php if (isset($error)): ?>
-      <div id="initial-error" class="notification notification-error" role="alert">
-        <div class="notification-icon">
-          <i class="fas fa-exclamation-circle"></i>
-        </div>
-        <div class="notification-content">
-          <div class="notification-title">Registration Failed</div>
-          <div class="notification-message">
-            <?php if (strpos($error, '<br>') !== false): ?>
-              <?php
-              $errors = explode('<br>', $error);
-              foreach ($errors as $index => $singleError):
-                $singleError = trim($singleError);
-                if (!empty($singleError)):
-              ?>
-                  <div class="message-item"><?= htmlspecialchars($singleError) ?></div>
-              <?php
-                endif;
-              endforeach;
-              ?>
-            <?php else: ?>
-              <?= htmlspecialchars($error) ?>
-            <?php endif; ?>
-          </div>
-        </div>
-        <button type="button" class="notification-close" onclick="dismissNotification(this.parentElement)">
-          <i class="fas fa-times"></i>
-        </button>
-        <div class="notification-progress"></div>
-      </div>
-    <?php endif; ?>
-
     <?php if (isset($success)): ?>
       <div id="initial-success" class="notification notification-success" role="alert">
         <div class="notification-icon">
@@ -93,11 +61,16 @@
               <span class="input-group-text">
                 <i class="fas fa-user"></i>
               </span>
-              <input type="text" class="form-control" id="first_name" name="first_name"
+              <input type="text" class="form-control <?php echo isset($errors['first_name']) ? 'is-invalid' : ''; ?>" id="first_name" name="first_name"
                 placeholder="First name" autocomplete="given-name"
-                value="<?= isset($_POST['first_name']) ? htmlspecialchars($_POST['first_name']) : '' ?>">
+                value="<?= isset($formData['first_name']) ? htmlspecialchars($formData['first_name']) : (isset($_POST['first_name']) ? htmlspecialchars($_POST['first_name']) : '') ?>">
             </div>
-            <div class="invalid-feedback"></div>
+            <?php if (isset($errors['first_name'])): ?>
+              <div class="field-error">
+                <i class="fas fa-exclamation-circle"></i>
+                <?= htmlspecialchars($errors['first_name']) ?>
+              </div>
+            <?php endif; ?>
           </div>
         </div>
         <div class="col-md-6">
@@ -107,11 +80,16 @@
               <span class="input-group-text">
                 <i class="fas fa-user"></i>
               </span>
-              <input type="text" class="form-control" id="last_name" name="last_name"
+              <input type="text" class="form-control <?php echo isset($errors['last_name']) ? 'is-invalid' : ''; ?>" id="last_name" name="last_name"
                 placeholder="Last name" autocomplete="family-name"
-                value="<?= isset($_POST['last_name']) ? htmlspecialchars($_POST['last_name']) : '' ?>">
+                value="<?= isset($formData['last_name']) ? htmlspecialchars($formData['last_name']) : (isset($_POST['last_name']) ? htmlspecialchars($_POST['last_name']) : '') ?>">
             </div>
-            <div class="invalid-feedback"></div>
+            <?php if (isset($errors['last_name'])): ?>
+              <div class="field-error">
+                <i class="fas fa-exclamation-circle"></i>
+                <?= htmlspecialchars($errors['last_name']) ?>
+              </div>
+            <?php endif; ?>
           </div>
         </div>
       </div>
@@ -122,11 +100,16 @@
           <span class="input-group-text">
             <i class="fas fa-at"></i>
           </span>
-          <input type="text" class="form-control" id="username" name="username"
+          <input type="text" class="form-control <?php echo isset($errors['username']) ? 'is-invalid' : ''; ?>" id="username" name="username"
             placeholder="Choose a username" autocomplete="new-username"
-            value="<?= isset($_POST['username']) ? htmlspecialchars($_POST['username']) : '' ?>">
+            value="<?= isset($formData['username']) ? htmlspecialchars($formData['username']) : (isset($_POST['username']) ? htmlspecialchars($_POST['username']) : '') ?>">
         </div>
-        <div class="invalid-feedback"></div>
+        <?php if (isset($errors['username'])): ?>
+          <div class="field-error">
+            <i class="fas fa-exclamation-circle"></i>
+            <?= htmlspecialchars($errors['username']) ?>
+          </div>
+        <?php endif; ?>
         <div class="valid-feedback"></div>
       </div>
 
@@ -136,11 +119,16 @@
           <span class="input-group-text">
             <i class="fas fa-envelope"></i>
           </span>
-          <input type="email" class="form-control" id="email" name="email"
+          <input type="email" class="form-control <?php echo isset($errors['email']) ? 'is-invalid' : ''; ?>" id="email" name="email"
             placeholder="Enter your email address" autocomplete="email"
-            value="<?= isset($_POST['email']) ? htmlspecialchars($_POST['email']) : '' ?>">
+            value="<?= isset($formData['email']) ? htmlspecialchars($formData['email']) : (isset($_POST['email']) ? htmlspecialchars($_POST['email']) : '') ?>">
         </div>
-        <div class="invalid-feedback"></div>
+        <?php if (isset($errors['email'])): ?>
+          <div class="field-error">
+            <i class="fas fa-exclamation-circle"></i>
+            <?= htmlspecialchars($errors['email']) ?>
+          </div>
+        <?php endif; ?>
         <div class="valid-feedback"></div>
       </div>
 
@@ -150,18 +138,25 @@
           <span class="input-group-text">
             <i class="fas fa-lock"></i>
           </span>
-          <input type="password" class="form-control" id="password" name="password"
+          <input type="password" class="form-control <?php echo isset($errors['password']) ? 'is-invalid' : ''; ?>" id="password" name="password"
             placeholder="Create a password" autocomplete="new-password">
           <button type="button" class="password-toggle" onclick="togglePassword('password', 'toggleIcon1')">
             <i class="fas fa-eye" id="toggleIcon1"></i>
           </button>
         </div>
+        <?php if (isset($errors['password'])): ?>
+          <div class="field-error">
+            <i class="fas fa-exclamation-circle"></i>
+            <?= htmlspecialchars($errors['password']) ?>
+          </div>
+        <?php endif; ?>
         <div class="password-requirements">
           <ul id="passwordRequirements">
             <li id="length">At least 8 characters</li>
             <li id="uppercase">At least one uppercase letter</li>
             <li id="lowercase">At least one lowercase letter</li>
             <li id="number">At least one number</li>
+            <li id="special">At least one special character (!@#$%^&*()_+-=[]{}|;:,.<>?)</li>
           </ul>
         </div>
       </div>
@@ -172,13 +167,18 @@
           <span class="input-group-text">
             <i class="fas fa-lock"></i>
           </span>
-          <input type="password" class="form-control" id="confirm_password" name="confirm_password"
+          <input type="password" class="form-control <?php echo isset($errors['confirm_password']) ? 'is-invalid' : ''; ?>" id="confirm_password" name="confirm_password"
             placeholder="Confirm your password" autocomplete="new-password">
           <button type="button" class="password-toggle" onclick="togglePassword('confirm_password', 'toggleIcon2')">
             <i class="fas fa-eye" id="toggleIcon2"></i>
           </button>
         </div>
-        <div class="invalid-feedback"></div>
+        <?php if (isset($errors['confirm_password'])): ?>
+          <div class="field-error">
+            <i class="fas fa-exclamation-circle"></i>
+            <?= htmlspecialchars($errors['confirm_password']) ?>
+          </div>
+        <?php endif; ?>
         <div class="valid-feedback"></div>
       </div>
 
@@ -302,7 +302,8 @@
         length: password.length >= 8,
         uppercase: /[A-Z]/.test(password),
         lowercase: /[a-z]/.test(password),
-        number: /[0-9]/.test(password)
+        number: /[0-9]/.test(password),
+        special: /[!@#$%^&*()_+\-=\[\]{}|;:,.<>?]/.test(password)
       };
 
       for (const [key, met] of Object.entries(requirements)) {
@@ -333,24 +334,26 @@
     document.getElementById('confirm_password').addEventListener('input', function() {
       const password = document.getElementById('password').value;
       const confirmPassword = this.value;
-      const feedback = this.parentElement.parentElement.querySelector('.invalid-feedback');
+      const existingError = this.parentElement.parentElement.querySelector('.field-error');
       const validFeedback = this.parentElement.parentElement.querySelector('.valid-feedback');
+
+      // Don't override server-side errors initially
+      if (existingError && existingError.textContent.includes('Passwords do not match')) {
+        return;
+      }
 
       if (confirmPassword.length > 0) {
         if (password === confirmPassword) {
           this.classList.add('is-valid');
           this.classList.remove('is-invalid');
-          feedback.textContent = '';
           validFeedback.textContent = 'Passwords match!';
         } else {
           this.classList.add('is-invalid');
           this.classList.remove('is-valid');
-          feedback.textContent = 'Passwords do not match';
           validFeedback.textContent = '';
         }
       } else {
         this.classList.remove('is-valid', 'is-invalid');
-        feedback.textContent = '';
         validFeedback.textContent = '';
       }
     });
@@ -359,15 +362,19 @@
     let usernameTimeout;
     document.getElementById('username').addEventListener('input', function() {
       const username = this.value;
-      const feedback = this.parentElement.parentElement.querySelector('.invalid-feedback');
+      const existingError = this.parentElement.parentElement.querySelector('.field-error');
       const validFeedback = this.parentElement.parentElement.querySelector('.valid-feedback');
 
       clearTimeout(usernameTimeout);
 
+      // Don't override server-side errors initially
+      if (existingError && existingError.textContent.includes('Username is required')) {
+        return;
+      }
+
       if (username.length < 3) {
         this.classList.add('is-invalid');
         this.classList.remove('is-valid');
-        feedback.textContent = 'Username must be at least 3 characters long';
         validFeedback.textContent = '';
         return;
       }
@@ -375,7 +382,6 @@
       if (!/^[a-zA-Z0-9_]+$/.test(username)) {
         this.classList.add('is-invalid');
         this.classList.remove('is-valid');
-        feedback.textContent = 'Username can only contain letters, numbers, and underscores';
         validFeedback.textContent = '';
         return;
       }
@@ -394,13 +400,11 @@
             if (data.exists) {
               this.classList.add('is-invalid');
               this.classList.remove('is-valid');
-              feedback.textContent = 'Username already exists';
               validFeedback.textContent = '';
               showValidationNotification('username', false, 'This username is already taken. Please choose a different one.');
             } else {
               this.classList.add('is-valid');
               this.classList.remove('is-invalid');
-              feedback.textContent = '';
               validFeedback.textContent = 'Username is available';
             }
           })
@@ -415,14 +419,18 @@
     let emailTimeout;
     document.getElementById('email').addEventListener('input', function() {
       const email = this.value;
-      const feedback = this.parentElement.parentElement.querySelector('.invalid-feedback');
+      const existingError = this.parentElement.parentElement.querySelector('.field-error');
       const validFeedback = this.parentElement.parentElement.querySelector('.valid-feedback');
 
       clearTimeout(emailTimeout);
 
+      // Don't override server-side errors initially
+      if (existingError && existingError.textContent.includes('Email is required')) {
+        return;
+      }
+
       if (email.length === 0) {
         this.classList.remove('is-valid', 'is-invalid');
-        feedback.textContent = '';
         validFeedback.textContent = '';
         return;
       }
@@ -430,7 +438,6 @@
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         this.classList.add('is-invalid');
         this.classList.remove('is-valid');
-        feedback.textContent = 'Please enter a valid email address';
         validFeedback.textContent = '';
         return;
       }
@@ -449,13 +456,11 @@
             if (data.exists) {
               this.classList.add('is-invalid');
               this.classList.remove('is-valid');
-              feedback.textContent = 'Email already exists';
               validFeedback.textContent = '';
               showValidationNotification('email', false, 'This email is already registered. Please use a different email or try logging in.');
             } else {
               this.classList.add('is-valid');
               this.classList.remove('is-invalid');
-              feedback.textContent = '';
               validFeedback.textContent = 'Email is available';
             }
           })
@@ -546,15 +551,7 @@
     // Initialize notifications
     document.addEventListener('DOMContentLoaded', function() {
       // Handle initial notifications - they're already visible, just start progress bar and auto-dismiss
-      const initialError = document.getElementById('initial-error');
       const initialSuccess = document.getElementById('initial-success');
-
-      if (initialError) {
-        startProgressBar(initialError, 7000);
-        setTimeout(() => {
-          dismissNotification(initialError);
-        }, 7000);
-      }
 
       if (initialSuccess) {
         startProgressBar(initialSuccess, 7000);

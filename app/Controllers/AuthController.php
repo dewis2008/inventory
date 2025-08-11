@@ -2,8 +2,7 @@
 
 namespace App\Controllers;
 
-use App\Models\User;
-use App\Helpers\MultiSessionManager;
+use App\Helpers\RateLimiter;
 use Exception;
 
 require_once __DIR__ . '/../../config/individual_user_tenant.php';
@@ -12,20 +11,50 @@ require_once __DIR__ . '/../../config/tenant_bootstrap.php';
 class AuthController
 {
   private $conn;
-  private $userModel;
 
   public function __construct($conn)
   {
     $this->conn = $conn;
-    // For auth operations, we might be using master connection
-    // Only initialize User model if we have a tenant connection
-    try {
-      $this->userModel = new User($conn);
-    } catch (Exception $e) {
-      // User model initialization can fail with master connection
-      // This is OK for login/register operations using IndividualUserTenant
-      $this->userModel = null;
+  }
+
+  /**
+   * Validate password strength
+   */
+  private function validatePassword($password)
+  {
+    $errors = [];
+
+    if (strlen($password) < 8) {
+      $errors[] = "Password must be at least 8 characters long";
     }
+
+    if (!preg_match('/[A-Z]/', $password)) {
+      $errors[] = "Password must contain at least one uppercase letter";
+    }
+
+    if (!preg_match('/[a-z]/', $password)) {
+      $errors[] = "Password must contain at least one lowercase letter";
+    }
+
+    if (!preg_match('/[0-9]/', $password)) {
+      $errors[] = "Password must contain at least one number";
+    }
+
+    if (!preg_match('/[!@#$%^&*()_+\-=\[\]{}|;:,.<>?]/', $password)) {
+      $errors[] = "Password must contain at least one special character";
+    }
+
+    // Check for common patterns
+    if (preg_match('/(.)\1{2,}/', $password)) {
+      $errors[] = "Password cannot contain more than 2 consecutive identical characters";
+    }
+
+    // Check for sequential characters
+    if (preg_match('/(?:012|123|234|345|456|567|678|789|890|abc|bcd|cde|def|efg|fgh|ghi|hij|ijk|jkl|klm|lmn|mno|nop|opq|pqr|qrs|rst|stu|tuv|uvw|vwx|wxy|xyz)/i', $password)) {
+      $errors[] = "Password cannot contain sequential characters";
+    }
+
+    return $errors;
   }
 
   /**
@@ -34,10 +63,10 @@ class AuthController
   public function showLogin()
   {
     // If user is already logged in, redirect to dashboard
-    if (MultiSessionManager::isLoggedIn()) {
+    if (self::isLoggedIn()) {
       // Double-check that tenant context is set
       if (!isset($_SESSION['tenant_id'])) {
-        $currentUserId = MultiSessionManager::getCurrentUserId();
+        $currentUserId = self::getCurrentUserId();
         if ($currentUserId) {
           // Try to restore tenant context before redirecting
           try {
@@ -63,13 +92,13 @@ class AuthController
               \TenantBootstrap::setTenantContext($tenantInfo['tenant_id']);
             } else {
               // User/tenant relationship not found, clear the session
-              MultiSessionManager::clearAllSessions();
+              session_destroy();
               goto show_login_form;
             }
           } catch (Exception $e) {
             error_log("Failed to restore tenant context in showLogin: " . $e->getMessage());
             // Clear the potentially broken session
-            MultiSessionManager::clearAllSessions();
+            session_destroy();
             // Don't redirect, show login form instead
             goto show_login_form;
           }
@@ -82,7 +111,9 @@ class AuthController
 
     show_login_form:
     $error = $_SESSION['error'] ?? null;
-    unset($_SESSION['error']);
+    $errors = $_SESSION['errors'] ?? null;
+    $formData = $_SESSION['form_data'] ?? null;
+    unset($_SESSION['error'], $_SESSION['errors'], $_SESSION['form_data']);
 
     $success = $_SESSION['success'] ?? null;
     unset($_SESSION['success']);
@@ -108,10 +139,32 @@ class AuthController
 
     $identifier = trim($_POST['username'] ?? ''); // Can be username or email
     $password = $_POST['password'] ?? '';
+    $ipAddress = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
 
     // Validate input
-    if (empty($identifier) || empty($password)) {
-      $_SESSION['error'] = 'Please enter both username/email and password';
+    $errors = [];
+    if (empty($identifier)) {
+      $errors['username'] = 'Please enter your username or email';
+    }
+    if (empty($password)) {
+      $errors['password'] = 'Please enter your password';
+    }
+
+    if (!empty($errors)) {
+      $_SESSION['errors'] = $errors;
+      $_SESSION['form_data'] = ['username' => $identifier]; // Preserve username for form repopulation
+      header('Location: /inventory/public/login');
+      exit();
+    }
+
+    // Initialize rate limiter
+    RateLimiter::setConnection($this->conn);
+
+    // Check rate limiting
+    $rateLimitCheck = RateLimiter::isLoginAllowed($identifier, $ipAddress);
+    if (!$rateLimitCheck['allowed']) {
+      $_SESSION['errors'] = ['general' => $rateLimitCheck['message']];
+      $_SESSION['form_data'] = ['username' => $identifier]; // Preserve username for form repopulation
       header('Location: /inventory/public/login');
       exit();
     }
@@ -125,26 +178,27 @@ class AuthController
         $user = $result['user'];
         $tenantInfo = $result['tenant_info'];
 
+        // Record successful login attempt
+        RateLimiter::recordLoginAttempt($identifier, $ipAddress, true);
+
+        // Clear any existing lockouts for this account
+        RateLimiter::clearLockout($identifier);
+
         // Ensure tenant context is properly set
         if (!isset($_SESSION['tenant_id']) || $_SESSION['tenant_id'] != $tenantInfo['tenant_id']) {
           require_once __DIR__ . '/../../config/tenant_bootstrap.php';
           \TenantBootstrap::setTenantContext($tenantInfo['tenant_id']);
         }
 
-        // Create user session using MultiSessionManager
+        // Regenerate session ID for security BEFORE setting session data
+        session_regenerate_id(true);
+
+        // Create user session using standard PHP sessions
         try {
-          $sessionId = MultiSessionManager::createUserSession($user);
+          $this->createUserSession($user);
 
-          // Regenerate session ID for security
-          session_regenerate_id(true);
-
-          // Double-check session establishment with multiple verification methods
-          $isSessionValid = (
-            MultiSessionManager::isLoggedIn() ||
-            (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true && isset($_SESSION['user_id']))
-          );
-
-          if (!$isSessionValid) {
+          // Verify session establishment
+          if (!self::isLoggedIn()) {
             error_log("Session verification failed after creation, using fallback");
             // Force legacy session creation as fallback
             $this->setLegacyUserSession($user, $tenantInfo);
@@ -156,23 +210,31 @@ class AuthController
         } catch (Exception $e) {
           error_log("Session creation failed: " . $e->getMessage());
 
-          // Fallback to legacy session creation with explicit tenant context
-          $this->setLegacyUserSession($user, $tenantInfo);
-
           // Regenerate session ID for security
           session_regenerate_id(true);
+
+          // Fallback to legacy session creation with explicit tenant context
+          $this->setLegacyUserSession($user, $tenantInfo);
 
           $_SESSION['success'] = 'Welcome to your personal inventory system!';
           header('Location: /inventory/public/dashboard');
           exit();
         }
       } else {
-        $_SESSION['error'] = $result['message'];
+        // Record failed login attempt
+        RateLimiter::recordLoginAttempt($identifier, $ipAddress, false);
+
+        $_SESSION['errors'] = ['general' => $result['message']];
+        $_SESSION['form_data'] = ['username' => $identifier]; // Preserve username for form repopulation
         header('Location: /inventory/public/login');
         exit();
       }
     } catch (Exception $e) {
-      $_SESSION['error'] = 'Login failed: ' . $e->getMessage();
+      // Record failed login attempt for exceptions too
+      RateLimiter::recordLoginAttempt($identifier, $ipAddress, false);
+
+      $_SESSION['errors'] = ['general' => 'Login failed: ' . $e->getMessage()];
+      $_SESSION['form_data'] = ['username' => $identifier]; // Preserve username for form repopulation
       header('Location: /inventory/public/login');
       exit();
     }
@@ -184,13 +246,15 @@ class AuthController
   public function showRegister()
   {
     // If user is already logged in, redirect to dashboard
-    if (MultiSessionManager::isLoggedIn()) {
+    if (self::isLoggedIn()) {
       header('Location: /inventory/public/dashboard');
       exit();
     }
 
     $error = $_SESSION['error'] ?? null;
-    unset($_SESSION['error']);
+    $errors = $_SESSION['errors'] ?? null;
+    $formData = $_SESSION['form_data'] ?? null;
+    unset($_SESSION['error'], $_SESSION['errors'], $_SESSION['form_data']);
 
     $success = $_SESSION['success'] ?? null;
     unset($_SESSION['success']);
@@ -215,50 +279,51 @@ class AuthController
     $firstName = trim($_POST['first_name'] ?? '');
     $lastName = trim($_POST['last_name'] ?? '');
 
-    // Validate input
+    // Validate input with individual field errors
     $errors = [];
 
     if (empty($username)) {
-      $errors[] = 'Username is required';
+      $errors['username'] = 'Username is required';
     } elseif (strlen($username) < 3) {
-      $errors[] = 'Username must be at least 3 characters';
+      $errors['username'] = 'Username must be at least 3 characters';
     }
 
     if (empty($email)) {
-      $errors[] = 'Email is required';
+      $errors['email'] = 'Email is required';
     } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-      $errors[] = 'Please enter a valid email address';
+      $errors['email'] = 'Please enter a valid email address';
     }
 
     if (empty($firstName)) {
-      $errors[] = 'First name is required';
+      $errors['first_name'] = 'First name is required';
     }
 
     if (empty($lastName)) {
-      $errors[] = 'Last name is required';
+      $errors['last_name'] = 'Last name is required';
     }
 
     if (empty($password)) {
-      $errors[] = 'Password is required';
+      $errors['password'] = 'Password is required';
     } else {
-      // For registration, we might not have a User model if using master connection
-      if ($this->userModel !== null) {
-        $passwordErrors = $this->userModel->validatePassword($password);
-        $errors = array_merge($errors, $passwordErrors);
-      } else {
-        // Basic password validation when User model is not available
-        if (strlen($password) < 6) {
-          $errors[] = 'Password must be at least 6 characters long';
-        }
+      // Use the built-in password validation
+      $passwordErrors = $this->validatePassword($password);
+      if (!empty($passwordErrors)) {
+        $errors['password'] = implode('. ', $passwordErrors);
       }
     }
 
     if ($password !== $confirmPassword) {
-      $errors[] = 'Passwords do not match';
+      $errors['confirm_password'] = 'Passwords do not match';
     }
 
     if (!empty($errors)) {
-      $_SESSION['error'] = implode('<br>', $errors);
+      $_SESSION['errors'] = $errors;
+      $_SESSION['form_data'] = [
+        'username' => $username,
+        'email' => $email,
+        'first_name' => $firstName,
+        'last_name' => $lastName
+      ];
       header('Location: /inventory/public/register');
       exit();
     }
@@ -318,31 +383,15 @@ class AuthController
    */
   public function logout()
   {
-    // Get logout type from query parameter (current or all)
-    $logoutType = $_GET['type'] ?? 'current';
+    // Simply destroy the current session
+    session_destroy();
+    session_start();
+    $_SESSION['success'] = 'You have been logged out successfully.';
 
-    if ($logoutType === 'all') {
-      // Clear all sessions
-      MultiSessionManager::clearAllSessions();
-      $_SESSION['success'] = 'All accounts have been logged out successfully.';
-    } else {
-      // Remove only current user session
-      $currentUserId = MultiSessionManager::getCurrentUserId();
-      if ($currentUserId) {
-        MultiSessionManager::removeUserSession($currentUserId);
-        $_SESSION['success'] = 'You have been logged out successfully.';
-      }
-    }
-
-    // If no more active sessions, clear tenant context and redirect to login
-    if (MultiSessionManager::getSessionCount() === 0) {
-      require_once __DIR__ . '/../../config/tenant_bootstrap.php';
-      \TenantBootstrap::clearTenantContext();
-      header('Location: /inventory/public/login');
-    } else {
-      // Redirect to dashboard with remaining active session
-      header('Location: /inventory/public/dashboard');
-    }
+    // Clear tenant context and redirect to login
+    require_once __DIR__ . '/../../config/tenant_bootstrap.php';
+    \TenantBootstrap::clearTenantContext();
+    header('Location: /inventory/public/login');
     exit();
   }
 
@@ -351,7 +400,10 @@ class AuthController
    */
   public static function isLoggedIn()
   {
-    return MultiSessionManager::isLoggedIn();
+    if (session_status() === PHP_SESSION_NONE) {
+      session_start();
+    }
+    return isset($_SESSION['user_id']) && !empty($_SESSION['user_id']);
   }
 
   /**
@@ -359,7 +411,56 @@ class AuthController
    */
   public static function getCurrentUser()
   {
-    return MultiSessionManager::getCurrentUser();
+    if (session_status() === PHP_SESSION_NONE) {
+      session_start();
+    }
+
+    if (!self::isLoggedIn()) {
+      return null;
+    }
+
+    return [
+      'user_id' => $_SESSION['user_id'] ?? null,
+      'username' => $_SESSION['username'] ?? null,
+      'first_name' => $_SESSION['first_name'] ?? null,
+      'last_name' => $_SESSION['last_name'] ?? null,
+      'email' => $_SESSION['email'] ?? null,
+      'tenant_id' => $_SESSION['tenant_id'] ?? null
+    ];
+  }
+
+  /**
+   * Get current user ID
+   */
+  public static function getCurrentUserId()
+  {
+    if (session_status() === PHP_SESSION_NONE) {
+      session_start();
+    }
+    return $_SESSION['user_id'] ?? null;
+  }
+
+  /**
+   * Create user session with standard PHP sessions
+   */
+  private function createUserSession($user)
+  {
+    if (session_status() === PHP_SESSION_NONE) {
+      session_start();
+    }
+
+    // Regenerate session ID for security
+    session_regenerate_id(true);
+
+    // Set session variables
+    $_SESSION['user_id'] = $user['user_id'];
+    $_SESSION['username'] = $user['username'];
+    $_SESSION['first_name'] = $user['first_name'] ?? '';
+    $_SESSION['last_name'] = $user['last_name'] ?? '';
+    $_SESSION['email'] = $user['email'];
+    $_SESSION['tenant_id'] = $user['tenant_id'] ?? null;
+
+    return session_id();
   }
 
   /**
@@ -367,7 +468,7 @@ class AuthController
    */
   public static function requireLogin()
   {
-    if (!MultiSessionManager::isLoggedIn()) {
+    if (!self::isLoggedIn()) {
       // Check if this is an AJAX request
       $isAjax = isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest';
 
@@ -383,7 +484,7 @@ class AuthController
         exit();
       } else {
         // For regular requests, redirect to login
-        $_SESSION['error'] = 'Please log in to access this page.';
+        $_SESSION['errors'] = ['general' => 'Please log in to access this page.'];
         header('Location: /inventory/public/login');
         exit();
       }
@@ -453,58 +554,11 @@ class AuthController
   }
 
   /**
-   * Switch to a different user session
-   */
-  public function switchSession()
-  {
-    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-      header('Location: /inventory/public/dashboard');
-      exit();
-    }
-
-    $userId = $_POST['user_id'] ?? null;
-
-    if (!$userId) {
-      $_SESSION['error'] = 'Invalid session switch request.';
-      header('Location: /inventory/public/dashboard');
-      exit();
-    }
-
-    if (MultiSessionManager::switchToSession($userId)) {
-      $_SESSION['success'] = 'Successfully switched to account.';
-    } else {
-      $_SESSION['error'] = 'Failed to switch session. Session may have expired.';
-    }
-
-    header('Location: /inventory/public/dashboard');
-    exit();
-  }
-
-  /**
-   * Get active sessions for current browser
-   */
-  public function getActiveSessions()
-  {
-    header('Content-Type: application/json');
-
-    $sessions = MultiSessionManager::getActiveSessions();
-    $currentUserId = MultiSessionManager::getCurrentUserId();
-
-    $response = [
-      'sessions' => $sessions,
-      'current_user_id' => $currentUserId,
-      'session_count' => count($sessions)
-    ];
-
-    echo json_encode($response);
-  }
-
-  /**
    * Show account deletion confirmation page
    */
   public function showDeleteAccount()
   {
-    if (!MultiSessionManager::isLoggedIn()) {
+    if (!self::isLoggedIn()) {
       header('Location: /inventory/public/login');
       exit();
     }
@@ -528,7 +582,7 @@ class AuthController
       exit();
     }
 
-    if (!MultiSessionManager::isLoggedIn()) {
+    if (!self::isLoggedIn()) {
       header('Location: /inventory/public/login');
       exit();
     }
@@ -554,37 +608,35 @@ class AuthController
     }
 
     try {
-      $currentUser = MultiSessionManager::getCurrentUser();
+      $currentUser = self::getCurrentUser();
       if (!$currentUser || !isset($currentUser['email'])) {
         throw new Exception("Unable to identify current user for deletion");
       }
 
       $email = $currentUser['email'];
-      $userId = $currentUser['id'];
+      $userId = $currentUser['user_id'];
 
       // Log the account deletion activity BEFORE clearing sessions and deleting database
-      if ($this->userModel !== null) {
-        try {
-          require_once __DIR__ . '/../Helpers/ActivityLogger.php';
-          \App\Helpers\ActivityLogger::log(
-            'account',
-            $currentUser['username'] ?? $email,
-            'account_deletion_initiated',
-            [
-              'email' => $email,
-              'deletion_time' => date('Y-m-d H:i:s'),
-              'ip_address' => $_SERVER['REMOTE_ADDR'] ?? 'unknown'
-            ],
-            $userId
-          );
-        } catch (Exception $e) {
-          // Don't fail deletion if logging fails
-          error_log("Failed to log account deletion activity: " . $e->getMessage());
-        }
+      try {
+        require_once __DIR__ . '/../Helpers/ActivityLogger.php';
+        \App\Helpers\ActivityLogger::log(
+          'account',
+          $currentUser['username'] ?? $email,
+          'account_deletion_initiated',
+          [
+            'email' => $email,
+            'deletion_time' => date('Y-m-d H:i:s'),
+            'ip_address' => $_SERVER['REMOTE_ADDR'] ?? 'unknown'
+          ],
+          $userId
+        );
+      } catch (Exception $e) {
+        // Don't fail deletion if logging fails
+        error_log("Failed to log account deletion activity: " . $e->getMessage());
       }
 
       // FIRST: Clear all sessions to close any database connections
-      MultiSessionManager::clearAllSessions();
+      session_destroy();
 
       // SECOND: Clear tenant context to close tenant database connections
       require_once __DIR__ . '/../../config/tenant_bootstrap.php';

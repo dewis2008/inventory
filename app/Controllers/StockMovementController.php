@@ -209,12 +209,16 @@ class StockMovementController
 
   public function searchAjax()
   {
+    // Set JSON content type header first
+    header('Content-Type: application/json');
+
     try {
       // Get current user ID
       $userId = $_SESSION['user_id'] ?? null;
       if (!$userId) {
-        header('Location: /inventory/public/login');
-        exit();
+        http_response_code(401);
+        echo json_encode(['success' => false, 'message' => 'Authentication required']);
+        return;
       }
 
       $search = $_GET['q'] ?? '';
@@ -244,7 +248,7 @@ class StockMovementController
       }
 
       // Calculate total pages based on filtered count
-      $total_pages = ceil($filtered_count / $per_page);
+      $total_pages = max(1, ceil($filtered_count / $per_page));
 
       // If page is out of bounds, adjust it
       if ($page > $total_pages && $total_pages > 0) {
@@ -276,6 +280,24 @@ class StockMovementController
         );
       }
 
+      // Ensure movements is an array
+      if (!is_array($movements)) {
+        $movements = [];
+      }
+
+      // Ensure all required fields are present in each movement
+      foreach ($movements as &$movement) {
+        $movement['id'] = (int)($movement['id'] ?? 0);
+        $movement['product_id'] = (int)($movement['product_id'] ?? 0);
+        $movement['product_name'] = $movement['product_name'] ?? '';
+        $movement['quantity'] = (int)($movement['quantity'] ?? 0);
+        $movement['type'] = $movement['type'] ?? '';
+        $movement['reference'] = $movement['reference'] ?? '';
+        $movement['notes'] = $movement['notes'] ?? '';
+        $movement['created_at'] = $movement['created_at'] ?? '';
+      }
+      unset($movement); // Break the reference
+
       // Create pagination parameters
       $paginationParams = [
         'per_page' => $per_page
@@ -285,11 +307,11 @@ class StockMovementController
       if (!empty($search)) {
         $paginationParams['q'] = $search;
       }
-      if (isset($filter['show_in']) && !$filter['show_in']) {
-        $paginationParams['show_in'] = '0';
+      if (isset($_GET['show_in'])) {
+        $paginationParams['show_in'] = $_GET['show_in'];
       }
-      if (isset($filter['show_out']) && !$filter['show_out']) {
-        $paginationParams['show_out'] = '0';
+      if (isset($_GET['show_out'])) {
+        $paginationParams['show_out'] = $_GET['show_out'];
       }
 
       // Add sort parameters to pagination links if present
@@ -298,15 +320,16 @@ class StockMovementController
         $paginationParams['sort_direction'] = $sort['direction'];
       }
 
-      // Initialize pagination using filtered count
-      $pagination = new Pagination(
-        $filtered_count,     // Total records is filtered count
-        $filtered_count,     // Filtered records same as total
-        $per_page           // Records per page
+      // Initialize pagination using FilteredPagination for consistency
+      $pagination = new FilteredPagination(
+        $page,
+        $total_pages,
+        $filtered_count,
+        $per_page,
+        $paginationParams
       );
 
       // Return JSON response
-      header('Content-Type: application/json');
       echo json_encode([
         'success' => true,
         'movements' => $movements,
@@ -314,7 +337,8 @@ class StockMovementController
         'pagination' => $pagination->render()
       ]);
     } catch (Exception $e) {
-      header('Content-Type: application/json');
+      error_log('StockMovementController::searchAjax error: ' . $e->getMessage());
+      error_log('StockMovementController::searchAjax trace: ' . $e->getTraceAsString());
       http_response_code(400);
       echo json_encode(['success' => false, 'message' => $e->getMessage()]);
     }

@@ -84,8 +84,8 @@ class CategoryController
       $per_page,
       $offset,
       $filter,
-      $search,
-      $sort
+      $sort,
+      $search
     );
 
     // Remove any potential duplicates by ID and add product count to each category
@@ -100,7 +100,15 @@ class CategoryController
       }
 
       $seenIds[] = $category['id'];
-      $category['product_count'] = $this->categoryModel->getProductCount($userId, $category['id']);
+
+      // If sort by product count is used, we already have the count from the SQL query
+      if (!($sort && $sort['column'] === 'product_count')) {
+        $category['product_count'] = $this->categoryModel->getProductCount($userId, $category['id']);
+      } else {
+        // Ensure product_count is set as integer
+        $category['product_count'] = (int)($category['product_count'] ?? 0);
+      }
+
       $uniqueCategories[] = $category;
     }
 
@@ -434,7 +442,7 @@ class CategoryController
       );
 
       // Get categories for current page with sorting
-      $categories = $this->categoryModel->getAllCategories($userId, $perPage, ($page - 1) * $perPage, $filter, $search, $sort);
+      $categories = $this->categoryModel->getAllCategories($userId, $perPage, ($page - 1) * $perPage, $filter, $sort, $search);
       error_log("Categories returned: " . count($categories));
 
       // Remove any potential duplicates by ID and add product count to each category
@@ -538,8 +546,8 @@ class CategoryController
         $pagination->getLimit(),
         $pagination->getOffset(),
         $filter,
-        $search,
-        $sort
+        $sort,
+        $search
       );
 
       // Add product count to each category

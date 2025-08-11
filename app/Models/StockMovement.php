@@ -222,29 +222,6 @@ class StockMovement
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
   }
 
-  public function countSearchResults($userId, $search)
-  {
-    $sql = "SELECT COUNT(*) as count 
-            FROM stock_movements sm
-            JOIN products p ON sm.product_id = p.id 
-            WHERE (p.name LIKE ? OR sm.reference LIKE ? OR sm.notes LIKE ?)";
-
-    $params = [];
-    $searchTerm = "%{$search}%";
-    $params = [$searchTerm, $searchTerm, $searchTerm];
-
-    // Add user filtering if column exists
-    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'stock_movements', $userId, 'sm');
-    if ($userWhere) {
-      $sql .= $userWhere;
-      $params[] = $userId;
-    }
-
-    $stmt = $this->conn->prepare($sql);
-    $stmt->execute($params);
-    return (int)$stmt->fetch(PDO::FETCH_ASSOC)['count'];
-  }
-
   public function getFilteredCount($userId, $filters)
   {
     $sql = "SELECT COUNT(*) as count 
@@ -295,36 +272,34 @@ class StockMovement
    */
   public function getSearchCount($userId, $search, $filters = [])
   {
-    $sql = "SELECT COUNT(DISTINCT sm.id) FROM stock_movements sm 
-            LEFT JOIN products p ON sm.product_id = p.id 
-            WHERE (p.name LIKE ? OR p.sku LIKE ? OR sm.type LIKE ? OR sm.reason LIKE ?)";
-    $params = ["%$search%", "%$search%", "%$search%", "%$search%"];
+    $sql = "SELECT COUNT(*) as count 
+            FROM stock_movements sm
+            JOIN products p ON sm.product_id = p.id 
+            WHERE (p.name LIKE ? OR sm.reference LIKE ? OR sm.notes LIKE ?)";
 
-    // Add user filtering if column exists in stock_movements table
-    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'stock_movements', $userId);
+    $params = [];
+    $searchTerm = "%{$search}%";
+    $params = [$searchTerm, $searchTerm, $searchTerm];
+
+    // Add user filtering if column exists
+    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'stock_movements', $userId, 'sm');
     if ($userWhere) {
-      $sql .= " AND 1=1" . str_replace(" AND ", " AND sm.", $userWhere);
+      $sql .= $userWhere;
       $params[] = $userId;
     }
 
-    // Apply filters
-    if (!empty($filters['type'])) {
-      $sql .= " AND sm.type = ?";
-      $params[] = $filters['type'];
-    }
-
-    if (!empty($filters['date_from'])) {
-      $sql .= " AND DATE(sm.created_at) >= ?";
-      $params[] = $filters['date_from'];
-    }
-
-    if (!empty($filters['date_to'])) {
-      $sql .= " AND DATE(sm.created_at) <= ?";
-      $params[] = $filters['date_to'];
+    // Apply filters if provided
+    if (!empty($filters)) {
+      if (isset($filters['show_in']) && !$filters['show_in']) {
+        $sql .= " AND sm.type != 'in'";
+      }
+      if (isset($filters['show_out']) && !$filters['show_out']) {
+        $sql .= " AND sm.type != 'out'";
+      }
     }
 
     $stmt = $this->conn->prepare($sql);
     $stmt->execute($params);
-    return (int)$stmt->fetchColumn();
+    return (int)$stmt->fetch(PDO::FETCH_ASSOC)['count'];
   }
 }
