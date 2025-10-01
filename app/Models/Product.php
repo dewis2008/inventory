@@ -7,7 +7,6 @@ use App\Helpers\DatabaseSchemaHelper;
 use Exception;
 use PDO;
 
-require_once __DIR__ . '/../Helpers/Constants.php';
 require_once __DIR__ . '/../Helpers/DatabaseSchemaHelper.php';
 
 class Product
@@ -163,13 +162,30 @@ class Product
     }
 
     if ($filter === 'low-stock') {
-      $sql .= " AND stock <= " . \LOW_STOCK_THRESHOLD;
+      // Get threshold from settings
+      $threshold = $this->getLowStockThreshold($userId);
+      $sql .= " AND stock <= ?";
+      $params[] = $threshold;
     }
 
     $stmt = $this->conn->prepare($sql);
     $stmt->execute($params);
     $result = $stmt->fetch(\PDO::FETCH_ASSOC);
     return (int)$result['total'];
+  }
+
+  /**
+   * Get low stock threshold from settings
+   */
+  private function getLowStockThreshold($userId)
+  {
+    try {
+      require_once __DIR__ . '/../Controllers/SettingsController.php';
+      return \App\Controllers\SettingsController::getSetting($this->conn, $userId, 'low_stock_threshold', 25);
+    } catch (\Exception $e) {
+      // Fallback to default if settings can't be retrieved
+      return 25;
+    }
   }
 
   public function getProductById($userId, $id)

@@ -89,10 +89,12 @@ class ViewController {
   }
 
   init() {
-    // Get stored preference
-    const preferredView =
-      localStorage.getItem(`${this.options.storagePrefix}PreferredView`) ||
-      "table";
+    // Get stored preference - prioritize server-provided preference from settings
+    const serverPreference = window.userPreferences?.defaultView;
+    const localPreference = localStorage.getItem(
+      `${this.options.storagePrefix}PreferredView`
+    );
+    const preferredView = serverPreference || localPreference || "grid";
 
     // Initialize view based on preference
     this.setView(preferredView, false);
@@ -198,6 +200,15 @@ class ViewController {
       }
     }
 
+    // Save preference if requested
+    if (savePreference) {
+      // Save to localStorage for backwards compatibility
+      localStorage.setItem(`${this.options.storagePrefix}PreferredView`, view);
+
+      // Save to database via AJAX
+      this.saveViewPreferenceToDatabase(view);
+    }
+
     // Always update the toggle buttons
     if (this.elements.tableBtn) {
       this.elements.tableBtn.classList.toggle("active", view === "table");
@@ -266,6 +277,40 @@ class ViewController {
         detail: { view: view },
       })
     );
+  }
+
+  /**
+   * Save view preference to database
+   */
+  saveViewPreferenceToDatabase(view) {
+    // Don't save if we don't have fetch API
+    if (typeof fetch === "undefined") {
+      return;
+    }
+
+    // Save to database asynchronously
+    fetch("/inventory/public/settings/save-view-preference", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        defaultView: view,
+      }),
+    })
+      .then((response) => response.json())
+      .then((data) => {
+        if (data.success) {
+          // Update global preference
+          if (window.userPreferences) {
+            window.userPreferences.defaultView = view;
+          }
+        }
+      })
+      .catch((error) => {
+        // Silently fail - localStorage is still used as fallback
+        console.log("Failed to save view preference to database:", error);
+      });
   }
 }
 

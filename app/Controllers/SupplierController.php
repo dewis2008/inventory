@@ -84,9 +84,13 @@ class SupplierController extends BaseController
       );
     }
 
+    // Get default view from settings
+    $defaultView = \App\Controllers\SettingsController::getSetting($this->conn, $userId, 'default_view', 'grid');
+
     // Render view
     $this->render('suppliers/index.php', [
       'suppliers' => $suppliers,
+      'defaultView' => $defaultView,
       'pagination' => $paginationObj,
       'filter' => $filter,
       'sort' => $sort,

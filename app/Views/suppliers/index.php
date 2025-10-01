@@ -332,6 +332,11 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
     entityType: 'suppliers',
     storagePrefix: 'supplier'
   };
+
+  // User's default view preference from settings
+  window.userPreferences = {
+    defaultView: '<?php echo $defaultView ?? 'grid'; ?>'
+  };
 </script>
 <script src="<?php echo $baseUrl; ?>/js/grid-sort.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/grid-sort-init.js"></script>

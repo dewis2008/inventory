@@ -90,9 +90,13 @@ class StockMovementController extends BaseController
       );
     }
 
+    // Get default view from settings
+    $defaultView = \App\Controllers\SettingsController::getSetting($this->conn, $userId, 'default_view', 'grid');
+
     // Render view
     $this->render('stock-movements/index.php', [
       'movements' => $movements,
+      'defaultView' => $defaultView,
       'pagination' => $paginationObj,
       'filter' => $filter,
       'sort' => $sort,

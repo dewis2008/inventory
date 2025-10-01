@@ -10,9 +10,6 @@ require_once __DIR__ . '/../config/security.php';
 // Apply security headers to all responses
 \SecurityConfig::applySecurityHeaders();
 
-// Load constants (keeping non-cache constants)
-require_once __DIR__ . '/Helpers/Constants.php';
-
 /**
  * Helper function to autoload classes
  */

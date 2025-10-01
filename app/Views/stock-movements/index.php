@@ -677,8 +677,22 @@
       entityType: 'stockMovements',
       storagePrefix: 'stockMovements'
     };
+
+    // User's default view preference from settings
+    window.userPreferences = {
+      defaultView: '<?php echo $defaultView ?? 'grid'; ?>'
+    };
   </script>
   <script src="<?php echo $baseUrl; ?>/js/grid-sort.js"></script>
   <script src="<?php echo $baseUrl; ?>/js/grid-sort-init.js"></script>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      // Initialize view controller
+      new ViewController({
+        storagePrefix: 'stockMovement'
+      });
+    });
+  </script>
 
   <?php include __DIR__ . '/../layouts/footer.php'; ?>

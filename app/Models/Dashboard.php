@@ -92,11 +92,28 @@ class Dashboard
              FROM products 
              WHERE stock <= ?";
 
+    // Get threshold from settings
+    $threshold = $this->getLowStockThreshold($userId);
+
     $stmt = $this->conn->prepare($query);
-    $stmt->bindValue(1, LOW_STOCK_THRESHOLD, PDO::PARAM_INT);
+    $stmt->bindValue(1, $threshold, PDO::PARAM_INT);
     $stmt->execute();
 
     return $stmt->fetch(PDO::FETCH_ASSOC)['count'];
+  }
+
+  /**
+   * Get low stock threshold from settings
+   */
+  private function getLowStockThreshold($userId)
+  {
+    try {
+      require_once __DIR__ . '/../Controllers/SettingsController.php';
+      return \App\Controllers\SettingsController::getSetting($this->conn, $userId, 'low_stock_threshold', 25);
+    } catch (\Exception $e) {
+      // Fallback to default if settings can't be retrieved
+      return 25;
+    }
   }
 
   public function getRecentActivities($userId = null, $limit = 10)

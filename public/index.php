@@ -280,6 +280,22 @@ elseif ($uri === 'inventory/public/stock-movements') {
   AuthController::requireLogin();
   $controller = new SettingsController($conn);
   $controller->index();
+} elseif ($uri === 'inventory/public/settings/save-inventory' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new SettingsController($conn);
+  $controller->saveInventorySettings();
+} elseif ($uri === 'inventory/public/settings/reset-inventory' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new SettingsController($conn);
+  $controller->resetInventorySettings();
+} elseif ($uri === 'inventory/public/settings/get-inventory' && $_SERVER['REQUEST_METHOD'] === 'GET') {
+  AuthController::requireLogin();
+  $controller = new SettingsController($conn);
+  $controller->getInventorySettings();
+} elseif ($uri === 'inventory/public/settings/save-view-preference' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new SettingsController($conn);
+  $controller->saveViewPreference();
 } else {
   // Default route - redirect to login if not authenticated, or dashboard if authenticated
   if (AuthController::isLoggedIn()) {

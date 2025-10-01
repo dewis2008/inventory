@@ -41,7 +41,7 @@
 
     <div class="form-row">
       <div class="form-group">
-        <label>Price *</label>
+        <label>Price * <span class="currency-indicator">(<?php echo $currencySymbol; ?>)</span></label>
         <input
           type="number"
           step="0.01"
@@ -51,7 +51,7 @@
           min="0.01"
           max="999999.99"
           placeholder="0.00">
-        <small class="form-text">Price is required (minimum $0.01, maximum $999,999.99)</small>
+        <small class="form-text">Price is required (minimum <?php echo $currencySymbol; ?>0.01, maximum <?php echo $currencySymbol; ?>999,999.99)</small>
       </div>
       <div class="form-group">
         <label>Stock *</label>

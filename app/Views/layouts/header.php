@@ -1,5 +1,24 @@
 <?php
 $baseUrl = '/inventory/public';
+
+// Get currency settings for current user
+$currencyCode = 'USD';
+$currencySymbol = '$';
+if (isset($_SESSION['user_id'])) {
+  try {
+    require_once __DIR__ . '/../../Controllers/SettingsController.php';
+    require_once __DIR__ . '/../../Helpers/CurrencyHelper.php';
+
+    $conn = $GLOBALS['conn'] ?? null;
+    if ($conn) {
+      $currencyCode = \App\Controllers\SettingsController::getSetting($conn, $_SESSION['user_id'], 'default_currency', 'USD');
+      $currencySymbol = \App\Helpers\CurrencyHelper::getSymbol($currencyCode);
+    }
+  } catch (Exception $e) {
+    // Use defaults if error occurs
+    error_log("Error getting currency settings: " . $e->getMessage());
+  }
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -16,6 +35,17 @@ $baseUrl = '/inventory/public';
   <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/buttons.css">
   <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/bulk-delete-processing.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+  <!-- Global App Configuration -->
+  <script>
+    window.appConfig = {
+      currency: {
+        code: '<?php echo $currencyCode; ?>',
+        symbol: '<?php echo $currencySymbol; ?>'
+      }
+    };
+  </script>
+  <script src="<?php echo $baseUrl; ?>/js/currency-formatter.js"></script>
 </head>
 
 <body>

@@ -204,7 +204,7 @@ require_once __DIR__ . '/../layouts/header.php';
                 <td><?php echo htmlspecialchars($product['category_name']); ?></td>
                 <td><span class="sku"><?php echo htmlspecialchars($product['sku']); ?></span></td>
                 <td><?php echo htmlspecialchars($product['supplier_name'] ?? 'No Supplier'); ?></td>
-                <td class="price">$<?php echo number_format($product['price'], 2); ?></td>
+                <td class="price"><?php echo $currencySymbol . number_format($product['price'], 2); ?></td>
                 <td class="stock-cell">
                   <span class="stock-badge <?php echo ($product['stock'] <= 25) ? 'low-stock' : (($product['stock'] <= 50) ? 'medium-stock' : ''); ?>">
                     <i class="fas fa-box"></i> <?php echo htmlspecialchars($product['stock'] ?? 0); ?>
@@ -254,7 +254,7 @@ require_once __DIR__ . '/../layouts/header.php';
               <h3><?php echo htmlspecialchars($product['name']); ?></h3>
               <div class="product-meta">
                 <span class="sku">SKU: <?php echo htmlspecialchars($product['sku']); ?></span>
-                <span class="price">$<?php echo number_format($product['price'], 2); ?></span>
+                <span class="price"><?php echo $currencySymbol . number_format($product['price'], 2); ?></span>
               </div>
               <p><?php echo htmlspecialchars($product['description']); ?></p>
               <div class="inventory-status">
@@ -364,6 +364,11 @@ require_once __DIR__ . '/../layouts/header.php';
     ajaxEndpoint: '/inventory/public/products/search-ajax',
     entityType: 'products',
     storagePrefix: 'product'
+  };
+
+  // User's default view preference from settings
+  window.userPreferences = {
+    defaultView: '<?php echo $defaultView ?? 'grid'; ?>'
   };
 </script>
 <script src="<?php echo $baseUrl; ?>/js/grid-sort.js"></script>
@@ -513,7 +518,7 @@ require_once __DIR__ . '/../layouts/header.php';
                 <td>${product.category_name || 'No Category'}</td>
                 <td><span class="sku">${product.sku}</span></td>
                 <td>${product.supplier_name || 'No Supplier'}</td>
-                <td class="price">$${Number(product.price).toFixed(2)}</td>
+                <td class="price">${window.CurrencyFormatter ? window.CurrencyFormatter.format(product.price) : '$' + Number(product.price).toFixed(2)}</td>
                 <td class="stock-cell">
                   <span class="stock-badge ${product.stock <= 25 ? 'low-stock' : product.stock <= 50 ? 'medium-stock' : ''}">
                     <i class="fas fa-box"></i> ${product.stock || 0}
@@ -552,7 +557,7 @@ require_once __DIR__ . '/../layouts/header.php';
                   <h3>${product.name}</h3>
                   <div class="product-meta">
                     <span class="sku">SKU: ${product.sku}</span>
-                    <span class="price">$${Number(product.price).toFixed(2)}</span>
+                    <span class="price">${window.CurrencyFormatter ? window.CurrencyFormatter.format(product.price) : '$' + Number(product.price).toFixed(2)}</span>
                   </div>
                   <p>${product.description || 'No description'}</p>
                   <div class="inventory-status">
@@ -796,7 +801,7 @@ require_once __DIR__ . '/../layouts/header.php';
                 </div>
                 <div class="meta-item">
                   <label>Price:</label>
-                  <span class="price-value">$${Number(product.price).toFixed(2)}</span>
+                  <span class="price-value">${window.CurrencyFormatter ? window.CurrencyFormatter.format(product.price) : '$' + Number(product.price).toFixed(2)}</span>
                 </div>
                 <div class="meta-item">
                   <label>Category:</label>
