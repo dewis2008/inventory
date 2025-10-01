@@ -7,28 +7,39 @@ use App\Models\Product;
 use App\Models\Category;
 use App\Models\Supplier;
 
-class DashboardController
+/**
+ * DashboardController
+ * 
+ * Handles dashboard operations and statistics display
+ * Extends BaseController to inherit all helper traits
+ */
+class DashboardController extends BaseController
 {
   private $dashboardModel;
   private $productModel;
   private $categoryModel;
   private $supplierModel;
 
+  /**
+   * Constructor
+   * 
+   * @param PDO $conn Database connection object
+   */
   public function __construct($conn)
   {
+    parent::__construct($conn);
     $this->dashboardModel = new Dashboard($conn);
     $this->productModel = new Product($conn);
     $this->categoryModel = new Category($conn);
     $this->supplierModel = new Supplier($conn);
   }
 
+  /**
+   * Display dashboard index page with statistics and charts
+   */
   public function index()
   {
-    $userId = $_SESSION['user_id'] ?? null;
-    if (!$userId) {
-      header('Location: /inventory/public/login');
-      exit();
-    }
+    $userId = $this->requireAuth();
 
     // Get sales data
     $salesData = $this->dashboardModel->getSalesData($userId);
@@ -57,26 +68,28 @@ class DashboardController
     // Get recent activities
     $recentActivities = $this->dashboardModel->getRecentActivities($userId, 10);
 
-    // Prepare data for the view
-    $viewData = [
+    // Render dashboard view
+    $this->render('dashboard/index.php', [
       'salesData' => $salesData,
       'totalProducts' => $totalProducts,
       'totalCategories' => $totalCategories,
       'totalSuppliers' => $totalSuppliers,
       'lowStock' => $lowStock,
       'percentageChange' => $percentageChange,
-      'recentActivities' => $recentActivities
-    ];
-
-    require_once __DIR__ . '/../Views/dashboard/index.php';
+      'recentActivities' => $recentActivities,
+      'pageTitle' => 'Dashboard'
+    ]);
   }
 
+  /**
+   * Get chart data for dashboard AJAX requests
+   * 
+   * @param string $period Time period for chart data
+   * @return array Chart data and statistics
+   */
   public function getChartData($period)
   {
-    $userId = $_SESSION['user_id'] ?? null;
-    if (!$userId) {
-      return ['success' => false, 'message' => 'Authentication required'];
-    }
+    $userId = $this->requireAuth();
 
     // Get sales data for the chart
     $salesData = $this->dashboardModel->getSalesData($userId, $period);

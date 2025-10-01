@@ -28,6 +28,7 @@ use App\Controllers\SupplierController;
 use App\Controllers\StockMovementController;
 use App\Controllers\DashboardController;
 use App\Controllers\AuthController;
+use App\Controllers\SettingsController;
 use App\Helpers\ActivityLogger;
 
 // Simple routing
@@ -277,9 +278,8 @@ elseif ($uri === 'inventory/public/stock-movements') {
   exit();
 } elseif ($uri === 'inventory/public/settings') {
   AuthController::requireLogin();
-  $currentUser = AuthController::getCurrentUser();
-  include __DIR__ . '/../app/Views/settings/index.php';
-  exit();
+  $controller = new SettingsController($conn);
+  $controller->index();
 } else {
   // Default route - redirect to login if not authenticated, or dashboard if authenticated
   if (AuthController::isLoggedIn()) {
