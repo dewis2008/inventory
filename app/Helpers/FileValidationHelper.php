@@ -39,7 +39,7 @@ class FileValidationHelper
 
     // Check for upload errors
     if ($file['error'] !== UPLOAD_ERR_OK) {
-      return self::getUploadErrorMessage($file['error']);
+      return FileHelper::getUploadErrorMessage($file['error']);
     }
 
     // Validate file size
@@ -87,31 +87,6 @@ class FileValidationHelper
     return null; // No errors
   }
 
-  /**
-   * Get user-friendly error message for file upload errors
-   * 
-   * @param int $errorCode PHP file upload error code
-   * @return string Error message
-   */
-  private static function getUploadErrorMessage(int $errorCode): string
-  {
-    switch ($errorCode) {
-      case UPLOAD_ERR_INI_SIZE:
-        return 'File size exceeds the maximum allowed limit (' . ini_get('upload_max_filesize') . ')';
-      case UPLOAD_ERR_FORM_SIZE:
-        return 'File size exceeds the maximum allowed limit';
-      case UPLOAD_ERR_PARTIAL:
-        return 'File was only partially uploaded';
-      case UPLOAD_ERR_NO_TMP_DIR:
-        return 'Temporary folder is missing';
-      case UPLOAD_ERR_CANT_WRITE:
-        return 'Failed to write file to disk';
-      case UPLOAD_ERR_EXTENSION:
-        return 'File upload stopped by extension';
-      default:
-        return 'Unknown upload error occurred';
-    }
-  }
 
   /**
    * Validate any file upload (not just images)
@@ -135,7 +110,7 @@ class FileValidationHelper
 
     // Check for upload errors
     if ($file['error'] !== UPLOAD_ERR_OK) {
-      return self::getUploadErrorMessage($file['error']);
+      return FileHelper::getUploadErrorMessage($file['error']);
     }
 
     // Validate file size

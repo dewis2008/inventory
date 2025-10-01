@@ -63,28 +63,7 @@ class ImageUploader
     }
 
     if ($file['error'] !== UPLOAD_ERR_OK) {
-      $errorMessage = "File upload failed";
-      switch ($file['error']) {
-        case UPLOAD_ERR_INI_SIZE:
-          $errorMessage = "File size exceeds PHP upload_max_filesize limit (" . ini_get('upload_max_filesize') . ")";
-          break;
-        case UPLOAD_ERR_FORM_SIZE:
-          $errorMessage = "File size exceeds form MAX_FILE_SIZE limit";
-          break;
-        case UPLOAD_ERR_PARTIAL:
-          $errorMessage = "File was only partially uploaded";
-          break;
-        case UPLOAD_ERR_NO_TMP_DIR:
-          $errorMessage = "Temporary folder is missing";
-          break;
-        case UPLOAD_ERR_CANT_WRITE:
-          $errorMessage = "Failed to write file to disk";
-          break;
-        case UPLOAD_ERR_EXTENSION:
-          $errorMessage = "File upload stopped by extension";
-          break;
-      }
-      throw new \Exception($errorMessage);
+      throw new \Exception(FileHelper::getUploadErrorMessage($file['error']));
     }
 
     // Use SecurityConfig for additional validation

@@ -67,31 +67,8 @@ class FileHelper
   }
 
   /**
-   * Validate file upload
-   * 
-   * @param array|null $file File array from $_FILES
-   * @return array Validation result with 'valid' and 'error' keys
-   */
-  public static function validateUpload(?array $file): array
-  {
-    if (!$file || !is_array($file)) {
-      return ['valid' => false, 'error' => 'No file provided'];
-    }
-
-    if ($file['error'] === UPLOAD_ERR_NO_FILE) {
-      return ['valid' => true, 'error' => null]; // No file is OK
-    }
-
-    if ($file['error'] !== UPLOAD_ERR_OK) {
-      $error = self::getUploadErrorMessage($file['error']);
-      return ['valid' => false, 'error' => $error];
-    }
-
-    return ['valid' => true, 'error' => null];
-  }
-
-  /**
    * Get user-friendly upload error message
+   * This is the centralized method used by all file upload helpers
    * 
    * @param int $errorCode PHP upload error code
    * @return string Error message
@@ -117,25 +94,6 @@ class FileHelper
   }
 
   /**
-   * Get MIME type of a file
-   * 
-   * @param string $filePath Path to file
-   * @return string|false MIME type or false on failure
-   */
-  public static function getMimeType(string $filePath)
-  {
-    if (!file_exists($filePath)) {
-      return false;
-    }
-
-    $finfo = finfo_open(FILEINFO_MIME_TYPE);
-    $mimeType = finfo_file($finfo, $filePath);
-    finfo_close($finfo);
-
-    return $mimeType;
-  }
-
-  /**
    * Generate a unique filename
    * 
    * @param string $originalName Original filename
@@ -158,28 +116,5 @@ class FileHelper
     }
 
     return $timestamp . '_' . str_replace('.', '', $microseconds) . '_' . $randomString;
-  }
-
-  /**
-   * Sanitize filename
-   * 
-   * @param string $filename Filename to sanitize
-   * @return string Sanitized filename
-   */
-  public static function sanitizeFilename(string $filename): string
-  {
-    // Remove any path information
-    $filename = basename($filename);
-
-    // Replace spaces with underscores
-    $filename = str_replace(' ', '_', $filename);
-
-    // Remove any character that isn't alphanumeric, underscore, dash, or dot
-    $filename = preg_replace('/[^a-zA-Z0-9_\-\.]/', '', $filename);
-
-    // Remove multiple consecutive dots
-    $filename = preg_replace('/\.+/', '.', $filename);
-
-    return $filename;
   }
 }
