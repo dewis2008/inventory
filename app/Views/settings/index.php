@@ -12,59 +12,118 @@ $currentUser = $currentUser ?? [];
 ?>
 
 <div class="main">
-  <div class="settings-container">
+  <div class="settings-header">
     <h1><i class="fas fa-cog"></i> Account Settings</h1>
 
-    <div class="settings-section">
-      <h2><i class="fas fa-user"></i> Account Information</h2>
-      <div class="account-info">
-        <div class="info-item">
-          <label>Username:</label>
-          <span><?php echo htmlspecialchars($currentUser['username'] ?? 'N/A'); ?></span>
-        </div>
-        <div class="info-item">
-          <label>Email:</label>
-          <span><?php echo htmlspecialchars($currentUser['email'] ?? 'N/A'); ?></span>
-        </div>
-        <div class="info-item">
-          <label>Full Name:</label>
-          <span><?php echo htmlspecialchars(($currentUser['first_name'] ?? '') . ' ' . ($currentUser['last_name'] ?? '')); ?></span>
-        </div>
-        <div class="info-item">
-          <label>Account Created:</label>
-          <span><?php echo isset($currentUser['created_at']) ? date('F j, Y', strtotime($currentUser['created_at'])) : 'N/A'; ?></span>
-        </div>
-      </div>
+    <div class="settings-tabs" role="tablist" aria-label="Settings navigation">
+      <button
+        type="button"
+        class="tab-button active"
+        data-tab="tab-account"
+        role="tab"
+        aria-selected="true"
+        aria-controls="tab-account"
+        id="tab-account-button">
+        <i class="fas fa-user"></i>
+        Account Information
+      </button>
+      <button
+        type="button"
+        class="tab-button"
+        data-tab="tab-data"
+        role="tab"
+        aria-selected="false"
+        aria-controls="tab-data"
+        id="tab-data-button"
+        tabindex="-1">
+        <i class="fas fa-database"></i>
+        Data Management
+      </button>
+      <button
+        type="button"
+        class="tab-button"
+        data-tab="tab-danger"
+        role="tab"
+        aria-selected="false"
+        aria-controls="tab-danger"
+        id="tab-danger-button"
+        tabindex="-1">
+        <i class="fas fa-exclamation-triangle"></i>
+        Danger Zone
+      </button>
     </div>
+  </div>
 
-    <div class="settings-section">
-      <h2><i class="fas fa-database"></i> Data Management</h2>
-      <div class="data-actions">
-        <a href="/inventory/scripts/web_data_generator_menu.php" class="btn btn-secondary" target="_blank">
-          <i class="fas fa-dice"></i> Sample Data Generator
-        </a>
-        <p class="help-text">Generate sample data for testing and demonstration purposes</p>
-      </div>
-    </div>
-
-    <div class="settings-section danger-zone">
-      <h2><i class="fas fa-exclamation-triangle"></i> Danger Zone</h2>
-      <div class="danger-content">
-        <div class="warning-box">
-          <h3><i class="fas fa-trash-alt"></i> Delete Account</h3>
-          <p><strong>Warning:</strong> This action cannot be undone. Deleting your account will:</p>
-          <ul>
-            <li><i class="fas fa-database"></i> Permanently delete your entire inventory database</li>
-            <li><i class="fas fa-boxes"></i> Remove all products, categories, suppliers, and stock movements</li>
-            <li><i class="fas fa-images"></i> Delete all uploaded images and files</li>
-            <li><i class="fas fa-history"></i> Remove all activity logs and notifications</li>
-            <li><i class="fas fa-user-times"></i> Cancel your account completely</li>
-          </ul>
-          <button id="deleteAccountBtn" class="btn btn-danger">
-            <i class="fas fa-trash-alt"></i> Delete My Account
-          </button>
+  <div class="settings-container">
+    <div class="tab-panels">
+      <section
+        id="tab-account"
+        class="settings-section tab-panel active"
+        role="tabpanel"
+        aria-labelledby="tab-account-button"
+        aria-hidden="false">
+        <h2><i class="fas fa-user"></i> Account Information</h2>
+        <div class="account-info">
+          <div class="info-item">
+            <label>Username:</label>
+            <span><?php echo htmlspecialchars($currentUser['username'] ?? 'N/A'); ?></span>
+          </div>
+          <div class="info-item">
+            <label>Email:</label>
+            <span><?php echo htmlspecialchars($currentUser['email'] ?? 'N/A'); ?></span>
+          </div>
+          <div class="info-item">
+            <label>Full Name:</label>
+            <span><?php echo htmlspecialchars(($currentUser['first_name'] ?? '') . ' ' . ($currentUser['last_name'] ?? '')); ?></span>
+          </div>
+          <div class="info-item">
+            <label>Account Created:</label>
+            <span><?php echo isset($currentUser['created_at']) ? date('F j, Y', strtotime($currentUser['created_at'])) : 'N/A'; ?></span>
+          </div>
         </div>
-      </div>
+      </section>
+
+      <section
+        id="tab-data"
+        class="settings-section tab-panel"
+        role="tabpanel"
+        aria-labelledby="tab-data-button"
+        aria-hidden="true"
+        hidden>
+        <h2><i class="fas fa-database"></i> Data Management</h2>
+        <div class="data-actions">
+          <a href="/inventory/scripts/web_data_generator_menu.php" class="btn btn-secondary" target="_blank">
+            <i class="fas fa-dice"></i> Sample Data Generator
+          </a>
+          <p class="help-text">Generate sample data for testing and demonstration purposes</p>
+        </div>
+      </section>
+
+      <section
+        id="tab-danger"
+        class="settings-section danger-zone tab-panel"
+        role="tabpanel"
+        aria-labelledby="tab-danger-button"
+        aria-hidden="true"
+        hidden>
+        <h2><i class="fas fa-exclamation-triangle"></i> Danger Zone</h2>
+        <div class="danger-content">
+          <div class="warning-box">
+            <h3><i class="fas fa-trash-alt"></i> Delete Account</h3>
+            <p><strong>Warning:</strong> This action cannot be undone. Deleting your account will:</p>
+            <ul>
+              <li><i class="fas fa-database"></i> Permanently delete your entire inventory database</li>
+              <li><i class="fas fa-boxes"></i> Remove all products, categories, suppliers, and stock movements</li>
+              <li><i class="fas fa-images"></i> Delete all uploaded images and files</li>
+              <li><i class="fas fa-history"></i> Remove all activity logs and notifications</li>
+              <li><i class="fas fa-user-times"></i> Cancel your account completely</li>
+            </ul>
+            <button id="deleteAccountBtn" class="btn btn-danger">
+              <i class="fas fa-trash-alt"></i> Delete My Account
+            </button>
+          </div>
+        </div>
+      </section>
     </div>
   </div>
 
@@ -124,6 +183,8 @@ $currentUser = $currentUser ?? [];
 
 <script>
   document.addEventListener('DOMContentLoaded', function() {
+    const tabButtons = document.querySelectorAll('.tab-button');
+    const tabPanels = document.querySelectorAll('.tab-panel');
     const deleteAccountBtn = document.getElementById('deleteAccountBtn');
     const deleteAccountModal = document.getElementById('deleteAccountModal');
     const closeModal = document.getElementById('closeModal');
@@ -138,6 +199,45 @@ $currentUser = $currentUser ?? [];
       deleteAccountForm.reset();
       confirmDeleteBtn.disabled = true;
     }
+
+    function activateTab(targetId, button) {
+      tabButtons.forEach(function(btn) {
+        const isActive = btn === button;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+        btn.setAttribute('tabindex', isActive ? '0' : '-1');
+      });
+
+      tabPanels.forEach(function(panel) {
+        const isTarget = panel.id === targetId;
+        panel.classList.toggle('active', isTarget);
+        panel.toggleAttribute('hidden', !isTarget);
+        panel.setAttribute('aria-hidden', isTarget ? 'false' : 'true');
+      });
+
+      button.focus();
+    }
+
+    tabButtons.forEach(function(button, index) {
+      button.addEventListener('click', function() {
+        const targetId = button.getAttribute('data-tab');
+        activateTab(targetId, button);
+      });
+
+      button.addEventListener('keydown', function(event) {
+        const key = event.key;
+        if (key !== 'ArrowLeft' && key !== 'ArrowRight') {
+          return;
+        }
+
+        event.preventDefault();
+        const direction = key === 'ArrowRight' ? 1 : -1;
+        const nextIndex = (index + direction + tabButtons.length) % tabButtons.length;
+        const nextButton = tabButtons[nextIndex];
+        const targetId = nextButton.getAttribute('data-tab');
+        activateTab(targetId, nextButton);
+      });
+    });
 
     deleteAccountBtn.addEventListener('click', function() {
       deleteAccountModal.style.display = 'block';
