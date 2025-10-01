@@ -145,7 +145,6 @@ class SupplierController extends BaseController
         // Log activity on success
         if ($result['success']) {
           ActivityLogger::log('supplier', $name, 'created', null, $userId);
-          ActivityLogger::broadcastDashboardUpdate([], $userId);
         }
 
         // Handle response
@@ -220,7 +219,6 @@ class SupplierController extends BaseController
         // Log activity on success
         if ($result['success']) {
           ActivityLogger::log('supplier', $name, 'updated', null, $userId);
-          ActivityLogger::broadcastDashboardUpdate([], $userId);
         }
 
         // Handle response
@@ -259,7 +257,6 @@ class SupplierController extends BaseController
 
       if ($result['success']) {
         ActivityLogger::log('supplier', $supplier['name'], 'deleted', null, $userId);
-        ActivityLogger::broadcastDashboardUpdate([], $userId);
         $this->jsonSuccess(null, $result['message'] ?? 'Supplier deleted successfully');
       } else {
         $this->jsonError($result['message'], 400);

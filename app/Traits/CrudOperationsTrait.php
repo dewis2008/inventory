@@ -44,7 +44,6 @@ trait CrudOperationsTrait
             ActivityLogger::log($entityType, $item['name'], 'deleted', null, $userId);
           }
         }
-        ActivityLogger::broadcastDashboardUpdate([], $userId);
         $this->jsonSuccess(null, ucfirst($entityType) . 's deleted successfully');
       } else {
         throw new Exception($result['message']);

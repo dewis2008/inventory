@@ -2,11 +2,6 @@
 
 namespace App\Helpers;
 
-use App\Models\Product;
-use App\Models\Category;
-use App\Models\Supplier;
-use App\Models\Dashboard;
-
 
 class ActivityLogger
 {
@@ -54,17 +49,6 @@ class ActivityLogger
       }
 
       if ($stmt->execute()) {
-        // Get the latest activities after logging (tenant-specific if userId provided and column exists)
-        $dashboardModel = new Dashboard(self::$conn);
-        $recentActivities = ($userId && $hasUserIdColumn) ?
-          $dashboardModel->getRecentActivities($userId, 10) :
-          $dashboardModel->getRecentActivities(null, 10);
-
-        // Broadcast through WebSocket with user context
-        self::broadcastDashboardUpdate([
-          'recentActivities' => $recentActivities
-        ], $userId);
-
         return true;
       }
       return false;
@@ -72,13 +56,6 @@ class ActivityLogger
       error_log("Error logging activity: " . $e->getMessage());
       return false;
     }
-  }
-
-  public static function broadcastDashboardUpdate($additionalData = [], $userId = null)
-  {
-    // WebSocket functionality has been removed
-    // This method is kept for backward compatibility but no longer performs any action
-    return true;
   }
 
   /**

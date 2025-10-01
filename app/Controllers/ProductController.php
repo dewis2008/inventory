@@ -121,7 +121,6 @@ class ProductController extends BaseController
         // Log activity on success
         if ($result['success']) {
           ActivityLogger::log('product', $productData['name'], 'created', null, $userId);
-          ActivityLogger::broadcastDashboardUpdate([], $userId);
         }
 
         // Handle response (automatically detects AJAX vs regular request)
@@ -185,7 +184,6 @@ class ProductController extends BaseController
         // Log activity on success
         if ($result['success']) {
           ActivityLogger::log('product', $productData['name'], 'updated', null, $userId);
-          ActivityLogger::broadcastDashboardUpdate([], $userId);
         }
 
         // Handle response
@@ -231,7 +229,6 @@ class ProductController extends BaseController
 
       if ($result['success']) {
         ActivityLogger::log('product', $product['name'], 'deleted', null, $userId);
-        ActivityLogger::broadcastDashboardUpdate([], $userId);
         $this->jsonSuccess(null, 'Product deleted successfully');
       } else {
         $this->jsonError($result['message'] ?? 'Failed to delete product', 400);

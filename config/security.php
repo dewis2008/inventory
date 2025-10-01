@@ -25,7 +25,7 @@ class SecurityConfig
   public const ACCOUNT_LOCKOUT_MINUTES = 15;
 
   // File Upload Security
-  public const MAX_UPLOAD_SIZE = 2097152; // 2MB
+  public const MAX_UPLOAD_SIZE = 5242880; // 5MB
   public const ALLOWED_IMAGE_TYPES = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
   public const UPLOAD_SCAN_FOR_MALWARE = true;
 
