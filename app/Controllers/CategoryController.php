@@ -3,7 +3,6 @@
 namespace App\Controllers;
 
 use App\Models\Category;
-use App\Helpers\Pagination;
 use App\Helpers\PaginationBuilder;
 use App\Helpers\ValidationHelper;
 use App\Helpers\ActivityLogger;
@@ -98,42 +97,21 @@ class CategoryController extends BaseController
 
     if ($this->isPostRequest()) {
       try {
-        // Validate submission token
-        $this->validateSubmissionToken();
-
-        // Get and validate input
-        $name = trim($_POST['name'] ?? '');
-        $description = trim($_POST['description'] ?? '');
-        $status = $_POST['status'] ?? 'active';
-        $image = $_FILES['image'] ?? null;
-
-        // Validate required fields
-        if ($error = ValidationHelper::validateRequired($name, 'Category name')) {
-          throw new Exception($error);
-        }
-
-        // Validate status
-        if ($error = ValidationHelper::validateStatus($status)) {
-          throw new Exception($error);
-        }
-
-        // Debug logging
-        error_log("CategoryController::create - POST data: " . json_encode($_POST));
-        error_log("CategoryController::create - FILES data: " . json_encode($_FILES));
+        // Validate and extract input
+        $categoryData = $this->validateCategoryInput();
 
         // Create category
         $result = $this->categoryModel->addCategory(
           $userId,
-          $name,
-          $description,
-          $image,
-          $status
+          $categoryData['name'],
+          $categoryData['description'],
+          $categoryData['image'],
+          $categoryData['status']
         );
 
-        // Mark token as processed on success
+        // Log activity on success
         if ($result['success']) {
-          $this->markTokenAsProcessed($_POST['submission_token'] ?? '');
-          ActivityLogger::log('category', $name, 'created', null, $userId);
+          ActivityLogger::log('category', $categoryData['name'], 'created', null, $userId);
         }
 
         // Handle response (automatically detects AJAX vs regular request)
@@ -169,35 +147,22 @@ class CategoryController extends BaseController
       }
 
       if ($this->isPostRequest()) {
-        // Get and validate input
-        $name = trim($_POST['name'] ?? '');
-        $description = trim($_POST['description'] ?? '');
-        $status = $_POST['status'] ?? 'active';
-        $image = $_FILES['image'] ?? null;
-
-        // Validate required fields
-        if ($error = ValidationHelper::validateRequired($name, 'Category name')) {
-          throw new Exception($error);
-        }
-
-        // Validate status
-        if ($error = ValidationHelper::validateStatus($status)) {
-          throw new Exception($error);
-        }
+        // Validate and extract input
+        $categoryData = $this->validateCategoryInput();
 
         // Update category
         $result = $this->categoryModel->updateCategory(
           $userId,
           $id,
-          $name,
-          $description,
-          $image,
-          $status
+          $categoryData['name'],
+          $categoryData['description'],
+          $categoryData['image'],
+          $categoryData['status']
         );
 
         // Log activity on success
         if ($result['success']) {
-          ActivityLogger::log('category', $name, 'updated', null, $userId);
+          ActivityLogger::log('category', $categoryData['name'], 'updated', null, $userId);
         }
 
         // Handle response
@@ -253,32 +218,7 @@ class CategoryController extends BaseController
   public function bulkDelete()
   {
     $userId = $this->requireAuth();
-
-    try {
-      // Parse JSON request body
-      $data = json_decode(file_get_contents('php://input'), true);
-      $ids = $data['ids'] ?? [];
-
-      // Validate input
-      if (empty($ids)) {
-        throw new Exception('No categories selected');
-      }
-
-      // Perform bulk deletion
-      $result = $this->categoryModel->bulkDelete($userId, $ids);
-
-      if ($result['success']) {
-        // Log each deleted category
-        foreach ($result['categories'] as $category) {
-          ActivityLogger::log('category', $category['name'], 'deleted', null, $userId);
-        }
-        $this->jsonSuccess(null, 'Categories deleted successfully');
-      } else {
-        throw new Exception($result['message']);
-      }
-    } catch (Exception $e) {
-      $this->jsonError($e->getMessage(), 400);
-    }
+    $this->handleBulkDelete($this->categoryModel, $userId, 'category');
   }
 
   /**
@@ -289,98 +229,19 @@ class CategoryController extends BaseController
   public function searchAjax()
   {
     $userId = $this->requireAuth();
-
-    try {
-      // Get parameters using helpers
-      $pagination = $this->getPaginationParams();
-      $filter = $this->getFilterParams('status');
-      $sort = $this->getSortParams();
-
-      // Get total filtered count
-      $total = $this->categoryModel->getTotalCategories($userId, $filter, $pagination['search']);
-
-      // Build pagination
-      $paginationParams = $this->buildPaginationLinkParams($filter, $sort, 'status');
-      $paginationObj = PaginationBuilder::build(
-        $pagination['page'],
-        $total,
-        $pagination['per_page'],
-        $paginationParams
-      );
-
-      // Get categories
-      $categories = $this->categoryModel->getAllCategories(
-        $userId,
-        $pagination['per_page'],
-        $this->calculateOffset($pagination['page'], $pagination['per_page']),
-        $filter,
-        $sort,
-        $pagination['search']
-      );
-
-      // Process categories
-      $categories = $this->processCategories($categories, $userId, $sort);
-
-      // Return JSON response
-      $this->jsonSuccess([
-        'categories' => $categories,
-        'total' => $total,
-        'pagination' => $paginationObj->render()
-      ]);
-    } catch (Exception $e) {
-      $this->jsonError($e->getMessage(), 400);
-    }
-  }
-
-  /**
-   * Filter categories based on status (active/inactive)
-   * Renders the index view with filtered results
-   */
-  public function filter()
-  {
-    $userId = $this->requireAuth();
-
-    try {
-      // Get parameters using helpers
-      $pagination = $this->getPaginationParams();
-      $filter = $this->getFilterParams('status');
-      $sort = $this->getSortParams();
-
-      // Get counts
-      $total_categories = $this->categoryModel->count($userId);
-      $filtered_count = $this->categoryModel->getTotalCategories($userId, $filter, $pagination['search']);
-
-      // Initialize pagination (using old Pagination class for compatibility)
-      $paginationObj = new Pagination($total_categories, $filtered_count, $pagination['per_page']);
-
-      // Get filtered results
-      $categories = $this->categoryModel->getAllCategories(
-        $userId,
-        $paginationObj->getLimit(),
-        $paginationObj->getOffset(),
-        $filter,
-        $sort,
-        $pagination['search']
-      );
-
-      // Add product count to each category
-      foreach ($categories as &$category) {
-        $category['product_count'] = $this->categoryModel->getProductCount($userId, $category['id']);
-      }
-
-      // Render view
-      $this->render('categories/index.php', [
-        'categories' => $categories,
-        'pagination' => $paginationObj,
-        'filter' => $filter,
-        'sort' => $sort,
-        'total_categories' => $total_categories,
-        'filtered_count' => $filtered_count,
-        'search' => $pagination['search']
-      ]);
-    } catch (Exception $e) {
-      $this->redirectWithError("{$this->baseUrl}/categories", $e->getMessage());
-    }
+    
+    $this->handleSearchAjax(
+      $this->categoryModel,
+      $userId,
+      $this->getPaginationParams(),
+      $this->getFilterParams('status'),
+      $this->getSortParams(),
+      'status',
+      'getTotalCategories',
+      'getAllCategories',
+      'categories',
+      [$this, 'processCategories']
+    );
   }
 
   /**
@@ -393,37 +254,19 @@ class CategoryController extends BaseController
   public function details($id)
   {
     $userId = $this->requireAuth();
-
-    try {
-      // Fetch category from database
-      $category = $this->categoryModel->getCategoryById($userId, $id);
-
-      // Handle category not found
-      if (!$category) {
-        if ($this->isAjaxRequest()) {
-          $this->jsonError('Category not found', 404);
-        } else {
-          $this->redirectWithError("{$this->baseUrl}/categories", 'Category not found');
-        }
+    
+    $this->handleDetails(
+      $this->categoryModel,
+      $id,
+      $userId,
+      'category',
+      "{$this->baseUrl}/categories",
+      function($category, $model, $userId, $id) {
+        // Add product count to category details
+        $category['product_count'] = $model->getProductCount($userId, $id);
+        return $category;
       }
-
-      // Add product count to category details
-      $category['product_count'] = $this->categoryModel->getProductCount($userId, $id);
-
-      // Return appropriate response
-      if ($this->isAjaxRequest()) {
-        $this->jsonSuccess(['category' => $category]);
-      }
-
-      // For non-AJAX requests, render details view
-      $this->render('categories/details.php', ['category' => $category]);
-    } catch (Exception $e) {
-      if ($this->isAjaxRequest()) {
-        $this->jsonError('Error fetching category details', 500);
-      } else {
-        $this->redirectWithError("{$this->baseUrl}/categories", 'Error fetching category details');
-      }
-    }
+    );
   }
 
   /**
@@ -493,43 +336,34 @@ class CategoryController extends BaseController
   }
 
   /**
-   * Validate submission token to prevent duplicate submissions
+   * Validate and extract category input from POST data
    * 
-   * @throws Exception If token is invalid or already processed
+   * @return array Validated category data
+   * @throws Exception If validation fails
    */
-  private function validateSubmissionToken(): void
+  private function validateCategoryInput(): array
   {
-    $token = $_POST['submission_token'] ?? '';
+    // Sanitize input
+    $name = trim($_POST['name'] ?? '');
+    $description = trim($_POST['description'] ?? '');
+    $status = $_POST['status'] ?? 'active';
+    $image = $_FILES['image'] ?? null;
 
-    if (empty($token)) {
-      throw new Exception('Invalid submission. Please refresh the page and try again.');
+    // Validate required fields
+    if ($error = ValidationHelper::validateRequired($name, 'Category name')) {
+      throw new Exception($error);
     }
 
-    if (isset($_SESSION['processed_tokens']) && in_array($token, $_SESSION['processed_tokens'])) {
-      throw new Exception('This form has already been submitted. Please refresh the page to submit a new category.');
-    }
-  }
-
-  /**
-   * Mark submission token as processed
-   * 
-   * @param string $token Submission token
-   */
-  private function markTokenAsProcessed(string $token): void
-  {
-    if (empty($token)) {
-      return;
+    // Validate status
+    if ($error = ValidationHelper::validateStatus($status)) {
+      throw new Exception($error);
     }
 
-    if (!isset($_SESSION['processed_tokens'])) {
-      $_SESSION['processed_tokens'] = [];
-    }
-
-    $_SESSION['processed_tokens'][] = $token;
-
-    // Keep only last 10 tokens to prevent session bloat
-    if (count($_SESSION['processed_tokens']) > 10) {
-      $_SESSION['processed_tokens'] = array_slice($_SESSION['processed_tokens'], -10);
-    }
+    return [
+      'name' => $name,
+      'description' => $description,
+      'status' => $status,
+      'image' => $image
+    ];
   }
 }

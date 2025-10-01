@@ -101,55 +101,26 @@ class ProductController extends BaseController
 
     if ($this->isPostRequest()) {
       try {
-        // Validate and sanitize input
-        $name = trim($_POST['name'] ?? '');
-        $sku = trim($_POST['sku'] ?? '');
-        $description = trim($_POST['description'] ?? '');
-        $price = floatval($_POST['price'] ?? 0);
-        $stock = intval($_POST['stock'] ?? 0);
-        $category = intval($_POST['category'] ?? 0);
-        $supplier = intval($_POST['supplier'] ?? 0);
-        $status = $_POST['status'] ?? 'active';
-        $image = $_FILES['image'] ?? null;
-
-        // Validate required fields
-        if ($error = ValidationHelper::validateRequired($name, 'Product name')) {
-          throw new Exception($error);
-        }
-        if ($error = ValidationHelper::validateRequired($sku, 'SKU')) {
-          throw new Exception($error);
-        }
-
-        // Validate numeric fields
-        if ($error = ValidationHelper::validateNumeric($price, 'Price', 0)) {
-          throw new Exception($error);
-        }
-        if ($error = ValidationHelper::validateNumeric($stock, 'Stock', 0)) {
-          throw new Exception($error);
-        }
-
-        // Validate status
-        if ($error = ValidationHelper::validateStatus($status)) {
-          throw new Exception($error);
-        }
+        // Validate and extract input
+        $productData = $this->validateProductInput();
 
         // Create product
         $result = $this->productModel->addProduct(
           $userId,
-          $name,
-          $sku,
-          $description,
-          $price,
-          $stock,
-          $category,
-          $supplier,
-          $image,
-          $status
+          $productData['name'],
+          $productData['sku'],
+          $productData['description'],
+          $productData['price'],
+          $productData['stock'],
+          $productData['category'],
+          $productData['supplier'],
+          $productData['image'],
+          $productData['status']
         );
 
         // Log activity on success
         if ($result['success']) {
-          ActivityLogger::log('product', $name, 'created', null, $userId);
+          ActivityLogger::log('product', $productData['name'], 'created', null, $userId);
           ActivityLogger::broadcastDashboardUpdate([], $userId);
         }
 
@@ -193,56 +164,27 @@ class ProductController extends BaseController
 
     if ($this->isPostRequest()) {
       try {
-        // Validate and sanitize input
-        $name = trim($_POST['name'] ?? '');
-        $sku = trim($_POST['sku'] ?? '');
-        $description = trim($_POST['description'] ?? '');
-        $price = floatval($_POST['price'] ?? 0);
-        $stock = intval($_POST['stock'] ?? 0);
-        $category = intval($_POST['category'] ?? 0);
-        $supplier = intval($_POST['supplier'] ?? 0);
-        $status = $_POST['status'] ?? 'active';
-        $image = $_FILES['image'] ?? null;
-
-        // Validate required fields
-        if ($error = ValidationHelper::validateRequired($name, 'Product name')) {
-          throw new Exception($error);
-        }
-        if ($error = ValidationHelper::validateRequired($sku, 'SKU')) {
-          throw new Exception($error);
-        }
-
-        // Validate numeric fields
-        if ($error = ValidationHelper::validateNumeric($price, 'Price', 0)) {
-          throw new Exception($error);
-        }
-        if ($error = ValidationHelper::validateNumeric($stock, 'Stock', 0)) {
-          throw new Exception($error);
-        }
-
-        // Validate status
-        if ($error = ValidationHelper::validateStatus($status)) {
-          throw new Exception($error);
-        }
+        // Validate and extract input
+        $productData = $this->validateProductInput();
 
         // Update product
         $result = $this->productModel->updateProduct(
           $userId,
           $id,
-          $name,
-          $sku,
-          $category,
-          $supplier,
-          $price,
-          $stock,
-          $description,
-          $image,
-          $status
+          $productData['name'],
+          $productData['sku'],
+          $productData['category'],
+          $productData['supplier'],
+          $productData['price'],
+          $productData['stock'],
+          $productData['description'],
+          $productData['image'],
+          $productData['status']
         );
 
         // Log activity on success
         if ($result['success']) {
-          ActivityLogger::log('product', $name, 'updated', null, $userId);
+          ActivityLogger::log('product', $productData['name'], 'updated', null, $userId);
           ActivityLogger::broadcastDashboardUpdate([], $userId);
         }
 
@@ -307,35 +249,7 @@ class ProductController extends BaseController
   public function bulkDelete()
   {
     $userId = $this->requireAuth();
-
-    try {
-      // Parse JSON request body
-      $data = json_decode(file_get_contents('php://input'), true);
-      $ids = $data['ids'] ?? [];
-
-      // Validate input
-      if (empty($ids)) {
-        throw new Exception('No products selected');
-      }
-
-      // Perform bulk deletion
-      $result = $this->productModel->bulkDelete($userId, $ids);
-
-      if ($result['success']) {
-        // Log each deleted product
-        if (isset($result['products']) && is_array($result['products'])) {
-          foreach ($result['products'] as $product) {
-            ActivityLogger::log('product', $product['name'], 'deleted', null, $userId);
-          }
-        }
-        ActivityLogger::broadcastDashboardUpdate([], $userId);
-        $this->jsonSuccess(null, 'Products deleted successfully');
-      } else {
-        throw new Exception($result['message']);
-      }
-    } catch (Exception $e) {
-      $this->jsonError($e->getMessage(), 400);
-    }
+    $this->handleBulkDelete($this->productModel, $userId, 'product');
   }
 
   /**
@@ -346,44 +260,18 @@ class ProductController extends BaseController
   public function searchAjax()
   {
     $userId = $this->requireAuth();
-
-    try {
-      // Get parameters using helpers
-      $pagination = $this->getPaginationParams();
-      $filter = $this->getFilterParams('product');
-      $sort = $this->getSortParams();
-
-      // Get total filtered count
-      $total = $this->productModel->getFilteredCount($userId, $filter, $pagination['search']);
-
-      // Build pagination
-      $paginationParams = $this->buildPaginationLinkParams($filter, $sort, 'product');
-      $paginationObj = PaginationBuilder::build(
-        $pagination['page'],
-        $total,
-        $pagination['per_page'],
-        $paginationParams
-      );
-
-      // Get products
-      $products = $this->productModel->getAllProducts(
-        $userId,
-        $pagination['per_page'],
-        $this->calculateOffset($pagination['page'], $pagination['per_page']),
-        $filter,
-        $pagination['search'],
-        $sort
-      );
-
-      // Return JSON response
-      $this->jsonSuccess([
-        'products' => $products,
-        'total' => $total,
-        'pagination' => $paginationObj->render()
-      ]);
-    } catch (Exception $e) {
-      $this->jsonError($e->getMessage(), 400);
-    }
+    
+    $this->handleSearchAjax(
+      $this->productModel,
+      $userId,
+      $this->getPaginationParams(),
+      $this->getFilterParams('product'),
+      $this->getSortParams(),
+      'product',
+      'getFilteredCount',
+      'getAllProducts',
+      'products'
+    );
   }
 
   /**
@@ -395,34 +283,14 @@ class ProductController extends BaseController
   public function details($id)
   {
     $userId = $this->requireAuth();
-
-    try {
-      // Fetch product from database
-      $product = $this->productModel->getProductById($userId, $id);
-
-      // Handle product not found
-      if (!$product) {
-        if ($this->isAjaxRequest()) {
-          $this->jsonError('Product not found', 404);
-        } else {
-          $this->redirectWithError("{$this->baseUrl}/products", 'Product not found');
-        }
-      }
-
-      // Return appropriate response
-      if ($this->isAjaxRequest()) {
-        $this->jsonSuccess(['product' => $product]);
-      }
-
-      // For non-AJAX requests, render details view
-      $this->render('products/details.php', ['product' => $product]);
-    } catch (Exception $e) {
-      if ($this->isAjaxRequest()) {
-        $this->jsonError('Error fetching product details', 500);
-      } else {
-        $this->redirectWithError("{$this->baseUrl}/products", 'Error fetching product details');
-      }
-    }
+    
+    $this->handleDetails(
+      $this->productModel,
+      $id,
+      $userId,
+      'product',
+      "{$this->baseUrl}/products"
+    );
   }
 
   /**
@@ -468,5 +336,58 @@ class ProductController extends BaseController
     } catch (Exception $e) {
       $this->jsonError($e->getMessage(), 500);
     }
+  }
+
+  /**
+   * Validate and extract product input from POST data
+   * 
+   * @return array Validated product data
+   * @throws Exception If validation fails
+   */
+  private function validateProductInput(): array
+  {
+    // Sanitize input
+    $name = trim($_POST['name'] ?? '');
+    $sku = trim($_POST['sku'] ?? '');
+    $description = trim($_POST['description'] ?? '');
+    $price = floatval($_POST['price'] ?? 0);
+    $stock = intval($_POST['stock'] ?? 0);
+    $category = intval($_POST['category'] ?? 0);
+    $supplier = intval($_POST['supplier'] ?? 0);
+    $status = $_POST['status'] ?? 'active';
+    $image = $_FILES['image'] ?? null;
+
+    // Validate required fields
+    if ($error = ValidationHelper::validateRequired($name, 'Product name')) {
+      throw new Exception($error);
+    }
+    if ($error = ValidationHelper::validateRequired($sku, 'SKU')) {
+      throw new Exception($error);
+    }
+
+    // Validate numeric fields
+    if ($error = ValidationHelper::validateNumeric($price, 'Price', 0)) {
+      throw new Exception($error);
+    }
+    if ($error = ValidationHelper::validateNumeric($stock, 'Stock', 0)) {
+      throw new Exception($error);
+    }
+
+    // Validate status
+    if ($error = ValidationHelper::validateStatus($status)) {
+      throw new Exception($error);
+    }
+
+    return [
+      'name' => $name,
+      'sku' => $sku,
+      'description' => $description,
+      'price' => $price,
+      'stock' => $stock,
+      'category' => $category,
+      'supplier' => $supplier,
+      'status' => $status,
+      'image' => $image
+    ];
   }
 }

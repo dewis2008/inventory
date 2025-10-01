@@ -19,7 +19,7 @@ trait ResponseHandler
    * @param string|null $successMessage Optional custom success message
    * @throws Exception If operation failed
    */
-  protected function handleResponse(array $result, string $redirectUrl, string $successMessage = null): void
+  protected function handleResponse(array $result, string $redirectUrl, ?string $successMessage = null): void
   {
     if ($result['success']) {
       $message = $successMessage ?? $result['message'] ?? 'Operation successful';

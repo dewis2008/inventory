@@ -5,7 +5,7 @@ namespace App\Controllers;
 use App\Models\Supplier;
 use App\Helpers\PaginationBuilder;
 use App\Helpers\ValidationHelper;
-use App\Helpers\FileHelper;
+use App\Helpers\FileValidationHelper;
 use App\Helpers\ActivityLogger;
 use Exception;
 
@@ -133,7 +133,7 @@ class SupplierController extends BaseController
         }
 
         // Validate logo file if provided
-        $logoError = $this->validateLogoFile($_FILES['logo'] ?? null);
+        $logoError = FileValidationHelper::validateImage($_FILES['logo'] ?? null);
         if ($logoError) {
           throw new Exception($logoError);
         }
@@ -206,7 +206,7 @@ class SupplierController extends BaseController
         }
 
         // Validate logo file if provided
-        $logoError = $this->validateLogoFile($_FILES['logo'] ?? null);
+        $logoError = FileValidationHelper::validateImage($_FILES['logo'] ?? null);
         if ($logoError) {
           throw new Exception($logoError);
         }
@@ -276,33 +276,7 @@ class SupplierController extends BaseController
   public function bulkDelete()
   {
     $userId = $this->requireAuth();
-
-    try {
-      // Parse JSON request body
-      $data = json_decode(file_get_contents('php://input'), true);
-      $ids = $data['ids'] ?? [];
-
-      // Validate input
-      if (empty($ids)) {
-        throw new Exception('No suppliers selected');
-      }
-
-      // Perform bulk deletion
-      $result = $this->supplierModel->bulkDelete($userId, $ids);
-
-      if ($result['success']) {
-        // Log each deleted supplier
-        foreach ($result['suppliers'] as $supplier) {
-          ActivityLogger::log('supplier', $supplier['name'], 'deleted', null, $userId);
-        }
-        ActivityLogger::broadcastDashboardUpdate([], $userId);
-        $this->jsonSuccess(null, 'Suppliers deleted successfully');
-      } else {
-        throw new Exception($result['message']);
-      }
-    } catch (Exception $e) {
-      $this->jsonError($e->getMessage(), 400);
-    }
+    $this->handleBulkDelete($this->supplierModel, $userId, 'supplier');
   }
 
   /**
@@ -313,125 +287,46 @@ class SupplierController extends BaseController
   {
     $userId = $this->requireAuth();
 
-    try {
-      // Get parameters using helpers
-      $pagination = $this->getPaginationParams();
-      $filter = $this->getFilterParams('status');
-      $sort = $this->getSortParams();
-
-      // Get filtered count and suppliers
-      if (!empty($pagination['search'])) {
-        $filtered_count = $this->supplierModel->countSearchResults($userId, $pagination['search']);
-        $suppliers = $this->supplierModel->searchSuppliers(
-          $userId,
-          $pagination['search'],
-          $pagination['per_page'],
-          $this->calculateOffset($pagination['page'], $pagination['per_page']),
-          $sort['column'] ?? 'name',
-          $sort['direction'] ?? 'asc'
+    $this->handleSearchAjaxCustom(
+      $this->supplierModel,
+      $userId,
+      $this->getPaginationParams(),
+      $this->getFilterParams('status'),
+      $this->getSortParams(),
+      'status',
+      'suppliers',
+      function($model, $userId, $pagination, $filter, $sort) {
+        // Get filtered count and suppliers based on search
+        if (!empty($pagination['search'])) {
+          $total = $model->countSearchResults($userId, $pagination['search']);
+          $records = $model->searchSuppliers(
+            $userId,
+            $pagination['search'],
+            $pagination['per_page'],
+            $this->calculateOffset($pagination['page'], $pagination['per_page']),
+            $sort['column'] ?? 'name',
+            $sort['direction'] ?? 'asc'
+          );
+        } else {
+          $total = $model->getFilteredCount($userId, $filter);
+          $records = $model->getAllSuppliers(
+            $userId,
+            $pagination['per_page'],
+            $this->calculateOffset($pagination['page'], $pagination['per_page']),
+            $filter,
+            $sort['column'] ?? 'name',
+            $sort['direction'] ?? 'asc'
+          );
+        }
+        return ['records' => $records, 'total' => $total];
+      },
+      function($suppliers) {
+        return \App\Helpers\DataNormalizer::normalizeArray(
+          $suppliers,
+          \App\Helpers\DataNormalizer::getSupplierSchema()
         );
-      } else {
-        $filtered_count = $this->supplierModel->getFilteredCount($userId, $filter);
-        $suppliers = $this->supplierModel->getAllSuppliers(
-          $userId,
-          $pagination['per_page'],
-          $this->calculateOffset($pagination['page'], $pagination['per_page']),
-          $filter,
-          $sort['column'] ?? 'name',
-          $sort['direction'] ?? 'asc'
-        );
       }
-
-      // Build pagination
-      $paginationParams = $this->buildPaginationLinkParams($filter, $sort, 'status');
-      $paginationObj = PaginationBuilder::build(
-        $pagination['page'],
-        $filtered_count,
-        $pagination['per_page'],
-        $paginationParams
-      );
-
-      // Ensure suppliers is an array and normalize data
-      if (!is_array($suppliers)) {
-        $suppliers = [];
-      }
-
-      foreach ($suppliers as &$supplier) {
-        $supplier['id'] = (int)($supplier['id'] ?? 0);
-        $supplier['name'] = $supplier['name'] ?? '';
-        $supplier['email'] = $supplier['email'] ?? '';
-        $supplier['phone'] = $supplier['phone'] ?? '';
-        $supplier['status'] = $supplier['status'] ?? 'active';
-        $supplier['image'] = $supplier['image'] ?? '';
-        $supplier['product_count'] = (int)($supplier['product_count'] ?? 0);
-      }
-      unset($supplier);
-
-      // Return JSON response
-      $this->jsonSuccess([
-        'suppliers' => $suppliers,
-        'total' => $filtered_count,
-        'pagination' => $paginationObj->render()
-      ]);
-    } catch (Exception $e) {
-      error_log('SupplierController::searchAjax error: ' . $e->getMessage());
-      error_log('SupplierController::searchAjax trace: ' . $e->getTraceAsString());
-      $this->jsonError($e->getMessage(), 400);
-    }
-  }
-
-  /**
-   * Filter suppliers based on status (active/inactive)
-   * Renders the index view with filtered results
-   */
-  public function filter()
-  {
-    $userId = $this->requireAuth();
-
-    try {
-      // Get parameters
-      $pagination = $this->getPaginationParams();
-      $filter = $this->getFilterParams('status');
-
-      // Get counts
-      $total_suppliers = $this->supplierModel->count($userId);
-      $filtered_count = $this->supplierModel->getFilteredCount($userId, $filter);
-
-      // Build pagination
-      $paginationParams = ['per_page' => $pagination['per_page']];
-      if (isset($_GET['show_active'])) {
-        $paginationParams['show_active'] = $_GET['show_active'];
-      }
-      if (isset($_GET['show_inactive'])) {
-        $paginationParams['show_inactive'] = $_GET['show_inactive'];
-      }
-
-      $paginationObj = PaginationBuilder::build(
-        $pagination['page'],
-        $filtered_count,
-        $pagination['per_page'],
-        $paginationParams
-      );
-
-      // Get filtered suppliers
-      $suppliers = $this->supplierModel->getAllSuppliers(
-        $userId,
-        $pagination['per_page'],
-        $this->calculateOffset($pagination['page'], $pagination['per_page']),
-        $filter
-      );
-
-      // Render view
-      $this->render('suppliers/index.php', [
-        'suppliers' => $suppliers,
-        'pagination' => $paginationObj,
-        'filter' => $filter,
-        'total_suppliers' => $total_suppliers,
-        'filtered_count' => $filtered_count
-      ]);
-    } catch (Exception $e) {
-      $this->redirectWithError("{$this->baseUrl}/suppliers", $e->getMessage());
-    }
+    );
   }
 
   /**
@@ -443,39 +338,19 @@ class SupplierController extends BaseController
   public function details($id)
   {
     $userId = $this->requireAuth();
-
-    try {
-      // Fetch supplier from database
-      $supplier = $this->supplierModel->getSupplierById($userId, $id);
-
-      // Handle supplier not found
-      if (!$supplier) {
-        if ($this->isAjaxRequest()) {
-          $this->jsonError('Supplier not found', 404);
-        } else {
-          $this->redirectWithError("{$this->baseUrl}/suppliers", 'Supplier not found');
-        }
+    
+    $this->handleDetails(
+      $this->supplierModel,
+      $id,
+      $userId,
+      'supplier',
+      "{$this->baseUrl}/suppliers",
+      function($supplier, $model, $userId, $id) {
+        // Add product count to supplier details
+        $supplier['product_count'] = $model->getProductCount($userId, $id);
+        return $supplier;
       }
-
-      // Add product count to supplier details
-      $supplier['product_count'] = $this->supplierModel->getProductCount($userId, $id);
-
-      // Return appropriate response
-      if ($this->isAjaxRequest()) {
-        $this->jsonSuccess(['supplier' => $supplier]);
-      }
-
-      // For non-AJAX requests, render details view
-      $this->render('suppliers/details.php', ['supplier' => $supplier]);
-    } catch (Exception $e) {
-      error_log('Error in SupplierController::details: ' . $e->getMessage());
-
-      if ($this->isAjaxRequest()) {
-        $this->jsonError('Error fetching supplier details', 500);
-      } else {
-        $this->redirectWithError("{$this->baseUrl}/suppliers", 'Error fetching supplier details');
-      }
-    }
+    );
   }
 
   /**
@@ -574,83 +449,5 @@ class SupplierController extends BaseController
     if ($error = ValidationHelper::validateStatus($status, ['active', 'inactive'])) {
       throw new Exception($error);
     }
-  }
-
-  /**
-   * Validate logo file upload
-   * 
-   * @param array|null $file The $_FILES array entry
-   * @return string|null Error message or null if valid
-   */
-  private function validateLogoFile($file): ?string
-  {
-    if (!$file || !is_array($file) || $file['error'] === UPLOAD_ERR_NO_FILE) {
-      return null; // No file uploaded, which is fine
-    }
-
-    // Check for upload errors
-    if ($file['error'] !== UPLOAD_ERR_OK) {
-      switch ($file['error']) {
-        case UPLOAD_ERR_INI_SIZE:
-          return 'Logo file size exceeds the maximum allowed limit (' . ini_get('upload_max_filesize') . ')';
-        case UPLOAD_ERR_FORM_SIZE:
-          return 'Logo file size exceeds the maximum allowed limit';
-        case UPLOAD_ERR_PARTIAL:
-          return 'Logo file was only partially uploaded';
-        case UPLOAD_ERR_NO_TMP_DIR:
-          return 'Temporary folder is missing';
-        case UPLOAD_ERR_CANT_WRITE:
-          return 'Failed to write logo file to disk';
-        case UPLOAD_ERR_EXTENSION:
-          return 'Logo file upload stopped by extension';
-        default:
-          return 'Unknown upload error occurred';
-      }
-    }
-
-    // Get the smaller of PHP's limit or our limit
-    $phpMaxSize = FileHelper::parseSize(ini_get('upload_max_filesize'));
-    $maxSize = min(5 * 1024 * 1024, $phpMaxSize); // 5MB or PHP limit, whichever is smaller
-
-    if ($file['size'] > $maxSize) {
-      $maxSizeFormatted = FileHelper::formatBytes($maxSize);
-      return 'Logo file size must not exceed ' . $maxSizeFormatted;
-    }
-
-    // Validate file type
-    $allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif'];
-    $finfo = finfo_open(FILEINFO_MIME_TYPE);
-    $mimeType = finfo_file($finfo, $file['tmp_name']);
-    finfo_close($finfo);
-
-    if (!in_array($mimeType, $allowedTypes)) {
-      return 'Logo must be a valid image file (JPG, JPEG, PNG, or GIF)';
-    }
-
-    // Additional security check - verify file extension matches MIME type
-    $allowedExtensions = ['jpg', 'jpeg', 'png', 'gif'];
-    $fileExtension = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-
-    if (!in_array($fileExtension, $allowedExtensions)) {
-      return 'Logo file extension is not allowed';
-    }
-
-    // Verify image dimensions (optional - minimum size check)
-    $imageInfo = getimagesize($file['tmp_name']);
-    if ($imageInfo === false) {
-      return 'Logo file is not a valid image';
-    }
-
-    list($width, $height) = $imageInfo;
-    if ($width < 50 || $height < 50) {
-      return 'Logo image must be at least 50x50 pixels';
-    }
-
-    // Maximum dimensions check (optional)
-    if ($width > 2000 || $height > 2000) {
-      return 'Logo image dimensions must not exceed 2000x2000 pixels';
-    }
-
-    return null; // No errors
   }
 }

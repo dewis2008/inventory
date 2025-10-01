@@ -1,0 +1,26 @@
+{
+  "name": "inventory",
+  "version": "1.0.0",
+  "description": "Inventory Management System - A comprehensive PHP-based inventory management system with multi-tenancy support",
+  "main": "public/index.php",
+  "scripts": {
+    "dev": "NODE_NO_WARNINGS=1 browser-sync start --config ./browser-sync.js",
+    "start": "npm run dev"
+  },
+  "keywords": [
+    "inventory",
+    "management",
+    "php",
+    "stock",
+    "warehouse"
+  ],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "browser-sync": "^3.0.3"
+  },
+  "engines": {
+    "node": ">=14.0.0",
+    "npm": ">=6.0.0"
+  }
+}
