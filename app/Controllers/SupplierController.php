@@ -3,188 +3,123 @@
 namespace App\Controllers;
 
 use App\Models\Supplier;
-use App\Helpers\FilteredPagination;
+use App\Helpers\PaginationBuilder;
+use App\Helpers\ValidationHelper;
+use App\Helpers\FileHelper;
 use App\Helpers\ActivityLogger;
 use Exception;
 
-class SupplierController
+/**
+ * SupplierController
+ * 
+ * Handles all supplier-related operations including CRUD and search
+ * Extends BaseController to inherit all helper traits
+ */
+class SupplierController extends BaseController
 {
   private $supplierModel;
 
+  /**
+   * Constructor
+   * 
+   * @param PDO $conn Database connection object
+   */
   public function __construct($conn)
   {
+    parent::__construct($conn);
     $this->supplierModel = new Supplier($conn);
   }
 
+  /**
+   * Display suppliers index page with filtering, sorting, and pagination
+   */
   public function index()
   {
-    // Get user ID from session
-    $userId = $_SESSION['user_id'] ?? null;
+    $userId = $this->requireAuth();
 
-    // Get parameters from URL
-    $search = $_GET['q'] ?? '';
-    $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
-    $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
+    // Get parameters using helpers
+    $pagination = $this->getPaginationParams();
+    $filter = $this->getFilterParams('status');
+    $sort = $this->getSortParams();
 
-    // Get sort parameters
-    $sort_column = $_GET['sort_column'] ?? 'name';
-    $sort_direction = $_GET['sort_direction'] ?? 'asc';
-
-    // Validate sort parameters
-    $allowed_columns = ['name', 'email', 'phone', 'product_count', 'status'];
-    $allowed_directions = ['asc', 'desc'];
-
-    if (!in_array($sort_column, $allowed_columns)) {
-      $sort_column = 'name';
-    }
-
-    if (!in_array($sort_direction, $allowed_directions)) {
-      $sort_direction = 'asc';
-    }
-
-    // Parse filter parameters if present
-    $filter = [
-      'show_active' => isset($_GET['show_active'])
-        ? $_GET['show_active'] !== '0'
-        : true,
-      'show_inactive' => isset($_GET['show_inactive'])
-        ? $_GET['show_inactive'] !== '0'
-        : true
-    ];
-
-    // Get total count
+    // Get counts
     $total_suppliers = $this->supplierModel->count($userId);
 
-    // Get filtered suppliers count
-    if (!empty($search)) {
-      $filtered_count = $this->supplierModel->countSearchResults($userId, $search);
+    // Determine filtered count based on search or filter
+    if (!empty($pagination['search'])) {
+      $filtered_count = $this->supplierModel->countSearchResults($userId, $pagination['search']);
     } else if ($filter['show_active'] !== true || $filter['show_inactive'] !== true) {
       $filtered_count = $this->supplierModel->getFilteredCount($userId, $filter);
     } else {
       $filtered_count = $total_suppliers;
     }
 
-    // Calculate total pages
-    $total_pages = ceil($filtered_count / $per_page);
-
-    // Create pagination params for pagination links
-    $paginationParams = [
-      'per_page' => $per_page
-    ];
-
-    // Add search parameter to pagination links if present
-    if (!empty($search)) {
-      $paginationParams['q'] = $search;
-    }
-
-    // Add filter parameters to pagination links
-    if (isset($_GET['show_active'])) {
-      $paginationParams['show_active'] = $_GET['show_active'];
-    }
-
-    if (isset($_GET['show_inactive'])) {
-      $paginationParams['show_inactive'] = $_GET['show_inactive'];
-    }
-
-    // Add sort parameters to pagination links
-    if (isset($_GET['sort_column']) && isset($_GET['sort_direction'])) {
-      $paginationParams['sort_column'] = $sort_column;
-      $paginationParams['sort_direction'] = $sort_direction;
-    }
-
-    // Initialize FilteredPagination
-    $pagination = new FilteredPagination(
-      $page,
-      $total_pages,
+    // Build pagination parameters
+    $paginationParams = $this->buildPaginationLinkParams($filter, $sort, 'status');
+    $paginationObj = PaginationBuilder::build(
+      $pagination['page'],
       $filtered_count,
-      $per_page,
+      $pagination['per_page'],
       $paginationParams
     );
 
-    // Get suppliers with pagination
-    if (!empty($search)) {
+    // Get suppliers (search or filter)
+    if (!empty($pagination['search'])) {
       $suppliers = $this->supplierModel->searchSuppliers(
         $userId,
-        $search,
-        $per_page,
-        ($page - 1) * $per_page,
-        $sort_column,
-        $sort_direction
+        $pagination['search'],
+        $pagination['per_page'],
+        $this->calculateOffset($pagination['page'], $pagination['per_page']),
+        $sort['column'] ?? 'name',
+        $sort['direction'] ?? 'asc'
       );
     } else {
       $suppliers = $this->supplierModel->getAllSuppliers(
         $userId,
-        $per_page,
-        ($page - 1) * $per_page,
+        $pagination['per_page'],
+        $this->calculateOffset($pagination['page'], $pagination['per_page']),
         $filter,
-        $sort_column,
-        $sort_direction
+        $sort['column'] ?? 'name',
+        $sort['direction'] ?? 'asc'
       );
     }
 
-    // Render the view
-    require_once __DIR__ . '/../Views/suppliers/index.php';
+    // Render view
+    $this->render('suppliers/index.php', [
+      'suppliers' => $suppliers,
+      'pagination' => $paginationObj,
+      'filter' => $filter,
+      'sort' => $sort,
+      'total_suppliers' => $total_suppliers,
+      'filtered_count' => $filtered_count,
+      'search' => $pagination['search'],
+      'page' => $pagination['page'],
+      'per_page' => $pagination['per_page'],
+      'sort_column' => $sort['column'] ?? 'name',
+      'sort_direction' => $sort['direction'] ?? 'asc'
+    ]);
   }
 
+  /**
+   * Create a new supplier
+   * Displays form on GET, processes submission on POST
+   */
   public function create()
   {
-    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-      try {
-        // Get current user ID
-        $userId = $_SESSION['user_id'] ?? null;
-        if (!$userId) {
-          header('Location: /inventory/public/login');
-          exit();
-        }
+    $userId = $this->requireAuth();
 
-        // Comprehensive server-side validation
+    if ($this->isPostRequest()) {
+      try {
+        // Get and validate input
         $name = trim($_POST['name'] ?? '');
         $email = trim($_POST['email'] ?? '');
         $phone = trim($_POST['phone'] ?? '');
         $status = $_POST['status'] ?? 'active';
 
-        // Validate name
-        if (empty($name)) {
-          throw new Exception('Supplier name is required');
-        }
+        // Validate using ValidationHelper
+        $this->validateSupplierInput($name, $email, $phone, $status);
 
-        if (strlen($name) < 2) {
-          throw new Exception('Supplier name must be at least 2 characters long');
-        }
-
-        if (strlen($name) > 255) {
-          throw new Exception('Supplier name must not exceed 255 characters');
-        }
-
-        // Check for valid name characters
-        if (!preg_match('/^[a-zA-Z0-9\s\-\'\.&]+$/', $name)) {
-          throw new Exception('Supplier name contains invalid characters. Only letters, numbers, spaces, hyphens, apostrophes, periods, and & are allowed');
-        }
-
-        // Validate email
-        if (empty($email)) {
-          throw new Exception('Email is required');
-        }
-
-        if (strlen($email) > 255) {
-          throw new Exception('Email must not exceed 255 characters');
-        }
-
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-          throw new Exception('Please enter a valid email address');
-        }
-
-        // Enhanced email validation
-        if (!preg_match('/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/', $email)) {
-          throw new Exception('Email format is invalid');
-        }
-
-        // Check for invalid email patterns
-        if (strpos($email, '..') !== false || substr($email, 0, 1) === '.' || substr($email, -1) === '.') {
-          throw new Exception('Email contains invalid formatting');
-        }
-
-        // Check for duplicate supplier information
+        // Check for duplicates
         $supplierData = [
           'name' => $name,
           'email' => $email,
@@ -197,153 +132,67 @@ class SupplierController
           throw new Exception(implode('. ', $duplicates));
         }
 
-        // Validate phone (optional but if provided, must be valid)
-        if (!empty($phone)) {
-          if (strlen($phone) > 20) {
-            throw new Exception('Phone number must not exceed 20 characters');
-          }
-
-          if (!preg_match('/^[\+]?[0-9\s\-\(\)\.]{7,20}$/', $phone)) {
-            throw new Exception('Please enter a valid phone number');
-          }
-
-          // Check minimum digit count
-          $digitCount = preg_replace('/\D/', '', $phone);
-          if (strlen($digitCount) < 7) {
-            throw new Exception('Phone number must contain at least 7 digits');
-          }
-        }
-
-        // Validate status
-        $validStatuses = ['active', 'inactive'];
-        if (!in_array($status, $validStatuses)) {
-          throw new Exception('Invalid status value');
-        }
-
         // Validate logo file if provided
         $logoError = $this->validateLogoFile($_FILES['logo'] ?? null);
         if ($logoError) {
           throw new Exception($logoError);
         }
 
-        $supplierData = [
-          'name' => $name,
-          'email' => $email,
-          'phone' => $phone,
-          'status' => $status,
-          'logo' => $_FILES['logo'] ?? null
-        ];
-
+        // Create supplier
+        $supplierData['logo'] = $_FILES['logo'] ?? null;
         $result = $this->supplierModel->createSupplier($userId, $supplierData);
 
+        // Log activity on success
         if ($result['success']) {
           ActivityLogger::log('supplier', $name, 'created', null, $userId);
           ActivityLogger::broadcastDashboardUpdate([], $userId);
-
-          // Check if this is an AJAX request
-          if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) == 'xmlhttprequest') {
-            header('Content-Type: application/json');
-            echo json_encode([
-              'success' => true,
-              'message' => $result['message'] ?? 'Supplier created successfully'
-            ]);
-            exit();
-          }
-
-          $_SESSION['swal_success'] = true;
-          $_SESSION['swal_message'] = $result['message'] ?? 'Supplier created successfully';
-          header('Location: /inventory/public/suppliers');
-        } else {
-          throw new Exception($result['message'] ?? 'Failed to create supplier');
         }
+
+        // Handle response
+        $this->handleResponse(
+          $result,
+          "{$this->baseUrl}/suppliers",
+          $result['message'] ?? 'Supplier created successfully'
+        );
       } catch (Exception $e) {
         error_log('Error in SupplierController::create: ' . $e->getMessage());
-
-        // Check if this is an AJAX request
-        if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) == 'xmlhttprequest') {
-          header('Content-Type: application/json');
-          http_response_code(400);
-          echo json_encode([
-            'success' => false,
-            'message' => $e->getMessage()
-          ]);
-          exit();
-        }
-
-        $_SESSION['swal_error'] = true;
-        $_SESSION['swal_message'] = $e->getMessage();
-        header('Location: /inventory/public/suppliers/new');
+        $this->handleError($e, "{$this->baseUrl}/suppliers/new");
       }
-      exit();
     }
 
-    require_once __DIR__ . '/../Views/suppliers/new.php';
+    // Show form
+    $this->render('suppliers/new.php');
   }
 
+  /**
+   * Edit an existing supplier
+   * Displays edit form on GET, processes update on POST
+   * 
+   * @param int $id Supplier ID to edit
+   */
   public function edit($id)
   {
-    // Get user ID from session
-    $userId = $_SESSION['user_id'] ?? null;
+    $userId = $this->requireAuth();
 
+    // Get supplier
     $supplier = $this->supplierModel->getSupplierById($userId, $id);
 
     if (!$supplier) {
-      $_SESSION['swal_error'] = true;
-      $_SESSION['swal_message'] = 'Supplier not found';
-      header('Location: /inventory/public/suppliers');
-      exit();
+      $this->redirectWithError("{$this->baseUrl}/suppliers", 'Supplier not found');
     }
 
-    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if ($this->isPostRequest()) {
       try {
-        // Comprehensive server-side validation
+        // Get and validate input
         $name = trim($_POST['name'] ?? '');
         $email = trim($_POST['email'] ?? '');
         $phone = trim($_POST['phone'] ?? '');
         $status = $_POST['status'] ?? 'active';
 
-        // Validate name
-        if (empty($name)) {
-          throw new Exception('Supplier name is required');
-        }
+        // Validate using ValidationHelper
+        $this->validateSupplierInput($name, $email, $phone, $status);
 
-        if (strlen($name) < 2) {
-          throw new Exception('Supplier name must be at least 2 characters long');
-        }
-
-        if (strlen($name) > 255) {
-          throw new Exception('Supplier name must not exceed 255 characters');
-        }
-
-        // Check for valid name characters
-        if (!preg_match('/^[a-zA-Z0-9\s\-\'\.&]+$/', $name)) {
-          throw new Exception('Supplier name contains invalid characters. Only letters, numbers, spaces, hyphens, apostrophes, periods, and & are allowed');
-        }
-
-        // Validate email
-        if (empty($email)) {
-          throw new Exception('Email is required');
-        }
-
-        if (strlen($email) > 255) {
-          throw new Exception('Email must not exceed 255 characters');
-        }
-
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-          throw new Exception('Please enter a valid email address');
-        }
-
-        // Enhanced email validation
-        if (!preg_match('/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/', $email)) {
-          throw new Exception('Email format is invalid');
-        }
-
-        // Check for invalid email patterns
-        if (strpos($email, '..') !== false || substr($email, 0, 1) === '.' || substr($email, -1) === '.') {
-          throw new Exception('Email contains invalid formatting');
-        }
-
-        // Check for duplicate supplier information (excluding current supplier)
+        // Check for duplicates (excluding current supplier)
         $supplierData = [
           'name' => $name,
           'email' => $email,
@@ -356,284 +205,158 @@ class SupplierController
           throw new Exception(implode('. ', $duplicates));
         }
 
-        // Validate phone (optional but if provided, must be valid)
-        if (!empty($phone)) {
-          if (strlen($phone) > 20) {
-            throw new Exception('Phone number must not exceed 20 characters');
-          }
-
-          if (!preg_match('/^[\+]?[0-9\s\-\(\)\.]{7,20}$/', $phone)) {
-            throw new Exception('Please enter a valid phone number');
-          }
-
-          // Check minimum digit count
-          $digitCount = preg_replace('/\D/', '', $phone);
-          if (strlen($digitCount) < 7) {
-            throw new Exception('Phone number must contain at least 7 digits');
-          }
-        }
-
-        // Validate status
-        $validStatuses = ['active', 'inactive'];
-        if (!in_array($status, $validStatuses)) {
-          throw new Exception('Invalid status value');
-        }
-
         // Validate logo file if provided
         $logoError = $this->validateLogoFile($_FILES['logo'] ?? null);
         if ($logoError) {
           throw new Exception($logoError);
         }
 
-        $supplierData = [
-          'name' => $name,
-          'email' => $email,
-          'phone' => $phone,
-          'status' => $status,
-          'logo' => $_FILES['logo'] ?? null,
-          'remove_image' => $_POST['remove_image'] ?? $_POST['remove_image_state'] ?? null
-        ];
+        // Update supplier
+        $supplierData['logo'] = $_FILES['logo'] ?? null;
+        $supplierData['remove_image'] = $_POST['remove_image'] ?? $_POST['remove_image_state'] ?? null;
 
         $result = $this->supplierModel->updateSupplier($userId, $id, $supplierData);
 
+        // Log activity on success
         if ($result['success']) {
-          ActivityLogger::log('supplier', $_POST['name'], 'updated', null, $userId);
+          ActivityLogger::log('supplier', $name, 'updated', null, $userId);
           ActivityLogger::broadcastDashboardUpdate([], $userId);
-
-          // Check if this is an AJAX request
-          if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) == 'xmlhttprequest') {
-            header('Content-Type: application/json');
-            echo json_encode([
-              'success' => true,
-              'message' => 'Supplier updated successfully'
-            ]);
-            exit();
-          }
-
-          $_SESSION['swal_success'] = true;
-          $_SESSION['swal_message'] = 'Supplier updated successfully';
-          header('Location: /inventory/public/suppliers');
-        } else {
-          throw new Exception($result['message']);
         }
+
+        // Handle response
+        $this->handleResponse(
+          $result,
+          "{$this->baseUrl}/suppliers",
+          'Supplier updated successfully'
+        );
       } catch (Exception $e) {
-        // Check if this is an AJAX request
-        if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) == 'xmlhttprequest') {
-          header('Content-Type: application/json');
-          http_response_code(400);
-          echo json_encode([
-            'success' => false,
-            'message' => $e->getMessage()
-          ]);
-          exit();
-        }
-
-        $_SESSION['swal_error'] = true;
-        $_SESSION['swal_message'] = $e->getMessage();
-        header("Location: /inventory/public/suppliers/edit/$id");
+        $this->handleError($e, "{$this->baseUrl}/suppliers/edit/{$id}");
       }
-      exit();
     }
 
-    require_once __DIR__ . '/../Views/suppliers/edit.php';
+    // Show edit form
+    $this->render('suppliers/edit.php', ['supplier' => $supplier]);
   }
 
+  /**
+   * Delete a single supplier
+   * AJAX endpoint that returns JSON response
+   * 
+   * @param int $id Supplier ID to delete
+   */
   public function delete($id)
   {
-    // Set JSON content type header first
-    header('Content-Type: application/json');
-
-    // Get current user ID
-    $userId = $_SESSION['user_id'] ?? null;
-    if (!$userId) {
-      http_response_code(401);
-      echo json_encode(['success' => false, 'message' => 'Authentication required']);
-      return;
-    }
+    $userId = $this->requireAuth();
 
     try {
       $supplier = $this->supplierModel->getSupplierById($userId, $id);
+
       if (!$supplier) {
-        http_response_code(404);
-        echo json_encode(['success' => false, 'message' => 'Supplier not found']);
-        return;
+        $this->jsonError('Supplier not found', 404);
       }
 
       $result = $this->supplierModel->deleteSupplier($userId, $id);
+
       if ($result['success']) {
         ActivityLogger::log('supplier', $supplier['name'], 'deleted', null, $userId);
         ActivityLogger::broadcastDashboardUpdate([], $userId);
-        echo json_encode(['success' => true, 'message' => $result['message'] ?? 'Supplier deleted successfully']);
+        $this->jsonSuccess(null, $result['message'] ?? 'Supplier deleted successfully');
       } else {
-        http_response_code(400);
-        echo json_encode(['success' => false, 'message' => $result['message']]);
+        $this->jsonError($result['message'], 400);
       }
     } catch (Exception $e) {
-      http_response_code(400);
-      echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+      $this->jsonError($e->getMessage(), 400);
     }
   }
 
+  /**
+   * Delete multiple suppliers at once
+   * AJAX endpoint that accepts array of supplier IDs
+   */
   public function bulkDelete()
   {
-    // Set JSON content type header first
-    header('Content-Type: application/json');
-
-    // Get current user ID
-    $userId = $_SESSION['user_id'] ?? null;
-    if (!$userId) {
-      http_response_code(401);
-      echo json_encode(['success' => false, 'message' => 'Authentication required']);
-      return;
-    }
+    $userId = $this->requireAuth();
 
     try {
+      // Parse JSON request body
       $data = json_decode(file_get_contents('php://input'), true);
       $ids = $data['ids'] ?? [];
 
+      // Validate input
       if (empty($ids)) {
         throw new Exception('No suppliers selected');
       }
 
+      // Perform bulk deletion
       $result = $this->supplierModel->bulkDelete($userId, $ids);
 
       if ($result['success']) {
+        // Log each deleted supplier
         foreach ($result['suppliers'] as $supplier) {
           ActivityLogger::log('supplier', $supplier['name'], 'deleted', null, $userId);
         }
         ActivityLogger::broadcastDashboardUpdate([], $userId);
-        echo json_encode(['success' => true, 'message' => 'Suppliers deleted successfully']);
+        $this->jsonSuccess(null, 'Suppliers deleted successfully');
       } else {
         throw new Exception($result['message']);
       }
     } catch (Exception $e) {
-      http_response_code(400);
-      echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+      $this->jsonError($e->getMessage(), 400);
     }
   }
 
-  public function search()
-  {
-    // Redirect to index with search parameter
-    $search = $_GET['q'] ?? '';
-    $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
-    $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
-
-    header("Location: /inventory/public/suppliers?search=" . urlencode($search) . "&page=$page&per_page=$per_page");
-    exit();
-  }
-
+  /**
+   * Search suppliers via AJAX
+   * Returns filtered and paginated results as JSON
+   */
   public function searchAjax()
   {
-    // Set JSON content type header first
-    header('Content-Type: application/json');
+    $userId = $this->requireAuth();
 
     try {
-      // Get user ID from session and check authentication
-      $userId = $_SESSION['user_id'] ?? null;
-      if (!$userId) {
-        http_response_code(401);
-        echo json_encode(['success' => false, 'message' => 'Authentication required']);
-        return;
-      }
+      // Get parameters using helpers
+      $pagination = $this->getPaginationParams();
+      $filter = $this->getFilterParams('status');
+      $sort = $this->getSortParams();
 
-      $search = $_GET['q'] ?? '';
-      $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
-      $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
-
-      // Get sort parameters
-      $sort_column = $_GET['sort_column'] ?? 'name';
-      $sort_direction = $_GET['sort_direction'] ?? 'asc';
-
-      // Validate sort parameters
-      $allowed_columns = ['name', 'email', 'phone', 'product_count', 'status'];
-      $allowed_directions = ['asc', 'desc'];
-
-      if (!in_array($sort_column, $allowed_columns)) {
-        $sort_column = 'name';
-      }
-
-      if (!in_array($sort_direction, $allowed_directions)) {
-        $sort_direction = 'asc';
-      }
-
-      // Parse filter parameters for non-search mode
-      $filter = [
-        'show_active' => isset($_GET['show_active']) ? $_GET['show_active'] !== '0' : true,
-        'show_inactive' => isset($_GET['show_inactive']) ? $_GET['show_inactive'] !== '0' : true
-      ];
-
-      $paginationParams = ['per_page' => $per_page];
-
-      if (!empty($search)) {
-        // Count and fetch using search
-        $filtered_count = $this->supplierModel->countSearchResults($userId, $search);
-        $total_pages = max(1, (int)ceil($filtered_count / $per_page));
-
-        $paginationParams['q'] = $search;
-        if (isset($_GET['sort_column']) && isset($_GET['sort_direction'])) {
-          $paginationParams['sort_column'] = $sort_column;
-          $paginationParams['sort_direction'] = $sort_direction;
-        }
-
-        $pagination = new FilteredPagination(
-          $page,
-          $total_pages,
-          $filtered_count,
-          $per_page,
-          $paginationParams
-        );
-
+      // Get filtered count and suppliers
+      if (!empty($pagination['search'])) {
+        $filtered_count = $this->supplierModel->countSearchResults($userId, $pagination['search']);
         $suppliers = $this->supplierModel->searchSuppliers(
           $userId,
-          $search,
-          $per_page,
-          ($page - 1) * $per_page,
-          $sort_column,
-          $sort_direction
+          $pagination['search'],
+          $pagination['per_page'],
+          $this->calculateOffset($pagination['page'], $pagination['per_page']),
+          $sort['column'] ?? 'name',
+          $sort['direction'] ?? 'asc'
         );
       } else {
-        // No search term: use filter-based count and fetch
         $filtered_count = $this->supplierModel->getFilteredCount($userId, $filter);
-        $total_pages = max(1, (int)ceil($filtered_count / $per_page));
-
-        // Add filter parameters to pagination
-        if (isset($_GET['show_active'])) {
-          $paginationParams['show_active'] = $_GET['show_active'];
-        }
-        if (isset($_GET['show_inactive'])) {
-          $paginationParams['show_inactive'] = $_GET['show_inactive'];
-        }
-        if (isset($_GET['sort_column']) && isset($_GET['sort_direction'])) {
-          $paginationParams['sort_column'] = $sort_column;
-          $paginationParams['sort_direction'] = $sort_direction;
-        }
-
-        $pagination = new FilteredPagination(
-          $page,
-          $total_pages,
-          $filtered_count,
-          $per_page,
-          $paginationParams
-        );
-
         $suppliers = $this->supplierModel->getAllSuppliers(
           $userId,
-          $per_page,
-          ($page - 1) * $per_page,
+          $pagination['per_page'],
+          $this->calculateOffset($pagination['page'], $pagination['per_page']),
           $filter,
-          $sort_column,
-          $sort_direction
+          $sort['column'] ?? 'name',
+          $sort['direction'] ?? 'asc'
         );
       }
 
-      // Ensure suppliers is an array and add product count to each supplier if not already present
+      // Build pagination
+      $paginationParams = $this->buildPaginationLinkParams($filter, $sort, 'status');
+      $paginationObj = PaginationBuilder::build(
+        $pagination['page'],
+        $filtered_count,
+        $pagination['per_page'],
+        $paginationParams
+      );
+
+      // Ensure suppliers is an array and normalize data
       if (!is_array($suppliers)) {
         $suppliers = [];
       }
 
       foreach ($suppliers as &$supplier) {
-        // Ensure all required fields are present
         $supplier['id'] = (int)($supplier['id'] ?? 0);
         $supplier['name'] = $supplier['name'] ?? '';
         $supplier['email'] = $supplier['email'] ?? '';
@@ -642,153 +365,126 @@ class SupplierController
         $supplier['image'] = $supplier['image'] ?? '';
         $supplier['product_count'] = (int)($supplier['product_count'] ?? 0);
       }
-      unset($supplier); // Break the reference
+      unset($supplier);
 
       // Return JSON response
-      echo json_encode([
-        'success' => true,
+      $this->jsonSuccess([
         'suppliers' => $suppliers,
         'total' => $filtered_count,
-        'pagination' => $pagination->render()
+        'pagination' => $paginationObj->render()
       ]);
     } catch (Exception $e) {
       error_log('SupplierController::searchAjax error: ' . $e->getMessage());
       error_log('SupplierController::searchAjax trace: ' . $e->getTraceAsString());
-      http_response_code(400);
-      echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+      $this->jsonError($e->getMessage(), 400);
     }
   }
 
+  /**
+   * Filter suppliers based on status (active/inactive)
+   * Renders the index view with filtered results
+   */
   public function filter()
   {
+    $userId = $this->requireAuth();
+
     try {
-      // Get user ID from session
-      $userId = $_SESSION['user_id'] ?? null;
+      // Get parameters
+      $pagination = $this->getPaginationParams();
+      $filter = $this->getFilterParams('status');
 
-      $filter = [
-        'show_active' => isset($_GET['show_active']) ? $_GET['show_active'] !== '0' : true,
-        'show_inactive' => isset($_GET['show_inactive']) ? $_GET['show_inactive'] !== '0' : true
-      ];
-
-      $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
-      $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
-
-      // Get total count
+      // Get counts
       $total_suppliers = $this->supplierModel->count($userId);
-
-      // Get filtered count
       $filtered_count = $this->supplierModel->getFilteredCount($userId, $filter);
 
-      // Calculate total pages
-      $total_pages = ceil($filtered_count / $per_page);
-
-      // Create pagination params
-      $paginationParams = [
-        'per_page' => $per_page
-      ];
-
-      // Add filter parameters to pagination links
+      // Build pagination
+      $paginationParams = ['per_page' => $pagination['per_page']];
       if (isset($_GET['show_active'])) {
         $paginationParams['show_active'] = $_GET['show_active'];
       }
-
       if (isset($_GET['show_inactive'])) {
         $paginationParams['show_inactive'] = $_GET['show_inactive'];
       }
 
-      // Initialize FilteredPagination
-      $pagination = new FilteredPagination(
-        $page,
-        $total_pages,
+      $paginationObj = PaginationBuilder::build(
+        $pagination['page'],
         $filtered_count,
-        $per_page,
+        $pagination['per_page'],
         $paginationParams
       );
 
-      // Get filtered and paginated results
+      // Get filtered suppliers
       $suppliers = $this->supplierModel->getAllSuppliers(
         $userId,
-        $per_page,
-        ($page - 1) * $per_page,
+        $pagination['per_page'],
+        $this->calculateOffset($pagination['page'], $pagination['per_page']),
         $filter
       );
 
-      // Instead of returning JSON, render the view
-      require_once __DIR__ . '/../Views/suppliers/index.php';
+      // Render view
+      $this->render('suppliers/index.php', [
+        'suppliers' => $suppliers,
+        'pagination' => $paginationObj,
+        'filter' => $filter,
+        'total_suppliers' => $total_suppliers,
+        'filtered_count' => $filtered_count
+      ]);
     } catch (Exception $e) {
-      $_SESSION['swal_error'] = true;
-      $_SESSION['swal_message'] = $e->getMessage();
-      header('Location: /inventory/public/suppliers');
-      exit();
+      $this->redirectWithError("{$this->baseUrl}/suppliers", $e->getMessage());
     }
   }
 
+  /**
+   * Get supplier details
+   * Returns JSON for AJAX requests, renders view for regular requests
+   * 
+   * @param int $id Supplier ID
+   */
   public function details($id)
   {
-    // Get current user ID
-    $userId = $_SESSION['user_id'] ?? null;
+    $userId = $this->requireAuth();
 
     try {
+      // Fetch supplier from database
       $supplier = $this->supplierModel->getSupplierById($userId, $id);
 
+      // Handle supplier not found
       if (!$supplier) {
-        if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
-          header('Content-Type: application/json');
-          http_response_code(404);
-          echo json_encode(['success' => false, 'message' => 'Supplier not found']);
-          exit();
+        if ($this->isAjaxRequest()) {
+          $this->jsonError('Supplier not found', 404);
         } else {
-          $_SESSION['swal_error'] = true;
-          $_SESSION['swal_message'] = 'Supplier not found';
-          header('Location: /inventory/public/suppliers');
-          exit();
+          $this->redirectWithError("{$this->baseUrl}/suppliers", 'Supplier not found');
         }
       }
 
       // Add product count to supplier details
       $supplier['product_count'] = $this->supplierModel->getProductCount($userId, $id);
 
-      // If it's an AJAX request, return JSON
-      if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
-        header('Content-Type: application/json');
-        echo json_encode([
-          'success' => true,
-          'supplier' => $supplier
-        ]);
-        exit();
+      // Return appropriate response
+      if ($this->isAjaxRequest()) {
+        $this->jsonSuccess(['supplier' => $supplier]);
       }
 
-      // For non-AJAX requests, you could render a details view
-      require_once __DIR__ . '/../Views/suppliers/details.php';
+      // For non-AJAX requests, render details view
+      $this->render('suppliers/details.php', ['supplier' => $supplier]);
     } catch (Exception $e) {
       error_log('Error in SupplierController::details: ' . $e->getMessage());
 
-      if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
-        header('Content-Type: application/json');
-        http_response_code(500);
-        echo json_encode(['success' => false, 'message' => 'Error fetching supplier details']);
-        exit();
+      if ($this->isAjaxRequest()) {
+        $this->jsonError('Error fetching supplier details', 500);
       } else {
-        $_SESSION['swal_error'] = true;
-        $_SESSION['swal_message'] = 'Error fetching supplier details';
-        header('Location: /inventory/public/suppliers');
-        exit();
+        $this->redirectWithError("{$this->baseUrl}/suppliers", 'Error fetching supplier details');
       }
     }
   }
 
+  /**
+   * Check for duplicate supplier name, email, or phone
+   * AJAX endpoint for real-time validation during create/edit
+   */
   public function checkDuplicate()
   {
-    // Get current user ID
-    $userId = $_SESSION['user_id'] ?? null;
-    if (!$userId) {
-      header('Content-Type: application/json');
-      http_response_code(401);
-      echo json_encode(['success' => false, 'message' => 'Authentication required']);
-      return;
-    }
-
-    header('Content-Type: application/json');
+    $userId = $this->requireAuth();
 
     try {
       // Check if it's a simple name duplicate check (like categories)
@@ -797,13 +493,11 @@ class SupplierController
         $excludeId = $_POST['exclude_id'] ?? null;
 
         if (empty($name)) {
-          echo json_encode(['exists' => false]);
-          return;
+          $this->jsonResponse(['exists' => false]);
         }
 
         $exists = $this->supplierModel->checkDuplicateName($userId, $name, $excludeId);
-        echo json_encode(['exists' => $exists]);
-        return;
+        $this->jsonResponse(['exists' => $exists]);
       }
 
       // Handle comprehensive duplicate check with JSON input
@@ -844,20 +538,51 @@ class SupplierController
         }
       }
 
-      echo json_encode([
-        'success' => true,
-        'duplicates' => $duplicates
-      ]);
+      $this->jsonSuccess(['duplicates' => $duplicates]);
     } catch (Exception $e) {
-      http_response_code(400);
-      echo json_encode([
-        'success' => false,
-        'message' => $e->getMessage()
-      ]);
+      $this->jsonError($e->getMessage(), 400);
     }
   }
 
-  private function validateLogoFile($file)
+  /**
+   * Validate supplier input using ValidationHelper
+   * 
+   * @param string $name Supplier name
+   * @param string $email Email address
+   * @param string $phone Phone number
+   * @param string $status Status (active/inactive)
+   * @throws Exception If validation fails
+   */
+  private function validateSupplierInput(string $name, string $email, string $phone, string $status): void
+  {
+    // Validate name
+    if ($error = ValidationHelper::validateName($name, 2, 255)) {
+      throw new Exception($error);
+    }
+
+    // Validate email
+    if ($error = ValidationHelper::validateEmail($email, 255)) {
+      throw new Exception($error);
+    }
+
+    // Validate phone (optional but if provided, must be valid)
+    if ($error = ValidationHelper::validatePhone($phone, true, 7, 20)) {
+      throw new Exception($error);
+    }
+
+    // Validate status
+    if ($error = ValidationHelper::validateStatus($status, ['active', 'inactive'])) {
+      throw new Exception($error);
+    }
+  }
+
+  /**
+   * Validate logo file upload
+   * 
+   * @param array|null $file The $_FILES array entry
+   * @return string|null Error message or null if valid
+   */
+  private function validateLogoFile($file): ?string
   {
     if (!$file || !is_array($file) || $file['error'] === UPLOAD_ERR_NO_FILE) {
       return null; // No file uploaded, which is fine
@@ -884,11 +609,11 @@ class SupplierController
     }
 
     // Get the smaller of PHP's limit or our limit
-    $phpMaxSize = $this->parseSize(ini_get('upload_max_filesize'));
+    $phpMaxSize = FileHelper::parseSize(ini_get('upload_max_filesize'));
     $maxSize = min(5 * 1024 * 1024, $phpMaxSize); // 5MB or PHP limit, whichever is smaller
 
     if ($file['size'] > $maxSize) {
-      $maxSizeFormatted = $this->formatBytes($maxSize);
+      $maxSizeFormatted = FileHelper::formatBytes($maxSize);
       return 'Logo file size must not exceed ' . $maxSizeFormatted;
     }
 
@@ -927,40 +652,5 @@ class SupplierController
     }
 
     return null; // No errors
-  }
-
-  /**
-   * Parse a size string (like "2M") to bytes
-   */
-  private function parseSize($size)
-  {
-    $size = trim($size);
-    $last = strtolower(substr($size, -1, 1));
-    $value = (int)substr($size, 0, -1);
-
-    switch ($last) {
-      case 'g':
-        $value *= 1024;
-      case 'm':
-        $value *= 1024;
-      case 'k':
-        $value *= 1024;
-    }
-
-    return $value;
-  }
-
-  /**
-   * Format bytes to human readable format
-   */
-  private function formatBytes($size)
-  {
-    $units = array('B', 'KB', 'MB', 'GB');
-
-    for ($i = 0; $size > 1024 && $i < count($units) - 1; $i++) {
-      $size /= 1024;
-    }
-
-    return round($size, 2) . ' ' . $units[$i];
   }
 }

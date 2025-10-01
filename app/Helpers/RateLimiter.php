@@ -4,19 +4,37 @@ namespace App\Helpers;
 
 use Exception;
 
+require_once __DIR__ . '/../../config/security.php';
+
 /**
  * Rate Limiter for Login Attempts
  * Prevents brute force attacks by limiting login attempts per IP/email
+ * Uses SecurityConfig for all rate limiting settings
  */
 class RateLimiter
 {
   private static $conn = null;
 
-  // Rate limiting configuration
-  private const MAX_ATTEMPTS_PER_IP = 10; // Max attempts per IP per window
-  private const MAX_ATTEMPTS_PER_EMAIL = 5; // Max attempts per email per window
-  private const RATE_LIMIT_WINDOW = 900; // 15 minutes in seconds
-  private const LOCKOUT_DURATION = 1800; // 30 minutes in seconds
+  // Get rate limiting configuration from SecurityConfig
+  private static function getMaxAttemptsPerIp()
+  {
+    return \SecurityConfig::MAX_LOGIN_ATTEMPTS_PER_IP;
+  }
+
+  private static function getMaxAttemptsPerIdentifier()
+  {
+    return \SecurityConfig::MAX_LOGIN_ATTEMPTS_PER_EMAIL;
+  }
+
+  private static function getRateLimitWindow()
+  {
+    return \SecurityConfig::RATE_LIMIT_WINDOW_MINUTES * 60; // Convert minutes to seconds
+  }
+
+  private static function getLockoutDuration()
+  {
+    return \SecurityConfig::ACCOUNT_LOCKOUT_MINUTES * 60; // Convert minutes to seconds
+  }
 
   /**
    * Set database connection
@@ -41,50 +59,65 @@ class RateLimiter
   /**
    * Check if login attempt is allowed
    */
-  public static function isLoginAllowed($email, $ipAddress)
+  public static function isLoginAllowed($identifier, $ipAddress)
   {
     $conn = self::getConnection();
 
     try {
-      // Create table if it doesn't exist
-      self::createRateLimitTable();
-
-      $currentTime = time();
-      $windowStart = $currentTime - self::RATE_LIMIT_WINDOW;
+      $currentTime = date('Y-m-d H:i:s');
+      $windowStart = date('Y-m-d H:i:s', strtotime('-' . self::getRateLimitWindow() . ' seconds'));
 
       // Check IP-based rate limiting
       $stmt = $conn->prepare("
-                SELECT COUNT(*) 
+                SELECT COUNT(*), MIN(attempt_time) as earliest_attempt
                 FROM login_attempts 
                 WHERE ip_address = ? AND attempt_time > ? AND success = 0
             ");
       $stmt->execute([$ipAddress, $windowStart]);
-      $ipAttempts = $stmt->fetchColumn();
+      $result = $stmt->fetch();
+      $ipAttempts = $result[0];
 
-      if ($ipAttempts >= self::MAX_ATTEMPTS_PER_IP) {
+      if ($ipAttempts >= self::getMaxAttemptsPerIp()) {
+        // Calculate remaining time based on earliest failed attempt
+        $earliestAttemptTime = strtotime($result['earliest_attempt']);
+        $unlockTime = $earliestAttemptTime + self::getRateLimitWindow();
+        $remainingSeconds = max(0, $unlockTime - time());
+
+        // Format the remaining time in a user-friendly way
+        $timeMessage = self::formatRemainingTime($remainingSeconds);
+
         return [
           'allowed' => false,
           'reason' => 'ip_limit',
-          'message' => 'Too many failed login attempts from this IP address. Please try again later.',
-          'retry_after' => self::RATE_LIMIT_WINDOW
+          'message' => "Too many failed login attempts from this IP address. Please try again in {$timeMessage}.",
+          'retry_after' => $remainingSeconds
         ];
       }
 
-      // Check email-based rate limiting
+      // Check identifier-based rate limiting
       $stmt = $conn->prepare("
-                SELECT COUNT(*) 
+                SELECT COUNT(*), MIN(attempt_time) as earliest_attempt
                 FROM login_attempts 
-                WHERE email = ? AND attempt_time > ? AND success = 0
+                WHERE identifier = ? AND attempt_time > ? AND success = 0
             ");
-      $stmt->execute([$email, $windowStart]);
-      $emailAttempts = $stmt->fetchColumn();
+      $stmt->execute([$identifier, $windowStart]);
+      $result = $stmt->fetch();
+      $identifierAttempts = $result[0];
 
-      if ($emailAttempts >= self::MAX_ATTEMPTS_PER_EMAIL) {
+      if ($identifierAttempts >= self::getMaxAttemptsPerIdentifier()) {
+        // Calculate remaining time based on earliest failed attempt
+        $earliestAttemptTime = strtotime($result['earliest_attempt']);
+        $unlockTime = $earliestAttemptTime + self::getRateLimitWindow();
+        $remainingSeconds = max(0, $unlockTime - time());
+
+        // Format the remaining time in a user-friendly way
+        $timeMessage = self::formatRemainingTime($remainingSeconds);
+
         return [
           'allowed' => false,
-          'reason' => 'email_limit',
-          'message' => 'Too many failed login attempts for this account. Please try again later.',
-          'retry_after' => self::RATE_LIMIT_WINDOW
+          'reason' => 'identifier_limit',
+          'message' => "Too many failed login attempts for this account. Please try again in {$timeMessage}.",
+          'retry_after' => $remainingSeconds
         ];
       }
 
@@ -94,15 +127,18 @@ class RateLimiter
                 FROM account_lockouts 
                 WHERE email = ? AND locked_until > ?
             ");
-      $stmt->execute([$email, $currentTime]);
+      $stmt->execute([$identifier, time()]);
       $lockout = $stmt->fetch();
 
       if ($lockout) {
+        $remainingSeconds = $lockout['locked_until'] - time();
+        $timeMessage = self::formatRemainingTime($remainingSeconds);
+
         return [
           'allowed' => false,
           'reason' => 'account_locked',
-          'message' => 'Account is temporarily locked due to too many failed login attempts.',
-          'retry_after' => $lockout['locked_until'] - $currentTime
+          'message' => "Account is temporarily locked due to too many failed login attempts. Please try again in {$timeMessage}.",
+          'retry_after' => $remainingSeconds
         ];
       }
 
@@ -117,27 +153,25 @@ class RateLimiter
   /**
    * Record a login attempt
    */
-  public static function recordLoginAttempt($email, $ipAddress, $success, $userAgent = null)
+  public static function recordLoginAttempt($identifier, $ipAddress, $success, $userAgent = null)
   {
     $conn = self::getConnection();
 
     try {
-      // Record the attempt
+      // Record the attempt (without user_agent column)
       $stmt = $conn->prepare("
-                INSERT INTO login_attempts (email, ip_address, user_agent, success, attempt_time)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO login_attempts (identifier, ip_address, success, attempt_time)
+                VALUES (?, ?, ?, NOW())
             ");
       $stmt->execute([
-        $email,
+        $identifier,
         $ipAddress,
-        $userAgent ?? $_SERVER['HTTP_USER_AGENT'] ?? '',
-        $success ? 1 : 0,
-        time()
+        $success ? 1 : 0
       ]);
 
       // If login failed, check if we should lock the account
       if (!$success) {
-        self::checkAccountLockout($email);
+        self::checkAccountLockout($identifier);
       }
 
       // Clean up old records periodically
@@ -152,24 +186,24 @@ class RateLimiter
   /**
    * Check if account should be locked out
    */
-  private static function checkAccountLockout($email)
+  private static function checkAccountLockout($identifier)
   {
     $conn = self::getConnection();
     $currentTime = time();
-    $windowStart = $currentTime - self::RATE_LIMIT_WINDOW;
+    $windowStart = date('Y-m-d H:i:s', strtotime('-' . self::getRateLimitWindow() . ' seconds'));
 
     // Count failed attempts in the window
     $stmt = $conn->prepare("
             SELECT COUNT(*) 
             FROM login_attempts 
-            WHERE email = ? AND attempt_time > ? AND success = 0
+            WHERE identifier = ? AND attempt_time > ? AND success = 0
         ");
-    $stmt->execute([$email, $windowStart]);
+    $stmt->execute([$identifier, $windowStart]);
     $failedAttempts = $stmt->fetchColumn();
 
     // Lock account if too many failed attempts
-    if ($failedAttempts >= self::MAX_ATTEMPTS_PER_EMAIL) {
-      $lockUntil = $currentTime + self::LOCKOUT_DURATION;
+    if ($failedAttempts >= self::getMaxAttemptsPerIdentifier()) {
+      $lockUntil = $currentTime + self::getLockoutDuration();
 
       $stmt = $conn->prepare("
                 INSERT INTO account_lockouts (email, locked_until, failed_attempts)
@@ -179,14 +213,14 @@ class RateLimiter
                 failed_attempts = VALUES(failed_attempts),
                 locked_at = CURRENT_TIMESTAMP
             ");
-      $stmt->execute([$email, $lockUntil, $failedAttempts]);
+      $stmt->execute([$identifier, $lockUntil, $failedAttempts]);
     }
   }
 
   /**
-   * Get remaining lockout time for an email
+   * Get remaining lockout time for an identifier
    */
-  public static function getLockoutInfo($email)
+  public static function getLockoutInfo($identifier)
   {
     $conn = self::getConnection();
     $currentTime = time();
@@ -197,7 +231,7 @@ class RateLimiter
                 FROM account_lockouts 
                 WHERE email = ? AND locked_until > ?
             ");
-      $stmt->execute([$email, $currentTime]);
+      $stmt->execute([$identifier, $currentTime]);
       $lockout = $stmt->fetch();
 
       if ($lockout) {
@@ -216,15 +250,15 @@ class RateLimiter
   }
 
   /**
-   * Clear lockout for an email (after successful login)
+   * Clear lockout for an identifier (after successful login)
    */
-  public static function clearLockout($email)
+  public static function clearLockout($identifier)
   {
     $conn = self::getConnection();
 
     try {
       $stmt = $conn->prepare("DELETE FROM account_lockouts WHERE email = ?");
-      $stmt->execute([$email]);
+      $stmt->execute([$identifier]);
     } catch (Exception $e) {
       error_log("Failed to clear lockout: " . $e->getMessage());
     }
@@ -236,7 +270,7 @@ class RateLimiter
   private static function cleanupOldRecords()
   {
     $conn = self::getConnection();
-    $cutoff = time() - (self::RATE_LIMIT_WINDOW * 2); // Keep records for 2x the window
+    $cutoff = date('Y-m-d H:i:s', strtotime('-' . (self::getRateLimitWindow() * 2) . ' seconds'));
 
     try {
       // Clean up old login attempts
@@ -251,41 +285,21 @@ class RateLimiter
     }
   }
 
+
+
   /**
-   * Create rate limiting tables
+   * Format remaining time in a user-friendly way
    */
-  private static function createRateLimitTable()
+  private static function formatRemainingTime($seconds)
   {
-    $conn = self::getConnection();
-
-    try {
-      // Create login attempts table
-      $conn->exec("
-                CREATE TABLE IF NOT EXISTS login_attempts (
-                    id INT PRIMARY KEY AUTO_INCREMENT,
-                    email VARCHAR(255) NOT NULL,
-                    ip_address VARCHAR(45) NOT NULL,
-                    user_agent TEXT,
-                    success TINYINT(1) NOT NULL DEFAULT 0,
-                    attempt_time INT NOT NULL,
-                    INDEX idx_email_time (email, attempt_time),
-                    INDEX idx_ip_time (ip_address, attempt_time),
-                    INDEX idx_attempt_time (attempt_time)
-                ) ENGINE=InnoDB
-            ");
-
-      // Create account lockouts table
-      $conn->exec("
-                CREATE TABLE IF NOT EXISTS account_lockouts (
-                    email VARCHAR(255) PRIMARY KEY,
-                    locked_until INT NOT NULL,
-                    failed_attempts INT NOT NULL,
-                    locked_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                    INDEX idx_locked_until (locked_until)
-                ) ENGINE=InnoDB
-            ");
-    } catch (Exception $e) {
-      error_log("Failed to create rate limit tables: " . $e->getMessage());
+    if ($seconds < 60) {
+      return $seconds . ' second' . ($seconds != 1 ? 's' : '');
+    } elseif ($seconds < 3600) {
+      $minutes = ceil($seconds / 60);
+      return $minutes . ' minute' . ($minutes != 1 ? 's' : '');
+    } else {
+      $hours = ceil($seconds / 3600);
+      return $hours . ' hour' . ($hours != 1 ? 's' : '');
     }
   }
 
@@ -300,13 +314,13 @@ class RateLimiter
       $stats = [];
 
       // Count recent attempts
-      $windowStart = time() - self::RATE_LIMIT_WINDOW;
+      $windowStart = date('Y-m-d H:i:s', strtotime('-' . self::getRateLimitWindow() . ' seconds'));
       $stmt = $conn->prepare("
                 SELECT 
                     COUNT(*) as total_attempts,
                     SUM(success) as successful_attempts,
                     COUNT(DISTINCT ip_address) as unique_ips,
-                    COUNT(DISTINCT email) as unique_emails
+                    COUNT(DISTINCT identifier) as unique_identifiers
                 FROM login_attempts 
                 WHERE attempt_time > ?
             ");

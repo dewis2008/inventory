@@ -292,18 +292,8 @@ class AjaxSearchHandler {
         this.hideLoadingIndicator();
 
         if (data.success) {
-          // Show success notification if present
-          if (data.message) {
-            Swal.fire({
-              icon: "success",
-              title: "Success",
-              text: data.message,
-              timer: 5000,
-              timerProgressBar: true,
-              showConfirmButton: true,
-              allowOutsideClick: true,
-            });
-          }
+          // Don't show success notification for search results
+          // Success messages are only for actions like create/update/delete
 
           this.updateBrowserHistory(query, page, extraParams);
           this.updatePaginationDisplay(data);

@@ -1,0 +1,108 @@
+<?php
+
+namespace App\Helpers;
+
+/**
+ * FilterBuilder
+ * 
+ * Builds filter arrays from request parameters
+ */
+class FilterBuilder
+{
+  /**
+   * Build standard active/inactive status filter from GET parameters
+   * 
+   * @param array $get GET parameters
+   * @return array Filter array with show_active and show_inactive keys
+   */
+  public static function buildStatusFilter(array $get): array
+  {
+    return [
+      'show_active' => isset($get['show_active'])
+        ? ($get['show_active'] === '1' || strtolower($get['show_active']) === 'true')
+        : true,
+      'show_inactive' => isset($get['show_inactive'])
+        ? ($get['show_inactive'] === '1' || strtolower($get['show_inactive']) === 'true')
+        : true
+    ];
+  }
+
+  /**
+   * Build product-specific filter including stock status
+   * 
+   * @param array $get GET parameters
+   * @return array Filter array
+   */
+  public static function buildProductFilter(array $get): array
+  {
+    $filter = self::buildStatusFilter($get);
+    $filter['stock_status'] = $get['stock_status'] ?? null;
+    $filter['category'] = isset($get['category']) && $get['category'] !== ''
+      ? (int)$get['category']
+      : null;
+    $filter['supplier'] = isset($get['supplier']) && $get['supplier'] !== ''
+      ? (int)$get['supplier']
+      : null;
+
+    return $filter;
+  }
+
+  /**
+   * Build stock movement filter (in/out)
+   * 
+   * @param array $get GET parameters
+   * @return array Filter array
+   */
+  public static function buildStockMovementFilter(array $get): array
+  {
+    return [
+      'show_in' => isset($get['show_in'])
+        ? $get['show_in'] === '1' || strtolower($get['show_in']) === 'true'
+        : true,
+      'show_out' => isset($get['show_out'])
+        ? $get['show_out'] === '1' || strtolower($get['show_out']) === 'true'
+        : true
+    ];
+  }
+
+  /**
+   * Build filter parameters for pagination links
+   * 
+   * @param array $filter Filter array
+   * @param string $type Filter type ('status', 'product', 'stock_movement')
+   * @return array Parameters for pagination
+   */
+  public static function buildFilterParams(array $filter, string $type = 'status'): array
+  {
+    $params = [];
+
+    switch ($type) {
+      case 'product':
+        $params['show_active'] = !empty($filter['show_active']) ? '1' : '0';
+        $params['show_inactive'] = !empty($filter['show_inactive']) ? '1' : '0';
+        if (isset($filter['stock_status'])) {
+          $params['stock_status'] = $filter['stock_status'];
+        }
+        if (isset($filter['category'])) {
+          $params['category'] = $filter['category'];
+        }
+        if (isset($filter['supplier'])) {
+          $params['supplier'] = $filter['supplier'];
+        }
+        break;
+
+      case 'stock_movement':
+        $params['show_in'] = !empty($filter['show_in']) ? '1' : '0';
+        $params['show_out'] = !empty($filter['show_out']) ? '1' : '0';
+        break;
+
+      case 'status':
+      default:
+        $params['show_active'] = !empty($filter['show_active']) ? '1' : '0';
+        $params['show_inactive'] = !empty($filter['show_inactive']) ? '1' : '0';
+        break;
+    }
+
+    return $params;
+  }
+}

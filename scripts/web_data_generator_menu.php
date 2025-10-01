@@ -1,12 +1,12 @@
 <?php
 
 /**
- * Web-based Interactive Data Generator with Multi-Tenancy Support
+ * Web-based Interactive Data Generator for Inventory Management
  * Access via browser: http://localhost/inventory/scripts/web_data_generator_menu.php
  * 
  * Features:
- * - Multi-tenant support - choose which tenant to add data to
- * - Works with tenant-specific databases
+ * - Per-user database support - choose which user to add data to
+ * - Works with user-specific databases
  * - Prevents duplicate creation for categories, suppliers, products, and stock movements
  * - Checks existing names, emails, SKUs, and reference numbers
  * - Includes retry logic to handle collisions
@@ -15,14 +15,12 @@
 
 // Include the necessary files
 require_once __DIR__ . '/../config/database.php';
-require_once __DIR__ . '/../config/tenant_bootstrap.php';
 require_once __DIR__ . '/../vendor/autoload.php';
 
 use App\Models\Product;
 use App\Models\Category;
 use App\Models\Supplier;
 use App\Models\StockMovement;
-use App\Models\Tenant;
 
 // Set content type
 header('Content-Type: text/html; charset=UTF-8');
@@ -35,31 +33,12 @@ if (isset($_POST['action'])) {
     $response = ['success' => false, 'message' => '', 'data' => []];
 
     switch ($_POST['action']) {
-      case 'get_tenants':
-        // Get master connection for tenant operations
-        $masterConn = getMasterConnection();
-        $tenantModel = new Tenant($masterConn);
-        $tenants = $tenantModel->getAllTenants(1, 100); // Get first 100 tenants
-
-        $response = [
-          'success' => true,
-          'data' => $tenants
-        ];
-        break;
-
       case 'get_users':
-        // Get tenant ID first
-        $tenantId = intval($_POST['tenant_id'] ?? 0);
-        if ($tenantId <= 0) {
-          throw new Exception('Please select a valid tenant.');
-        }
+        // Get master connection to fetch all users
+        $masterConn = getMasterConnection();
 
-        // Set tenant context and get tenant-specific connection
-        TenantBootstrap::setTenantContext($tenantId);
-        $tenantConn = getConnection($tenantId);
-
-        // Get users directly from database
-        $stmt = $tenantConn->prepare("SELECT id, username, email, first_name, last_name, status, created_at, updated_at, last_login FROM users ORDER BY created_at DESC");
+        // Get users from master database
+        $stmt = $masterConn->prepare("SELECT id, username, email, first_name, last_name, database_name, status, created_at, last_login FROM users WHERE status = 'active' ORDER BY created_at DESC");
         $stmt->execute();
         $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
@@ -70,52 +49,40 @@ if (isset($_POST['action'])) {
         break;
 
       case 'get_stats':
-        $tenantId = intval($_POST['tenant_id'] ?? 0);
-        $userId = intval($_POST['user_id'] ?? 0);
+        $databaseName = $_POST['database_name'] ?? '';
 
-        if ($tenantId <= 0) {
-          throw new Exception('Please select a valid tenant.');
-        }
-
-        if ($userId <= 0) {
+        if (empty($databaseName)) {
           throw new Exception('Please select a valid user account.');
         }
 
-        // Set tenant context and get tenant-specific connection
-        TenantBootstrap::setTenantContext($tenantId);
-        $tenantConn = getConnection($tenantId);
+        // Get user's database connection
+        $manager = UserDatabaseManager::getInstance();
+        $userConn = $manager->getUserConnection($databaseName);
 
-        $categoryModel = new Category($tenantConn);
-        $supplierModel = new Supplier($tenantConn);
-        $productModel = new Product($tenantConn);
-        $stockMovementModel = new StockMovement($tenantConn);
+        // Count records directly from database
+        $stats = [
+          'categories' => $userConn->query("SELECT COUNT(*) FROM categories")->fetchColumn(),
+          'suppliers' => $userConn->query("SELECT COUNT(*) FROM suppliers")->fetchColumn(),
+          'products' => $userConn->query("SELECT COUNT(*) FROM products")->fetchColumn(),
+          'movements' => $userConn->query("SELECT COUNT(*) FROM stock_movements")->fetchColumn()
+        ];
 
         $response = [
           'success' => true,
-          'data' => [
-            'categories' => $categoryModel->count($userId),
-            'suppliers' => $supplierModel->count($userId),
-            'products' => $productModel->count($userId),
-            'movements' => $stockMovementModel->count($userId)
-          ]
+          'data' => $stats
         ];
         break;
 
       case 'generate':
-        $tenantId = intval($_POST['tenant_id'] ?? 0);
-        $userId = intval($_POST['user_id'] ?? 0);
+        $databaseName = $_POST['database_name'] ?? '';
 
-        if ($tenantId <= 0) {
-          throw new Exception('Please select a valid tenant.');
-        }
-
-        if ($userId <= 0) {
+        if (empty($databaseName)) {
           throw new Exception('Please select a valid user account.');
         }
 
-        // Set tenant context and get tenant-specific connection
-        TenantBootstrap::setTenantContext($tenantId);
-        $tenantConn = getConnection($tenantId);
+        // Get user's database connection
+        $manager = UserDatabaseManager::getInstance();
+        $userConn = $manager->getUserConnection($databaseName);
 
         $type = $_POST['type'] ?? '';
         $count = intval($_POST['count'] ?? 10);
@@ -126,19 +93,19 @@ if (isset($_POST['action'])) {
 
         switch ($type) {
           case 'categories':
-            $response = generateCategories($tenantConn, $userId, $count);
+            $response = generateCategories($userConn, $count);
             break;
           case 'suppliers':
-            $response = generateSuppliers($tenantConn, $userId, $count);
+            $response = generateSuppliers($userConn, $count);
             break;
           case 'products':
-            $response = generateProducts($tenantConn, $userId, $count);
+            $response = generateProducts($userConn, $count);
             break;
           case 'movements':
-            $response = generateStockMovements($tenantConn, $userId, $count);
+            $response = generateStockMovements($userConn, $count);
             break;
           case 'complete':
-            $response = generateCompleteDataset($tenantConn, $userId, $_POST);
+            $response = generateCompleteDataset($userConn, $_POST);
             break;
           default:
             throw new Exception('Invalid generation type');
@@ -146,38 +113,33 @@ if (isset($_POST['action'])) {
         break;
 
       case 'delete':
-        $tenantId = intval($_POST['tenant_id'] ?? 0);
-        $userId = intval($_POST['user_id'] ?? 0);
+        $databaseName = $_POST['database_name'] ?? '';
 
-        if ($tenantId <= 0) {
-          throw new Exception('Please select a valid tenant.');
-        }
-
-        if ($userId <= 0) {
+        if (empty($databaseName)) {
           throw new Exception('Please select a valid user account.');
         }
 
-        // Set tenant context and get tenant-specific connection
-        TenantBootstrap::setTenantContext($tenantId);
-        $tenantConn = getConnection($tenantId);
+        // Get user's database connection
+        $manager = UserDatabaseManager::getInstance();
+        $userConn = $manager->getUserConnection($databaseName);
 
         $type = $_POST['type'] ?? '';
 
         switch ($type) {
           case 'products':
-            $response = deleteAllProducts($tenantConn, $userId);
+            $response = deleteAllProducts($userConn);
             break;
           case 'categories':
-            $response = deleteAllCategories($tenantConn, $userId);
+            $response = deleteAllCategories($userConn);
             break;
           case 'suppliers':
-            $response = deleteAllSuppliers($tenantConn, $userId);
+            $response = deleteAllSuppliers($userConn);
             break;
           case 'movements':
-            $response = deleteAllStockMovements($tenantConn, $userId);
+            $response = deleteAllStockMovements($userConn);
             break;
           case 'everything':
-            $response = deleteEverything($tenantConn, $userId);
+            $response = deleteEverything($userConn);
             break;
           default:
             throw new Exception('Invalid delete type');
@@ -200,8 +162,10 @@ if (isset($_POST['action'])) {
 }
 
 // Generator functions
-function generateCategories($conn, $userId, $count)
+function generateCategories($conn, $count)
 {
+  // Note: userId is passed as 1 for compatibility with models, but not used in per-user databases
+  $userId = 1;
   $categoryModel = new Category($conn);
   $categoryNames = [
     'Electronics',
@@ -285,8 +249,10 @@ function generateCategories($conn, $userId, $count)
   ];
 }
 
-function generateSuppliers($conn, $userId, $count)
+function generateSuppliers($conn, $count)
 {
+  // Note: userId is passed as 1 for compatibility with models, but not used in per-user databases
+  $userId = 1;
   $supplierModel = new Supplier($conn);
   $companyNames = [
     'TechCorp Solutions',
@@ -367,8 +333,10 @@ function generateSuppliers($conn, $userId, $count)
   ];
 }
 
-function generateProducts($conn, $userId, $count)
+function generateProducts($conn, $count)
 {
+  // Note: userId is passed as 1 for compatibility with models, but not used in per-user databases
+  $userId = 1;
   $productModel = new Product($conn);
   $categoryModel = new Category($conn);
   $supplierModel = new Supplier($conn);
@@ -471,8 +439,10 @@ function generateProducts($conn, $userId, $count)
   ];
 }
 
-function generateStockMovements($conn, $userId, $count)
+function generateStockMovements($conn, $count)
 {
+  // Note: userId is passed as 1 for compatibility with models, but not used in per-user databases
+  $userId = 1;
   $productModel = new Product($conn);
   $stockMovementModel = new StockMovement($conn);
 
@@ -567,7 +537,7 @@ function generateStockMovements($conn, $userId, $count)
   ];
 }
 
-function generateCompleteDataset($conn, $userId, $params)
+function generateCompleteDataset($conn, $params)
 {
   $categories = intval($params['categories'] ?? 15);
   $suppliers = intval($params['suppliers'] ?? 10);
@@ -576,16 +546,16 @@ function generateCompleteDataset($conn, $userId, $params)
 
   $results = [];
 
-  $catResult = generateCategories($conn, $userId, $categories);
+  $catResult = generateCategories($conn, $categories);
   $results['categories'] = $catResult;
 
-  $supResult = generateSuppliers($conn, $userId, $suppliers);
+  $supResult = generateSuppliers($conn, $suppliers);
   $results['suppliers'] = $supResult;
 
-  $prodResult = generateProducts($conn, $userId, $products);
+  $prodResult = generateProducts($conn, $products);
   $results['products'] = $prodResult;
 
-  $movResult = generateStockMovements($conn, $userId, $movements);
+  $movResult = generateStockMovements($conn, $movements);
   $results['movements'] = $movResult;
 
   return [
@@ -596,17 +566,17 @@ function generateCompleteDataset($conn, $userId, $params)
 }
 
 // Delete functions
-function deleteAllProducts($conn, $userId)
+function deleteAllProducts($conn)
 {
   try {
     // First delete all stock movements to maintain referential integrity
-    $stmt = $conn->prepare("DELETE FROM stock_movements WHERE user_id = ?");
-    $stmt->execute([$userId]);
+    $stmt = $conn->prepare("DELETE FROM stock_movements");
+    $stmt->execute();
     $movementsDeleted = $stmt->rowCount();
 
     // Then delete all products
-    $stmt = $conn->prepare("DELETE FROM products WHERE user_id = ?");
-    $stmt->execute([$userId]);
+    $stmt = $conn->prepare("DELETE FROM products");
+    $stmt->execute();
     $productsDeleted = $stmt->rowCount();
 
     return [
@@ -622,22 +592,22 @@ function deleteAllProducts($conn, $userId)
   }
 }
 
-function deleteAllCategories($conn, $userId)
+function deleteAllCategories($conn)
 {
   try {
     // First delete all stock movements
-    $stmt = $conn->prepare("DELETE FROM stock_movements WHERE user_id = ?");
-    $stmt->execute([$userId]);
+    $stmt = $conn->prepare("DELETE FROM stock_movements");
+    $stmt->execute();
     $movementsDeleted = $stmt->rowCount();
 
     // Then delete all products
-    $stmt = $conn->prepare("DELETE FROM products WHERE user_id = ?");
-    $stmt->execute([$userId]);
+    $stmt = $conn->prepare("DELETE FROM products");
+    $stmt->execute();
     $productsDeleted = $stmt->rowCount();
 
     // Finally delete all categories
-    $stmt = $conn->prepare("DELETE FROM categories WHERE user_id = ?");
-    $stmt->execute([$userId]);
+    $stmt = $conn->prepare("DELETE FROM categories");
+    $stmt->execute();
     $categoriesDeleted = $stmt->rowCount();
 
     return [
@@ -657,22 +627,22 @@ function deleteAllCategories($conn, $userId)
   }
 }
 
-function deleteAllSuppliers($conn, $userId)
+function deleteAllSuppliers($conn)
 {
   try {
     // First delete all stock movements
-    $stmt = $conn->prepare("DELETE FROM stock_movements WHERE user_id = ?");
-    $stmt->execute([$userId]);
+    $stmt = $conn->prepare("DELETE FROM stock_movements");
+    $stmt->execute();
     $movementsDeleted = $stmt->rowCount();
 
     // Then delete all products
-    $stmt = $conn->prepare("DELETE FROM products WHERE user_id = ?");
-    $stmt->execute([$userId]);
+    $stmt = $conn->prepare("DELETE FROM products");
+    $stmt->execute();
     $productsDeleted = $stmt->rowCount();
 
     // Finally delete all suppliers
-    $stmt = $conn->prepare("DELETE FROM suppliers WHERE user_id = ?");
-    $stmt->execute([$userId]);
+    $stmt = $conn->prepare("DELETE FROM suppliers");
+    $stmt->execute();
     $suppliersDeleted = $stmt->rowCount();
 
     return [
@@ -692,11 +662,11 @@ function deleteAllSuppliers($conn, $userId)
   }
 }
 
-function deleteAllStockMovements($conn, $userId)
+function deleteAllStockMovements($conn)
 {
   try {
-    $stmt = $conn->prepare("DELETE FROM stock_movements WHERE user_id = ?");
-    $stmt->execute([$userId]);
+    $stmt = $conn->prepare("DELETE FROM stock_movements");
+    $stmt->execute();
     $movementsDeleted = $stmt->rowCount();
 
     return [
@@ -712,24 +682,24 @@ function deleteAllStockMovements($conn, $userId)
   }
 }
 
-function deleteEverything($conn, $userId)
+function deleteEverything($conn)
 {
   try {
     // Delete in proper order to maintain referential integrity
-    $stmt = $conn->prepare("DELETE FROM stock_movements WHERE user_id = ?");
-    $stmt->execute([$userId]);
+    $stmt = $conn->prepare("DELETE FROM stock_movements");
+    $stmt->execute();
     $movementsDeleted = $stmt->rowCount();
 
-    $stmt = $conn->prepare("DELETE FROM products WHERE user_id = ?");
-    $stmt->execute([$userId]);
+    $stmt = $conn->prepare("DELETE FROM products");
+    $stmt->execute();
     $productsDeleted = $stmt->rowCount();
 
-    $stmt = $conn->prepare("DELETE FROM categories WHERE user_id = ?");
-    $stmt->execute([$userId]);
+    $stmt = $conn->prepare("DELETE FROM categories");
+    $stmt->execute();
     $categoriesDeleted = $stmt->rowCount();
 
-    $stmt = $conn->prepare("DELETE FROM suppliers WHERE user_id = ?");
-    $stmt->execute([$userId]);
+    $stmt = $conn->prepare("DELETE FROM suppliers");
+    $stmt->execute();
     $suppliersDeleted = $stmt->rowCount();
 
     return [
@@ -1075,21 +1045,16 @@ function deleteEverything($conn, $userId)
 <body>
   <div class="container">
     <div class="header">
-      <h1>🎛️ Multi-Tenant Data Generator</h1>
-      <p>Generate sample data for your multi-tenant inventory management system</p>
+      <h1>🎛️ Inventory Data Generator</h1>
+      <p>Generate sample data for your inventory management system</p>
     </div>
 
-    <!-- Tenant & User Selection Panel -->
+    <!-- User Selection Panel -->
     <div class="user-selection">
-      <h3>🏢 Select Tenant & User Account</h3>
+      <h3>👤 Select User Account</h3>
       <div class="user-select-container">
-        <label for="tenant-select">Choose Tenant:</label>
-        <select id="tenant-select" style="margin-bottom: 15px;">
-          <option value="">-- Select Tenant --</option>
-        </select>
-
         <label for="user-select">Choose User Account:</label>
-        <select id="user-select" disabled>
+        <select id="user-select">
           <option value="">-- Select User Account --</option>
         </select>
       </div>
@@ -1125,8 +1090,8 @@ function deleteEverything($conn, $userId)
     <!-- Main Content -->
     <div class="main-content" id="main-content">
       <div class="no-user-selected" id="no-user-selected">
-        <h3>Please select a tenant and user account above to continue</h3>
-        <p>First choose a tenant, then select which user account you want to generate data for.</p>
+        <h3>Please select a user account above to continue</h3>
+        <p>Choose which user account you want to generate data for.</p>
       </div>
 
       <div class="generator-grid">
@@ -1255,64 +1220,20 @@ function deleteEverything($conn, $userId)
   </div>
 
   <script>
-    let currentTenantId = null;
-    let currentUserId = null;
+    let currentDatabaseName = null;
 
-    // Load tenants on page load
+    // Load users on page load
     document.addEventListener('DOMContentLoaded', function() {
-      loadTenants();
+      loadUsers();
     });
 
-    function loadTenants() {
+    function loadUsers() {
       fetch('', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/x-www-form-urlencoded',
           },
-          body: 'action=get_tenants'
-        })
-        .then(response => response.json())
-        .then(data => {
-          if (data.success) {
-            const tenantSelect = document.getElementById('tenant-select');
-            tenantSelect.innerHTML = '<option value="">-- Select Tenant --</option>';
-
-            data.data.forEach(tenant => {
-              const option = document.createElement('option');
-              option.value = tenant.id;
-              option.textContent = `${tenant.name} (${tenant.database_name})`;
-              tenantSelect.appendChild(option);
-            });
-
-            // Add event listener for tenant selection change
-            tenantSelect.addEventListener('change', function() {
-              const selectedTenantId = this.value;
-              if (selectedTenantId) {
-                currentTenantId = parseInt(selectedTenantId);
-                loadUsers(currentTenantId);
-                document.getElementById('user-select').disabled = false;
-              } else {
-                currentTenantId = null;
-                currentUserId = null;
-                document.getElementById('user-select').disabled = true;
-                document.getElementById('user-select').innerHTML = '<option value="">-- Select User Account --</option>';
-                hideMainContent();
-              }
-            });
-          }
-        })
-        .catch(error => {
-          console.error('Error loading tenants:', error);
-        });
-    }
-
-    function loadUsers(tenantId) {
-      fetch('', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-          },
-          body: `action=get_users&tenant_id=${tenantId}`
+          body: 'action=get_users'
         })
         .then(response => response.json())
         .then(data => {
@@ -1322,20 +1243,20 @@ function deleteEverything($conn, $userId)
 
             data.data.forEach(user => {
               const option = document.createElement('option');
-              option.value = user.id;
-              option.textContent = `${user.username} (${user.first_name} ${user.last_name})`;
+              option.value = user.database_name;
+              option.textContent = `${user.username} (${user.first_name} ${user.last_name} - ${user.email})`;
               userSelect.appendChild(option);
             });
 
             // Add event listener for user selection change
             userSelect.addEventListener('change', function() {
-              const selectedUserId = this.value;
-              if (selectedUserId && currentTenantId) {
-                currentUserId = parseInt(selectedUserId);
+              const selectedDatabase = this.value;
+              if (selectedDatabase) {
+                currentDatabaseName = selectedDatabase;
                 showMainContent();
                 loadStats();
               } else {
-                currentUserId = null;
+                currentDatabaseName = null;
                 hideMainContent();
               }
             });
@@ -1346,7 +1267,7 @@ function deleteEverything($conn, $userId)
         })
         .catch(error => {
           console.error('Error loading users:', error);
-          alert('Error loading users for selected tenant');
+          alert('Error loading users');
         });
     }
 
@@ -1369,7 +1290,7 @@ function deleteEverything($conn, $userId)
     }
 
     function loadStats() {
-      if (!currentTenantId || !currentUserId) {
+      if (!currentDatabaseName) {
         return;
       }
 
@@ -1378,7 +1299,7 @@ function deleteEverything($conn, $userId)
           headers: {
             'Content-Type': 'application/x-www-form-urlencoded',
           },
-          body: `action=get_stats&tenant_id=${currentTenantId}&user_id=${currentUserId}`
+          body: `action=get_stats&database_name=${encodeURIComponent(currentDatabaseName)}`
         })
         .then(response => response.json())
         .then(data => {
@@ -1397,8 +1318,8 @@ function deleteEverything($conn, $userId)
     }
 
     function generateData(type) {
-      if (!currentTenantId || !currentUserId) {
-        alert('Please select a tenant and user account first.');
+      if (!currentDatabaseName) {
+        alert('Please select a user account first.');
         return;
       }
 
@@ -1417,7 +1338,7 @@ function deleteEverything($conn, $userId)
           headers: {
             'Content-Type': 'application/x-www-form-urlencoded',
           },
-          body: `action=generate&type=${type}&count=${count}&tenant_id=${currentTenantId}&user_id=${currentUserId}`
+          body: `action=generate&type=${type}&count=${count}&database_name=${encodeURIComponent(currentDatabaseName)}`
         })
         .then(response => response.json())
         .then(data => {
@@ -1438,8 +1359,8 @@ function deleteEverything($conn, $userId)
     }
 
     function generateCompleteDataset() {
-      if (!currentTenantId || !currentUserId) {
-        alert('Please select a tenant and user account first.');
+      if (!currentDatabaseName) {
+        alert('Please select a user account first.');
         return;
       }
 
@@ -1455,7 +1376,7 @@ function deleteEverything($conn, $userId)
           headers: {
             'Content-Type': 'application/x-www-form-urlencoded',
           },
-          body: `action=generate&type=complete&categories=${categories}&suppliers=${suppliers}&products=${products}&movements=${movements}&tenant_id=${currentTenantId}&user_id=${currentUserId}`
+          body: `action=generate&type=complete&categories=${categories}&suppliers=${suppliers}&products=${products}&movements=${movements}&database_name=${encodeURIComponent(currentDatabaseName)}`
         })
         .then(response => response.json())
         .then(data => {
@@ -1476,8 +1397,8 @@ function deleteEverything($conn, $userId)
     }
 
     function deleteData(type) {
-      if (!currentTenantId || !currentUserId) {
-        alert('Please select a tenant and user account first.');
+      if (!currentDatabaseName) {
+        alert('Please select a user account first.');
         return;
       }
 
@@ -1497,7 +1418,7 @@ function deleteEverything($conn, $userId)
           confirmMessage = 'Are you sure you want to delete ALL stock movements for the selected user? This action cannot be undone!';
           break;
         case 'everything':
-          confirmMessage = '⚠️ DANGER ⚠️\n\nThis will delete EVERYTHING from the selected user account in the selected tenant:\n- All categories\n- All suppliers\n- All products\n- All stock movements\n\nThis action CANNOT be undone!\n\nAre you absolutely sure?';
+          confirmMessage = '⚠️ DANGER ⚠️\n\nThis will delete EVERYTHING from the selected user account:\n- All categories\n- All suppliers\n- All products\n- All stock movements\n\nThis action CANNOT be undone!\n\nAre you absolutely sure?';
           break;
       }
 
@@ -1524,7 +1445,7 @@ function deleteEverything($conn, $userId)
           headers: {
             'Content-Type': 'application/x-www-form-urlencoded',
           },
-          body: `action=delete&type=${type}&tenant_id=${currentTenantId}&user_id=${currentUserId}`
+          body: `action=delete&type=${type}&database_name=${encodeURIComponent(currentDatabaseName)}`
         })
         .then(response => response.json())
         .then(data => {

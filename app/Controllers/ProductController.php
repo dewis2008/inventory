@@ -5,103 +5,69 @@ namespace App\Controllers;
 use App\Models\Product;
 use App\Models\Category;
 use App\Models\Supplier;
-use App\Helpers\FilteredPagination;
-use App\Helpers\Pagination;
+use App\Helpers\PaginationBuilder;
+use App\Helpers\ValidationHelper;
 use App\Helpers\ActivityLogger;
 use Exception;
 
-class ProductController
+/**
+ * ProductController
+ * 
+ * Handles all product-related operations including CRUD and search
+ * Extends BaseController to inherit all helper traits
+ */
+class ProductController extends BaseController
 {
   private $productModel;
   private $categoryModel;
   private $supplierModel;
 
+  /**
+   * Constructor
+   * 
+   * @param PDO $conn Database connection object
+   */
   public function __construct($conn)
   {
+    parent::__construct($conn);
     $this->productModel = new Product($conn);
     $this->categoryModel = new Category($conn);
     $this->supplierModel = new Supplier($conn);
   }
 
+  /**
+   * Display products index page with filtering, sorting, and pagination
+   * Supports search, active/inactive filtering, stock status, and customizable items per page
+   */
   public function index()
   {
-    $search = $_GET['q'] ?? ($_GET['search'] ?? '');
-    $filter = [
-      'show_active' => isset($_GET['show_active'])
-        ? $_GET['show_active'] === '1' || strtolower($_GET['show_active']) === 'true'
-        : true,
-      'show_inactive' => isset($_GET['show_inactive'])
-        ? $_GET['show_inactive'] === '1' || strtolower($_GET['show_inactive']) === 'true'
-        : true,
-      'stock_status' => $_GET['stock_status'] ?? null
-    ];
-    $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
-    $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
+    $userId = $this->requireAuth();
 
-    // Extract sort parameters
-    $sort = null;
-    if (isset($_GET['sort_column']) && isset($_GET['sort_direction'])) {
-      $sort = [
-        'column' => $_GET['sort_column'],
-        'direction' => $_GET['sort_direction']
-      ];
-    }
+    // Get parameters using helpers
+    $pagination = $this->getPaginationParams();
+    $filter = $this->getFilterParams('product');
+    $sort = $this->getSortParams();
 
-    // Get current user ID
-    $userId = $_SESSION['user_id'] ?? null;
-    if (!$userId) {
-      header('Location: /inventory/public/login');
-      exit();
-    }
-
-    // Get total and filtered counts
+    // Get counts
     $total_products = $this->productModel->count($userId);
-    $filtered_products = $this->productModel->getFilteredCount($userId, $filter, $search);
+    $filtered_products = $this->productModel->getFilteredCount($userId, $filter, $pagination['search']);
 
-    // Calculate total pages
-    $total_pages = ceil($filtered_products / $per_page);
-
-    // Create filter parameters for pagination links
-    $paginationParams = [
-      'show_active' => $filter['show_active'] ? '1' : '0',
-      'show_inactive' => $filter['show_inactive'] ? '1' : '0',
-      'per_page' => $per_page
-    ];
-
-    // Add optional parameters only if they exist
-    if (!empty($search)) {
-      $paginationParams['q'] = $search;
-    }
-
-    if ($filter['stock_status']) {
-      $paginationParams['stock_status'] = $filter['stock_status'];
-    }
-
-    // Add sort parameters to pagination links if present
-    if ($sort) {
-      $paginationParams['sort_column'] = $sort['column'];
-      $paginationParams['sort_direction'] = $sort['direction'];
-    }
-
-    // Create pagination with filter parameters
-    $pagination = new FilteredPagination(
-      $page,
-      $total_pages,
+    // Build pagination parameters
+    $paginationParams = $this->buildPaginationLinkParams($filter, $sort, 'product');
+    $paginationObj = PaginationBuilder::build(
+      $pagination['page'],
       $filtered_products,
-      $per_page,
+      $pagination['per_page'],
       $paginationParams
     );
 
-    // Calculate offset
-    $offset = ($page - 1) * $per_page;
-
-    // Get paginated results with sorting
+    // Get products
     $products = $this->productModel->getAllProducts(
       $userId,
-      $per_page,
-      $offset,
+      $pagination['per_page'],
+      $this->calculateOffset($pagination['page'], $pagination['per_page']),
       $filter,
-      $search,
+      $pagination['search'],
       $sort
     );
 
@@ -109,450 +75,370 @@ class ProductController
     $categories = $this->categoryModel->getAllCategories($userId);
     $suppliers = $this->supplierModel->getAllSuppliers($userId);
 
-    require_once __DIR__ . '/../Views/products/index.php';
+    // Render view
+    $this->render('products/index.php', [
+      'products' => $products,
+      'pagination' => $paginationObj,
+      'filter' => $filter,
+      'sort' => $sort,
+      'categories' => $categories,
+      'suppliers' => $suppliers,
+      'total_products' => $total_products,
+      'filtered_products' => $filtered_products,
+      'search' => $pagination['search'],
+      'page' => $pagination['page'],
+      'per_page' => $pagination['per_page']
+    ]);
   }
 
+  /**
+   * Create a new product
+   * Displays form on GET, processes submission on POST
+   */
   public function create()
   {
-    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $userId = $this->requireAuth();
+
+    if ($this->isPostRequest()) {
       try {
-        // Check if this is an AJAX request
-        $isAjax = isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest';
+        // Validate and sanitize input
+        $name = trim($_POST['name'] ?? '');
+        $sku = trim($_POST['sku'] ?? '');
+        $description = trim($_POST['description'] ?? '');
+        $price = floatval($_POST['price'] ?? 0);
+        $stock = intval($_POST['stock'] ?? 0);
+        $category = intval($_POST['category'] ?? 0);
+        $supplier = intval($_POST['supplier'] ?? 0);
+        $status = $_POST['status'] ?? 'active';
+        $image = $_FILES['image'] ?? null;
 
-        if ($isAjax) {
-          // For AJAX requests, ensure no output before setting headers
-          if (ob_get_level()) {
-            ob_clean();
-          }
-          header('Content-Type: application/json');
+        // Validate required fields
+        if ($error = ValidationHelper::validateRequired($name, 'Product name')) {
+          throw new Exception($error);
+        }
+        if ($error = ValidationHelper::validateRequired($sku, 'SKU')) {
+          throw new Exception($error);
         }
 
-        $userId = $_SESSION['user_id'] ?? null;
-        if (!$userId) {
-          if ($isAjax) {
-            http_response_code(401);
-            echo json_encode(['success' => false, 'message' => 'Authentication required']);
-          } else {
-            header('Location: /inventory/public/login');
-          }
-          exit();
+        // Validate numeric fields
+        if ($error = ValidationHelper::validateNumeric($price, 'Price', 0)) {
+          throw new Exception($error);
+        }
+        if ($error = ValidationHelper::validateNumeric($stock, 'Stock', 0)) {
+          throw new Exception($error);
         }
 
+        // Validate status
+        if ($error = ValidationHelper::validateStatus($status)) {
+          throw new Exception($error);
+        }
+
+        // Create product
         $result = $this->productModel->addProduct(
           $userId,
-          $_POST['name'],
-          $_POST['sku'],
-          $_POST['description'],
-          floatval($_POST['price']),
-          intval($_POST['stock']),
-          intval($_POST['category']),
-          intval($_POST['supplier']),
-          $_FILES['image'] ?? null,
-          $_POST['status'] ?? 'active'
+          $name,
+          $sku,
+          $description,
+          $price,
+          $stock,
+          $category,
+          $supplier,
+          $image,
+          $status
         );
 
+        // Log activity on success
         if ($result['success']) {
-          ActivityLogger::log('product', $_POST['name'], 'created', null, $userId);
+          ActivityLogger::log('product', $name, 'created', null, $userId);
           ActivityLogger::broadcastDashboardUpdate([], $userId);
-
-          $successMessage = $result['message'] ?? 'Product created successfully';
-
-          if ($isAjax) {
-            // For AJAX requests, return JSON directly without setting session variables
-            echo json_encode([
-              'success' => true,
-              'message' => $successMessage
-            ]);
-            exit();
-          } else {
-            // For regular form submissions, set session variables for redirect
-            $_SESSION['swal_success'] = true;
-            $_SESSION['swal_message'] = $successMessage;
-            header('Location: /inventory/public/products');
-            exit();
-          }
-        } else {
-          throw new \Exception($result['message'] ?? 'Failed to create product');
         }
-      } catch (\Exception $e) {
-        // Check if this is an AJAX request
-        $isAjax = isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest';
 
-        if ($isAjax) {
-          // For AJAX requests, return JSON error
-          if (ob_get_level()) {
-            ob_clean();
-          }
-          header('Content-Type: application/json');
-          http_response_code(400);
-          echo json_encode([
-            'success' => false,
-            'message' => $e->getMessage()
-          ]);
-          exit();
-        } else {
-          // For regular form submissions, set session variables for redirect
-          $_SESSION['swal_error'] = true;
-          $_SESSION['swal_message'] = $e->getMessage();
-          header('Location: /inventory/public/products/new');
-          exit();
-        }
+        // Handle response (automatically detects AJAX vs regular request)
+        $this->handleResponse(
+          $result,
+          "{$this->baseUrl}/products",
+          'Product created successfully'
+        );
+      } catch (Exception $e) {
+        $this->handleError($e, "{$this->baseUrl}/products/new");
       }
     }
 
-    // If not POST, load the form
-    $userId = $_SESSION['user_id'] ?? null;
-    if (!$userId) {
-      header('Location: /inventory/public/login');
-      exit();
-    }
-
+    // Show form - load categories and suppliers
     $categories = $this->categoryModel->getAllCategories($userId);
     $suppliers = $this->supplierModel->getAllSuppliers($userId);
-    require_once __DIR__ . '/../Views/products/new.php';
+
+    $this->render('products/new.php', [
+      'categories' => $categories,
+      'suppliers' => $suppliers
+    ]);
   }
 
+  /**
+   * Edit an existing product
+   * Displays edit form on GET, processes update on POST
+   * 
+   * @param int $id Product ID to edit
+   */
   public function edit($id)
   {
-    $userId = $_SESSION['user_id'] ?? null;
-    if (!$userId) {
-      header('Location: /inventory/public/login');
-      exit();
-    }
+    $userId = $this->requireAuth();
 
+    // Get product
     $product = $this->productModel->getProductById($userId, $id);
 
     if (!$product) {
-      $_SESSION['swal_error'] = true;
-      $_SESSION['swal_message'] = 'Product not found';
-      header('Location: /inventory/public/products');
-      exit();
+      $this->redirectWithError("{$this->baseUrl}/products", 'Product not found');
     }
 
-    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if ($this->isPostRequest()) {
       try {
-        if (empty($_POST['name'])) {
-          throw new \Exception('Product name is required');
+        // Validate and sanitize input
+        $name = trim($_POST['name'] ?? '');
+        $sku = trim($_POST['sku'] ?? '');
+        $description = trim($_POST['description'] ?? '');
+        $price = floatval($_POST['price'] ?? 0);
+        $stock = intval($_POST['stock'] ?? 0);
+        $category = intval($_POST['category'] ?? 0);
+        $supplier = intval($_POST['supplier'] ?? 0);
+        $status = $_POST['status'] ?? 'active';
+        $image = $_FILES['image'] ?? null;
+
+        // Validate required fields
+        if ($error = ValidationHelper::validateRequired($name, 'Product name')) {
+          throw new Exception($error);
+        }
+        if ($error = ValidationHelper::validateRequired($sku, 'SKU')) {
+          throw new Exception($error);
         }
 
+        // Validate numeric fields
+        if ($error = ValidationHelper::validateNumeric($price, 'Price', 0)) {
+          throw new Exception($error);
+        }
+        if ($error = ValidationHelper::validateNumeric($stock, 'Stock', 0)) {
+          throw new Exception($error);
+        }
+
+        // Validate status
+        if ($error = ValidationHelper::validateStatus($status)) {
+          throw new Exception($error);
+        }
+
+        // Update product
         $result = $this->productModel->updateProduct(
           $userId,
           $id,
-          $_POST['name'],
-          $_POST['sku'],
-          intval($_POST['category']),
-          intval($_POST['supplier']),
-          floatval($_POST['price']),
-          intval($_POST['stock']),
-          $_POST['description'],
-          $_FILES['image'] ?? null,
-          $_POST['status'] ?? 'active'
+          $name,
+          $sku,
+          $category,
+          $supplier,
+          $price,
+          $stock,
+          $description,
+          $image,
+          $status
         );
 
+        // Log activity on success
         if ($result['success']) {
-          ActivityLogger::log('product', $_POST['name'], 'updated', null, $userId);
+          ActivityLogger::log('product', $name, 'updated', null, $userId);
           ActivityLogger::broadcastDashboardUpdate([], $userId);
-
-          $successMessage = $result['message'] ?? 'Product updated successfully';
-
-          // Check if this is an AJAX request
-          if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
-            // For AJAX requests, return JSON directly without setting session variables
-            header('Content-Type: application/json');
-            echo json_encode([
-              'success' => true,
-              'message' => $successMessage
-            ]);
-            exit();
-          } else {
-            // For regular form submissions, set session variables for redirect
-            $_SESSION['swal_success'] = true;
-            $_SESSION['swal_message'] = $successMessage;
-          }
-        } else {
-          throw new \Exception($result['message'] ?? 'Failed to update product');
         }
 
-        // For regular form submissions (non-AJAX), redirect
-        if (!isset($_SERVER['HTTP_X_REQUESTED_WITH']) || $_SERVER['HTTP_X_REQUESTED_WITH'] !== 'XMLHttpRequest') {
-          header('Location: /inventory/public/products');
-          exit();
-        }
-      } catch (\Exception $e) {
-        if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
-          // For AJAX requests, return JSON error
-          header('Content-Type: application/json');
-          http_response_code(400);
-          echo json_encode([
-            'success' => false,
-            'message' => $e->getMessage()
-          ]);
-          exit();
-        } else {
-          $_SESSION['swal_error'] = true;
-          $_SESSION['swal_message'] = $e->getMessage();
-          header("Location: /inventory/public/products/edit/$id");
-          exit();
-        }
+        // Handle response
+        $this->handleResponse(
+          $result,
+          "{$this->baseUrl}/products",
+          'Product updated successfully'
+        );
+      } catch (Exception $e) {
+        $this->handleError($e, "{$this->baseUrl}/products/edit/{$id}");
       }
     }
 
+    // Show edit form - load categories and suppliers
     $categories = $this->categoryModel->getAllCategories($userId);
     $suppliers = $this->supplierModel->getAllSuppliers($userId);
-    require_once __DIR__ . '/../Views/products/edit.php';
+
+    $this->render('products/edit.php', [
+      'product' => $product,
+      'categories' => $categories,
+      'suppliers' => $suppliers
+    ]);
   }
 
+  /**
+   * Delete a single product
+   * AJAX endpoint that returns JSON response
+   * 
+   * @param int $id Product ID to delete
+   */
   public function delete($id)
   {
-    // Set JSON content type header first
-    header('Content-Type: application/json');
-
-    $userId = $_SESSION['user_id'] ?? null;
-    if (!$userId) {
-      http_response_code(401);
-      echo json_encode(['success' => false, 'message' => 'Authentication required']);
-      return;
-    }
+    $userId = $this->requireAuth();
 
     try {
       $product = $this->productModel->getProductById($userId, $id);
+
       if (!$product) {
-        http_response_code(404);
-        echo json_encode(['success' => false, 'message' => 'Product not found']);
-        return;
+        $this->jsonError('Product not found', 404);
       }
 
       $result = $this->productModel->deleteProduct($userId, $id);
+
       if ($result['success']) {
         ActivityLogger::log('product', $product['name'], 'deleted', null, $userId);
         ActivityLogger::broadcastDashboardUpdate([], $userId);
-        echo json_encode(['success' => true, 'message' => 'Product deleted successfully']);
+        $this->jsonSuccess(null, 'Product deleted successfully');
       } else {
-        http_response_code(400);
-        echo json_encode(['success' => false, 'message' => $result['message'] ?? 'Failed to delete product']);
+        $this->jsonError($result['message'] ?? 'Failed to delete product', 400);
       }
     } catch (Exception $e) {
-      http_response_code(400);
-      echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+      $this->jsonError($e->getMessage(), 400);
     }
   }
 
+  /**
+   * Delete multiple products at once
+   * AJAX endpoint that accepts array of product IDs
+   * Logs each deletion for audit trail
+   */
   public function bulkDelete()
   {
-    // Set JSON content type header first
-    header('Content-Type: application/json');
+    $userId = $this->requireAuth();
 
     try {
+      // Parse JSON request body
       $data = json_decode(file_get_contents('php://input'), true);
       $ids = $data['ids'] ?? [];
 
+      // Validate input
       if (empty($ids)) {
         throw new Exception('No products selected');
       }
 
-      $userId = $_SESSION['user_id'] ?? null;
-      if (!$userId) {
-        http_response_code(401);
-        echo json_encode(['success' => false, 'message' => 'Authentication required']);
-        return;
-      }
-
+      // Perform bulk deletion
       $result = $this->productModel->bulkDelete($userId, $ids);
 
       if ($result['success']) {
-        // Log activity for each deleted product if products data is available
+        // Log each deleted product
         if (isset($result['products']) && is_array($result['products'])) {
           foreach ($result['products'] as $product) {
             ActivityLogger::log('product', $product['name'], 'deleted', null, $userId);
           }
         }
         ActivityLogger::broadcastDashboardUpdate([], $userId);
-        echo json_encode(['success' => true, 'message' => 'Products deleted successfully']);
+        $this->jsonSuccess(null, 'Products deleted successfully');
       } else {
         throw new Exception($result['message']);
       }
     } catch (Exception $e) {
-      http_response_code(400);
-      echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+      $this->jsonError($e->getMessage(), 400);
     }
   }
 
+  /**
+   * Search products via AJAX
+   * Returns filtered and paginated results as JSON
+   * Supports search query, filtering, sorting, and pagination
+   */
   public function searchAjax()
   {
-    // Set JSON content type header first
-    header('Content-Type: application/json');
+    $userId = $this->requireAuth();
 
     try {
-      // Get user ID first
-      $userId = $_SESSION['user_id'] ?? null;
-      if (!$userId) {
-        http_response_code(401);
-        echo json_encode(['success' => false, 'message' => 'Authentication required']);
-        return;
-      }
-
-      $search = isset($_GET['q']) ? trim($_GET['q']) : '';
-      $page = isset($_GET['page']) ? max(1, intval($_GET['page'])) : 1;
-      $perPage = isset($_GET['per_page']) ? max(1, intval($_GET['per_page'])) : 16;
-
-      // Build filter array with defaults
-      $filter = [
-        'show_active' => isset($_GET['show_active']) ? $_GET['show_active'] === '1' : true,
-        'show_inactive' => isset($_GET['show_inactive']) ? $_GET['show_inactive'] === '1' : true,
-        'stock_status' => $_GET['stock_status'] ?? null,
-        'category' => isset($_GET['category']) && $_GET['category'] !== '' ? intval($_GET['category']) : null,
-        'supplier' => isset($_GET['supplier']) && $_GET['supplier'] !== '' ? intval($_GET['supplier']) : null
-      ];
-
-      // Extract sort parameters
-      $sort = null;
-      if (isset($_GET['sort_column']) && isset($_GET['sort_direction'])) {
-        $sort = [
-          'column' => $_GET['sort_column'],
-          'direction' => $_GET['sort_direction']
-        ];
-      }
+      // Get parameters using helpers
+      $pagination = $this->getPaginationParams();
+      $filter = $this->getFilterParams('product');
+      $sort = $this->getSortParams();
 
       // Get total filtered count
-      $total = $this->productModel->getFilteredCount($userId, $filter, $search);
+      $total = $this->productModel->getFilteredCount($userId, $filter, $pagination['search']);
 
-      // Calculate total pages
-      $total_pages = ceil($total / $perPage);
-
-      // Create pagination params - Include search parameter
-      $paginationParams = [
-        'show_active' => $filter['show_active'] ? '1' : '0',
-        'show_inactive' => $filter['show_inactive'] ? '1' : '0',
-        'per_page' => $perPage
-      ];
-
-      // Add search parameter to pagination links if present
-      if (!empty($search)) {
-        $paginationParams['q'] = $search;
-      }
-
-      if ($filter['stock_status']) {
-        $paginationParams['stock_status'] = $filter['stock_status'];
-      }
-
-      if ($filter['category']) {
-        $paginationParams['category'] = $filter['category'];
-      }
-
-      if ($filter['supplier']) {
-        $paginationParams['supplier'] = $filter['supplier'];
-      }
-
-      // Add sort parameters to pagination links if present
-      if ($sort) {
-        $paginationParams['sort_column'] = $sort['column'];
-        $paginationParams['sort_direction'] = $sort['direction'];
-      }
-
-      // Initialize pagination with search parameter preserved
-      $pagination = new FilteredPagination(
-        $page,
-        $total_pages,
+      // Build pagination
+      $paginationParams = $this->buildPaginationLinkParams($filter, $sort, 'product');
+      $paginationObj = PaginationBuilder::build(
+        $pagination['page'],
         $total,
-        $perPage,
+        $pagination['per_page'],
         $paginationParams
       );
 
-      // Get products for current page with sorting
-      $products = $this->productModel->getAllProducts($userId, $perPage, ($page - 1) * $perPage, $filter, $search, $sort);
+      // Get products
+      $products = $this->productModel->getAllProducts(
+        $userId,
+        $pagination['per_page'],
+        $this->calculateOffset($pagination['page'], $pagination['per_page']),
+        $filter,
+        $pagination['search'],
+        $sort
+      );
 
-      // Return JSON response (header already set at the beginning)
-      echo json_encode([
-        'success' => true,
+      // Return JSON response
+      $this->jsonSuccess([
         'products' => $products,
         'total' => $total,
-        'pagination' => $pagination->render()
+        'pagination' => $paginationObj->render()
       ]);
     } catch (Exception $e) {
-      http_response_code(400);
-      echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+      $this->jsonError($e->getMessage(), 400);
     }
   }
 
+  /**
+   * Get product details
+   * Returns JSON for AJAX requests, renders view for regular requests
+   * 
+   * @param int $id Product ID
+   */
   public function details($id)
   {
-    $userId = $_SESSION['user_id'] ?? null;
-    if (!$userId) {
-      header('Location: /inventory/public/login');
-      exit();
-    }
+    $userId = $this->requireAuth();
 
     try {
+      // Fetch product from database
       $product = $this->productModel->getProductById($userId, $id);
 
+      // Handle product not found
       if (!$product) {
-        if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
-          header('Content-Type: application/json');
-          http_response_code(404);
-          echo json_encode(['success' => false, 'message' => 'Product not found']);
-          exit();
+        if ($this->isAjaxRequest()) {
+          $this->jsonError('Product not found', 404);
         } else {
-          $_SESSION['swal_error'] = true;
-          $_SESSION['swal_message'] = 'Product not found';
-          header('Location: /inventory/public/products');
-          exit();
+          $this->redirectWithError("{$this->baseUrl}/products", 'Product not found');
         }
       }
 
-      // If it's an AJAX request, return JSON
-      if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
-        header('Content-Type: application/json');
-        echo json_encode([
-          'success' => true,
-          'product' => $product
-        ]);
-        exit();
+      // Return appropriate response
+      if ($this->isAjaxRequest()) {
+        $this->jsonSuccess(['product' => $product]);
       }
 
-      // For non-AJAX requests, you could render a details view
-      require_once __DIR__ . '/../Views/products/details.php';
+      // For non-AJAX requests, render details view
+      $this->render('products/details.php', ['product' => $product]);
     } catch (Exception $e) {
-      if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
-        header('Content-Type: application/json');
-        http_response_code(500);
-        echo json_encode(['success' => false, 'message' => 'Error fetching product details']);
-        exit();
+      if ($this->isAjaxRequest()) {
+        $this->jsonError('Error fetching product details', 500);
       } else {
-        $_SESSION['swal_error'] = true;
-        $_SESSION['swal_message'] = 'Error fetching product details';
-        header('Location: /inventory/public/products');
-        exit();
+        $this->redirectWithError("{$this->baseUrl}/products", 'Error fetching product details');
       }
     }
   }
 
+  /**
+   * Check for duplicate product name or SKU
+   * AJAX endpoint for real-time validation during create/edit
+   * Optionally excludes a specific product ID (useful when editing)
+   */
   public function checkDuplicate()
   {
-    // Clear any output buffer and set content type header first
-    if (ob_get_level()) {
-      ob_clean();
-    }
-    header('Content-Type: application/json');
+    $userId = $this->requireAuth();
 
-    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-      http_response_code(405);
-      echo json_encode(['success' => false, 'message' => 'Method not allowed']);
-      return;
-    }
-
+    // Parse JSON input
     $input = json_decode(file_get_contents('php://input'), true);
 
     if (!$input) {
-      http_response_code(400);
-      echo json_encode(['success' => false, 'message' => 'Invalid input']);
-      return;
-    }
-
-    $userId = $_SESSION['user_id'] ?? null;
-    if (!$userId) {
-      http_response_code(401);
-      echo json_encode(['success' => false, 'message' => 'Authentication required']);
-      return;
+      $this->jsonError('Invalid input', 400);
     }
 
     $name = $input['name'] ?? '';
@@ -578,13 +464,9 @@ class ProductController
         }
       }
 
-      echo json_encode([
-        'success' => true,
-        'duplicates' => $duplicates
-      ]);
+      $this->jsonSuccess(['duplicates' => $duplicates]);
     } catch (Exception $e) {
-      http_response_code(500);
-      echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+      $this->jsonError($e->getMessage(), 500);
     }
   }
 }

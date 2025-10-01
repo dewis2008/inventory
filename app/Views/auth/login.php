@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
   <link rel="stylesheet" href="/inventory/public/css/login.css">
   <link rel="stylesheet" href="/inventory/public/css/account-deletion-notifications.css">
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 </head>
 
 <body>
@@ -44,6 +45,24 @@
             <?php else: ?>
               <?= htmlspecialchars($success) ?>
             <?php endif; ?>
+          </div>
+        </div>
+        <button type="button" class="notification-close" onclick="dismissNotification(this.parentElement)">
+          <i class="fas fa-times"></i>
+        </button>
+        <div class="notification-progress"></div>
+      </div>
+    <?php endif; ?>
+
+    <?php if (isset($error)): ?>
+      <div id="initial-error" class="notification notification-error" role="alert">
+        <div class="notification-icon">
+          <i class="fas fa-exclamation-circle"></i>
+        </div>
+        <div class="notification-content">
+          <div class="notification-title">Error</div>
+          <div class="notification-message">
+            <?= htmlspecialchars($error) ?>
           </div>
         </div>
         <button type="button" class="notification-close" onclick="dismissNotification(this.parentElement)">
@@ -243,20 +262,6 @@
           title: "✅ <?php echo htmlspecialchars($title); ?>",
           html: `<div class="account-deletion-success">
                   <p><strong><?php echo htmlspecialchars($message); ?></strong></p>
-                  
-                  <div class="alert alert-success">
-                    <i class="fas fa-check-circle"></i>
-                    <strong>Deletion Complete</strong><br>
-                    All your data including inventory database, products, categories, suppliers, and uploaded files have been completely removed from our system.
-                  </div>
-                  
-                  <?php if (!empty($details)): ?>
-                  <div class="alert alert-info">
-                    <i class="fas fa-info-circle"></i>
-                    <strong>Deletion Details:</strong><br>
-                    <small><?php echo htmlspecialchars($details); ?></small>
-                  </div>
-                  <?php endif; ?>
                   
                   <div style="margin-top: 20px; padding: 15px; background-color: #f8f9fa; border-radius: 8px; border-left: 4px solid #007bff;">
                     <i class="fas fa-heart" style="color: #007bff;"></i>

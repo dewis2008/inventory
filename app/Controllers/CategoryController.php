@@ -4,91 +4,460 @@ namespace App\Controllers;
 
 use App\Models\Category;
 use App\Helpers\Pagination;
-use App\Helpers\FilteredPagination;
+use App\Helpers\PaginationBuilder;
+use App\Helpers\ValidationHelper;
 use App\Helpers\ActivityLogger;
 use Exception;
 
-class CategoryController
+/**
+ * CategoryController
+ * 
+ * Handles all category-related operations including CRUD and search
+ * Extends BaseController to inherit all helper traits
+ */
+class CategoryController extends BaseController
 {
   private $categoryModel;
 
+  /**
+   * Constructor
+   * 
+   * @param PDO $conn Database connection object
+   */
   public function __construct($conn)
   {
+    parent::__construct($conn);
     $this->categoryModel = new Category($conn);
   }
 
+  /**
+   * Display categories index page with filtering, sorting, and pagination
+   * Supports search, active/inactive filtering, and customizable items per page
+   */
   public function index()
   {
-    // Get current user ID
-    $userId = $_SESSION['user_id'] ?? null;
-    if (!$userId) {
-      header('Location: /inventory/public/login');
-      exit();
-    }
+    $userId = $this->requireAuth();
 
-    $search = $_GET['q'] ?? ($_GET['search'] ?? '');
-    $filter = [
-      'show_active' => isset($_GET['show_active'])
-        ? $_GET['show_active'] === '1' || strtolower($_GET['show_active']) === 'true'
-        : true,
-      'show_inactive' => isset($_GET['show_inactive'])
-        ? $_GET['show_inactive'] === '1' || strtolower($_GET['show_inactive']) === 'true'
-        : true
-    ];
-    $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
-    $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
+    // Get parameters using helpers
+    $pagination = $this->getPaginationParams();
+    $filter = $this->getFilterParams('status');
+    $sort = $this->getSortParams();
 
-    // Extract sort parameters
-    $sort = null;
-    if (isset($_GET['sort_column']) && isset($_GET['sort_direction'])) {
-      $sort = [
-        'column' => $_GET['sort_column'],
-        'direction' => $_GET['sort_direction']
-      ];
-    }
-
-    // Get total and filtered counts
+    // Get counts
     $total_categories = $this->categoryModel->count($userId);
-    $filtered_categories = $this->categoryModel->getTotalCategories($userId, $filter, $search);
+    $filtered_categories = $this->categoryModel->getTotalCategories(
+      $userId,
+      $filter,
+      $pagination['search']
+    );
 
-    // Calculate total pages
-    $total_pages = ceil($filtered_categories / $per_page);
-
-    // Create filter parameters for pagination links
-    $paginationParams = [
-      'show_active' => $filter['show_active'] ? '1' : '0',
-      'show_inactive' => $filter['show_inactive'] ? '1' : '0',
-      'per_page' => $per_page
-    ];
-
-    // Add optional parameters only if they exist
-    if (!empty($search)) {
-      $paginationParams['q'] = $search;
-    }
-
-    // Create pagination with filter parameters
-    $pagination = new FilteredPagination(
-      $page,
-      $total_pages,
+    // Build pagination parameters
+    $paginationParams = $this->buildPaginationLinkParams($filter, $sort, 'status');
+    $paginationObj = PaginationBuilder::build(
+      $pagination['page'],
       $filtered_categories,
-      $per_page,
+      $pagination['per_page'],
       $paginationParams
     );
 
-    // Calculate offset
-    $offset = ($page - 1) * $per_page;
-
-    // Get paginated results with sorting
+    // Get categories
     $categories = $this->categoryModel->getAllCategories(
       $userId,
-      $per_page,
-      $offset,
+      $pagination['per_page'],
+      $this->calculateOffset($pagination['page'], $pagination['per_page']),
       $filter,
       $sort,
-      $search
+      $pagination['search']
     );
 
-    // Remove any potential duplicates by ID and add product count to each category
+    // Process categories (deduplication and add product counts)
+    $categories = $this->processCategories($categories, $userId, $sort);
+
+    // Render view
+    $this->render('categories/index.php', [
+      'categories' => $categories,
+      'pagination' => $paginationObj,
+      'filter' => $filter,
+      'sort' => $sort,
+      'total_categories' => $total_categories,
+      'filtered_categories' => $filtered_categories,
+      'search' => $pagination['search'],
+      'page' => $pagination['page'],
+      'per_page' => $pagination['per_page']
+    ]);
+  }
+
+  /**
+   * Create a new category
+   * Displays form on GET, processes submission on POST
+   * Implements duplicate submission prevention using tokens
+   */
+  public function create()
+  {
+    $userId = $this->requireAuth();
+
+    if ($this->isPostRequest()) {
+      try {
+        // Validate submission token
+        $this->validateSubmissionToken();
+
+        // Get and validate input
+        $name = trim($_POST['name'] ?? '');
+        $description = trim($_POST['description'] ?? '');
+        $status = $_POST['status'] ?? 'active';
+        $image = $_FILES['image'] ?? null;
+
+        // Validate required fields
+        if ($error = ValidationHelper::validateRequired($name, 'Category name')) {
+          throw new Exception($error);
+        }
+
+        // Validate status
+        if ($error = ValidationHelper::validateStatus($status)) {
+          throw new Exception($error);
+        }
+
+        // Debug logging
+        error_log("CategoryController::create - POST data: " . json_encode($_POST));
+        error_log("CategoryController::create - FILES data: " . json_encode($_FILES));
+
+        // Create category
+        $result = $this->categoryModel->addCategory(
+          $userId,
+          $name,
+          $description,
+          $image,
+          $status
+        );
+
+        // Mark token as processed on success
+        if ($result['success']) {
+          $this->markTokenAsProcessed($_POST['submission_token'] ?? '');
+          ActivityLogger::log('category', $name, 'created', null, $userId);
+        }
+
+        // Handle response (automatically detects AJAX vs regular request)
+        $this->handleResponse(
+          $result,
+          "{$this->baseUrl}/categories",
+          'Category created successfully'
+        );
+      } catch (Exception $e) {
+        $this->handleError($e, "{$this->baseUrl}/categories/new");
+      }
+    }
+
+    // Show form
+    $this->render('categories/new.php');
+  }
+
+  /**
+   * Edit an existing category
+   * Displays edit form on GET, processes update on POST
+   * 
+   * @param int $id Category ID to edit
+   */
+  public function edit($id)
+  {
+    $userId = $this->requireAuth();
+
+    try {
+      $category = $this->categoryModel->getCategoryById($userId, $id);
+
+      if (!$category) {
+        throw new Exception('Category not found');
+      }
+
+      if ($this->isPostRequest()) {
+        // Get and validate input
+        $name = trim($_POST['name'] ?? '');
+        $description = trim($_POST['description'] ?? '');
+        $status = $_POST['status'] ?? 'active';
+        $image = $_FILES['image'] ?? null;
+
+        // Validate required fields
+        if ($error = ValidationHelper::validateRequired($name, 'Category name')) {
+          throw new Exception($error);
+        }
+
+        // Validate status
+        if ($error = ValidationHelper::validateStatus($status)) {
+          throw new Exception($error);
+        }
+
+        // Update category
+        $result = $this->categoryModel->updateCategory(
+          $userId,
+          $id,
+          $name,
+          $description,
+          $image,
+          $status
+        );
+
+        // Log activity on success
+        if ($result['success']) {
+          ActivityLogger::log('category', $name, 'updated', null, $userId);
+        }
+
+        // Handle response
+        $this->handleResponse(
+          $result,
+          "{$this->baseUrl}/categories",
+          'Category updated successfully'
+        );
+      }
+
+      // Show edit form
+      $this->render('categories/edit.php', ['category' => $category]);
+    } catch (Exception $e) {
+      $this->handleError($e, "{$this->baseUrl}/categories", 404);
+    }
+  }
+
+  /**
+   * Delete a single category
+   * AJAX endpoint that returns JSON response
+   * 
+   * @param int $id Category ID to delete
+   */
+  public function delete($id)
+  {
+    $userId = $this->requireAuth();
+
+    try {
+      $category = $this->categoryModel->getCategoryById($userId, $id);
+
+      if (!$category) {
+        $this->jsonError('Category not found', 404);
+      }
+
+      $result = $this->categoryModel->deleteCategory($userId, $id);
+
+      if ($result['success']) {
+        ActivityLogger::log('category', $category['name'], 'deleted', null, $userId);
+        $this->jsonSuccess(null, 'Category deleted successfully');
+      } else {
+        $this->jsonError($result['message'] ?? 'Failed to delete category', 400);
+      }
+    } catch (Exception $e) {
+      $this->jsonError($e->getMessage(), 400);
+    }
+  }
+
+  /**
+   * Delete multiple categories at once
+   * AJAX endpoint that accepts array of category IDs
+   * Logs each deletion for audit trail
+   */
+  public function bulkDelete()
+  {
+    $userId = $this->requireAuth();
+
+    try {
+      // Parse JSON request body
+      $data = json_decode(file_get_contents('php://input'), true);
+      $ids = $data['ids'] ?? [];
+
+      // Validate input
+      if (empty($ids)) {
+        throw new Exception('No categories selected');
+      }
+
+      // Perform bulk deletion
+      $result = $this->categoryModel->bulkDelete($userId, $ids);
+
+      if ($result['success']) {
+        // Log each deleted category
+        foreach ($result['categories'] as $category) {
+          ActivityLogger::log('category', $category['name'], 'deleted', null, $userId);
+        }
+        $this->jsonSuccess(null, 'Categories deleted successfully');
+      } else {
+        throw new Exception($result['message']);
+      }
+    } catch (Exception $e) {
+      $this->jsonError($e->getMessage(), 400);
+    }
+  }
+
+  /**
+   * Search categories via AJAX
+   * Returns filtered and paginated results as JSON
+   * Supports search query, filtering, sorting, and pagination
+   */
+  public function searchAjax()
+  {
+    $userId = $this->requireAuth();
+
+    try {
+      // Get parameters using helpers
+      $pagination = $this->getPaginationParams();
+      $filter = $this->getFilterParams('status');
+      $sort = $this->getSortParams();
+
+      // Get total filtered count
+      $total = $this->categoryModel->getTotalCategories($userId, $filter, $pagination['search']);
+
+      // Build pagination
+      $paginationParams = $this->buildPaginationLinkParams($filter, $sort, 'status');
+      $paginationObj = PaginationBuilder::build(
+        $pagination['page'],
+        $total,
+        $pagination['per_page'],
+        $paginationParams
+      );
+
+      // Get categories
+      $categories = $this->categoryModel->getAllCategories(
+        $userId,
+        $pagination['per_page'],
+        $this->calculateOffset($pagination['page'], $pagination['per_page']),
+        $filter,
+        $sort,
+        $pagination['search']
+      );
+
+      // Process categories
+      $categories = $this->processCategories($categories, $userId, $sort);
+
+      // Return JSON response
+      $this->jsonSuccess([
+        'categories' => $categories,
+        'total' => $total,
+        'pagination' => $paginationObj->render()
+      ]);
+    } catch (Exception $e) {
+      $this->jsonError($e->getMessage(), 400);
+    }
+  }
+
+  /**
+   * Filter categories based on status (active/inactive)
+   * Renders the index view with filtered results
+   */
+  public function filter()
+  {
+    $userId = $this->requireAuth();
+
+    try {
+      // Get parameters using helpers
+      $pagination = $this->getPaginationParams();
+      $filter = $this->getFilterParams('status');
+      $sort = $this->getSortParams();
+
+      // Get counts
+      $total_categories = $this->categoryModel->count($userId);
+      $filtered_count = $this->categoryModel->getTotalCategories($userId, $filter, $pagination['search']);
+
+      // Initialize pagination (using old Pagination class for compatibility)
+      $paginationObj = new Pagination($total_categories, $filtered_count, $pagination['per_page']);
+
+      // Get filtered results
+      $categories = $this->categoryModel->getAllCategories(
+        $userId,
+        $paginationObj->getLimit(),
+        $paginationObj->getOffset(),
+        $filter,
+        $sort,
+        $pagination['search']
+      );
+
+      // Add product count to each category
+      foreach ($categories as &$category) {
+        $category['product_count'] = $this->categoryModel->getProductCount($userId, $category['id']);
+      }
+
+      // Render view
+      $this->render('categories/index.php', [
+        'categories' => $categories,
+        'pagination' => $paginationObj,
+        'filter' => $filter,
+        'sort' => $sort,
+        'total_categories' => $total_categories,
+        'filtered_count' => $filtered_count,
+        'search' => $pagination['search']
+      ]);
+    } catch (Exception $e) {
+      $this->redirectWithError("{$this->baseUrl}/categories", $e->getMessage());
+    }
+  }
+
+  /**
+   * Get category details
+   * Returns JSON for AJAX requests, renders view for regular requests
+   * Includes product count for the category
+   * 
+   * @param int $id Category ID
+   */
+  public function details($id)
+  {
+    $userId = $this->requireAuth();
+
+    try {
+      // Fetch category from database
+      $category = $this->categoryModel->getCategoryById($userId, $id);
+
+      // Handle category not found
+      if (!$category) {
+        if ($this->isAjaxRequest()) {
+          $this->jsonError('Category not found', 404);
+        } else {
+          $this->redirectWithError("{$this->baseUrl}/categories", 'Category not found');
+        }
+      }
+
+      // Add product count to category details
+      $category['product_count'] = $this->categoryModel->getProductCount($userId, $id);
+
+      // Return appropriate response
+      if ($this->isAjaxRequest()) {
+        $this->jsonSuccess(['category' => $category]);
+      }
+
+      // For non-AJAX requests, render details view
+      $this->render('categories/details.php', ['category' => $category]);
+    } catch (Exception $e) {
+      if ($this->isAjaxRequest()) {
+        $this->jsonError('Error fetching category details', 500);
+      } else {
+        $this->redirectWithError("{$this->baseUrl}/categories", 'Error fetching category details');
+      }
+    }
+  }
+
+  /**
+   * Check for duplicate category name
+   * AJAX endpoint for real-time validation during create/edit
+   * Optionally excludes a specific category ID (useful when editing)
+   */
+  public function checkDuplicate()
+  {
+    $userId = $this->requireAuth();
+
+    $name = $_POST['name'] ?? '';
+    $excludeId = $_POST['exclude_id'] ?? null;
+
+    // Return false if no name provided
+    if (empty($name)) {
+      $this->jsonResponse(['exists' => false]);
+    }
+
+    // Check if category name already exists
+    $exists = $this->categoryModel->checkDuplicateName($userId, $name, $excludeId);
+    $this->jsonResponse(['exists' => $exists]);
+  }
+
+  /**
+   * Process categories: remove duplicates and add product counts
+   * 
+   * @param array $categories Array of categories
+   * @param int $userId User ID
+   * @param array|null $sort Sort parameters
+   * @return array Processed categories
+   */
+  private function processCategories(array $categories, int $userId, ?array $sort): array
+  {
     $uniqueCategories = [];
     $seenIds = [];
 
@@ -102,547 +471,65 @@ class CategoryController
       $seenIds[] = $category['id'];
 
       // If sort by product count is used, we already have the count from the SQL query
+      // Otherwise, fetch it separately for each category
       if (!($sort && $sort['column'] === 'product_count')) {
         $category['product_count'] = $this->categoryModel->getProductCount($userId, $category['id']);
       } else {
-        // Ensure product_count is set as integer
+        // Ensure product_count is set as integer when it comes from SQL query
         $category['product_count'] = (int)($category['product_count'] ?? 0);
       }
+
+      // Ensure proper types for JSON/display
+      $category['id'] = (int)($category['id'] ?? 0);
+      $category['name'] = $category['name'] ?? '';
+      $category['description'] = $category['description'] ?? '';
+      $category['status'] = $category['status'] ?? 'active';
+      $category['image'] = $category['image'] ?? '';
 
       $uniqueCategories[] = $category;
     }
 
-    // Use the unique categories
-    $categories = $uniqueCategories;
-
-    require_once __DIR__ . '/../Views/categories/index.php';
+    return $uniqueCategories;
   }
 
-  public function create()
+  /**
+   * Validate submission token to prevent duplicate submissions
+   * 
+   * @throws Exception If token is invalid or already processed
+   */
+  private function validateSubmissionToken(): void
   {
-    // Get current user ID
-    $userId = $_SESSION['user_id'] ?? null;
-    if (!$userId) {
-      header('Location: /inventory/public/login');
-      exit();
+    $token = $_POST['submission_token'] ?? '';
+
+    if (empty($token)) {
+      throw new Exception('Invalid submission. Please refresh the page and try again.');
     }
 
-    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-      try {
-        // Check for duplicate submission using a token system
-        $submissionToken = $_POST['submission_token'] ?? '';
-        if (empty($submissionToken)) {
-          throw new Exception('Invalid submission. Please refresh the page and try again.');
-        }
-
-        // Check if this token was already processed
-        if (isset($_SESSION['processed_tokens']) && in_array($submissionToken, $_SESSION['processed_tokens'])) {
-          throw new Exception('This form has already been submitted. Please refresh the page to submit a new category.');
-        }
-
-        // Initialize session array if not exists
-        if (!isset($_SESSION['processed_tokens'])) {
-          $_SESSION['processed_tokens'] = [];
-        }
-
-        // Clean old tokens (keep only last 10)
-        if (count($_SESSION['processed_tokens']) > 10) {
-          $_SESSION['processed_tokens'] = array_slice($_SESSION['processed_tokens'], -10);
-        }
-
-        // Debug incoming data
-        error_log("CategoryController::create - POST data: " . json_encode($_POST));
-        error_log("CategoryController::create - FILES data: " . json_encode($_FILES));
-        error_log("CategoryController::create - Headers: " . json_encode(getallheaders()));
-
-        $name = $_POST['name'] ?? '';
-        $description = $_POST['description'] ?? '';
-        $status = $_POST['status'] ?? 'active';
-        $image = $_FILES['image'] ?? null;
-
-        if (empty($name)) {
-          throw new Exception('Category name is required');
-        }
-
-        $result = $this->categoryModel->addCategory($userId, $name, $description, $image, $status);
-
-        if ($result['success']) {
-          // Mark this token as processed only after successful creation
-          $_SESSION['processed_tokens'][] = $submissionToken;
-
-          ActivityLogger::log('category', $_POST['name'], 'created', null, $userId);
-
-          $successMessage = $result['message'] ?? 'Category created successfully';
-
-          // Check if this is an AJAX request
-          if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
-            // For AJAX requests, return JSON directly
-            header('Content-Type: application/json');
-            echo json_encode([
-              'success' => true,
-              'message' => $successMessage
-            ]);
-            exit();
-          } else {
-            // For regular form submissions, set session variables
-            $_SESSION['swal_success'] = true;
-            $_SESSION['swal_message'] = $successMessage;
-          }
-        } else {
-          throw new Exception($result['message'] ?? 'Failed to create category');
-        }
-
-        // For regular form submissions (non-AJAX), redirect
-        if (!isset($_SERVER['HTTP_X_REQUESTED_WITH']) || $_SERVER['HTTP_X_REQUESTED_WITH'] !== 'XMLHttpRequest') {
-          header('Location: /inventory/public/categories');
-          exit();
-        }
-      } catch (Exception $e) {
-        if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
-          // For AJAX requests, return JSON error
-          header('Content-Type: application/json');
-          http_response_code(400);
-          echo json_encode([
-            'success' => false,
-            'message' => $e->getMessage()
-          ]);
-          exit();
-        } else {
-          $_SESSION['swal_error'] = true;
-          $_SESSION['swal_message'] = $e->getMessage();
-          header('Location: /inventory/public/categories/new');
-          exit();
-        }
-      }
-    }
-
-    // If not POST, show form
-    require_once __DIR__ . '/../Views/categories/new.php';
-  }
-
-  public function edit($id)
-  {
-    // Get current user ID
-    $userId = $_SESSION['user_id'] ?? null;
-    if (!$userId) {
-      header('Location: /inventory/public/login');
-      exit();
-    }
-
-    try {
-      $category = $this->categoryModel->getCategoryById($userId, $id);
-
-      if (!$category) {
-        throw new Exception('Category not found');
-      }
-
-      if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-        $name = $_POST['name'] ?? '';
-        $description = $_POST['description'] ?? '';
-        $status = $_POST['status'] ?? 'active';
-        $image = $_FILES['image'] ?? null;
-
-        if (empty($name)) {
-          throw new Exception('Category name is required');
-        }
-
-        $result = $this->categoryModel->updateCategory(
-          $userId,
-          $id,
-          $name,
-          $description,
-          $image,
-          $status
-        );
-
-        if ($result['success']) {
-          ActivityLogger::log('category', $_POST['name'], 'updated', null, $userId);
-
-          $successMessage = $result['message'] ?? 'Category updated successfully';
-
-          // Check if this is an AJAX request
-          if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
-            // For AJAX requests, return JSON directly
-            header('Content-Type: application/json');
-            echo json_encode([
-              'success' => true,
-              'message' => $successMessage
-            ]);
-            exit();
-          } else {
-            // For regular form submissions, set session variables
-            $_SESSION['swal_success'] = true;
-            $_SESSION['swal_message'] = $successMessage;
-          }
-        } else {
-          throw new Exception($result['message'] ?? 'Failed to update category');
-        }
-
-        // For regular form submissions (non-AJAX), redirect
-        if (!isset($_SERVER['HTTP_X_REQUESTED_WITH']) || $_SERVER['HTTP_X_REQUESTED_WITH'] !== 'XMLHttpRequest') {
-          header('Location: /inventory/public/categories');
-          exit();
-        }
-      }
-
-      require_once __DIR__ . '/../Views/categories/edit.php';
-    } catch (Exception $e) {
-      if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
-        // For AJAX requests, return JSON error
-        header('Content-Type: application/json');
-        http_response_code(404);
-        echo json_encode([
-          'success' => false,
-          'message' => $e->getMessage()
-        ]);
-        exit();
-      } else {
-        $_SESSION['swal_error'] = true;
-        $_SESSION['swal_message'] = $e->getMessage();
-        header('Location: /inventory/public/categories');
-        exit();
-      }
+    if (isset($_SESSION['processed_tokens']) && in_array($token, $_SESSION['processed_tokens'])) {
+      throw new Exception('This form has already been submitted. Please refresh the page to submit a new category.');
     }
   }
 
-  public function delete($id)
+  /**
+   * Mark submission token as processed
+   * 
+   * @param string $token Submission token
+   */
+  private function markTokenAsProcessed(string $token): void
   {
-    // Set JSON content type header first
-    header('Content-Type: application/json');
-
-    // Get current user ID
-    $userId = $_SESSION['user_id'] ?? null;
-    if (!$userId) {
-      http_response_code(401);
-      echo json_encode(['success' => false, 'message' => 'Authentication required']);
+    if (empty($token)) {
       return;
     }
 
-    try {
-      $category = $this->categoryModel->getCategoryById($userId, $id);
-      if (!$category) {
-        http_response_code(404);
-        echo json_encode(['success' => false, 'message' => 'Category not found']);
-        return;
-      }
-
-      $result = $this->categoryModel->deleteCategory($userId, $id);
-      if ($result['success']) {
-        ActivityLogger::log('category', $category['name'], 'deleted', null, $userId);
-        echo json_encode(['success' => true, 'message' => 'Category deleted successfully']);
-      } else {
-        http_response_code(400);
-        echo json_encode(['success' => false, 'message' => $result['message'] ?? 'Failed to delete category']);
-      }
-    } catch (Exception $e) {
-      http_response_code(400);
-      echo json_encode(['success' => false, 'message' => $e->getMessage()]);
-    }
-  }
-
-  public function bulkDelete()
-  {
-    // Set JSON content type header first
-    header('Content-Type: application/json');
-
-    // Get current user ID
-    $userId = $_SESSION['user_id'] ?? null;
-    if (!$userId) {
-      http_response_code(401);
-      echo json_encode(['success' => false, 'message' => 'Authentication required']);
-      return;
+    if (!isset($_SESSION['processed_tokens'])) {
+      $_SESSION['processed_tokens'] = [];
     }
 
-    try {
-      $data = json_decode(file_get_contents('php://input'), true);
-      $ids = $data['ids'] ?? [];
+    $_SESSION['processed_tokens'][] = $token;
 
-      if (empty($ids)) {
-        throw new Exception('No categories selected');
-      }
-
-      $result = $this->categoryModel->bulkDelete($userId, $ids);
-
-      if ($result['success']) {
-        foreach ($result['categories'] as $category) {
-          ActivityLogger::log('category', $category['name'], 'deleted', null, $userId);
-        }
-        echo json_encode(['success' => true, 'message' => 'Categories deleted successfully']);
-      } else {
-        throw new Exception($result['message']);
-      }
-    } catch (Exception $e) {
-      http_response_code(400);
-      echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+    // Keep only last 10 tokens to prevent session bloat
+    if (count($_SESSION['processed_tokens']) > 10) {
+      $_SESSION['processed_tokens'] = array_slice($_SESSION['processed_tokens'], -10);
     }
-  }
-
-  public function searchAjax()
-  {
-    // Get current user ID
-    $userId = $_SESSION['user_id'] ?? null;
-    if (!$userId) {
-      header('Content-Type: application/json');
-      http_response_code(401);
-      echo json_encode(['success' => false, 'message' => 'Authentication required']);
-      return;
-    }
-
-    try {
-      $search = isset($_GET['q']) ? trim($_GET['q']) : '';
-      $page = isset($_GET['page']) ? max(1, intval($_GET['page'])) : 1;
-      $perPage = isset($_GET['per_page']) ? max(1, intval($_GET['per_page'])) : 16;
-
-      // Build filter array with defaults
-      $filter = [
-        'show_active' => isset($_GET['show_active']) ? $_GET['show_active'] === '1' : true,
-        'show_inactive' => isset($_GET['show_inactive']) ? $_GET['show_inactive'] === '1' : true
-      ];
-
-      // Extract sort parameters
-      $sort = null;
-      if (isset($_GET['sort_column']) && isset($_GET['sort_direction'])) {
-        $sort = [
-          'column' => $_GET['sort_column'],
-          'direction' => $_GET['sort_direction']
-        ];
-      }
-
-      // Get total filtered count
-      $total = $this->categoryModel->getTotalCategories($userId, $filter, $search);
-
-      // Calculate total pages
-      $total_pages = ceil($total / $perPage);
-
-      // Create pagination params
-      $paginationParams = [
-        'show_active' => $filter['show_active'] ? '1' : '0',
-        'show_inactive' => $filter['show_inactive'] ? '1' : '0',
-        'per_page' => $perPage
-      ];
-
-      // Add search parameter to pagination links if present
-      if (!empty($search)) {
-        $paginationParams['q'] = $search;
-      }
-
-      // Add sort parameters to pagination links if present
-      if ($sort) {
-        $paginationParams['sort_column'] = $sort['column'];
-        $paginationParams['sort_direction'] = $sort['direction'];
-      }
-
-      // Initialize pagination with search parameter preserved
-      $pagination = new FilteredPagination(
-        $page,
-        $total_pages,
-        $total,
-        $perPage,
-        $paginationParams
-      );
-
-      // Get categories for current page with sorting
-      $categories = $this->categoryModel->getAllCategories($userId, $perPage, ($page - 1) * $perPage, $filter, $sort, $search);
-      error_log("Categories returned: " . count($categories));
-
-      // Remove any potential duplicates by ID and add product count to each category
-      $uniqueCategories = [];
-      $seenIds = [];
-
-      if (!empty($categories)) {
-        foreach ($categories as &$category) {
-          // Ensure ID is properly set
-          if (!isset($category['id']) || empty($category['id'])) {
-            error_log("Warning: Category missing ID: " . json_encode($category));
-            continue;
-          }
-
-          // Skip if we've seen this ID before (prevents duplicates)
-          if (in_array($category['id'], $seenIds)) {
-            error_log("Duplicate category ID detected and skipped in AJAX: " . $category['id']);
-            continue;
-          }
-
-          $seenIds[] = $category['id'];
-
-          // If sort by product count is used, we already have the count from the SQL query
-          if (!($sort && $sort['column'] === 'product_count')) {
-            $category['product_count'] = $this->categoryModel->getProductCount($userId, $category['id']);
-          }
-
-          // Ensure all required fields are present
-          $category['id'] = (int)$category['id']; // Ensure ID is integer
-          $category['name'] = $category['name'] ?? '';
-          $category['description'] = $category['description'] ?? '';
-          $category['status'] = $category['status'] ?? 'active';
-          $category['image'] = $category['image'] ?? '';
-          $category['product_count'] = (int)($category['product_count'] ?? 0);
-
-          $uniqueCategories[] = $category;
-        }
-        unset($category); // Break the reference
-      }
-
-      // Return JSON response
-      header('Content-Type: application/json');
-      echo json_encode([
-        'success' => true,
-        'categories' => $uniqueCategories,
-        'total' => $total,
-        'pagination' => $pagination->render()
-      ]);
-    } catch (Exception $e) {
-      header('Content-Type: application/json');
-      http_response_code(400);
-      echo json_encode(['success' => false, 'message' => $e->getMessage()]);
-    }
-  }
-
-  public function filter()
-  {
-    // Get current user ID
-    $userId = $_SESSION['user_id'] ?? null;
-    if (!$userId) {
-      header('Location: /inventory/public/login');
-      exit();
-    }
-
-    try {
-      // Parse boolean values correctly
-      $filter = [
-        'show_active' => isset($_GET['show_active'])
-          ? $_GET['show_active'] === '1' || strtolower($_GET['show_active']) === 'true'
-          : true,
-        'show_inactive' => isset($_GET['show_inactive'])
-          ? $_GET['show_inactive'] === '1' || strtolower($_GET['show_inactive']) === 'true'
-          : true,
-      ];
-
-      $per_page = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 16;
-      $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
-      $search = $_GET['q'] ?? '';
-
-      // Extract sort parameters
-      $sort = null;
-      if (isset($_GET['sort_column']) && isset($_GET['sort_direction'])) {
-        $sort = [
-          'column' => $_GET['sort_column'],
-          'direction' => $_GET['sort_direction']
-        ];
-      }
-
-      // Get total unfiltered count
-      $total_categories = $this->categoryModel->count($userId);
-
-      // Get count based on the filtered criteria
-      $filtered_count = $this->categoryModel->getTotalCategories($userId, $filter, $search);
-
-      // Initialize pagination
-      $pagination = new Pagination($total_categories, $filtered_count, $per_page);
-
-      // Get filtered results according to the pagination
-      $categories = $this->categoryModel->getAllCategories(
-        $userId,
-        $pagination->getLimit(),
-        $pagination->getOffset(),
-        $filter,
-        $sort,
-        $search
-      );
-
-      // Add product count to each category
-      foreach ($categories as &$category) {
-        $category['product_count'] = $this->categoryModel->getProductCount($userId, $category['id']);
-      }
-
-      // Instead of returning JSON, render the view
-      require_once __DIR__ . '/../Views/categories/index.php';
-    } catch (Exception $e) {
-      $_SESSION['swal_error'] = true;
-      $_SESSION['swal_message'] = $e->getMessage();
-      header('Location: /inventory/public/categories');
-      exit();
-    }
-  }
-
-  public function details($id)
-  {
-    // Get current user ID
-    $userId = $_SESSION['user_id'] ?? null;
-    if (!$userId) {
-      header('Location: /inventory/public/login');
-      exit();
-    }
-
-    try {
-      $category = $this->categoryModel->getCategoryById($userId, $id);
-
-      if (!$category) {
-        if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
-          header('Content-Type: application/json');
-          http_response_code(404);
-          echo json_encode(['success' => false, 'message' => 'Category not found']);
-          exit();
-        } else {
-          $_SESSION['swal_error'] = true;
-          $_SESSION['swal_message'] = 'Category not found';
-          header('Location: /inventory/public/categories');
-          exit();
-        }
-      }
-
-      // Add product count to category details
-      $category['product_count'] = $this->categoryModel->getProductCount($userId, $id);
-
-      // If it's an AJAX request, return JSON
-      if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
-        header('Content-Type: application/json');
-        echo json_encode([
-          'success' => true,
-          'category' => $category
-        ]);
-        exit();
-      }
-
-      // For non-AJAX requests, you could render a details view
-      require_once __DIR__ . '/../Views/categories/details.php';
-    } catch (Exception $e) {
-      if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest') {
-        header('Content-Type: application/json');
-        http_response_code(500);
-        echo json_encode(['success' => false, 'message' => 'Error fetching category details']);
-        exit();
-      } else {
-        $_SESSION['swal_error'] = true;
-        $_SESSION['swal_message'] = 'Error fetching category details';
-        header('Location: /inventory/public/categories');
-        exit();
-      }
-    }
-  }
-
-  public function checkDuplicate()
-  {
-    // Get current user ID
-    $userId = $_SESSION['user_id'] ?? null;
-    if (!$userId) {
-      header('Content-Type: application/json');
-      http_response_code(401);
-      echo json_encode(['exists' => false, 'message' => 'Authentication required']);
-      return;
-    }
-
-    header('Content-Type: application/json');
-
-    $name = $_POST['name'] ?? '';
-    $excludeId = $_POST['exclude_id'] ?? null;
-
-    if (empty($name)) {
-      echo json_encode(['exists' => false]);
-      return;
-    }
-
-    $exists = $this->categoryModel->checkDuplicateName($userId, $name, $excludeId);
-    echo json_encode(['exists' => $exists]);
   }
 }

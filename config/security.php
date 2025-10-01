@@ -17,13 +17,12 @@ class SecurityConfig
   public const PASSWORD_REQUIRE_LOWERCASE = true;
   public const PASSWORD_REQUIRE_NUMBERS = true;
   public const PASSWORD_REQUIRE_SPECIAL = true;
-  public const PASSWORD_MAX_AGE_DAYS = 90;
 
   // Rate Limiting
   public const MAX_LOGIN_ATTEMPTS_PER_IP = 10;
   public const MAX_LOGIN_ATTEMPTS_PER_EMAIL = 5;
   public const RATE_LIMIT_WINDOW_MINUTES = 15;
-  public const ACCOUNT_LOCKOUT_MINUTES = 30;
+  public const ACCOUNT_LOCKOUT_MINUTES = 15;
 
   // File Upload Security
   public const MAX_UPLOAD_SIZE = 2097152; // 2MB
@@ -60,7 +59,7 @@ class SecurityConfig
         "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.googleapis.com; " .
         "font-src 'self' https://cdnjs.cloudflare.com https://fonts.gstatic.com; " .
         "img-src 'self' data: https: http:; " .
-        "connect-src 'self';";
+        "connect-src 'self' https://cdn.jsdelivr.net;";
     }
 
     if (self::FORCE_HTTPS) {

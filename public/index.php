@@ -55,8 +55,12 @@ if ($isPublicRoute) {
 
   if (!isset($_SESSION['user_id']) || empty($_SESSION['user_id'])) {
     // User not authenticated, redirect to login
-    header('Location: /inventory/public/login');
-    exit();
+    // Prevent redirect loop - only redirect if not already at login
+    if ($uri !== 'inventory/public/login') {
+      $_SESSION['error'] = 'Please log in to access this page.';
+      header('Location: /inventory/public/login');
+      exit();
+    }
   }
 
   // User is authenticated, get their tenant connection
@@ -67,11 +71,14 @@ if ($isPublicRoute) {
     // If we can't get tenant connection and this is account deletion, use master connection
     if (
       $uri === 'inventory/public/account/delete' &&
-      strpos($e->getMessage(), 'Please log in to access') !== false
+      strpos($e->getMessage(), 'not authenticated') !== false
     ) {
       $conn = getMasterConnection();
     } else {
-      throw $e;
+      // Unexpected database error - redirect to login
+      $_SESSION['error'] = 'Session error. Please log in again.';
+      header('Location: /inventory/public/login');
+      exit();
     }
   }
 }
@@ -115,7 +122,7 @@ if ($uri === 'inventory/public/login') {
     }
   } catch (Exception $e) {
     // If tenant context is lost during deletion process, redirect to login
-    if (strpos($e->getMessage(), 'Please log in to access') !== false) {
+    if (strpos($e->getMessage(), 'not authenticated') !== false) {
       $_SESSION['error'] = 'Session expired during account deletion. Please log in again.';
       header('Location: /inventory/public/login');
       exit();

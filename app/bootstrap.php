@@ -4,6 +4,12 @@
  * Bootstrap file for initializing the application
  */
 
+// Load security configuration first
+require_once __DIR__ . '/../config/security.php';
+
+// Apply security headers to all responses
+\SecurityConfig::applySecurityHeaders();
+
 // Load constants (keeping non-cache constants)
 require_once __DIR__ . '/Helpers/Constants.php';
 
@@ -56,6 +62,3 @@ if (getenv('ENVIRONMENT') === 'production') {
   error_reporting(E_ALL);
   ini_set('display_errors', 1);
 }
-
-// Initialize Multi-Tenant Database Architecture
-require_once __DIR__ . '/../config/tenant_bootstrap.php';

@@ -2,14 +2,20 @@
 
 namespace App\Helpers;
 
+require_once __DIR__ . '/../../config/security.php';
+
 class ImageUploader
 {
   private $baseUploadDir;
-  private $allowedTypes = ['jpg', 'jpeg', 'png', 'gif'];
-  private $maxFileSize = 5242880; // 5MB
+  private $allowedTypes;
+  private $maxFileSize;
 
   public function __construct($subdirectory)
   {
+    // Load settings from SecurityConfig
+    $this->allowedTypes = \SecurityConfig::ALLOWED_IMAGE_TYPES;
+    $this->maxFileSize = \SecurityConfig::MAX_UPLOAD_SIZE;
+
     $this->baseUploadDir = dirname(__DIR__, 2) . '/public/uploads/' . $subdirectory . '/';
     $this->ensureUploadDirectory();
   }
@@ -81,6 +87,14 @@ class ImageUploader
       throw new \Exception($errorMessage);
     }
 
+    // Use SecurityConfig for additional validation
+    if (\SecurityConfig::UPLOAD_SCAN_FOR_MALWARE) {
+      $securityErrors = \SecurityConfig::validateFileUpload($file);
+      if (!empty($securityErrors)) {
+        throw new \Exception(implode('. ', $securityErrors));
+      }
+    }
+
     // Get PHP upload limit and use the smaller of our limit or PHP's limit
     $phpMaxSize = $this->parseSize(ini_get('upload_max_filesize'));
     $maxSize = min($this->maxFileSize, $phpMaxSize);
@@ -144,36 +158,19 @@ class ImageUploader
 
   /**
    * Parse a size string (like "2M") to bytes
+   * @deprecated Use FileHelper::parseSize() instead
    */
   private function parseSize($size)
   {
-    $size = trim($size);
-    $last = strtolower(substr($size, -1, 1));
-    $value = (int)substr($size, 0, -1);
-
-    switch ($last) {
-      case 'g':
-        $value *= 1024;
-      case 'm':
-        $value *= 1024;
-      case 'k':
-        $value *= 1024;
-    }
-
-    return $value;
+    return FileHelper::parseSize($size);
   }
 
   /**
    * Format bytes to human readable format
+   * @deprecated Use FileHelper::formatBytes() instead
    */
   private function formatBytes($size)
   {
-    $units = array('B', 'KB', 'MB', 'GB');
-
-    for ($i = 0; $size > 1024 && $i < count($units) - 1; $i++) {
-      $size /= 1024;
-    }
-
-    return round($size, 2) . ' ' . $units[$i];
+    return FileHelper::formatBytes($size);
   }
 }

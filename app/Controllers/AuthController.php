@@ -5,111 +5,71 @@ namespace App\Controllers;
 use App\Helpers\RateLimiter;
 use Exception;
 
-require_once __DIR__ . '/../../config/individual_user_tenant.php';
-require_once __DIR__ . '/../../config/tenant_bootstrap.php';
+require_once __DIR__ . '/../../config/user_database.php';
+require_once __DIR__ . '/../../config/security.php';
 
 class AuthController
 {
   private $conn;
 
+  /*
+    Constructor, db connection object
+   */
   public function __construct($conn)
   {
     $this->conn = $conn;
   }
 
-  /**
-   * Validate password strength
+  /*
+  Validate password strength using SecurityConfig constants
+   Minimum length from SecurityConfig::PASSWORD_MIN_LENGTH
+   At least one uppercase letter (if required)
+   At least one lowercase letter (if required)
+   At least one number (if required)
+   At least one special character (if required)
    */
   private function validatePassword($password)
   {
     $errors = [];
 
-    if (strlen($password) < 8) {
-      $errors[] = "Password must be at least 8 characters long";
+    // Check minimum length requirement from SecurityConfig
+    if (strlen($password) < \SecurityConfig::PASSWORD_MIN_LENGTH) {
+      $errors[] = "Password must be at least " . \SecurityConfig::PASSWORD_MIN_LENGTH . " characters long";
     }
 
-    if (!preg_match('/[A-Z]/', $password)) {
+    // Require at least one uppercase letter (if configured)
+    if (\SecurityConfig::PASSWORD_REQUIRE_UPPERCASE && !preg_match('/[A-Z]/', $password)) {
       $errors[] = "Password must contain at least one uppercase letter";
     }
 
-    if (!preg_match('/[a-z]/', $password)) {
+    // Require at least one lowercase letter (if configured)
+    if (\SecurityConfig::PASSWORD_REQUIRE_LOWERCASE && !preg_match('/[a-z]/', $password)) {
       $errors[] = "Password must contain at least one lowercase letter";
     }
 
-    if (!preg_match('/[0-9]/', $password)) {
+    // Require at least one number (if configured)
+    if (\SecurityConfig::PASSWORD_REQUIRE_NUMBERS && !preg_match('/[0-9]/', $password)) {
       $errors[] = "Password must contain at least one number";
     }
 
-    if (!preg_match('/[!@#$%^&*()_+\-=\[\]{}|;:,.<>?]/', $password)) {
+    // Require at least one special character (if configured)
+    if (\SecurityConfig::PASSWORD_REQUIRE_SPECIAL && !preg_match('/[!@#$%^&*()_+\-=\[\]{}|;:,.<>?]/', $password)) {
       $errors[] = "Password must contain at least one special character";
-    }
-
-    // Check for common patterns
-    if (preg_match('/(.)\1{2,}/', $password)) {
-      $errors[] = "Password cannot contain more than 2 consecutive identical characters";
-    }
-
-    // Check for sequential characters
-    if (preg_match('/(?:012|123|234|345|456|567|678|789|890|abc|bcd|cde|def|efg|fgh|ghi|hij|ijk|jkl|klm|lmn|mno|nop|opq|pqr|qrs|rst|stu|tuv|uvw|vwx|wxy|xyz)/i', $password)) {
-      $errors[] = "Password cannot contain sequential characters";
     }
 
     return $errors;
   }
 
-  /**
-   * Show login form
-   */
+  /* 
+  Display the login page. If user is already logged in, redirect to dashboard.
+  */
   public function showLogin()
   {
     // If user is already logged in, redirect to dashboard
     if (self::isLoggedIn()) {
-      // Double-check that tenant context is set
-      if (!isset($_SESSION['tenant_id'])) {
-        $currentUserId = self::getCurrentUserId();
-        if ($currentUserId) {
-          // Try to restore tenant context before redirecting
-          try {
-            // For individual user system, we need to find the tenant through master database
-            $masterConn = getMasterConnection();
-            $stmt = $masterConn->prepare("
-              SELECT 
-                t.id as tenant_id,
-                t.name as tenant_name,
-                t.database_name,
-                gu.email
-              FROM tenant_users tu
-              JOIN tenants t ON tu.tenant_id = t.id  
-              JOIN global_users gu ON t.admin_user_id = gu.id
-              WHERE tu.user_id = ? AND tu.status = 'active' AND t.status = 'active'
-              LIMIT 1
-            ");
-            $stmt->execute([$currentUserId]);
-            $tenantInfo = $stmt->fetch(\PDO::FETCH_ASSOC);
-
-            if ($tenantInfo) {
-              require_once __DIR__ . '/../../config/tenant_bootstrap.php';
-              \TenantBootstrap::setTenantContext($tenantInfo['tenant_id']);
-            } else {
-              // User/tenant relationship not found, clear the session
-              session_destroy();
-              goto show_login_form;
-            }
-          } catch (Exception $e) {
-            error_log("Failed to restore tenant context in showLogin: " . $e->getMessage());
-            // Clear the potentially broken session
-            session_destroy();
-            // Don't redirect, show login form instead
-            goto show_login_form;
-          }
-        }
-      }
-
       header('Location: /inventory/public/dashboard');
       exit();
     }
-
-    show_login_form:
     $error = $_SESSION['error'] ?? null;
     $errors = $_SESSION['errors'] ?? null;
     $formData = $_SESSION['form_data'] ?? null;
@@ -137,11 +97,12 @@ class AuthController
       exit();
     }
 
-    $identifier = trim($_POST['username'] ?? ''); // Can be username or email
+    // Get login credentials - identifier can be either username or email
+    $identifier = trim($_POST['username'] ?? '');
     $password = $_POST['password'] ?? '';
     $ipAddress = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
 
-    // Validate input
+    // Validate input - ensure both fields are provided
     $errors = [];
     if (empty($identifier)) {
       $errors['username'] = 'Please enter your username or email';
@@ -157,10 +118,10 @@ class AuthController
       exit();
     }
 
-    // Initialize rate limiter
+    // Initialize rate limiter to prevent brute force attacks
     RateLimiter::setConnection($this->conn);
 
-    // Check rate limiting
+    // Check rate limiting - block excessive login attempts
     $rateLimitCheck = RateLimiter::isLoginAllowed($identifier, $ipAddress);
     if (!$rateLimitCheck['allowed']) {
       $_SESSION['errors'] = ['general' => $rateLimitCheck['message']];
@@ -170,13 +131,11 @@ class AuthController
     }
 
     try {
-      // Use individual user tenant login with username or email support
-      require_once __DIR__ . '/../../config/individual_user_tenant.php';
-      $result = \IndividualUserTenant::loginUser($identifier, $password);
+      $manager = \UserDatabaseManager::getInstance();
+      $result = $manager->loginUser($identifier, $password);
 
       if ($result['success']) {
         $user = $result['user'];
-        $tenantInfo = $result['tenant_info'];
 
         // Record successful login attempt
         RateLimiter::recordLoginAttempt($identifier, $ipAddress, true);
@@ -184,48 +143,25 @@ class AuthController
         // Clear any existing lockouts for this account
         RateLimiter::clearLockout($identifier);
 
-        // Ensure tenant context is properly set
-        if (!isset($_SESSION['tenant_id']) || $_SESSION['tenant_id'] != $tenantInfo['tenant_id']) {
-          require_once __DIR__ . '/../../config/tenant_bootstrap.php';
-          \TenantBootstrap::setTenantContext($tenantInfo['tenant_id']);
-        }
-
-        // Regenerate session ID for security BEFORE setting session data
+        // Regenerate session ID for security
         session_regenerate_id(true);
 
-        // Create user session using standard PHP sessions
-        try {
-          $this->createUserSession($user);
+        // Set session variables
+        $_SESSION['user_id'] = $user['id'];
+        $_SESSION['username'] = $user['username'];
+        $_SESSION['email'] = $user['email'];
+        $_SESSION['first_name'] = $user['first_name'];
+        $_SESSION['last_name'] = $user['last_name'];
+        $_SESSION['user_database'] = $user['database_name']; // Store user's database name
 
-          // Verify session establishment
-          if (!self::isLoggedIn()) {
-            error_log("Session verification failed after creation, using fallback");
-            // Force legacy session creation as fallback
-            $this->setLegacyUserSession($user, $tenantInfo);
-          }
-
-          $_SESSION['success'] = 'Welcome to your personal inventory system!';
-          header('Location: /inventory/public/dashboard');
-          exit();
-        } catch (Exception $e) {
-          error_log("Session creation failed: " . $e->getMessage());
-
-          // Regenerate session ID for security
-          session_regenerate_id(true);
-
-          // Fallback to legacy session creation with explicit tenant context
-          $this->setLegacyUserSession($user, $tenantInfo);
-
-          $_SESSION['success'] = 'Welcome to your personal inventory system!';
-          header('Location: /inventory/public/dashboard');
-          exit();
-        }
+        header('Location: /inventory/public/dashboard');
+        exit();
       } else {
         // Record failed login attempt
         RateLimiter::recordLoginAttempt($identifier, $ipAddress, false);
 
         $_SESSION['errors'] = ['general' => $result['message']];
-        $_SESSION['form_data'] = ['username' => $identifier]; // Preserve username for form repopulation
+        $_SESSION['form_data'] = ['username' => $identifier];
         header('Location: /inventory/public/login');
         exit();
       }
@@ -234,7 +170,7 @@ class AuthController
       RateLimiter::recordLoginAttempt($identifier, $ipAddress, false);
 
       $_SESSION['errors'] = ['general' => 'Login failed: ' . $e->getMessage()];
-      $_SESSION['form_data'] = ['username' => $identifier]; // Preserve username for form repopulation
+      $_SESSION['form_data'] = ['username' => $identifier];
       header('Location: /inventory/public/login');
       exit();
     }
@@ -264,14 +200,17 @@ class AuthController
 
   /**
    * Handle registration form submission
+   * Creates a new user account with their own isolated database
    */
   public function register()
   {
+    // Only accept POST requests for security
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
       header('Location: /inventory/public/register');
       exit();
     }
 
+    // Sanitize and retrieve form inputs
     $username = trim($_POST['username'] ?? '');
     $email = trim($_POST['email'] ?? '');
     $password = $_POST['password'] ?? '';
@@ -279,7 +218,7 @@ class AuthController
     $firstName = trim($_POST['first_name'] ?? '');
     $lastName = trim($_POST['last_name'] ?? '');
 
-    // Validate input with individual field errors
+    // Validate input with individual field errors for better UX
     $errors = [];
 
     if (empty($username)) {
@@ -329,9 +268,10 @@ class AuthController
     }
 
     try {
-      // Create user with individual tenant database
-      require_once __DIR__ . '/../../config/individual_user_tenant.php';
+      // Create user with their own database
+      $manager = \UserDatabaseManager::getInstance();
 
+      // Prepare user data for account creation
       $userData = [
         'username' => $username,
         'email' => $email,
@@ -340,7 +280,8 @@ class AuthController
         'last_name' => $lastName
       ];
 
-      $result = \IndividualUserTenant::createUserWithTenant($userData);
+      // Create the user account and their isolated database
+      $result = $manager->createUser($userData);
 
       if ($result['success']) {
         $_SESSION['success'] = 'Registration successful! Your personal inventory database has been created. Please log in.';
@@ -362,6 +303,8 @@ class AuthController
       if (strpos($errorMessage, 'Duplicate entry') !== false) {
         if (strpos($errorMessage, 'email') !== false) {
           $_SESSION['error'] = 'Email address is already registered. Please use a different email or try logging in.';
+        } elseif (strpos($errorMessage, 'username') !== false) {
+          $_SESSION['error'] = 'Username is already taken. Please choose a different username.';
         } else {
           $_SESSION['error'] = 'Registration failed due to duplicate information. Please check your details.';
         }
@@ -380,34 +323,40 @@ class AuthController
 
   /**
    * Handle logout
+   * Destroys the user session
    */
   public function logout()
   {
-    // Simply destroy the current session
+    // Destroy the current session to log user out
     session_destroy();
+
+    // Start a new session for flash messages
     session_start();
     $_SESSION['success'] = 'You have been logged out successfully.';
 
-    // Clear tenant context and redirect to login
-    require_once __DIR__ . '/../../config/tenant_bootstrap.php';
-    \TenantBootstrap::clearTenantContext();
     header('Location: /inventory/public/login');
     exit();
   }
 
   /**
    * Check if user is logged in
+   * 
+   * @return bool True if user is logged in, false otherwise
    */
   public static function isLoggedIn()
   {
+    // Start session if not already started
     if (session_status() === PHP_SESSION_NONE) {
       session_start();
     }
+    // Check if user_id is set and not empty in session
     return isset($_SESSION['user_id']) && !empty($_SESSION['user_id']);
   }
 
   /**
-   * Get current user data
+   * Get current user data from session
+   * 
+   * @return array|null User data array or null if not logged in
    */
   public static function getCurrentUser()
   {
@@ -415,22 +364,26 @@ class AuthController
       session_start();
     }
 
+    // Return null if user is not logged in
     if (!self::isLoggedIn()) {
       return null;
     }
 
+    // Return array of user information from session
     return [
       'user_id' => $_SESSION['user_id'] ?? null,
       'username' => $_SESSION['username'] ?? null,
       'first_name' => $_SESSION['first_name'] ?? null,
       'last_name' => $_SESSION['last_name'] ?? null,
       'email' => $_SESSION['email'] ?? null,
-      'tenant_id' => $_SESSION['tenant_id'] ?? null
+      'user_database' => $_SESSION['user_database'] ?? null
     ];
   }
 
   /**
    * Get current user ID
+   * 
+   * @return int|null User ID or null if not logged in
    */
   public static function getCurrentUserId()
   {
@@ -442,6 +395,10 @@ class AuthController
 
   /**
    * Create user session with standard PHP sessions
+   * Stores user information in session for authentication
+   * 
+   * @param array $user User data array
+   * @return string Session ID
    */
   private function createUserSession($user)
   {
@@ -449,33 +406,35 @@ class AuthController
       session_start();
     }
 
-    // Regenerate session ID for security
+    // Regenerate session ID for security - prevents session fixation attacks
     session_regenerate_id(true);
 
-    // Set session variables
-    $_SESSION['user_id'] = $user['user_id'];
+    // Set session variables with user information
+    $_SESSION['user_id'] = $user['id'];
     $_SESSION['username'] = $user['username'];
     $_SESSION['first_name'] = $user['first_name'] ?? '';
     $_SESSION['last_name'] = $user['last_name'] ?? '';
     $_SESSION['email'] = $user['email'];
-    $_SESSION['tenant_id'] = $user['tenant_id'] ?? null;
+    $_SESSION['user_database'] = $user['database_name'];
 
     return session_id();
   }
 
   /**
    * Require login (redirect to login if not logged in)
+   * Used as a middleware to protect routes that require authentication
+   * Handles both AJAX and regular requests appropriately
    */
   public static function requireLogin()
   {
     if (!self::isLoggedIn()) {
-      // Check if this is an AJAX request
+      // Check if this is an AJAX request by examining headers
       $isAjax = isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest';
 
       if ($isAjax) {
         // For AJAX requests, return JSON error response
         header('Content-Type: application/json');
-        http_response_code(401);
+        http_response_code(401); // Unauthorized
         echo json_encode([
           'success' => false,
           'message' => 'Authentication required. Please log in to continue.',
@@ -483,7 +442,7 @@ class AuthController
         ]);
         exit();
       } else {
-        // For regular requests, redirect to login
+        // For regular requests, redirect to login page
         $_SESSION['errors'] = ['general' => 'Please log in to access this page.'];
         header('Location: /inventory/public/login');
         exit();
@@ -493,6 +452,7 @@ class AuthController
 
   /**
    * Check duplicate username via AJAX
+   * Usernames must be unique globally
    */
   public function checkDuplicateUsername()
   {
@@ -506,17 +466,14 @@ class AuthController
     }
 
     try {
-      // For individual user system, we don't actually need to check username uniqueness globally
-      // since each user gets their own database. We just need basic validation.
-      // But we can check if it's a reasonable username
-      if (strlen($username) < 3 || !preg_match('/^[a-zA-Z0-9_]+$/', $username)) {
-        echo json_encode(['exists' => false, 'invalid' => true]);
-        return;
-      }
+      // Check username uniqueness in users table (master database)
+      $masterConn = getMasterConnection();
 
-      // In the individual user system, usernames only need to be unique within their own database
-      // So we can always return false for global uniqueness check
-      echo json_encode(['exists' => false]);
+      $stmt = $masterConn->prepare("SELECT COUNT(*) FROM users WHERE username = ? AND status = 'active'");
+      $stmt->execute([$username]);
+      $exists = $stmt->fetchColumn() > 0;
+
+      echo json_encode(['exists' => $exists]);
     } catch (Exception $e) {
       error_log("Username check error: " . $e->getMessage());
       echo json_encode(['exists' => false]);
@@ -525,6 +482,8 @@ class AuthController
 
   /**
    * Check duplicate email via AJAX
+   * Emails must be unique globally across all users
+   * Used for real-time validation during registration
    */
   public function checkDuplicateEmail()
   {
@@ -538,11 +497,11 @@ class AuthController
     }
 
     try {
-      // Check email uniqueness in global_users table (master database)
-      require_once __DIR__ . '/../../config/database.php';
+      // Check email uniqueness in users table (master database)
+      // Email must be unique globally since it's used for login
       $masterConn = getMasterConnection();
 
-      $stmt = $masterConn->prepare("SELECT COUNT(*) FROM global_users WHERE email = ? AND status = 'active'");
+      $stmt = $masterConn->prepare("SELECT COUNT(*) FROM users WHERE email = ? AND status = 'active'");
       $stmt->execute([$email]);
       $exists = $stmt->fetchColumn() > 0;
 
@@ -574,14 +533,18 @@ class AuthController
 
   /**
    * Handle account deletion form submission
+   * WARNING: This permanently deletes the user account and all their data
+   * Requires password verification and explicit confirmation
    */
   public function deleteAccount()
   {
+    // Only accept POST requests
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
       header('Location: /inventory/public/account/delete');
       exit();
     }
 
+    // Ensure user is logged in
     if (!self::isLoggedIn()) {
       header('Location: /inventory/public/login');
       exit();
@@ -590,13 +553,14 @@ class AuthController
     $password = $_POST['password'] ?? '';
     $confirmation = $_POST['confirmation'] ?? '';
 
-    // Validate input
+    // Validate input - require both password and explicit confirmation
     $errors = [];
 
     if (empty($password)) {
       $errors[] = 'Password is required to delete your account';
     }
 
+    // User must type exactly "DELETE" to confirm - prevents accidental deletion
     if ($confirmation !== 'DELETE') {
       $errors[] = 'You must type "DELETE" to confirm account deletion';
     }
@@ -616,35 +580,13 @@ class AuthController
       $email = $currentUser['email'];
       $userId = $currentUser['user_id'];
 
-      // Log the account deletion activity BEFORE clearing sessions and deleting database
-      try {
-        require_once __DIR__ . '/../Helpers/ActivityLogger.php';
-        \App\Helpers\ActivityLogger::log(
-          'account',
-          $currentUser['username'] ?? $email,
-          'account_deletion_initiated',
-          [
-            'email' => $email,
-            'deletion_time' => date('Y-m-d H:i:s'),
-            'ip_address' => $_SERVER['REMOTE_ADDR'] ?? 'unknown'
-          ],
-          $userId
-        );
-      } catch (Exception $e) {
-        // Don't fail deletion if logging fails
-        error_log("Failed to log account deletion activity: " . $e->getMessage());
-      }
-
       // FIRST: Clear all sessions to close any database connections
+      // This is critical to prevent "database in use" errors
       session_destroy();
 
-      // SECOND: Clear tenant context to close tenant database connections
-      require_once __DIR__ . '/../../config/tenant_bootstrap.php';
-      \TenantBootstrap::clearTenantContext();
-
-      // THIRD: Now delete the account and database
-      require_once __DIR__ . '/../../config/individual_user_tenant.php';
-      $result = \IndividualUserTenant::deleteUserAccount($email, $password);
+      // SECOND: Now delete the account and database
+      $manager = \UserDatabaseManager::getInstance();
+      $result = $manager->deleteUser($email, $password);
 
       if ($result['success']) {
         // Clear any remaining session data
@@ -676,22 +618,22 @@ class AuthController
       session_destroy();
       session_start();
 
-      // Check if this is a transaction error but the account might actually be deleted
-      if (strpos($e->getMessage(), 'There is no active transaction') !== false) {
-        // This might be a false error - check if account actually exists
-        try {
-          require_once __DIR__ . '/../../config/individual_user_tenant.php';
-          $userTenant = \IndividualUserTenant::getUserTenant($userEmail);
-          if (!$userTenant) {
-            // Account was actually deleted successfully, show success message
-            $_SESSION['swal_success'] = true;
-            $_SESSION['swal_message'] = 'Account Successfully Deleted|Your account and all associated data have been permanently deleted despite a minor technical issue.|The deletion process completed successfully.';
-            header('Location: /inventory/public/login');
-            exit();
-          }
-        } catch (Exception $checkError) {
-          error_log("Could not verify account deletion status: " . $checkError->getMessage());
+      // Check if account was actually deleted
+      try {
+        $masterConn = getMasterConnection();
+        $stmt = $masterConn->prepare("SELECT COUNT(*) FROM users WHERE email = ?");
+        $stmt->execute([$userEmail]);
+        $userExists = $stmt->fetchColumn() > 0;
+
+        if (!$userExists) {
+          // Account was actually deleted successfully
+          $_SESSION['swal_success'] = true;
+          $_SESSION['swal_message'] = 'Account Successfully Deleted|Your account and all associated data have been permanently deleted.|The deletion process completed successfully.';
+          header('Location: /inventory/public/login');
+          exit();
         }
+      } catch (Exception $checkError) {
+        error_log("Could not verify account deletion status: " . $checkError->getMessage());
       }
 
       if (strpos($e->getMessage(), 'Invalid password') !== false) {
@@ -707,26 +649,6 @@ class AuthController
 
       header('Location: /inventory/public/login');
       exit();
-    }
-  }
-
-  /**
-   * Fallback method to set legacy user session
-   */
-  private function setLegacyUserSession($user, $tenantInfo = null)
-  {
-    $_SESSION['user_id'] = $user['id'];
-    $_SESSION['username'] = $user['username'];
-    $_SESSION['email'] = $user['email'];
-    $_SESSION['first_name'] = $user['first_name'];
-    $_SESSION['last_name'] = $user['last_name'];
-    $_SESSION['logged_in'] = true;
-
-    // Ensure tenant context is set if provided
-    if ($tenantInfo) {
-      $_SESSION['tenant_id'] = $tenantInfo['tenant_id'];
-      $_SESSION['tenant_name'] = $tenantInfo['tenant_name'];
-      $_SESSION['tenant_database'] = $tenantInfo['database_name'];
     }
   }
 }
