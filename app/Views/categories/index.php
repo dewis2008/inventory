@@ -342,8 +342,15 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 <script src="<?php echo $baseUrl; ?>/js/toggle-view.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/filter-manager.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/ajax-search-handler.js"></script>
+<script>
+  window.gridSortConfig = {
+    ajaxEndpoint: '/inventory/public/categories/search-ajax',
+    entityType: 'categories',
+    storagePrefix: 'category'
+  };
+</script>
 <script src="<?php echo $baseUrl; ?>/js/grid-sort.js"></script>
-<script src="<?php echo $baseUrl; ?>/js/categories-grid-sort.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/grid-sort-init.js"></script>
 
 <script>
   document.addEventListener('DOMContentLoaded', function() {
@@ -660,134 +667,6 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 
 <script>
   document.addEventListener('DOMContentLoaded', function() {
-    // Update hidden form fields when checkbox states change
-    const applyFiltersButton = document.getElementById('apply-filters');
-    if (applyFiltersButton) {
-      applyFiltersButton.addEventListener('click', function() {
-        // Get current checkbox states
-        const showActive = document.getElementById('show-active').checked;
-        const showInactive = document.getElementById('show-inactive').checked;
-
-        // Update form values
-        document.getElementById('show_active_input').value = showActive ? '1' : '0';
-        document.getElementById('show_inactive_input').value = showInactive ? '1' : '0';
-
-        // Submit the form
-        document.getElementById('filter-form').submit();
-      });
-    }
-
-    // Monitor changes to filter checkboxes
-    const filterCheckboxes = document.querySelectorAll('#show-active, #show-inactive');
-    filterCheckboxes.forEach(checkbox => {
-      checkbox.addEventListener('change', function() {
-        // Enable apply button when changes are made
-        if (applyFiltersButton) {
-          applyFiltersButton.disabled = false;
-        }
-      });
-    });
-
-    // Handle grid view sort dropdown
-    const gridSortSelect = document.getElementById('grid-sort-select');
-    if (gridSortSelect) {
-      gridSortSelect.addEventListener('change', function() {
-        const [column, direction] = this.value.split('-');
-
-        // Update hidden form inputs for sorting
-        let sortColumnInput = document.getElementById('sort_column_input');
-        let sortDirectionInput = document.getElementById('sort_direction_input');
-
-        // Create inputs if they don't exist
-        if (!sortColumnInput) {
-          sortColumnInput = document.createElement('input');
-          sortColumnInput.type = 'hidden';
-          sortColumnInput.id = 'sort_column_input';
-          sortColumnInput.name = 'sort_column';
-          document.getElementById('filter-form').appendChild(sortColumnInput);
-        }
-
-        if (!sortDirectionInput) {
-          sortDirectionInput = document.createElement('input');
-          sortDirectionInput.type = 'hidden';
-          sortDirectionInput.id = 'sort_direction_input';
-          sortDirectionInput.name = 'sort_direction';
-          document.getElementById('filter-form').appendChild(sortDirectionInput);
-        }
-
-        // Set the values
-        sortColumnInput.value = column;
-        sortDirectionInput.value = direction;
-
-        // Show loading indicator
-        showLoadingIndicator();
-
-        // Get current filter and pagination parameters
-        const params = new URLSearchParams();
-
-        // Add sort parameters
-        params.append('sort_column', column);
-        params.append('sort_direction', direction);
-
-        // Add filter parameters
-        params.append('show_active', document.getElementById('show_active_input').value);
-        params.append('show_inactive', document.getElementById('show_inactive_input').value);
-
-        // Add search parameter if it exists
-        const searchInput = document.getElementById('searchCategories');
-        if (searchInput && searchInput.value.trim()) {
-          params.append('q', searchInput.value.trim());
-        }
-
-        // Add per_page parameter if it exists
-        const perPageInput = document.getElementById('per_page_input');
-        if (perPageInput) {
-          params.append('per_page', perPageInput.value);
-        }
-
-        // Make AJAX request
-        fetch('/inventory/public/categories/search-ajax?' + params.toString())
-          .then(response => response.json())
-          .then(data => {
-            hideLoadingIndicator();
-
-            if (data.success) {
-              // Wait a moment to ensure GridSorter is initialized, then use its display update method
-              setTimeout(() => {
-                if (typeof GridSorter !== 'undefined') {
-                  // Create a temporary GridSorter instance to use its update method
-                  const tempSorter = new GridSorter({
-                    entityType: 'categories',
-                    searchInputId: 'searchCategories'
-                  });
-                  tempSorter.updateCategoriesDisplay(data);
-                } else {
-                  // Fallback if GridSorter is not available - reload the page
-                  console.warn('GridSorter not available, reloading page to ensure proper display');
-                  window.location.reload();
-                }
-              }, 50);
-            } else {
-              console.error('Error fetching sorted categories:', data.message);
-              Swal.fire({
-                icon: 'error',
-                title: 'Sorting Error',
-                text: data.message || 'Failed to sort categories'
-              });
-            }
-          })
-          .catch(error => {
-            hideLoadingIndicator();
-            console.error('Error during sort AJAX request:', error);
-            Swal.fire({
-              icon: 'error',
-              title: 'Error',
-              text: 'Failed to sort categories. Please try again.'
-            });
-          });
-      });
-    }
-
     // Clear filters button handler
     const clearFiltersButton = document.getElementById('clear-filters');
     if (clearFiltersButton) {

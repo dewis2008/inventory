@@ -277,7 +277,8 @@ elseif ($uri === 'inventory/public/stock-movements') {
   exit();
 } elseif ($uri === 'inventory/public/settings') {
   AuthController::requireLogin();
-  include __DIR__ . '/../app/settings.php';
+  $currentUser = AuthController::getCurrentUser();
+  include __DIR__ . '/../app/Views/settings/index.php';
   exit();
 } else {
   // Default route - redirect to login if not authenticated, or dashboard if authenticated

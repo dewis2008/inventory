@@ -20,7 +20,7 @@ class Category
     $this->imageUploader = new ImageUploader('categories');
   }
 
-  public function getAllCategories($userId, $limit = null, $offset = null, $filter = [], $sort = null, $search = '')
+  public function getAllCategories($userId, $limit = null, $offset = null, $filter = [], $search = '', $sort = null)
   {
     // Check if we need to sort by product count
     $needsProductCountJoin = $sort && isset($sort['column']) && $sort['column'] === 'product_count';

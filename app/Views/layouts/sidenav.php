@@ -65,9 +65,6 @@
     <a href="/inventory/public/stock-movements" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/stock-movements') !== false) ? 'class="active"' : ''; ?>>
         <i class="fas fa-exchange-alt"></i> Stock Movements
     </a>
-    <a href="/inventory/public/reports" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/reports') !== false) ? 'class="active"' : ''; ?>>
-        <i class="fas fa-chart-bar"></i> Reports
-    </a>
     <a href="/inventory/public/settings" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/settings') !== false) ? 'class="active"' : ''; ?>>
         <i class="fas fa-cog"></i> Settings
     </a>

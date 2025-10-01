@@ -326,8 +326,15 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 <script src="<?php echo $baseUrl; ?>/js/toggle-view.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/filter-manager.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/ajax-search-handler.js"></script>
+<script>
+  window.gridSortConfig = {
+    ajaxEndpoint: '/inventory/public/suppliers/search-ajax',
+    entityType: 'suppliers',
+    storagePrefix: 'supplier'
+  };
+</script>
 <script src="<?php echo $baseUrl; ?>/js/grid-sort.js"></script>
-<script src="<?php echo $baseUrl; ?>/js/suppliers-grid-sort.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/grid-sort-init.js"></script>
 
 <script>
   document.addEventListener('DOMContentLoaded', function() {

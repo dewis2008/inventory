@@ -359,7 +359,15 @@ require_once __DIR__ . '/../layouts/header.php';
 <script src="<?php echo $baseUrl; ?>/js/toggle-view.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/filter-manager.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/ajax-search-handler.js"></script>
+<script>
+  window.gridSortConfig = {
+    ajaxEndpoint: '/inventory/public/products/search-ajax',
+    entityType: 'products',
+    storagePrefix: 'product'
+  };
+</script>
 <script src="<?php echo $baseUrl; ?>/js/grid-sort.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/grid-sort-init.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/delete-handler.js"></script>
 
 <script>
@@ -648,27 +656,6 @@ require_once __DIR__ . '/../layouts/header.php';
 
       // Make sure pagination links work right away
       window.filterManager.bindPaginationEvents();
-
-      // Initialize GridSorters for both table and grid views
-      // Table view sorter
-      new GridSorter({
-        gridSortSelectId: "sort-select",
-        filterFormId: "filter-form",
-        searchInputId: null, // Don't handle search, let AjaxSearchHandler do it
-        ajaxEndpoint: "/inventory/public/products/search-ajax",
-        entityType: "products",
-        storagePrefix: "productTable",
-      });
-
-      // Grid view sorter
-      new GridSorter({
-        gridSortSelectId: "grid-sort-select",
-        filterFormId: "filter-form",
-        searchInputId: null, // Don't handle search, let AjaxSearchHandler do it
-        ajaxEndpoint: "/inventory/public/products/search-ajax",
-        entityType: "products",
-        storagePrefix: "productGrid",
-      });
 
     } catch (error) {
       console.error('Error initializing product components:', error);

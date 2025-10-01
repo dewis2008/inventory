@@ -671,34 +671,14 @@
     }
   </script>
 
-  <script src="<?php echo $baseUrl; ?>/js/grid-sort.js"></script>
   <script>
-    // Initialize GridSorter for stock movements
-    document.addEventListener('DOMContentLoaded', function() {
-      try {
-        // Table view sorter
-        new GridSorter({
-          gridSortSelectId: "sort-select",
-          filterFormId: "filter-form",
-          searchInputId: null, // Don't handle search, let AjaxSearchHandler do it
-          ajaxEndpoint: "/inventory/public/stock-movements/search-ajax",
-          entityType: "stockMovements",
-          storagePrefix: "stockMovementsTable",
-        });
-
-        // Grid view sorter
-        new GridSorter({
-          gridSortSelectId: "grid-sort-select",
-          filterFormId: "filter-form",
-          searchInputId: null, // Don't handle search, let AjaxSearchHandler do it
-          ajaxEndpoint: "/inventory/public/stock-movements/search-ajax",
-          entityType: "stockMovements",
-          storagePrefix: "stockMovementsGrid",
-        });
-      } catch (error) {
-        console.error('Error initializing stock movements GridSorter:', error);
-      }
-    });
+    window.gridSortConfig = {
+      ajaxEndpoint: '/inventory/public/stock-movements/search-ajax',
+      entityType: 'stockMovements',
+      storagePrefix: 'stockMovements'
+    };
   </script>
+  <script src="<?php echo $baseUrl; ?>/js/grid-sort.js"></script>
+  <script src="<?php echo $baseUrl; ?>/js/grid-sort-init.js"></script>
 
   <?php include __DIR__ . '/../layouts/footer.php'; ?>

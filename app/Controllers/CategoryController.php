@@ -65,12 +65,12 @@ class CategoryController extends BaseController
       $pagination['per_page'],
       $this->calculateOffset($pagination['page'], $pagination['per_page']),
       $filter,
-      $sort,
-      $pagination['search']
+      $pagination['search'],
+      $sort
     );
 
     // Process categories (deduplication and add product counts)
-    $categories = $this->processCategories($categories, $userId, $sort);
+    $categories = $this->processCategories($categories, $this->categoryModel, $userId, $sort);
 
     // Render view
     $this->render('categories/index.php', [
@@ -295,11 +295,12 @@ class CategoryController extends BaseController
    * Process categories: remove duplicates and add product counts
    * 
    * @param array $categories Array of categories
+   * @param object $model Category model instance (not used, but required by trait signature)
    * @param int $userId User ID
    * @param array|null $sort Sort parameters
    * @return array Processed categories
    */
-  private function processCategories(array $categories, int $userId, ?array $sort): array
+  protected function processCategories(array $categories, $model, int $userId, ?array $sort): array
   {
     $uniqueCategories = [];
     $seenIds = [];
