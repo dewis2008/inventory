@@ -105,4 +105,40 @@ class FilteredPagination
       'itemsPerPage' => (int)$this->itemsPerPage
     ];
   }
+
+  /**
+   * Get current page number
+   * @return int
+   */
+  public function getCurrentPage()
+  {
+    return $this->currentPage;
+  }
+
+  /**
+   * Get total pages
+   * @return int
+   */
+  public function getTotalPages()
+  {
+    return $this->totalPages;
+  }
+
+  /**
+   * Get total items
+   * @return int
+   */
+  public function getTotalItems()
+  {
+    return $this->totalItems;
+  }
+
+  /**
+   * Get items per page
+   * @return int
+   */
+  public function getItemsPerPage()
+  {
+    return $this->itemsPerPage;
+  }
 }

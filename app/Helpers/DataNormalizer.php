@@ -66,16 +66,16 @@ class DataNormalizer
     switch ($type) {
       case 'int':
         return (int)($value ?? $default ?? 0);
-      
+
       case 'float':
         return (float)($value ?? $default ?? 0.0);
-      
+
       case 'bool':
         return (bool)($value ?? $default ?? false);
-      
+
       case 'array':
         return is_array($value) ? $value : ($default ?? []);
-      
+
       case 'string':
       default:
         return (string)($value ?? $default ?? '');
@@ -151,4 +151,3 @@ class DataNormalizer
     ];
   }
 }
-

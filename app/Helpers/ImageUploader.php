@@ -96,12 +96,12 @@ class ImageUploader
     }
 
     // Get PHP upload limit and use the smaller of our limit or PHP's limit
-    $phpMaxSize = $this->parseSize(ini_get('upload_max_filesize'));
+    $phpMaxSize = FileHelper::parseSize(ini_get('upload_max_filesize'));
     $maxSize = min($this->maxFileSize, $phpMaxSize);
 
     if ($file['size'] > $maxSize) {
-      $maxSizeFormatted = $this->formatBytes($maxSize);
-      error_log("ImageUploader: File size (" . $this->formatBytes($file['size']) . ") exceeds limit (" . $maxSizeFormatted . ")");
+      $maxSizeFormatted = FileHelper::formatBytes($maxSize);
+      error_log("ImageUploader: File size (" . FileHelper::formatBytes($file['size']) . ") exceeds limit (" . $maxSizeFormatted . ")");
       throw new \Exception("File size must not exceed " . $maxSizeFormatted);
     }
 
@@ -154,23 +154,5 @@ class ImageUploader
       }
     }
     return true;
-  }
-
-  /**
-   * Parse a size string (like "2M") to bytes
-   * @deprecated Use FileHelper::parseSize() instead
-   */
-  private function parseSize($size)
-  {
-    return FileHelper::parseSize($size);
-  }
-
-  /**
-   * Format bytes to human readable format
-   * @deprecated Use FileHelper::formatBytes() instead
-   */
-  private function formatBytes($size)
-  {
-    return FileHelper::formatBytes($size);
   }
 }

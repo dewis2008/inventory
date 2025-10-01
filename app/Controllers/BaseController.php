@@ -6,6 +6,7 @@ use App\Traits\AjaxTrait;
 use App\Traits\RequiresAuth;
 use App\Traits\ResponseHandler;
 use App\Traits\ImageHandler;
+use App\Traits\CrudOperationsTrait;
 use App\Helpers\PaginationBuilder;
 use App\Helpers\FilterBuilder;
 use App\Helpers\SortHelper;
@@ -17,7 +18,7 @@ use App\Helpers\SortHelper;
  */
 abstract class BaseController
 {
-  use AjaxTrait, RequiresAuth, ResponseHandler, ImageHandler;
+  use AjaxTrait, RequiresAuth, ResponseHandler, ImageHandler, CrudOperationsTrait;
 
   /**
    * Database connection

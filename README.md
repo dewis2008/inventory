@@ -18,16 +18,19 @@ A comprehensive PHP-based inventory management system with multi-tenancy support
 ## Technology Stack
 
 ### Backend
+
 - **PHP 8.1+**: Modern PHP with strict typing
 - **PDO**: Secure database access with prepared statements
 - **PSR-4 Autoloading**: via Composer
 
 ### Frontend
+
 - **Vanilla JavaScript**: No framework dependencies
 - **AJAX**: Dynamic content loading without page refreshes
 - **CSS3**: Modern responsive design
 
 ### Development Tools
+
 - **Browser-sync**: Live reloading during development
 - **Grunt**: Task automation
 - **Composer**: PHP dependency management
@@ -91,24 +94,28 @@ inventory/
 ### Setup Steps
 
 1. **Clone the repository**
+
    ```bash
    git clone <repository-url>
    cd inventory
    ```
 
 2. **Install PHP dependencies**
+
    ```bash
    composer install
    ```
 
 3. **Install Node.js dependencies** (for development)
+
    ```bash
    npm install
    ```
 
 4. **Configure database**
-   
+
    Create `config/database.php`:
+
    ```php
    <?php
    define('DB_HOST', 'localhost');
@@ -119,6 +126,7 @@ inventory/
    ```
 
    Create `config/user_database.php` (if using multi-database setup):
+
    ```php
    <?php
    define('USER_DB_HOST', 'localhost');
@@ -128,11 +136,13 @@ inventory/
    ```
 
 5. **Import database schema**
+
    ```bash
    mysql -u your_username -p inventory_db < database/schema.sql
    ```
 
 6. **Set permissions**
+
    ```bash
    chmod 755 public/uploads
    chmod 755 public/uploads/products
@@ -143,10 +153,12 @@ inventory/
 7. **Configure web server**
 
    **Apache (.htaccess already included)**:
+
    - Point document root to `public/` directory
    - Ensure `mod_rewrite` is enabled
 
    **Nginx**:
+
    ```nginx
    server {
        listen 80;
@@ -181,12 +193,14 @@ This starts Browser-sync on `http://localhost:3000` with live reloading.
 #### Controllers
 
 Controllers extend `BaseController` which provides:
+
 - Authentication (`requireAuth()`)
 - Request helpers (`isPostRequest()`, `isAjaxRequest()`)
 - Response handlers (`jsonSuccess()`, `jsonError()`, `redirectWithSuccess()`)
 - Pagination, filtering, and sorting helpers
 
 **Example:**
+
 ```php
 class ProductController extends BaseController
 {
@@ -202,11 +216,13 @@ class ProductController extends BaseController
 #### Traits
 
 **CrudOperationsTrait**: Provides common CRUD operations
+
 - `handleBulkDelete()`: Bulk deletion with logging
 - `handleDetails()`: Fetch and display entity details
 - `handleSearchAjax()`: AJAX search with pagination
 
 **ResponseHandler**: Standardized response methods
+
 - `jsonSuccess()`, `jsonError()`: JSON responses
 - `redirectWithSuccess()`, `redirectWithError()`: Redirects with flash messages
 - `handleResponse()`, `handleError()`: Unified response handling
@@ -214,6 +230,7 @@ class ProductController extends BaseController
 #### Helpers
 
 **ValidationHelper**: Centralized validation
+
 ```php
 ValidationHelper::validateEmail($email);
 ValidationHelper::validatePhone($phone, $required);
@@ -221,11 +238,13 @@ ValidationHelper::validateNumeric($value, $fieldName, $min, $max);
 ```
 
 **DataNormalizer**: Data type normalization for consistent API responses
+
 ```php
 $normalized = DataNormalizer::normalizeArray($records, $schema);
 ```
 
 **ImageUploader**: Secure image upload handling
+
 ```php
 $uploader = new ImageUploader('products');
 $path = $uploader->upload($_FILES['image']);
@@ -322,20 +341,24 @@ Similar endpoints structure as Products
 ### Common Issues
 
 **Images not uploading**
+
 - Check `public/uploads/` directory permissions (755)
 - Verify PHP `upload_max_filesize` and `post_max_size` settings
 - Check `config/security.php` for allowed file types
 
 **Session issues**
+
 - Ensure session save path is writable
 - Check PHP session configuration
 
 **Database connection errors**
+
 - Verify `config/database.php` credentials
 - Ensure MySQL service is running
 - Check database user permissions
 
 **AJAX requests failing**
+
 - Check browser console for errors
 - Verify endpoint URLs in JavaScript
 - Ensure proper JSON response format
@@ -355,4 +378,3 @@ For issues and questions, please open an issue on GitHub or contact [your-email@
 ---
 
 **Note**: Remember to keep your `config/database.php` and `config/user_database.php` files secure and never commit them to version control. Template files are provided as `.example` files.
-

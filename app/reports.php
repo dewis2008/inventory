@@ -1,4 +1,17 @@
 <?php
+
+/**
+ * LEGACY FILE - NOT INTEGRATED WITH CURRENT APPLICATION
+ * 
+ * This file appears to be a prototype/placeholder from an earlier version.
+ * It references non-existent includes (includes/header.php, includes/sidenav.php)
+ * that are not part of the current application structure.
+ * 
+ * Consider:
+ * 1. Converting to a proper ReportsController if reports functionality is needed
+ * 2. Deleting if no longer required
+ */
+
 $pageTitle = "Reports";
 include 'includes/header.php';
 include 'includes/sidenav.php';

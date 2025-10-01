@@ -1,8 +1,8 @@
 /**
  * Generic Grid Sort Initializer
- * 
+ *
  * Initializes GridSorter for any entity type based on data attributes or window config
- * 
+ *
  * Usage: Add to HTML:
  * <script>
  *   window.gridSortConfig = {
@@ -14,29 +14,29 @@
  * <script src="/inventory/public/js/grid-sort-init.js"></script>
  */
 
-(function() {
-  'use strict';
+(function () {
+  "use strict";
 
   document.addEventListener("DOMContentLoaded", function () {
     // Get configuration from window object
     const config = window.gridSortConfig;
 
     if (!config) {
-      console.warn('gridSortConfig not found. GridSorter not initialized.');
+      console.warn("gridSortConfig not found. GridSorter not initialized.");
       return;
     }
 
     // Validate required config
     if (!config.ajaxEndpoint || !config.entityType) {
-      console.error('gridSortConfig must include ajaxEndpoint and entityType');
+      console.error("gridSortConfig must include ajaxEndpoint and entityType");
       return;
     }
 
     const storagePrefix = config.storagePrefix || config.entityType;
-    const baseUrl = config.baseUrl || '/inventory/public';
+    const baseUrl = config.baseUrl || "/inventory/public";
 
     // Initialize table view sorter (if element exists)
-    const tableSortSelect = document.getElementById('sort-select');
+    const tableSortSelect = document.getElementById("sort-select");
     if (tableSortSelect) {
       new GridSorter({
         gridSortSelectId: "sort-select",
@@ -49,7 +49,7 @@
     }
 
     // Initialize grid view sorter (if element exists)
-    const gridSortSelect = document.getElementById('grid-sort-select');
+    const gridSortSelect = document.getElementById("grid-sort-select");
     if (gridSortSelect) {
       new GridSorter({
         gridSortSelectId: "grid-sort-select",
@@ -67,4 +67,3 @@
     }
   });
 })();
-

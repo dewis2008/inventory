@@ -229,7 +229,7 @@ class CategoryController extends BaseController
   public function searchAjax()
   {
     $userId = $this->requireAuth();
-    
+
     $this->handleSearchAjax(
       $this->categoryModel,
       $userId,
@@ -254,14 +254,14 @@ class CategoryController extends BaseController
   public function details($id)
   {
     $userId = $this->requireAuth();
-    
+
     $this->handleDetails(
       $this->categoryModel,
       $id,
       $userId,
       'category',
       "{$this->baseUrl}/categories",
-      function($category, $model, $userId, $id) {
+      function ($category, $model, $userId, $id) {
         // Add product count to category details
         $category['product_count'] = $model->getProductCount($userId, $id);
         return $category;

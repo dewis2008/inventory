@@ -176,7 +176,7 @@ class StockMovementController extends BaseController
       $this->getSortParams(),
       'stock_movement',
       'movements',
-      function($model, $userId, $pagination, $filter, $sort) {
+      function ($model, $userId, $pagination, $filter, $sort) {
         // Get filtered count based on search or filter
         if (!empty($pagination['search'])) {
           $total = $model->getSearchCount($userId, $pagination['search'], $filter);
@@ -217,7 +217,7 @@ class StockMovementController extends BaseController
 
         return ['records' => $records, 'total' => $total];
       },
-      function($movements) {
+      function ($movements) {
         return \App\Helpers\DataNormalizer::normalizeArray(
           $movements,
           \App\Helpers\DataNormalizer::getStockMovementSchema()

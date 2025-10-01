@@ -203,10 +203,6 @@ elseif ($uri === 'inventory/public/categories') {
   AuthController::requireLogin();
   $controller = new CategoryController($conn);
   $controller->searchAjax();
-} elseif ($uri === 'inventory/public/categories/filter') {
-  AuthController::requireLogin();
-  $controller = new CategoryController($conn);
-  $controller->filter();
 } elseif ($uri === 'inventory/public/categories/check-duplicate' && $_SERVER['REQUEST_METHOD'] === 'POST') {
   AuthController::requireLogin();
   $controller = new CategoryController($conn);
@@ -245,10 +241,6 @@ elseif ($uri === 'inventory/public/suppliers') {
   AuthController::requireLogin();
   $controller = new SupplierController($conn);
   $controller->searchAjax();
-} elseif ($uri === 'inventory/public/suppliers/filter') {
-  AuthController::requireLogin();
-  $controller = new SupplierController($conn);
-  $controller->filter();
 } elseif ($uri === 'inventory/public/suppliers/check-duplicate' && $_SERVER['REQUEST_METHOD'] === 'POST') {
   AuthController::requireLogin();
   $controller = new SupplierController($conn);
@@ -271,10 +263,6 @@ elseif ($uri === 'inventory/public/stock-movements') {
   AuthController::requireLogin();
   $controller = new StockMovementController($conn);
   $controller->searchAjax();
-} elseif ($uri === 'inventory/public/stock-movements/filter') {
-  AuthController::requireLogin();
-  $controller = new StockMovementController($conn);
-  $controller->filter();
 } elseif ($uri === 'inventory/public' || $uri === 'inventory/public/dashboard') {
   AuthController::requireLogin();
   $controller = new DashboardController($conn);

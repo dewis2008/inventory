@@ -1,2 +1,50 @@
 # Dependencies
 node_modules/
+vendor/
+
+# Composer
+composer.lock
+
+# IDE and Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Environment and Configuration
+config/database.php
+config/user_database.php
+.env
+.env.local
+
+# Uploaded files (user content)
+public/uploads/categories/*
+public/uploads/products/*
+public/uploads/suppliers/*
+# Keep the directories but ignore contents
+!public/uploads/categories/.gitkeep
+!public/uploads/products/.gitkeep
+!public/uploads/suppliers/.gitkeep
+
+# Logs
+*.log
+error_log
+debug.log
+
+# Temporary files
+*.tmp
+*.temp
+*.cache
+
+# Package manager files
+package-lock.json
+composer.lock
+
+# Legacy/unused files
+app/node_modules/
+
+# OS files
+Thumbs.db
+.DS_Store

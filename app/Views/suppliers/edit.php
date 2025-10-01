@@ -442,6 +442,7 @@
 <?php
 require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 ?>
+<script src="<?php echo $baseUrl; ?>/js/form-validation-helpers.js"></script>
 <script>
   <?php echo SweetAlert::render(); ?>
 </script>

@@ -260,7 +260,7 @@ class ProductController extends BaseController
   public function searchAjax()
   {
     $userId = $this->requireAuth();
-    
+
     $this->handleSearchAjax(
       $this->productModel,
       $userId,
@@ -283,7 +283,7 @@ class ProductController extends BaseController
   public function details($id)
   {
     $userId = $this->requireAuth();
-    
+
     $this->handleDetails(
       $this->productModel,
       $id,

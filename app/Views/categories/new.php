@@ -3,15 +3,9 @@
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/new-category.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/validation.css">
 
-<?php
-// Generate a unique submission token to prevent duplicate submissions
-$submissionToken = uniqid('cat_', true) . '_' . time();
-?>
-
 <div class="main">
   <h1>Add New Category</h1>
   <form method="POST" action="/inventory/public/categories/create" enctype="multipart/form-data" onsubmit="return handleFormSubmit(event)" novalidate>
-    <input type="hidden" name="submission_token" value="<?php echo htmlspecialchars($submissionToken); ?>">
     <div class="form-group">
       <label>Name *</label>
       <input
@@ -72,6 +66,7 @@ $submissionToken = uniqid('cat_', true) . '_' . time();
 <?php
 require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 ?>
+<script src="<?php echo $baseUrl; ?>/js/form-validation-helpers.js"></script>
 <script>
   <?php echo SweetAlert::render(); ?>
 
@@ -185,39 +180,6 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
       });
 
     return false; // Prevent default form submission
-  }
-
-  // Helper function to clear all error states
-  function clearAllErrors() {
-    const inputs = document.querySelectorAll('input, select, textarea');
-    inputs.forEach(input => {
-      input.classList.remove('error', 'has-error', 'valid', 'has-success');
-    });
-
-    const errorElements = document.querySelectorAll('.validation-error');
-    errorElements.forEach(element => {
-      element.remove();
-    });
-  }
-
-  // Helper function to show validation errors
-  function showValidationError(message, fieldName = null) {
-    // Add error class to the specific field if provided
-    if (fieldName) {
-      const field = document.querySelector(`input[name="${fieldName}"], select[name="${fieldName}"], textarea[name="${fieldName}"]`);
-      if (field) {
-        field.classList.add('error', 'has-error');
-        field.classList.remove('valid', 'has-success');
-      }
-    }
-
-    Swal.fire({
-      icon: 'error',
-      title: 'Validation Error',
-      text: message,
-      showConfirmButton: true,
-      confirmButtonColor: '#d33'
-    });
   }
 
   // Function to check for duplicate categories

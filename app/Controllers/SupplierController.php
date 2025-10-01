@@ -295,7 +295,7 @@ class SupplierController extends BaseController
       $this->getSortParams(),
       'status',
       'suppliers',
-      function($model, $userId, $pagination, $filter, $sort) {
+      function ($model, $userId, $pagination, $filter, $sort) {
         // Get filtered count and suppliers based on search
         if (!empty($pagination['search'])) {
           $total = $model->countSearchResults($userId, $pagination['search']);
@@ -320,7 +320,7 @@ class SupplierController extends BaseController
         }
         return ['records' => $records, 'total' => $total];
       },
-      function($suppliers) {
+      function ($suppliers) {
         return \App\Helpers\DataNormalizer::normalizeArray(
           $suppliers,
           \App\Helpers\DataNormalizer::getSupplierSchema()
@@ -338,14 +338,14 @@ class SupplierController extends BaseController
   public function details($id)
   {
     $userId = $this->requireAuth();
-    
+
     $this->handleDetails(
       $this->supplierModel,
       $id,
       $userId,
       'supplier',
       "{$this->baseUrl}/suppliers",
-      function($supplier, $model, $userId, $id) {
+      function ($supplier, $model, $userId, $id) {
         // Add product count to supplier details
         $supplier['product_count'] = $model->getProductCount($userId, $id);
         return $supplier;

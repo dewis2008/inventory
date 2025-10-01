@@ -343,39 +343,6 @@
     return false; // Prevent default form submission
   }
 
-  // Helper function to clear all error states
-  function clearAllErrors() {
-    const inputs = document.querySelectorAll('input, select, textarea');
-    inputs.forEach(input => {
-      input.classList.remove('error', 'has-error', 'valid', 'has-success');
-    });
-
-    const errorElements = document.querySelectorAll('.validation-error');
-    errorElements.forEach(element => {
-      element.remove();
-    });
-  }
-
-  // Helper function to show validation errors
-  function showValidationError(message, fieldName = null) {
-    // Add error class to the specific field if provided
-    if (fieldName) {
-      const field = document.querySelector(`input[name="${fieldName}"], select[name="${fieldName}"], textarea[name="${fieldName}"]`);
-      if (field) {
-        field.classList.add('error', 'has-error');
-        field.classList.remove('valid', 'has-success');
-      }
-    }
-
-    Swal.fire({
-      icon: 'error',
-      title: 'Validation Error',
-      text: message,
-      showConfirmButton: true,
-      confirmButtonColor: '#d33'
-    });
-  }
-
   // Function to check for duplicate products
   async function checkDuplicateProduct(name, sku, excludeId = null) {
     try {
@@ -721,6 +688,7 @@
 <?php
 require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 ?>
+<script src="<?php echo $baseUrl; ?>/js/form-validation-helpers.js"></script>
 <script>
   <?php echo SweetAlert::render(); ?>
 </script>
