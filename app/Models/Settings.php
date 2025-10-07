@@ -119,7 +119,8 @@ class Settings
 
     try {
       $stmt = $this->conn->prepare($sql);
-      return $stmt->execute([$key, $stringValue, $dataType, $this->userId]);
+      $result = $stmt->execute([$key, $stringValue, $dataType, $this->userId]);
+      return $result;
     } catch (Exception $e) {
       error_log("Error setting {$key}: " . $e->getMessage());
       return false;
@@ -212,7 +213,6 @@ class Settings
     return [
       'low_stock_threshold' => 25,
       'default_currency' => 'USD',
-      'default_view' => 'grid',
     ];
   }
 

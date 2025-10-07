@@ -4,6 +4,7 @@ $baseUrl = '/inventory/public';
 // Get currency settings for current user
 $currencyCode = 'USD';
 $currencySymbol = '$';
+$lowStockThreshold = 25;
 if (isset($_SESSION['user_id'])) {
   try {
     require_once __DIR__ . '/../../Controllers/SettingsController.php';
@@ -13,6 +14,7 @@ if (isset($_SESSION['user_id'])) {
     if ($conn) {
       $currencyCode = \App\Controllers\SettingsController::getSetting($conn, $_SESSION['user_id'], 'default_currency', 'USD');
       $currencySymbol = \App\Helpers\CurrencyHelper::getSymbol($currencyCode);
+      $lowStockThreshold = \App\Controllers\SettingsController::getSetting($conn, $_SESSION['user_id'], 'low_stock_threshold', 25);
     }
   } catch (Exception $e) {
     // Use defaults if error occurs
@@ -42,6 +44,9 @@ if (isset($_SESSION['user_id'])) {
       currency: {
         code: '<?php echo $currencyCode; ?>',
         symbol: '<?php echo $currencySymbol; ?>'
+      },
+      inventory: {
+        lowStockThreshold: <?php echo $lowStockThreshold; ?>
       }
     };
   </script>

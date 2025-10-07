@@ -254,11 +254,6 @@
   <script src="<?php echo $baseUrl; ?>/js/ajax-search-handler.js"></script>
 
   <script>
-    // User's default view preference from settings - must be set before DOMContentLoaded
-    window.userPreferences = {
-      defaultView: '<?php echo $defaultView ?? 'table'; ?>'
-    };
-
     document.addEventListener('DOMContentLoaded', function() {
       // Handle view toggling
       window.toggleView = function(view) {
@@ -290,38 +285,15 @@
         // Update button states
         if (tableViewBtn) tableViewBtn.classList.toggle('active', view === 'table');
         if (gridViewBtn) gridViewBtn.classList.toggle('active', view === 'grid');
-
-        // Save to database
-        if (typeof fetch !== 'undefined') {
-          fetch('/inventory/public/settings/save-view-preference', {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-              },
-              body: JSON.stringify({
-                defaultView: view,
-              }),
-            })
-            .then(response => response.json())
-            .then(data => {
-              if (data.success && window.userPreferences) {
-                window.userPreferences.defaultView = view;
-              }
-            })
-            .catch(error => {
-              console.log('Failed to save view preference to database:', error);
-            });
-        }
       };
 
       // Add click handlers for view toggle buttons
       document.getElementById('table-view-btn').addEventListener('click', () => toggleView('table'));
       document.getElementById('grid-view-btn').addEventListener('click', () => toggleView('grid'));
 
-      // Set initial view from server preference, localStorage, or default to table
-      const serverPreference = window.userPreferences?.defaultView;
+      // Set initial view from localStorage or default to table
       const localPreference = localStorage.getItem('stockMovementsPreferredView');
-      const savedView = serverPreference || localPreference || 'table';
+      const savedView = localPreference || 'table';
       toggleView(savedView);
 
       // Initialize rows per page

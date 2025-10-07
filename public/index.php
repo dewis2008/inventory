@@ -292,10 +292,6 @@ elseif ($uri === 'inventory/public/stock-movements') {
   AuthController::requireLogin();
   $controller = new SettingsController($conn);
   $controller->getInventorySettings();
-} elseif ($uri === 'inventory/public/settings/save-view-preference' && $_SERVER['REQUEST_METHOD'] === 'POST') {
-  AuthController::requireLogin();
-  $controller = new SettingsController($conn);
-  $controller->saveViewPreference();
 } else {
   // Default route - redirect to login if not authenticated, or dashboard if authenticated
   if (AuthController::isLoggedIn()) {

@@ -78,6 +78,14 @@ class SettingsController extends BaseController
         throw new \Exception('Invalid input data');
       }
 
+      // Validate currency code exists
+      if (isset($input['defaultCurrency'])) {
+        $currencyExists = $this->currencyModel->getByCode($input['defaultCurrency']);
+        if (!$currencyExists) {
+          throw new \Exception('Invalid currency code selected');
+        }
+      }
+
       // Define settings with their data types
       $settingsToSave = [
         'low_stock_threshold' => [
@@ -86,10 +94,6 @@ class SettingsController extends BaseController
         ],
         'default_currency' => [
           'value' => $input['defaultCurrency'] ?? 'USD',
-          'type' => 'string'
-        ],
-        'default_view' => [
-          'value' => $input['defaultView'] ?? 'grid',
           'type' => 'string'
         ],
       ];
@@ -163,50 +167,7 @@ class SettingsController extends BaseController
     }
   }
 
-  /**
-   * Save view preference via AJAX
-   */
-  public function saveViewPreference()
-  {
-    $userId = $this->requireAuth();
 
-    try {
-      $input = json_decode(file_get_contents('php://input'), true);
-
-      if (!$input || !isset($input['defaultView'])) {
-        throw new \Exception('Invalid input data');
-      }
-
-      $view = $input['defaultView'];
-
-      // Validate view value
-      if (!in_array($view, ['grid', 'list', 'table'])) {
-        throw new \Exception('Invalid view value');
-      }
-
-      // Normalize 'table' to 'list' if needed
-      if ($view === 'table') {
-        $view = 'list';
-      }
-
-      // Save the preference
-      $result = $this->settingsModel->set('default_view', $view, 'string');
-
-      if ($result) {
-        $this->jsonResponse([
-          'success' => true,
-          'message' => 'View preference saved'
-        ]);
-      } else {
-        throw new \Exception('Failed to save view preference');
-      }
-    } catch (\Exception $e) {
-      $this->jsonResponse([
-        'success' => false,
-        'message' => $e->getMessage()
-      ], 400);
-    }
-  }
 
   /**
    * Get a specific setting value

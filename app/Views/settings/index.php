@@ -111,11 +111,6 @@ $currentUser = $currentUser ?? [];
               <label for="low-stock-threshold">Low Stock Threshold:</label>
               <input type="number" id="low-stock-threshold" class="form-control" placeholder="10" min="0" value="<?php echo htmlspecialchars($settings['low_stock_threshold'] ?? 25); ?>">
             </div>
-            <div class="settings-group-actions">
-              <button type="button" class="btn btn-primary btn-sm" id="saveThresholdSettings">
-                <i class="fas fa-save"></i> Save Threshold
-              </button>
-            </div>
           </div>
 
           <div class="settings-group">
@@ -145,21 +140,12 @@ $currentUser = $currentUser ?? [];
                 ?>
               </select>
             </div>
-            <div class="form-group">
-              <label for="default-view">Default View:</label>
-              <select id="default-view" class="form-control">
-                <option value="grid" <?php echo ($settings['default_view'] ?? 'grid') === 'grid' ? 'selected' : ''; ?>>Grid View</option>
-                <option value="list" <?php echo ($settings['default_view'] ?? 'grid') === 'list' ? 'selected' : ''; ?>>List View</option>
-              </select>
-            </div>
-            <div class="settings-group-actions">
-              <button type="button" class="btn btn-primary btn-sm" id="saveDisplaySettings">
-                <i class="fas fa-save"></i> Save Display Settings
-              </button>
-            </div>
           </div>
 
           <div class="settings-actions">
+            <button type="button" class="btn btn-primary" id="saveInventorySettings">
+              <i class="fas fa-save"></i> Save Settings
+            </button>
             <button type="button" class="btn btn-secondary" id="resetInventorySettings">
               <i class="fas fa-undo"></i> Reset All to Defaults
             </button>
@@ -353,46 +339,19 @@ $currentUser = $currentUser ?? [];
     document.getElementById('password').addEventListener('input', validateForm);
 
     // Inventory Settings handlers
-    const saveThresholdBtn = document.getElementById('saveThresholdSettings');
-    const saveDisplayBtn = document.getElementById('saveDisplaySettings');
+    const saveInventorySettingsBtn = document.getElementById('saveInventorySettings');
     const resetInventorySettingsBtn = document.getElementById('resetInventorySettings');
-    const currencySelect = document.getElementById('default-currency');
 
-    // Currency change handler - update UI immediately
-    if (currencySelect) {
-      currencySelect.addEventListener('change', function() {
-        const selectedOption = this.options[this.selectedIndex];
-        const currencyCode = this.value;
-
-        // Extract symbol from option text (e.g., "USD ($) - US Dollar" -> "$")
-        const symbolMatch = selectedOption.text.match(/\(([^)]+)\)/);
-        const symbol = symbolMatch ? symbolMatch[1] : '$';
-
-        // Update global config
-        if (window.appConfig && window.appConfig.currency) {
-          window.appConfig.currency.code = currencyCode;
-          window.appConfig.currency.symbol = symbol;
-        }
-
-        // Trigger currency changed event to update all prices
-        window.dispatchEvent(new CustomEvent('currencyChanged', {
-          detail: {
-            code: currencyCode,
-            symbol: symbol
-          }
-        }));
-      });
-    }
-
-    // Save Threshold Settings
-    if (saveThresholdBtn) {
-      saveThresholdBtn.addEventListener('click', async function() {
+    // Save Inventory Settings (Currency and Threshold)
+    if (saveInventorySettingsBtn) {
+      saveInventorySettingsBtn.addEventListener('click', async function() {
         try {
-          saveThresholdBtn.disabled = true;
-          saveThresholdBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+          saveInventorySettingsBtn.disabled = true;
+          saveInventorySettingsBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
 
           const settings = {
-            lowStockThreshold: parseInt(document.getElementById('low-stock-threshold').value) || 25
+            lowStockThreshold: parseInt(document.getElementById('low-stock-threshold').value) || 25,
+            defaultCurrency: document.getElementById('default-currency').value
           };
 
           const response = await fetch('/inventory/public/settings/save-inventory', {
@@ -406,71 +365,60 @@ $currentUser = $currentUser ?? [];
           const result = await response.json();
 
           if (result.success) {
-            alert('✓ Stock threshold saved successfully!');
+            await Swal.fire({
+              icon: 'success',
+              title: 'Success!',
+              text: 'Settings saved successfully!',
+              confirmButtonColor: '#4CAF50',
+              timer: 2000,
+              timerProgressBar: true,
+              showConfirmButton: true
+            });
+
+            // Reload page to apply changes
+            window.location.reload();
           } else {
-            alert('Error: ' + result.message);
+            Swal.fire({
+              icon: 'error',
+              title: 'Error',
+              text: result.message,
+              confirmButtonColor: '#d33'
+            });
           }
         } catch (error) {
-          console.error('Error saving threshold:', error);
-          alert('Error: Failed to save threshold. Please try again.');
-        } finally {
-          saveThresholdBtn.disabled = false;
-          saveThresholdBtn.innerHTML = '<i class="fas fa-save"></i> Save Threshold';
-        }
-      });
-    }
-
-    // Save Display Settings
-    if (saveDisplayBtn) {
-      saveDisplayBtn.addEventListener('click', async function() {
-        try {
-          saveDisplayBtn.disabled = true;
-          saveDisplayBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
-
-          const settings = {
-            defaultCurrency: document.getElementById('default-currency').value,
-            defaultView: document.getElementById('default-view').value
-          };
-
-          const response = await fetch('/inventory/public/settings/save-inventory', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(settings)
+          console.error('Error saving settings:', error);
+          Swal.fire({
+            icon: 'error',
+            title: 'Error',
+            text: 'Failed to save settings. Please try again.',
+            confirmButtonColor: '#d33'
           });
-
-          const result = await response.json();
-
-          if (result.success) {
-            alert('✓ Display settings saved successfully!');
-
-            // Reload page to update currency symbols everywhere
-            setTimeout(() => {
-              window.location.reload();
-            }, 500);
-          } else {
-            alert('Error: ' + result.message);
-          }
-        } catch (error) {
-          console.error('Error saving display settings:', error);
-          alert('Error: Failed to save display settings. Please try again.');
         } finally {
-          saveDisplayBtn.disabled = false;
-          saveDisplayBtn.innerHTML = '<i class="fas fa-save"></i> Save Display Settings';
+          saveInventorySettingsBtn.disabled = false;
+          saveInventorySettingsBtn.innerHTML = '<i class="fas fa-save"></i> Save Settings';
         }
       });
     }
 
+    // Reset Inventory Settings
     if (resetInventorySettingsBtn) {
       resetInventorySettingsBtn.addEventListener('click', async function() {
-        if (confirm('Are you sure you want to reset all inventory settings to defaults?')) {
+        const result = await Swal.fire({
+          icon: 'warning',
+          title: 'Reset Settings?',
+          text: 'Are you sure you want to reset all inventory settings to defaults?',
+          showCancelButton: true,
+          confirmButtonColor: '#3085d6',
+          cancelButtonColor: '#d33',
+          confirmButtonText: 'Yes, reset!',
+          cancelButtonText: 'Cancel'
+        });
+
+        if (result.isConfirmed) {
           try {
-            // Disable button while resetting
             resetInventorySettingsBtn.disabled = true;
             resetInventorySettingsBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Resetting...';
 
-            // Send AJAX request to reset settings
             const response = await fetch('/inventory/public/settings/reset-inventory', {
               method: 'POST',
               headers: {
@@ -481,28 +429,36 @@ $currentUser = $currentUser ?? [];
             const result = await response.json();
 
             if (result.success) {
-              // Reset form to defaults
-              const defaults = result.defaults || {};
-              document.getElementById('low-stock-threshold').value = defaults.low_stock_threshold || 25;
-              document.getElementById('default-currency').value = defaults.default_currency || 'USD';
-              document.getElementById('default-view').value = defaults.default_view || 'grid';
+              await Swal.fire({
+                icon: 'success',
+                title: 'Reset Complete!',
+                text: result.message,
+                confirmButtonColor: '#4CAF50',
+                timer: 2000,
+                timerProgressBar: true,
+                showConfirmButton: true
+              });
 
-              alert('✓ ' + result.message);
-
-              // Reload page to apply changes
-              setTimeout(() => {
-                window.location.reload();
-              }, 500);
+              window.location.reload();
             } else {
-              alert('Error: ' + result.message);
+              Swal.fire({
+                icon: 'error',
+                title: 'Error',
+                text: result.message,
+                confirmButtonColor: '#d33'
+              });
             }
           } catch (error) {
             console.error('Error resetting settings:', error);
-            alert('Error: Failed to reset settings. Please try again.');
+            Swal.fire({
+              icon: 'error',
+              title: 'Error',
+              text: 'Failed to reset settings. Please try again.',
+              confirmButtonColor: '#d33'
+            });
           } finally {
-            // Re-enable button
             resetInventorySettingsBtn.disabled = false;
-            resetInventorySettingsBtn.innerHTML = '<i class="fas fa-undo"></i> Reset to Defaults';
+            resetInventorySettingsBtn.innerHTML = '<i class="fas fa-undo"></i> Reset All to Defaults';
           }
         }
       });

@@ -1,6 +1,10 @@
 function updateStockBars() {
   const stockBars = document.querySelectorAll(".inventory-status");
 
+  // Get low stock threshold from global config, default to 25
+  const lowThreshold = window.appConfig?.inventory?.lowStockThreshold || 25;
+  const mediumThreshold = lowThreshold * 2; // Medium is 2x the low threshold
+
   stockBars.forEach((container) => {
     const stockLevel = container.querySelector(".stock-level");
     const stockCount = parseInt(
@@ -9,12 +13,12 @@ function updateStockBars() {
     const stockText = container.querySelector(".stock-status-text");
     const percentage = Math.min(100, (stockCount / 100) * 100);
 
-    // Set width and determine status
+    // Set width and determine status based on configured threshold
     let color, status;
-    if (stockCount <= 25) {
+    if (stockCount <= lowThreshold) {
       color = "#e74c3c";
       status = "LOW STOCK";
-    } else if (stockCount <= 50) {
+    } else if (stockCount <= mediumThreshold) {
       color = "#f1c40f";
       status = "MEDIUM STOCK";
     } else {
@@ -30,3 +34,9 @@ function updateStockBars() {
     container.querySelector(".stock-count").style.color = color;
   });
 }
+
+// Make function globally accessible
+window.updateStockBars = updateStockBars;
+
+// Run on page load
+document.addEventListener("DOMContentLoaded", updateStockBars);

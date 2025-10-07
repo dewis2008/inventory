@@ -75,18 +75,9 @@ class ProductController extends BaseController
     $categories = $this->categoryModel->getAllCategories($userId);
     $suppliers = $this->supplierModel->getAllSuppliers($userId);
 
-    // Get default view from settings
-    $defaultView = \App\Controllers\SettingsController::getSetting($this->conn, $userId, 'default_view', 'grid');
-
-    // Normalize 'list' to 'table' for JavaScript compatibility
-    if ($defaultView === 'list') {
-      $defaultView = 'table';
-    }
-
     // Render view
     $this->render('products/index.php', [
       'products' => $products,
-      'defaultView' => $defaultView,
       'pagination' => $paginationObj,
       'filter' => $filter,
       'sort' => $sort,
