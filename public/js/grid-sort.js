@@ -835,7 +835,11 @@ class GridSorter {
           <td>${product.category_name || "No Category"}</td>
           <td><span class="sku">${product.sku}</span></td>
           <td>${product.supplier_name || "No Supplier"}</td>
-          <td class="price">$${Number(product.price).toFixed(2)}</td>
+          <td class="price">${
+            window.CurrencyFormatter
+              ? window.CurrencyFormatter.format(product.price)
+              : "$" + Number(product.price).toFixed(2)
+          }</td>
           <td class="stock-cell">
             <span class="stock-badge ${
               product.stock <= 25
@@ -904,7 +908,11 @@ class GridSorter {
             <h3>${product.name}</h3>
             <div class="product-meta">
               <span class="sku">SKU: ${product.sku}</span>
-              <span class="price">$${Number(product.price).toFixed(2)}</span>
+              <span class="price">${
+                window.CurrencyFormatter
+                  ? window.CurrencyFormatter.format(product.price)
+                  : "$" + Number(product.price).toFixed(2)
+              }</span>
             </div>
             <p>${product.description || "No description"}</p>
             <div class="inventory-status">
@@ -941,6 +949,14 @@ class GridSorter {
       paginationContainer.innerHTML = data.pagination;
       // Ensure our pagination links have sort parameters
       this.rebindPaginationWithSortParams();
+    }
+
+    // After DOM updates, refresh currency formatting in case new elements were added
+    if (
+      window.CurrencyFormatter &&
+      typeof window.CurrencyFormatter.updateAll === "function"
+    ) {
+      window.CurrencyFormatter.updateAll();
     }
 
     // Update stock bars after view change

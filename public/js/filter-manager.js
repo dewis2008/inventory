@@ -554,7 +554,11 @@ class FilterManager {
       <td>${product.category_name}</td>
       <td><span class="sku">${product.sku}</span></td>
       <td>${product.supplier_name || "No Supplier"}</td>
-      <td class="price">$${parseFloat(product.price).toFixed(2)}</td>
+      <td class="price">${
+        window.CurrencyFormatter
+          ? window.CurrencyFormatter.format(product.price)
+          : "$" + parseFloat(product.price).toFixed(2)
+      }</td>
       <td class="stock-cell">
         <span class="stock-badge ${
           product.stock <= 25
@@ -614,7 +618,11 @@ class FilterManager {
         <h3>${product.name}</h3>
         <div class="product-meta">
           <span class="sku">SKU: ${product.sku}</span>
-          <span class="price">$${parseFloat(product.price).toFixed(2)}</span>
+          <span class="price">${
+            window.CurrencyFormatter
+              ? window.CurrencyFormatter.format(product.price)
+              : "$" + parseFloat(product.price).toFixed(2)
+          }</span>
         </div>
         <p>${product.description || ""}</p>
         <div class="inventory-status">

@@ -367,6 +367,29 @@ require_once __DIR__ . '/../layouts/header.php';
   };
 </script>
 <script src="<?php echo $baseUrl; ?>/js/grid-sort.js"></script>
+<script>
+  // Ensure currency formatting is applied after any dynamic updates
+  document.addEventListener('gridSortComplete', function() {
+    if (window.CurrencyFormatter && typeof window.CurrencyFormatter.updateAll === 'function') {
+      window.CurrencyFormatter.updateAll();
+    }
+  });
+  document.addEventListener('DOMContentLoaded', function() {
+    if (window.CurrencyFormatter && typeof window.CurrencyFormatter.updateAll === 'function') {
+      window.CurrencyFormatter.updateAll();
+    }
+  });
+  // Hook into AjaxSearchHandler results to refresh currency formatting
+  (function() {
+    const originalHandler = (window.AjaxSearchHandler && window.AjaxSearchHandler.prototype && window.AjaxSearchHandler.prototype.onResultsReceived) ? window.AjaxSearchHandler.prototype.onResultsReceived : null;
+    // We already call formatting inside page-specific onResultsReceived, but keep a safety refresh after DOM settles
+    document.addEventListener('ajaxSearchResultsRendered', function() {
+      if (window.CurrencyFormatter && typeof window.CurrencyFormatter.updateAll === 'function') {
+        setTimeout(() => window.CurrencyFormatter.updateAll(), 0);
+      }
+    });
+  })();
+</script>
 <script src="<?php echo $baseUrl; ?>/js/grid-sort-init.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/delete-handler.js"></script>
 
