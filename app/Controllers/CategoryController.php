@@ -75,6 +75,11 @@ class CategoryController extends BaseController
     // Get default view from settings
     $defaultView = \App\Controllers\SettingsController::getSetting($this->conn, $userId, 'default_view', 'grid');
 
+    // Normalize 'list' to 'table' for JavaScript compatibility
+    if ($defaultView === 'list') {
+      $defaultView = 'table';
+    }
+
     // Render view
     $this->render('categories/index.php', [
       'categories' => $categories,

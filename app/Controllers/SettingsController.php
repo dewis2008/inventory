@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Models\Settings;
+use App\Models\Currency;
 
 /**
  * SettingsController
@@ -13,6 +14,7 @@ use App\Models\Settings;
 class SettingsController extends BaseController
 {
   private $settingsModel;
+  private $currencyModel;
 
   /**
    * Constructor
@@ -24,9 +26,14 @@ class SettingsController extends BaseController
     parent::__construct($conn);
     $userId = $_SESSION['user_id'] ?? null;
     $this->settingsModel = new Settings($conn, $userId);
+    $this->currencyModel = new Currency($conn);
 
     // Ensure settings table exists
     $this->settingsModel->createTableIfNotExists();
+
+    // Ensure currencies table exists and is seeded
+    $this->currencyModel->createTableIfNotExists();
+    $this->currencyModel->seedIfEmpty();
   }
 
   /**
@@ -45,11 +52,15 @@ class SettingsController extends BaseController
     $defaults = Settings::getDefaults();
     $settings = array_merge($defaults, $currentSettings);
 
+    // Get all active currencies from database
+    $currencies = $this->currencyModel->getAll(true);
+
     // Render settings view
     $this->render('settings/index.php', [
       'currentUser' => $currentUser,
       'pageTitle' => 'Settings',
-      'settings' => $settings
+      'settings' => $settings,
+      'currencies' => $currencies
     ]);
   }
 
@@ -80,18 +91,6 @@ class SettingsController extends BaseController
         'default_view' => [
           'value' => $input['defaultView'] ?? 'grid',
           'type' => 'string'
-        ],
-        'auto_adjust_stock' => [
-          'value' => $input['autoAdjustStock'] ?? false,
-          'type' => 'boolean'
-        ],
-        'track_batch_numbers' => [
-          'value' => $input['trackBatchNumbers'] ?? false,
-          'type' => 'boolean'
-        ],
-        'enable_expiry_tracking' => [
-          'value' => $input['enableExpiryTracking'] ?? false,
-          'type' => 'boolean'
         ],
       ];
 

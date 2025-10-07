@@ -213,9 +213,6 @@ class Settings
       'low_stock_threshold' => 25,
       'default_currency' => 'USD',
       'default_view' => 'grid',
-      'auto_adjust_stock' => false,
-      'track_batch_numbers' => false,
-      'enable_expiry_tracking' => false,
     ];
   }
 

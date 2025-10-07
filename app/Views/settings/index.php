@@ -124,16 +124,25 @@ $currentUser = $currentUser ?? [];
             <div class="form-group">
               <label for="default-currency">Default Currency:</label>
               <select id="default-currency" class="form-control">
-                <option value="USD" <?php echo ($settings['default_currency'] ?? 'USD') === 'USD' ? 'selected' : ''; ?>>USD ($) - US Dollar</option>
-                <option value="EUR" <?php echo ($settings['default_currency'] ?? 'USD') === 'EUR' ? 'selected' : ''; ?>>EUR (€) - Euro</option>
-                <option value="GBP" <?php echo ($settings['default_currency'] ?? 'USD') === 'GBP' ? 'selected' : ''; ?>>GBP (£) - British Pound</option>
-                <option value="JPY" <?php echo ($settings['default_currency'] ?? 'USD') === 'JPY' ? 'selected' : ''; ?>>JPY (¥) - Japanese Yen</option>
-                <option value="CNY" <?php echo ($settings['default_currency'] ?? 'USD') === 'CNY' ? 'selected' : ''; ?>>CNY (¥) - Chinese Yuan</option>
-                <option value="INR" <?php echo ($settings['default_currency'] ?? 'USD') === 'INR' ? 'selected' : ''; ?>>INR (₹) - Indian Rupee</option>
-                <option value="AUD" <?php echo ($settings['default_currency'] ?? 'USD') === 'AUD' ? 'selected' : ''; ?>>AUD (A$) - Australian Dollar</option>
-                <option value="CAD" <?php echo ($settings['default_currency'] ?? 'USD') === 'CAD' ? 'selected' : ''; ?>>CAD (C$) - Canadian Dollar</option>
-                <option value="CHF" <?php echo ($settings['default_currency'] ?? 'USD') === 'CHF' ? 'selected' : ''; ?>>CHF - Swiss Franc</option>
-                <option value="SEK" <?php echo ($settings['default_currency'] ?? 'USD') === 'SEK' ? 'selected' : ''; ?>>SEK (kr) - Swedish Krona</option>
+                <?php
+                $selectedCurrency = $settings['default_currency'] ?? 'USD';
+                if (!empty($currencies)) {
+                  foreach ($currencies as $currency) {
+                    $isSelected = $currency['code'] === $selectedCurrency ? 'selected' : '';
+                    echo sprintf(
+                      '<option value="%s" %s>%s (%s) - %s</option>',
+                      htmlspecialchars($currency['code']),
+                      $isSelected,
+                      htmlspecialchars($currency['code']),
+                      htmlspecialchars($currency['symbol']),
+                      htmlspecialchars($currency['name'])
+                    );
+                  }
+                } else {
+                  // Fallback if no currencies loaded
+                  echo '<option value="USD" selected>USD ($) - US Dollar</option>';
+                }
+                ?>
               </select>
             </div>
             <div class="form-group">
@@ -146,28 +155,6 @@ $currentUser = $currentUser ?? [];
             <div class="settings-group-actions">
               <button type="button" class="btn btn-primary btn-sm" id="saveDisplaySettings">
                 <i class="fas fa-save"></i> Save Display Settings
-              </button>
-            </div>
-          </div>
-
-          <div class="settings-group">
-            <h3><i class="fas fa-warehouse"></i> Stock Management</h3>
-            <p class="help-text">Configure stock movement and tracking preferences</p>
-            <div class="checkbox-group">
-              <input type="checkbox" id="auto-adjust-stock" <?php echo ($settings['auto_adjust_stock'] ?? false) ? 'checked' : ''; ?>>
-              <label for="auto-adjust-stock">Automatically adjust stock on product transactions</label>
-            </div>
-            <div class="checkbox-group">
-              <input type="checkbox" id="track-batch-numbers" <?php echo ($settings['track_batch_numbers'] ?? false) ? 'checked' : ''; ?>>
-              <label for="track-batch-numbers">Enable batch/lot number tracking</label>
-            </div>
-            <div class="checkbox-group">
-              <input type="checkbox" id="enable-expiry-tracking" <?php echo ($settings['enable_expiry_tracking'] ?? false) ? 'checked' : ''; ?>>
-              <label for="enable-expiry-tracking">Enable expiry date tracking</label>
-            </div>
-            <div class="settings-group-actions">
-              <button type="button" class="btn btn-primary btn-sm" id="saveStockSettings">
-                <i class="fas fa-save"></i> Save Stock Settings
               </button>
             </div>
           </div>
@@ -368,7 +355,6 @@ $currentUser = $currentUser ?? [];
     // Inventory Settings handlers
     const saveThresholdBtn = document.getElementById('saveThresholdSettings');
     const saveDisplayBtn = document.getElementById('saveDisplaySettings');
-    const saveStockBtn = document.getElementById('saveStockSettings');
     const resetInventorySettingsBtn = document.getElementById('resetInventorySettings');
     const currencySelect = document.getElementById('default-currency');
 
@@ -476,44 +462,6 @@ $currentUser = $currentUser ?? [];
       });
     }
 
-    // Save Stock Management Settings
-    if (saveStockBtn) {
-      saveStockBtn.addEventListener('click', async function() {
-        try {
-          saveStockBtn.disabled = true;
-          saveStockBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
-
-          const settings = {
-            autoAdjustStock: document.getElementById('auto-adjust-stock').checked,
-            trackBatchNumbers: document.getElementById('track-batch-numbers').checked,
-            enableExpiryTracking: document.getElementById('enable-expiry-tracking').checked
-          };
-
-          const response = await fetch('/inventory/public/settings/save-inventory', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(settings)
-          });
-
-          const result = await response.json();
-
-          if (result.success) {
-            alert('✓ Stock management settings saved successfully!');
-          } else {
-            alert('Error: ' + result.message);
-          }
-        } catch (error) {
-          console.error('Error saving stock settings:', error);
-          alert('Error: Failed to save stock settings. Please try again.');
-        } finally {
-          saveStockBtn.disabled = false;
-          saveStockBtn.innerHTML = '<i class="fas fa-save"></i> Save Stock Settings';
-        }
-      });
-    }
-
     if (resetInventorySettingsBtn) {
       resetInventorySettingsBtn.addEventListener('click', async function() {
         if (confirm('Are you sure you want to reset all inventory settings to defaults?')) {
@@ -538,9 +486,6 @@ $currentUser = $currentUser ?? [];
               document.getElementById('low-stock-threshold').value = defaults.low_stock_threshold || 25;
               document.getElementById('default-currency').value = defaults.default_currency || 'USD';
               document.getElementById('default-view').value = defaults.default_view || 'grid';
-              document.getElementById('auto-adjust-stock').checked = defaults.auto_adjust_stock || false;
-              document.getElementById('track-batch-numbers').checked = defaults.track_batch_numbers || false;
-              document.getElementById('enable-expiry-tracking').checked = defaults.enable_expiry_tracking || false;
 
               alert('✓ ' + result.message);
 
