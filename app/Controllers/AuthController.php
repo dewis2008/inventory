@@ -153,6 +153,7 @@ class AuthController
         $_SESSION['first_name'] = $user['first_name'];
         $_SESSION['last_name'] = $user['last_name'];
         $_SESSION['user_database'] = $user['database_name']; // Store user's database name
+        $_SESSION['created_at'] = $user['created_at'] ?? null;
 
         header('Location: /inventory/public/dashboard');
         exit();
@@ -369,6 +370,23 @@ class AuthController
       return null;
     }
 
+    // Prefer session value; fallback to master DB if missing
+    $createdAt = $_SESSION['created_at'] ?? null;
+    if ($createdAt === null && isset($_SESSION['user_id'])) {
+      try {
+        $masterConn = \getMasterConnection();
+        $stmt = $masterConn->prepare("SELECT created_at FROM users WHERE id = ?");
+        $stmt->execute([$_SESSION['user_id']]);
+        $row = $stmt->fetch();
+        if ($row && isset($row['created_at'])) {
+          $createdAt = $row['created_at'];
+          $_SESSION['created_at'] = $createdAt;
+        }
+      } catch (\Exception $e) {
+        // ignore fallback errors
+      }
+    }
+
     // Return array of user information from session
     return [
       'user_id' => $_SESSION['user_id'] ?? null,
@@ -376,7 +394,8 @@ class AuthController
       'first_name' => $_SESSION['first_name'] ?? null,
       'last_name' => $_SESSION['last_name'] ?? null,
       'email' => $_SESSION['email'] ?? null,
-      'user_database' => $_SESSION['user_database'] ?? null
+      'user_database' => $_SESSION['user_database'] ?? null,
+      'created_at' => $createdAt
     ];
   }
 

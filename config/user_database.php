@@ -154,7 +154,7 @@ class UserDatabaseManager
 
       // Find user by email or username
       $stmt = $masterConn->prepare("
-        SELECT id, username, email, password_hash, first_name, last_name, database_name 
+        SELECT id, username, email, password_hash, first_name, last_name, database_name, created_at 
         FROM users 
         WHERE (email = ? OR username = ?) AND status = 'active'
       ");
