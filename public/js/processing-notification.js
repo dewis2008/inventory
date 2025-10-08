@@ -357,7 +357,7 @@ class ProcessingNotification {
     this.currentOperation = null;
 
     return Swal.fire({
-      title: `❌ ${operationText} failed`,
+      title: `${operationText} failed`,
       html: `<div class="error-notification">
               <p>An error occurred while ${operation}ing the ${displayName.toLowerCase()}.</p>
               <p><small><strong>Error:</strong> ${

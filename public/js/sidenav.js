@@ -59,6 +59,104 @@ document.addEventListener("DOMContentLoaded", function () {
         url.searchParams.set("per_page", perPage);
         url.searchParams.set("page", "1");
 
+        // Preserve filters and sort for stock movements
+        if (path === "/inventory/public/stock-movements") {
+          // Preserve filter preferences
+          const showIn = localStorage.getItem("stockMovementsShowIn");
+          const showOut = localStorage.getItem("stockMovementsShowOut");
+
+          if (showIn !== null) {
+            url.searchParams.set("show_in", showIn);
+          }
+          if (showOut !== null) {
+            url.searchParams.set("show_out", showOut);
+          }
+
+          // Preserve sort preferences
+          const sortColumn = localStorage.getItem("stockMovementsSortColumn");
+          const sortDirection = localStorage.getItem(
+            "stockMovementsSortDirection"
+          );
+
+          if (sortColumn && sortDirection) {
+            url.searchParams.set("sort_column", sortColumn);
+            url.searchParams.set("sort_direction", sortDirection);
+          }
+        }
+
+        // Preserve filters and sort for suppliers
+        if (path === "/inventory/public/suppliers") {
+          // Preserve filter preferences
+          const showActive = localStorage.getItem("suppliersShowActive");
+          const showInactive = localStorage.getItem("suppliersShowInactive");
+
+          if (showActive !== null) {
+            url.searchParams.set("show_active", showActive);
+          }
+          if (showInactive !== null) {
+            url.searchParams.set("show_inactive", showInactive);
+          }
+
+          // Preserve sort preferences
+          const sortColumn = localStorage.getItem("suppliersSortColumn");
+          const sortDirection = localStorage.getItem("suppliersSortDirection");
+
+          if (sortColumn && sortDirection) {
+            url.searchParams.set("sort_column", sortColumn);
+            url.searchParams.set("sort_direction", sortDirection);
+          }
+        }
+
+        // Preserve filters and sort for categories
+        if (path === "/inventory/public/categories") {
+          // Preserve filter preferences
+          const showActive = localStorage.getItem("categoriesShowActive");
+          const showInactive = localStorage.getItem("categoriesShowInactive");
+
+          if (showActive !== null) {
+            url.searchParams.set("show_active", showActive);
+          }
+          if (showInactive !== null) {
+            url.searchParams.set("show_inactive", showInactive);
+          }
+
+          // Preserve sort preferences
+          const sortColumn = localStorage.getItem("categoriesSortColumn");
+          const sortDirection = localStorage.getItem("categoriesSortDirection");
+
+          if (sortColumn && sortDirection) {
+            url.searchParams.set("sort_column", sortColumn);
+            url.searchParams.set("sort_direction", sortDirection);
+          }
+        }
+
+        // Preserve filters and sort for products
+        if (path === "/inventory/public/products") {
+          // Preserve filter preferences
+          const showActive = localStorage.getItem("productsShowActive");
+          const showInactive = localStorage.getItem("productsShowInactive");
+          const stockStatus = localStorage.getItem("productsStockStatus");
+
+          if (showActive !== null) {
+            url.searchParams.set("show_active", showActive);
+          }
+          if (showInactive !== null) {
+            url.searchParams.set("show_inactive", showInactive);
+          }
+          if (stockStatus !== null && stockStatus !== "") {
+            url.searchParams.set("stock_status", stockStatus);
+          }
+
+          // Preserve sort preferences
+          const sortColumn = localStorage.getItem("productsSortColumn");
+          const sortDirection = localStorage.getItem("productsSortDirection");
+
+          if (sortColumn && sortDirection) {
+            url.searchParams.set("sort_column", sortColumn);
+            url.searchParams.set("sort_direction", sortDirection);
+          }
+        }
+
         // Navigate with parameters to prevent brief render with defaults
         e.preventDefault();
         window.location.href = url.toString();

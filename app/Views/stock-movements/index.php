@@ -316,9 +316,34 @@
         },
 
         init: function() {
+          this.loadFilterPreferences();
           this.setupFilterToggle();
           this.setupFilterListeners();
           this.updateFilterStatus();
+        },
+
+        loadFilterPreferences: function() {
+          // Load filter preferences from localStorage
+          const showIn = localStorage.getItem("stockMovementsShowIn");
+          const showOut = localStorage.getItem("stockMovementsShowOut");
+
+          if (showIn !== null) {
+            this.elements.showIn.checked = showIn === "1";
+            document.getElementById('show_in_input').value = showIn;
+          }
+          if (showOut !== null) {
+            this.elements.showOut.checked = showOut === "1";
+            document.getElementById('show_out_input').value = showOut;
+          }
+        },
+
+        saveFilterPreferences: function() {
+          // Save filter preferences to localStorage
+          const showIn = this.elements.showIn.checked ? "1" : "0";
+          const showOut = this.elements.showOut.checked ? "1" : "0";
+
+          localStorage.setItem("stockMovementsShowIn", showIn);
+          localStorage.setItem("stockMovementsShowOut", showOut);
         },
 
         setupFilterToggle: function() {
@@ -348,6 +373,9 @@
               // Update form values
               document.getElementById('show_in_input').value = showIn ? '1' : '0';
               document.getElementById('show_out_input').value = showOut ? '1' : '0';
+
+              // Save filter preferences
+              this.saveFilterPreferences();
 
               // Close dropdown
               this.elements.filterDropdown.classList.remove('active');
@@ -405,6 +433,10 @@
           // Update form values
           document.getElementById('show_in_input').value = '1';
           document.getElementById('show_out_input').value = '1';
+
+          // Clear filter preferences from localStorage
+          localStorage.removeItem("stockMovementsShowIn");
+          localStorage.removeItem("stockMovementsShowOut");
 
           // Close dropdown
           this.elements.filterDropdown.classList.remove('active');
@@ -681,5 +713,73 @@
   </script>
   <script src="<?php echo $baseUrl; ?>/js/grid-sort.js"></script>
   <script src="<?php echo $baseUrl; ?>/js/grid-sort-init.js"></script>
+
+  <script>
+    // Add sort persistence for stock movements
+    document.addEventListener('DOMContentLoaded', function() {
+      // Load sort preferences from localStorage
+      const sortColumn = localStorage.getItem("stockMovementsSortColumn");
+      const sortDirection = localStorage.getItem("stockMovementsSortDirection");
+
+      if (sortColumn && sortDirection) {
+        const sortValue = sortColumn + '-' + sortDirection;
+
+        // Update both sort dropdowns
+        const tableSortSelect = document.getElementById('sort-select');
+        const gridSortSelect = document.getElementById('grid-sort-select');
+
+        if (tableSortSelect) {
+          tableSortSelect.value = sortValue;
+        }
+        if (gridSortSelect) {
+          gridSortSelect.value = sortValue;
+        }
+
+        // Update hidden inputs
+        const sortColumnInput = document.getElementById('sort_column_input');
+        const sortDirectionInput = document.getElementById('sort_direction_input');
+
+        if (sortColumnInput) {
+          sortColumnInput.value = sortColumn;
+        }
+        if (sortDirectionInput) {
+          sortDirectionInput.value = sortDirection;
+        }
+      }
+
+      // Save sort preferences when sort changes
+      function saveSortPreferences() {
+        const sortColumnInput = document.getElementById('sort_column_input');
+        const sortDirectionInput = document.getElementById('sort_direction_input');
+
+        if (sortColumnInput && sortDirectionInput) {
+          localStorage.setItem("stockMovementsSortColumn", sortColumnInput.value);
+          localStorage.setItem("stockMovementsSortDirection", sortDirectionInput.value);
+        }
+      }
+
+      // Listen for sort changes
+      const tableSortSelect = document.getElementById('sort-select');
+      const gridSortSelect = document.getElementById('grid-sort-select');
+
+      if (tableSortSelect) {
+        tableSortSelect.addEventListener('change', function() {
+          const [column, direction] = this.value.split('-');
+          document.getElementById('sort_column_input').value = column;
+          document.getElementById('sort_direction_input').value = direction;
+          saveSortPreferences();
+        });
+      }
+
+      if (gridSortSelect) {
+        gridSortSelect.addEventListener('change', function() {
+          const [column, direction] = this.value.split('-');
+          document.getElementById('sort_column_input').value = column;
+          document.getElementById('sort_direction_input').value = direction;
+          saveSortPreferences();
+        });
+      }
+    });
+  </script>
 
   <?php include __DIR__ . '/../layouts/footer.php'; ?>

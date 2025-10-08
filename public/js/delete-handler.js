@@ -38,21 +38,8 @@ function handleDelete({
         processingNotification.redirectWithCacheBusting(redirectUrl);
       } catch (error) {
         console.error("Error deleting item:", error);
-
-        let errorMessage =
-          customErrorMessage ||
-          `Failed to delete ${itemType.toLowerCase()}. Please try again.`;
-
-        if (error.message && error.message.includes("JSON")) {
-          errorMessage = `${itemType} was deleted successfully, but there was a display issue. Please refresh the page.`;
-        }
-
-        Swal.fire({
-          icon: "error",
-          title: "Delete Failed",
-          text: errorMessage,
-          confirmButtonText: "OK",
-        });
+        // Error notification is already handled by processingNotification.processFormSubmission
+        // Avoid showing a duplicate popup here.
       }
     }
   });

@@ -68,7 +68,10 @@ class Category
 
     // Apply filters
     if ($filter) {
-      if (isset($filter['show_active']) || isset($filter['show_inactive'])) {
+      // Special case: if no filters are enabled, show no results
+      if (isset($filter['show_no_filters']) && $filter['show_no_filters']) {
+        $sql .= " AND 1=0";  // This will always return no results
+      } elseif (isset($filter['show_active']) || isset($filter['show_inactive'])) {
         $conditions = [];
         if (!empty($filter['show_active'])) {
           $conditions[] = "c.status = 'active'";
@@ -137,7 +140,10 @@ class Category
 
     // Apply filters
     if ($filter) {
-      if (isset($filter['show_active']) || isset($filter['show_inactive'])) {
+      // Special case: if no filters are enabled, show no results
+      if (isset($filter['show_no_filters']) && $filter['show_no_filters']) {
+        $sql .= " AND 1=0";  // This will always return no results
+      } elseif (isset($filter['show_active']) || isset($filter['show_inactive'])) {
         $conditions = [];
         if (!empty($filter['show_active'])) {
           $conditions[] = "status = 'active'";

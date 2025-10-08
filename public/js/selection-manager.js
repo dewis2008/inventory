@@ -103,9 +103,25 @@ class SelectionManager {
       this.handleBulkDelete();
     });
 
-    // Remove previous global click handler
+    // Bind item click handlers
+    this._bindItemClickHandlers();
+
+    // Update visible IDs after binding events
+    this._updateVisibleIds();
+  }
+
+  _bindItemClickHandlers() {
+    // Remove previous handlers to prevent duplicates
     if (this._onItemClick) {
-      document.removeEventListener("click", this._onItemClick);
+      const tableContainer = document.querySelector(this.options.tableWrapper);
+      const gridContainer = document.querySelector(this.options.gridWrapper);
+
+      if (tableContainer) {
+        tableContainer.removeEventListener("click", this._onItemClick);
+      }
+      if (gridContainer) {
+        gridContainer.removeEventListener("click", this._onItemClick);
+      }
     }
 
     // Create new handler with improved event delegation
@@ -116,17 +132,12 @@ class SelectionManager {
     const gridContainer = document.querySelector(this.options.gridWrapper);
 
     if (tableContainer) {
-      tableContainer.removeEventListener("click", this._onItemClick);
       tableContainer.addEventListener("click", this._onItemClick);
     }
 
     if (gridContainer) {
-      gridContainer.removeEventListener("click", this._onItemClick);
       gridContainer.addEventListener("click", this._onItemClick);
     }
-
-    // Update visible IDs after binding events
-    this._updateVisibleIds();
   }
 
   _safelyBindClick(element, handler) {
@@ -253,6 +264,9 @@ class SelectionManager {
 
       if (this.state.isSelectionMode) {
         setTimeout(() => {
+          // Rebind click handlers after DOM update
+          this._bindItemClickHandlers();
+
           // Apply selection indicators to new elements
           this._reapplySelectionIndicators();
 
@@ -272,6 +286,9 @@ class SelectionManager {
 
       if (this.state.isSelectionMode) {
         setTimeout(() => {
+          // Rebind click handlers after filter is applied
+          this._bindItemClickHandlers();
+
           // Update counts and UI
           this.updateSelectionCount();
           this.updateSelectAllButton();
@@ -565,13 +582,8 @@ class SelectionManager {
       processingNotification.redirectWithCacheBusting(window.location.pathname);
     } catch (error) {
       console.error("Error during bulk delete:", error);
-
-      Swal.fire({
-        icon: "error",
-        title: "Delete Failed",
-        text: "An error occurred while deleting the selected items. Please try again.",
-        confirmButtonText: "OK",
-      });
+      // Error notification is already handled by processingNotification.processFormSubmission
+      // Avoid showing a duplicate popup here.
     }
   }
 
@@ -820,8 +832,8 @@ class SelectionManager {
       window.filterManager.setSelectionMode(true, true);
     }
 
-    // Rebind events
-    this.bindEvents();
+    // Rebind click handlers specifically (don't rebind all events to avoid duplicating button handlers)
+    this._bindItemClickHandlers();
 
     // Re-apply selection indicators and selected state
     this._reapplySelectionIndicators();

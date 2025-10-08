@@ -78,7 +78,45 @@ abstract class BaseController
    */
   protected function getSortParams(): ?array
   {
-    return SortHelper::extractFromRequest($_GET);
+    $sort = SortHelper::extractFromRequest($_GET);
+
+    // If no explicit sort in URL, fall back to cookie set by client-side sorter
+    if (!$sort) {
+      $cookieName = $this->inferSortCookieName();
+      if ($cookieName && isset($_COOKIE[$cookieName])) {
+        $raw = strtolower(trim($_COOKIE[$cookieName])); // e.g. "name-asc"
+        if (strpos($raw, '-') !== false) {
+          [$column, $direction] = explode('-', $raw, 2);
+          if (!empty($column) && !empty($direction)) {
+            $sort = ['column' => $column, 'direction' => $direction];
+          }
+        }
+      }
+    }
+
+    return $sort;
+  }
+
+  /**
+   * Infer cookie name for SSR sort fallback based on current route.
+   * This mirrors names used in GridSorter (productSortPreference, etc.).
+   */
+  private function inferSortCookieName(): ?string
+  {
+    $uri = $this->getRequestUri();
+    if (strpos($uri, '/products') !== false) {
+      return 'productSortPreference';
+    }
+    if (strpos($uri, '/categories') !== false) {
+      return 'categorySortPreference';
+    }
+    if (strpos($uri, '/suppliers') !== false) {
+      return 'supplierSortPreference';
+    }
+    if (strpos($uri, '/stock-movements') !== false || strpos($uri, '/stockMovements') !== false) {
+      return 'stockMovementsSortPreference';
+    }
+    return null;
   }
 
   /**

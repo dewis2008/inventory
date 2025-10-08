@@ -17,13 +17,28 @@ class FilterBuilder
    */
   public static function buildStatusFilter(array $get): array
   {
+    $showActive = isset($get['show_active'])
+      ? ($get['show_active'] === '1' || strtolower($get['show_active']) === 'true')
+      : true;
+    $showInactive = isset($get['show_inactive'])
+      ? ($get['show_inactive'] === '1' || strtolower($get['show_inactive']) === 'true')
+      : true;
+
+    // Special case: if both filters are explicitly unchecked, show no results
+    if (
+      !$showActive && !$showInactive &&
+      isset($get['show_active']) && isset($get['show_inactive'])
+    ) {
+      return [
+        'show_active' => false,
+        'show_inactive' => false,
+        'show_no_filters' => true  // Flag to indicate no filters are enabled
+      ];
+    }
+
     return [
-      'show_active' => isset($get['show_active'])
-        ? ($get['show_active'] === '1' || strtolower($get['show_active']) === 'true')
-        : true,
-      'show_inactive' => isset($get['show_inactive'])
-        ? ($get['show_inactive'] === '1' || strtolower($get['show_inactive']) === 'true')
-        : true
+      'show_active' => $showActive,
+      'show_inactive' => $showInactive
     ];
   }
 
@@ -78,8 +93,14 @@ class FilterBuilder
 
     switch ($type) {
       case 'product':
-        $params['show_active'] = !empty($filter['show_active']) ? '1' : '0';
-        $params['show_inactive'] = !empty($filter['show_inactive']) ? '1' : '0';
+        // Handle special case where no filters are enabled
+        if (isset($filter['show_no_filters']) && $filter['show_no_filters']) {
+          $params['show_active'] = '0';
+          $params['show_inactive'] = '0';
+        } else {
+          $params['show_active'] = !empty($filter['show_active']) ? '1' : '0';
+          $params['show_inactive'] = !empty($filter['show_inactive']) ? '1' : '0';
+        }
         if (isset($filter['stock_status'])) {
           $params['stock_status'] = $filter['stock_status'];
         }
@@ -98,8 +119,14 @@ class FilterBuilder
 
       case 'status':
       default:
-        $params['show_active'] = !empty($filter['show_active']) ? '1' : '0';
-        $params['show_inactive'] = !empty($filter['show_inactive']) ? '1' : '0';
+        // Handle special case where no filters are enabled
+        if (isset($filter['show_no_filters']) && $filter['show_no_filters']) {
+          $params['show_active'] = '0';
+          $params['show_inactive'] = '0';
+        } else {
+          $params['show_active'] = !empty($filter['show_active']) ? '1' : '0';
+          $params['show_inactive'] = !empty($filter['show_inactive']) ? '1' : '0';
+        }
         break;
     }
 

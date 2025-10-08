@@ -25,44 +25,88 @@
     <a href="/inventory/public/dashboard" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/dashboard') !== false) ? 'class="active"' : ''; ?>>
         <i class="fas fa-tachometer-alt"></i> Dashboard
     </a>
-    <!-- Replace the existing Products link with this code -->
     <?php
-    // Build products link that preserves current filter state
+    // Build products link that preserves current search/filter/sort/per_page (page intentionally reset via JS)
     $productsLink = "/inventory/public/products";
-
-    // Check if we're already on a products page and extract filter parameters
     if (strpos($_SERVER['REQUEST_URI'], '/inventory/public/products') !== false) {
         $currentQuery = $_SERVER['QUERY_STRING'] ?? '';
-
-        // Parse current query string
         parse_str($currentQuery, $currentParams);
-
-        // Extract only filter-related parameters (exclude page, per_page, sort parameters)
-        $filterParams = [];
-        $filterKeys = ['q', 'search', 'show_active', 'show_inactive', 'stock_status'];
-
-        foreach ($filterKeys as $key) {
+        $allowedKeys = ['q', 'search', 'show_active', 'show_inactive', 'stock_status', 'category', 'supplier', 'sort_column', 'sort_direction', 'per_page'];
+        $params = [];
+        foreach ($allowedKeys as $key) {
             if (isset($currentParams[$key]) && $currentParams[$key] !== '') {
-                $filterParams[$key] = $currentParams[$key];
+                $params[$key] = $currentParams[$key];
             }
         }
-
-        // Add filter parameters to the link if any exist
-        if (!empty($filterParams)) {
-            $productsLink .= '?' . http_build_query($filterParams);
+        if (!empty($params)) {
+            $productsLink .= '?' . http_build_query($params);
         }
     }
     ?>
     <a href="<?= $productsLink ?>" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/products') !== false) ? 'class="active"' : ''; ?>>
         <i class="fas fa-box"></i> Products
     </a>
-    <a href="/inventory/public/categories" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/categories') !== false) ? 'class="active"' : ''; ?>>
+    <?php
+    // Build categories link preserving search/status/sort/per_page
+    $categoriesLink = "/inventory/public/categories";
+    if (strpos($_SERVER['REQUEST_URI'], '/inventory/public/categories') !== false) {
+        $currentQuery = $_SERVER['QUERY_STRING'] ?? '';
+        parse_str($currentQuery, $currentParams);
+        $allowedKeys = ['q', 'search', 'show_active', 'show_inactive', 'sort_column', 'sort_direction', 'per_page'];
+        $params = [];
+        foreach ($allowedKeys as $key) {
+            if (isset($currentParams[$key]) && $currentParams[$key] !== '') {
+                $params[$key] = $currentParams[$key];
+            }
+        }
+        if (!empty($params)) {
+            $categoriesLink .= '?' . http_build_query($params);
+        }
+    }
+    ?>
+    <a href="<?= $categoriesLink ?>" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/categories') !== false) ? 'class="active"' : ''; ?>>
         <i class="fas fa-tags"></i> Categories
     </a>
-    <a href="/inventory/public/suppliers" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/suppliers') !== false) ? 'class="active"' : ''; ?>>
+    <?php
+    // Build suppliers link preserving search/status/sort/per_page
+    $suppliersLink = "/inventory/public/suppliers";
+    if (strpos($_SERVER['REQUEST_URI'], '/inventory/public/suppliers') !== false) {
+        $currentQuery = $_SERVER['QUERY_STRING'] ?? '';
+        parse_str($currentQuery, $currentParams);
+        $allowedKeys = ['q', 'search', 'show_active', 'show_inactive', 'sort_column', 'sort_direction', 'per_page'];
+        $params = [];
+        foreach ($allowedKeys as $key) {
+            if (isset($currentParams[$key]) && $currentParams[$key] !== '') {
+                $params[$key] = $currentParams[$key];
+            }
+        }
+        if (!empty($params)) {
+            $suppliersLink .= '?' . http_build_query($params);
+        }
+    }
+    ?>
+    <a href="<?= $suppliersLink ?>" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/suppliers') !== false) ? 'class="active"' : ''; ?>>
         <i class="fas fa-truck"></i> Suppliers
     </a>
-    <a href="/inventory/public/stock-movements" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/stock-movements') !== false) ? 'class="active"' : ''; ?>>
+    <?php
+    // Build stock movements link preserving search/in-out/sort/per_page
+    $stockMovementsLink = "/inventory/public/stock-movements";
+    if (strpos($_SERVER['REQUEST_URI'], '/inventory/public/stock-movements') !== false) {
+        $currentQuery = $_SERVER['QUERY_STRING'] ?? '';
+        parse_str($currentQuery, $currentParams);
+        $allowedKeys = ['q', 'search', 'show_in', 'show_out', 'sort_column', 'sort_direction', 'per_page'];
+        $params = [];
+        foreach ($allowedKeys as $key) {
+            if (isset($currentParams[$key]) && $currentParams[$key] !== '') {
+                $params[$key] = $currentParams[$key];
+            }
+        }
+        if (!empty($params)) {
+            $stockMovementsLink .= '?' . http_build_query($params);
+        }
+    }
+    ?>
+    <a href="<?= $stockMovementsLink ?>" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/stock-movements') !== false) ? 'class="active"' : ''; ?>>
         <i class="fas fa-exchange-alt"></i> Stock Movements
     </a>
     <a href="/inventory/public/settings" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/settings') !== false) ? 'class="active"' : ''; ?>>

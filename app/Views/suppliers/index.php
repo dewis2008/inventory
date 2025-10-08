@@ -337,6 +337,74 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 <script src="<?php echo $baseUrl; ?>/js/grid-sort-init.js"></script>
 
 <script>
+  // Add sort persistence for suppliers
+  document.addEventListener('DOMContentLoaded', function() {
+    // Load sort preferences from localStorage
+    const sortColumn = localStorage.getItem("suppliersSortColumn");
+    const sortDirection = localStorage.getItem("suppliersSortDirection");
+
+    if (sortColumn && sortDirection) {
+      const sortValue = sortColumn + '-' + sortDirection;
+
+      // Update both sort dropdowns
+      const tableSortSelect = document.getElementById('sort-select');
+      const gridSortSelect = document.getElementById('grid-sort-select');
+
+      if (tableSortSelect) {
+        tableSortSelect.value = sortValue;
+      }
+      if (gridSortSelect) {
+        gridSortSelect.value = sortValue;
+      }
+
+      // Update hidden inputs
+      const sortColumnInput = document.getElementById('sort_column_input');
+      const sortDirectionInput = document.getElementById('sort_direction_input');
+
+      if (sortColumnInput) {
+        sortColumnInput.value = sortColumn;
+      }
+      if (sortDirectionInput) {
+        sortDirectionInput.value = sortDirection;
+      }
+    }
+
+    // Save sort preferences when sort changes
+    function saveSupplierSortPreferences() {
+      const sortColumnInput = document.getElementById('sort_column_input');
+      const sortDirectionInput = document.getElementById('sort_direction_input');
+
+      if (sortColumnInput && sortDirectionInput) {
+        localStorage.setItem("suppliersSortColumn", sortColumnInput.value);
+        localStorage.setItem("suppliersSortDirection", sortDirectionInput.value);
+      }
+    }
+
+    // Listen for sort changes
+    const tableSortSelect = document.getElementById('sort-select');
+    const gridSortSelect = document.getElementById('grid-sort-select');
+
+    if (tableSortSelect) {
+      tableSortSelect.addEventListener('change', function() {
+        const [column, direction] = this.value.split('-');
+        document.getElementById('sort_column_input').value = column;
+        document.getElementById('sort_direction_input').value = direction;
+        saveSupplierSortPreferences();
+      });
+    }
+
+    if (gridSortSelect) {
+      gridSortSelect.addEventListener('change', function() {
+        const [column, direction] = this.value.split('-');
+        document.getElementById('sort_column_input').value = column;
+        document.getElementById('sort_direction_input').value = direction;
+        saveSupplierSortPreferences();
+      });
+    }
+  });
+</script>
+
+<script>
   document.addEventListener('DOMContentLoaded', function() {
     // Initialize view controller
     new ViewController({
@@ -597,6 +665,9 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
         document.getElementById('show_active_input').value = showActive ? '1' : '0';
         document.getElementById('show_inactive_input').value = showInactive ? '1' : '0';
 
+        // Save filter preferences
+        saveSupplierFilterPreferences();
+
         // Submit the form
         document.getElementById('filter-form').submit();
       });
@@ -619,6 +690,10 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
       clearFiltersButton.addEventListener('click', function() {
         document.getElementById('show_active_input').value = '1';
         document.getElementById('show_inactive_input').value = '1';
+
+        // Clear filter preferences from localStorage
+        clearSupplierFilterPreferences();
+
         document.getElementById('filter-form').submit();
       });
     }
@@ -629,12 +704,50 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
       quickResetButton.addEventListener('click', function() {
         document.getElementById('show_active_input').value = '1';
         document.getElementById('show_inactive_input').value = '1';
+
+        // Clear filter preferences from localStorage
+        clearSupplierFilterPreferences();
+
         document.getElementById('filter-form').submit();
       });
     }
 
     // Initialize supplier details modal
     initSupplierDetailsModal();
+
+    // Filter persistence functions
+    function loadSupplierFilterPreferences() {
+      // Load filter preferences from localStorage
+      const showActive = localStorage.getItem("suppliersShowActive");
+      const showInactive = localStorage.getItem("suppliersShowInactive");
+
+      if (showActive !== null) {
+        document.getElementById('show-active').checked = showActive === "1";
+        document.getElementById('show_active_input').value = showActive;
+      }
+      if (showInactive !== null) {
+        document.getElementById('show-inactive').checked = showInactive === "1";
+        document.getElementById('show_inactive_input').value = showInactive;
+      }
+    }
+
+    function saveSupplierFilterPreferences() {
+      // Save filter preferences to localStorage
+      const showActive = document.getElementById('show-active').checked ? "1" : "0";
+      const showInactive = document.getElementById('show-inactive').checked ? "1" : "0";
+
+      localStorage.setItem("suppliersShowActive", showActive);
+      localStorage.setItem("suppliersShowInactive", showInactive);
+    }
+
+    function clearSupplierFilterPreferences() {
+      // Clear filter preferences from localStorage
+      localStorage.removeItem("suppliersShowActive");
+      localStorage.removeItem("suppliersShowInactive");
+    }
+
+    // Load filter preferences on page load
+    loadSupplierFilterPreferences();
   });
 
   // Supplier Details Modal Functions
