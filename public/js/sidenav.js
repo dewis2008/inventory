@@ -33,6 +33,39 @@ document.addEventListener("DOMContentLoaded", function () {
   const navLinks = document.querySelectorAll(".sidenav a");
   navLinks.forEach((link) => {
     link.addEventListener("click", createRipple);
+    // Ensure per_page persists across sections to avoid flash of default size
+    link.addEventListener("click", function (e) {
+      try {
+        const href = link.getAttribute("href");
+        if (!href) return;
+
+        const url = new URL(href, window.location.origin);
+        const path = url.pathname;
+
+        // Map section paths to localStorage keys used by RowsPerPage
+        const storageKeyByPath = {
+          "/inventory/public/products": "productsRowsPerPage",
+          "/inventory/public/categories": "categoryRowsPerPage",
+          "/inventory/public/suppliers": "supplierRowsPerPage",
+          "/inventory/public/stock-movements": "stockMovementsRowsPerPage",
+        };
+
+        const storageKey = storageKeyByPath[path];
+        if (!storageKey) return; // Not a list page we manage
+
+        const perPage = localStorage.getItem(storageKey) || "16";
+        if (!perPage) return;
+
+        url.searchParams.set("per_page", perPage);
+        url.searchParams.set("page", "1");
+
+        // Navigate with parameters to prevent brief render with defaults
+        e.preventDefault();
+        window.location.href = url.toString();
+      } catch (err) {
+        // Fail safe: if anything goes wrong, let default navigation proceed
+      }
+    });
   });
 });
 
