@@ -206,13 +206,13 @@ require_once __DIR__ . '/../layouts/header.php';
                 <td><?php echo htmlspecialchars($product['supplier_name'] ?? 'No Supplier'); ?></td>
                 <td class="price"><?php echo $currencySymbol . number_format($product['price'], 2); ?></td>
                 <td class="stock-cell">
-                  <span class="stock-badge <?php echo ($product['stock'] <= 25) ? 'low-stock' : (($product['stock'] <= 50) ? 'medium-stock' : ''); ?>">
+                  <span class="stock-badge <?php echo ($product['stock'] <= $lowStockThreshold) ? 'low-stock' : (($product['stock'] <= ($lowStockThreshold * 2)) ? 'medium-stock' : ''); ?>">
                     <i class="fas fa-box"></i> <?php echo htmlspecialchars($product['stock'] ?? 0); ?>
-                    <?php if ($product['stock'] <= 25): ?>
+                    <?php if ($product['stock'] <= $lowStockThreshold): ?>
                       <span class="reorder-warning">Low Stock</span>
-                    <?php elseif ($product['stock'] <= 50): ?>
+                    <?php elseif ($product['stock'] <= ($lowStockThreshold * 2)): ?>
                       <span class="medium-warning">Medium Stock</span>
-                    <?php elseif ($product['stock'] >= 50): ?>
+                    <?php else: ?>
                       <span class="instock-warning">In Stock</span>
                     <?php endif; ?>
                   </span>
@@ -524,6 +524,8 @@ require_once __DIR__ . '/../layouts/header.php';
 
           // Update table view
           if (tableBody) {
+            const lowThreshold = (window.appConfig && window.appConfig.inventory && window.appConfig.inventory.lowStockThreshold) || 25;
+            const mediumThreshold = lowThreshold * 2;
             tableBody.innerHTML = data.products.map(product => `
               <tr data-product-id="${product.id}" class="${(product.status || 'active') === 'inactive' ? 'inactive' : ''} ${selectedItems.has(product.id.toString()) ? 'selected' : ''}">
                 <td class="product-image">
@@ -538,9 +540,9 @@ require_once __DIR__ . '/../layouts/header.php';
                 <td>${product.supplier_name || 'No Supplier'}</td>
                 <td class="price">${window.CurrencyFormatter ? window.CurrencyFormatter.format(product.price) : '$' + Number(product.price).toFixed(2)}</td>
                 <td class="stock-cell">
-                  <span class="stock-badge ${product.stock <= 25 ? 'low-stock' : product.stock <= 50 ? 'medium-stock' : ''}">
+                  <span class="stock-badge ${product.stock <= lowThreshold ? 'low-stock' : product.stock <= mediumThreshold ? 'medium-stock' : ''}">
                     <i class="fas fa-box"></i> ${product.stock || 0}
-                    ${product.stock <= 25 ? '<span class="reorder-warning">Low Stock</span>' : product.stock <= 50 ? '<span class="medium-warning">Medium Stock</span>' : '<span class="instock-warning">In Stock</span>'}
+                    ${product.stock <= lowThreshold ? '<span class="reorder-warning">Low Stock</span>' : product.stock <= mediumThreshold ? '<span class="medium-warning">Medium Stock</span>' : '<span class="instock-warning">In Stock</span>'}
                   </span>
                 </td>
                 <td>
@@ -670,7 +672,7 @@ require_once __DIR__ . '/../layouts/header.php';
         storagePrefix: 'product',
         itemSelector: '.products-table tbody tr, .product-card',
         containerSelector: '.content-wrapper',
-        lowStockThreshold: 25,
+        lowStockThreshold: <?php echo (int)$lowStockThreshold; ?>,
         baseUrl: '<?php echo $baseUrl; ?>',
         paginationSelector: '.pagination',
         useFormSubmission: true,
@@ -794,10 +796,12 @@ require_once __DIR__ . '/../layouts/header.php';
 
       // Function to display product details in modal
       function displayProductDetails(product) {
-        const stockStatus = product.stock <= 25 ? 'low-stock' :
-          product.stock <= 50 ? 'medium-stock' : 'in-stock';
-        const stockText = product.stock <= 25 ? 'Low Stock' :
-          product.stock <= 50 ? 'Medium Stock' : 'In Stock';
+        const lowThreshold = (window.appConfig && window.appConfig.inventory && window.appConfig.inventory.lowStockThreshold) || 25;
+        const mediumThreshold = lowThreshold * 2;
+        const stockStatus = product.stock <= lowThreshold ? 'low-stock' :
+          product.stock <= mediumThreshold ? 'medium-stock' : 'in-stock';
+        const stockText = product.stock <= lowThreshold ? 'Low Stock' :
+          product.stock <= mediumThreshold ? 'Medium Stock' : 'In Stock';
 
         modalContent.innerHTML = `
           <div class="product-details-grid">

@@ -71,7 +71,9 @@ class Product
       }
 
       if (isset($filter['stock_status']) && $filter['stock_status'] === 'low') {
-        $sql .= " AND p.stock <= 25";
+        $threshold = $this->getLowStockThreshold($userId);
+        $sql .= " AND p.stock <= ?";
+        $params[] = $threshold;
       }
     }
 
@@ -655,7 +657,9 @@ class Product
 
       // Apply stock filter
       if (isset($filter['stock_status']) && $filter['stock_status'] === 'low') {
-        $sql .= " AND p.stock <= 25";
+        $threshold = $this->getLowStockThreshold($userId);
+        $sql .= " AND p.stock <= ?";
+        $params[] = $threshold;
       }
     }
 

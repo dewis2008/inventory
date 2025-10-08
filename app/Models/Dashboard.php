@@ -89,14 +89,24 @@ class Dashboard
   public function getLowStockProducts($userId)
   {
     $query = "SELECT COUNT(*) as count 
-             FROM products 
-             WHERE stock <= ?";
+             FROM products p
+             WHERE p.stock <= ?";
 
     // Get threshold from settings
     $threshold = $this->getLowStockThreshold($userId);
 
     $stmt = $this->conn->prepare($query);
     $stmt->bindValue(1, $threshold, PDO::PARAM_INT);
+
+    // Apply user filtering if schema supports it
+    $userWhere = \App\Helpers\DatabaseSchemaHelper::getUserWhereClause($this->conn, 'products', $userId, 'p');
+    if ($userWhere) {
+      // Rebuild query with user filter and re-prepare
+      $query .= $userWhere;
+      $stmt = $this->conn->prepare($query);
+      $stmt->bindValue(1, $threshold, PDO::PARAM_INT);
+      $stmt->bindValue(2, $userId, PDO::PARAM_INT);
+    }
     $stmt->execute();
 
     return $stmt->fetch(PDO::FETCH_ASSOC)['count'];
