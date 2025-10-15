@@ -55,11 +55,12 @@ class SecurityConfig
     if (self::ENABLE_CONTENT_SECURITY_POLICY) {
       $headers['Content-Security-Policy'] =
         "default-src 'self'; " .
-        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; " .
+        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://www.google.com https://www.gstatic.com; " .
         "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.googleapis.com; " .
         "font-src 'self' https://cdnjs.cloudflare.com https://fonts.gstatic.com; " .
         "img-src 'self' data: https: http:; " .
-        "connect-src 'self' https://cdn.jsdelivr.net;";
+        "connect-src 'self' https://cdn.jsdelivr.net; " .
+        "frame-src https://www.google.com https://www.gstatic.com;";
     }
 
     if (self::FORCE_HTTPS) {

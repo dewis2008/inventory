@@ -78,6 +78,9 @@ class UserDatabaseManager
 
   /**
    * Create new user account with their own database
+   * 
+   * @param array $userData User data including username, email, password, first_name, last_name
+   *                        Optional: oauth_provider, oauth_id for OAuth registrations
    */
   public function createUser($userData)
   {
@@ -87,13 +90,47 @@ class UserDatabaseManager
     try {
       $masterConn->beginTransaction();
 
-      // Hash password
-      $hashedPassword = password_hash($userData['password'], PASSWORD_DEFAULT);
+      // Hash password (generate random for OAuth users)
+      $password = $userData['password'] ?? bin2hex(random_bytes(32));
+      $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
+
+      // Prepare OAuth data
+      $oauthProviders = null;
+      $oauthGoogleId = null;
+      $oauthFacebookId = null;
+
+      if (isset($userData['oauth_provider']) && isset($userData['oauth_id'])) {
+        $provider = $userData['oauth_provider'];
+        $providerId = $userData['oauth_id'];
+
+        // Store provider info as JSON
+        $oauthProviders = json_encode([
+          [
+            'provider' => $provider,
+            'provider_id' => $providerId,
+            'linked_at' => date('Y-m-d H:i:s')
+          ]
+        ]);
+
+        // Set appropriate OAuth ID field
+        if ($provider === 'google') {
+          $oauthGoogleId = $providerId;
+        } elseif ($provider === 'facebook') {
+          $oauthFacebookId = $providerId;
+        }
+      }
+
+      // Generate verification token
+      $verificationToken = bin2hex(random_bytes(32));
+      $verificationExpiry = date('Y-m-d H:i:s', strtotime('+24 hours'));
+
+      // For OAuth users, email is automatically verified
+      $emailVerified = isset($userData['oauth_provider']) ? 1 : 0;
 
       // Create user record in master database
       $stmt = $masterConn->prepare("
-        INSERT INTO users (username, email, password_hash, first_name, last_name, database_name, status, created_at) 
-        VALUES (?, ?, ?, ?, ?, ?, 'active', NOW())
+        INSERT INTO users (username, email, password_hash, first_name, last_name, database_name, status, oauth_providers, oauth_google_id, oauth_facebook_id, email_verified, verification_token, verification_token_expires_at, created_at) 
+        VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?, NOW())
       ");
 
       // Generate unique database name
@@ -105,7 +142,13 @@ class UserDatabaseManager
         $hashedPassword,
         $userData['first_name'],
         $userData['last_name'],
-        $databaseName
+        $databaseName,
+        $oauthProviders,
+        $oauthGoogleId,
+        $oauthFacebookId,
+        $emailVerified,
+        $emailVerified ? null : $verificationToken,
+        $emailVerified ? null : $verificationExpiry
       ]);
 
       $userId = $masterConn->lastInsertId();
@@ -124,6 +167,8 @@ class UserDatabaseManager
         'success' => true,
         'user_id' => $userId,
         'database_name' => $databaseName,
+        'verification_token' => $emailVerified ? null : $verificationToken,
+        'email_verified' => $emailVerified,
         'message' => 'Account created successfully'
       ];
     } catch (Exception $e) {
@@ -154,15 +199,26 @@ class UserDatabaseManager
 
       // Find user by email or username
       $stmt = $masterConn->prepare("
-        SELECT id, username, email, password_hash, first_name, last_name, database_name, created_at 
+        SELECT id, username, email, password_hash, first_name, last_name, database_name, created_at, email_verified 
         FROM users 
         WHERE (email = ? OR username = ?) AND status = 'active'
       ");
       $stmt->execute([$identifier, $identifier]);
       $user = $stmt->fetch();
 
-      if (!$user || !password_verify($password, $user['password_hash'])) {
-        return ['success' => false, 'message' => 'Invalid username/email or password'];
+      // Check if user exists
+      if (!$user) {
+        return ['success' => false, 'message' => 'Invalid username or email'];
+      }
+
+      // Check if password is correct
+      if (!password_verify($password, $user['password_hash'])) {
+        return ['success' => false, 'message' => 'Invalid password'];
+      }
+
+      // Check if email is verified
+      if (!$user['email_verified']) {
+        return ['success' => false, 'message' => 'Please verify your email address before logging in. Check your inbox for the verification link.', 'email_not_verified' => true];
       }
 
       // Update last login
@@ -181,20 +237,115 @@ class UserDatabaseManager
   }
 
   /**
+   * Link OAuth provider to existing user account
+   * 
+   * @param int $userId User ID
+   * @param string $provider OAuth provider name (google, facebook)
+   * @param string $providerId OAuth provider user ID
+   * @return array Result with success status
+   */
+  public function linkOAuthProvider($userId, $provider, $providerId)
+  {
+    try {
+      $masterConn = $this->getMasterConnection();
+
+      // Get current OAuth providers
+      $stmt = $masterConn->prepare("SELECT oauth_providers, oauth_google_id, oauth_facebook_id FROM users WHERE id = ?");
+      $stmt->execute([$userId]);
+      $user = $stmt->fetch();
+
+      if (!$user) {
+        throw new Exception("User not found");
+      }
+
+      // Parse existing providers
+      $providers = $user['oauth_providers'] ? json_decode($user['oauth_providers'], true) : [];
+
+      // Check if provider is already linked
+      foreach ($providers as $existingProvider) {
+        if ($existingProvider['provider'] === $provider) {
+          // Already linked, just return success
+          return ['success' => true, 'message' => 'Provider already linked'];
+        }
+      }
+
+      // Add new provider
+      $providers[] = [
+        'provider' => $provider,
+        'provider_id' => $providerId,
+        'linked_at' => date('Y-m-d H:i:s')
+      ];
+
+      $oauthProvidersJson = json_encode($providers);
+
+      // Update OAuth fields
+      if ($provider === 'google') {
+        $stmt = $masterConn->prepare("UPDATE users SET oauth_providers = ?, oauth_google_id = ? WHERE id = ?");
+        $stmt->execute([$oauthProvidersJson, $providerId, $userId]);
+      } elseif ($provider === 'facebook') {
+        $stmt = $masterConn->prepare("UPDATE users SET oauth_providers = ?, oauth_facebook_id = ? WHERE id = ?");
+        $stmt->execute([$oauthProvidersJson, $providerId, $userId]);
+      }
+
+      return ['success' => true, 'message' => 'OAuth provider linked successfully'];
+    } catch (Exception $e) {
+      throw new Exception("Failed to link OAuth provider: " . $e->getMessage());
+    }
+  }
+
+  /**
+   * Find user by OAuth provider ID
+   * 
+   * @param string $provider OAuth provider name (google, facebook)
+   * @param string $providerId OAuth provider user ID
+   * @return array|null User data or null if not found
+   */
+  public function findUserByOAuthId($provider, $providerId)
+  {
+    try {
+      $masterConn = $this->getMasterConnection();
+
+      if ($provider === 'google') {
+        $stmt = $masterConn->prepare("
+          SELECT id, username, email, first_name, last_name, database_name, created_at
+          FROM users 
+          WHERE oauth_google_id = ? AND status = 'active'
+        ");
+      } elseif ($provider === 'facebook') {
+        $stmt = $masterConn->prepare("
+          SELECT id, username, email, first_name, last_name, database_name, created_at
+          FROM users 
+          WHERE oauth_facebook_id = ? AND status = 'active'
+        ");
+      } else {
+        return null;
+      }
+
+      $stmt->execute([$providerId]);
+      $user = $stmt->fetch();
+
+      return $user ?: null;
+    } catch (Exception $e) {
+      error_log("Error finding user by OAuth ID: " . $e->getMessage());
+      return null;
+    }
+  }
+
+  /**
    * Delete user account and their database
    */
-  public function deleteUser($email, $password)
+  public function deleteUser($email)
   {
     $masterConn = $this->getMasterConnection();
 
     try {
-      // Verify user and password
-      $stmt = $masterConn->prepare("SELECT id, password_hash, database_name FROM users WHERE email = ? AND status = 'active'");
+      // Get user information
+      $stmt = $masterConn->prepare("SELECT id, database_name FROM users WHERE email = ? AND status = 'active'");
       $stmt->execute([$email]);
       $user = $stmt->fetch();
 
-      if (!$user || !password_verify($password, $user['password_hash'])) {
-        throw new Exception("Invalid email or password");
+      if (!$user) {
+        throw new Exception("User not found");
       }
 
       $databaseName = $user['database_name'];
@@ -298,6 +449,162 @@ class UserDatabaseManager
 
     foreach ($schemas as $schema) {
       $connection->exec($schema);
+    }
+  }
+
+  /**
+   * Verify email using verification token
+   * 
+   * @param string $token Verification token
+   * @return array Result with success status
+   */
+  public function verifyEmail($token)
+  {
+    try {
+      $masterConn = $this->getMasterConnection();
+
+      // Find user with this token
+      $stmt = $masterConn->prepare("
+        SELECT id, email, email_verified, verification_token_expires_at 
+        FROM users 
+        WHERE verification_token = ? AND status = 'active'
+      ");
+      $stmt->execute([$token]);
+      $user = $stmt->fetch();
+
+      if (!$user) {
+        return ['success' => false, 'message' => 'Invalid verification token'];
+      }
+
+      // Check if already verified
+      if ($user['email_verified']) {
+        return ['success' => true, 'message' => 'Email already verified', 'already_verified' => true];
+      }
+
+      // Check if token has expired
+      if (strtotime($user['verification_token_expires_at']) < time()) {
+        return ['success' => false, 'message' => 'Verification token has expired. Please request a new verification email.', 'expired' => true];
+      }
+
+      // Update user - mark as verified and clear token
+      $stmt = $masterConn->prepare("
+        UPDATE users 
+        SET email_verified = 1, 
+            verification_token = NULL, 
+            verification_token_expires_at = NULL 
+        WHERE id = ?
+      ");
+      $stmt->execute([$user['id']]);
+
+      return [
+        'success' => true,
+        'message' => 'Email verified successfully! You can now log in.',
+        'user_email' => $user['email']
+      ];
+    } catch (Exception $e) {
+      error_log("Email verification error: " . $e->getMessage());
+      return ['success' => false, 'message' => 'Email verification failed'];
+    }
+  }
+
+  /**
+   * Resend verification email
+   * 
+   * @param string $email User email
+   * @return array Result with success status and new token
+   */
+  public function resendVerificationEmail($email)
+  {
+    try {
+      $masterConn = $this->getMasterConnection();
+
+      // Find user
+      $stmt = $masterConn->prepare("
+        SELECT id, email_verified, first_name, last_name 
+        FROM users 
+        WHERE email = ? AND status = 'active'
+      ");
+      $stmt->execute([$email]);
+      $user = $stmt->fetch();
+
+      if (!$user) {
+        return ['success' => false, 'message' => 'No account found with this email address'];
+      }
+
+      // Check if already verified
+      if ($user['email_verified']) {
+        return ['success' => false, 'message' => 'Email address is already verified'];
+      }
+
+      // Generate new verification token
+      $verificationToken = bin2hex(random_bytes(32));
+      $verificationExpiry = date('Y-m-d H:i:s', strtotime('+24 hours'));
+
+      // Update user with new token
+      $stmt = $masterConn->prepare("
+        UPDATE users 
+        SET verification_token = ?, 
+            verification_token_expires_at = ? 
+        WHERE id = ?
+      ");
+      $stmt->execute([$verificationToken, $verificationExpiry, $user['id']]);
+
+      return [
+        'success' => true,
+        'verification_token' => $verificationToken,
+        'user_name' => trim($user['first_name'] . ' ' . $user['last_name']),
+        'message' => 'Verification email sent successfully'
+      ];
+    } catch (Exception $e) {
+      error_log("Resend verification error: " . $e->getMessage());
+      return ['success' => false, 'message' => 'Failed to send verification email'];
+    }
+  }
+
+  /**
+   * Ensure authentication tables exist in master database
+   * Creates password_reset_codes and remember_me_tokens tables if they don't exist
+   */
+  public function ensureAuthTablesExist()
+  {
+    try {
+      $masterConn = $this->getMasterConnection();
+
+      // Create password_reset_codes table
+      $masterConn->exec("
+        CREATE TABLE IF NOT EXISTS password_reset_codes (
+          id INT PRIMARY KEY AUTO_INCREMENT,
+          user_id INT NOT NULL,
+          code VARCHAR(6) NOT NULL,
+          expires_at DATETIME NOT NULL,
+          used TINYINT DEFAULT 0,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          INDEX idx_user_id (user_id),
+          INDEX idx_code (code),
+          INDEX idx_expires (expires_at),
+          FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      ");
+
+      // Create remember_me_tokens table
+      $masterConn->exec("
+        CREATE TABLE IF NOT EXISTS remember_me_tokens (
+          id INT PRIMARY KEY AUTO_INCREMENT,
+          user_id INT NOT NULL,
+          token VARCHAR(64) UNIQUE NOT NULL,
+          expires_at DATETIME NOT NULL,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          INDEX idx_user_id (user_id),
+          INDEX idx_token (token),
+          INDEX idx_expires (expires_at),
+          FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      ");
+
+      return true;
+    } catch (Exception $e) {
+      error_log("Error creating auth tables: " . $e->getMessage());
+      return false;
     }
   }
 

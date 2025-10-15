@@ -487,9 +487,6 @@ include __DIR__ . '/../layouts/header.php';
             } else {
               wrapper.style.height = '400px';
             }
-
-            // Ensure canvas fills container properly
-            chart.resize();
           },
           plugins: {
             legend: {

@@ -1,0 +1,234 @@
+/**
+ * OAuth Authentication Buttons
+ * Styles for Google and Facebook login buttons
+ */
+
+.oauth-section {
+  margin: 25px 0;
+}
+
+.oauth-divider {
+  display: flex;
+  align-items: center;
+  text-align: center;
+  margin: 25px 0;
+  color: #6c757d;
+  font-size: 14px;
+}
+
+.oauth-divider::before,
+.oauth-divider::after {
+  content: "";
+  flex: 1;
+  border-bottom: 1px solid #dee2e6;
+}
+
+.oauth-divider span {
+  padding: 0 15px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.oauth-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.oauth-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 20px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: all 0.3s ease;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+}
+
+.oauth-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.oauth-btn:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.oauth-btn i {
+  margin-right: 12px;
+  font-size: 18px;
+}
+
+/* Google Button */
+.oauth-btn-google {
+  background-color: #fff;
+  border-color: #dadce0;
+  color: #202124;
+  font-weight: 600;
+}
+
+.oauth-btn-google:hover {
+  background-color: #f8f9fa;
+  border-color: #d2d4d8;
+  color: #202124;
+}
+
+/* Google icon - multicolor (keeping for fallback) */
+.oauth-btn-google i {
+  background: linear-gradient(
+    to bottom,
+    #ea4335 0%,
+    #ea4335 25%,
+    #fbbc05 25%,
+    #fbbc05 50%,
+    #34a853 50%,
+    #34a853 75%,
+    #4285f4 75%,
+    #4285f4 100%
+  );
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  font-weight: 900;
+}
+
+/* Google SVG icon styling */
+.oauth-btn-google .google-icon-svg {
+  width: 18px;
+  height: 18px;
+  margin-right: 12px;
+  flex-shrink: 0;
+}
+
+/* Facebook Button */
+.oauth-btn-facebook {
+  background-color: #1877f2;
+  border-color: #1877f2;
+  color: #fff;
+}
+
+.oauth-btn-facebook:hover {
+  background-color: #166fe5;
+  border-color: #166fe5;
+  color: #fff;
+}
+
+.oauth-btn-facebook i {
+  color: #fff;
+}
+
+/* Loading state for OAuth buttons */
+.oauth-btn.loading {
+  pointer-events: none;
+  opacity: 0.7;
+}
+
+.oauth-btn.loading::after {
+  content: "";
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  top: 50%;
+  right: 20px;
+  margin-top: -8px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  border-top-color: transparent;
+  animation: oauth-spinner 0.8s linear infinite;
+}
+
+.oauth-btn-google.loading::after {
+  border-color: #3c4043;
+  border-top-color: transparent;
+}
+
+@keyframes oauth-spinner {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Responsive adjustments */
+@media (max-width: 576px) {
+  .oauth-btn {
+    padding: 10px 16px;
+    font-size: 14px;
+  }
+
+  .oauth-btn i {
+    font-size: 16px;
+    margin-right: 10px;
+  }
+
+  .oauth-divider {
+    font-size: 13px;
+    margin: 20px 0;
+  }
+}
+
+/* Dark mode support (optional) */
+@media (prefers-color-scheme: dark) {
+  .oauth-btn-google {
+    background-color: #2d2d2d;
+    border-color: #4a4a4a;
+    color: #e8eaed;
+    font-weight: 600;
+  }
+
+  .oauth-btn-google:hover {
+    background-color: #3a3a3a;
+    border-color: #5a5a5a;
+    color: #ffffff;
+  }
+
+  .oauth-divider {
+    color: #9aa0a6;
+  }
+
+  .oauth-divider::before,
+  .oauth-divider::after {
+    border-bottom-color: #4a4a4a;
+  }
+}
+
+/* Success/Error feedback animations */
+@keyframes oauth-success-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(40, 167, 69, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 10px rgba(40, 167, 69, 0);
+  }
+}
+
+@keyframes oauth-error-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-10px);
+  }
+  75% {
+    transform: translateX(10px);
+  }
+}
+
+.oauth-btn.success {
+  animation: oauth-success-pulse 0.6s ease-out;
+}
+
+.oauth-btn.error {
+  animation: oauth-error-shake 0.4s ease-out;
+  border-color: #dc3545;
+}

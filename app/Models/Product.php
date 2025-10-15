@@ -219,26 +219,9 @@ class Product
     return $stmt->fetch(\PDO::FETCH_ASSOC);
   }
 
-  /**
-   * Check if adding a new product would exceed the tenant's product limit
-   */
-  private function checkProductLimit($userId)
-  {
-    \App\Helpers\TenantLimitHelper::checkLimit(
-      $userId,
-      'product',
-      function () use ($userId) {
-        return $this->count($userId);
-      }
-    );
-  }
-
   public function addProduct($userId, $name, $sku, $description, $price, $stock, $category_id, $supplier_id, $image, $status = 'active')
   {
     try {
-      // Check product limit before adding
-      $this->checkProductLimit($userId);
-
       // Verify that category belongs to the user (if user_id column exists in categories)
       if ($category_id) {
         $categorySql = "SELECT id FROM categories WHERE id = ?";

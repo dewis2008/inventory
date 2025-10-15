@@ -46,7 +46,7 @@ class SweetAlert
           title: '" . addslashes($title) . "',
           text: '" . addslashes($text) . "',
           " . ($footer ? "footer: '" . addslashes($footer) . "'," : "") . "
-          confirmButtonColor: '#4CAF50',
+          confirmButtonColor: '#1976d2',
           timer: 10000,
           timerProgressBar: true,
           showConfirmButton: true,
@@ -61,7 +61,7 @@ class SweetAlert
         ";
       } else {
         // Simple format
-        $alert .= self::createAlert('success', $message, '#4CAF50');
+        $alert .= self::createAlert('success', $message, '#1976d2');
       }
       unset($_SESSION['swal_success']);
       unset($_SESSION['swal_message']);

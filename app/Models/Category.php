@@ -184,26 +184,9 @@ class Category
     return $stmt->fetch(\PDO::FETCH_ASSOC);
   }
 
-  /**
-   * Check if adding a new category would exceed the tenant's category limit
-   */
-  private function checkCategoryLimit($userId)
-  {
-    \App\Helpers\TenantLimitHelper::checkLimit(
-      $userId,
-      'category',
-      function () use ($userId) {
-        return $this->count($userId);
-      }
-    );
-  }
-
   public function addCategory($userId, $name, $description, $image = null, $status = 'active')
   {
     try {
-      // Check category limit before adding
-      $this->checkCategoryLimit($userId);
-
       if (!$this->conn) {
         throw new Exception("Database connection not established");
       }

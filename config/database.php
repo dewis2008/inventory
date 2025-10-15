@@ -26,6 +26,10 @@ function getConnection()
     strpos($uri, '/login') !== false ||
     strpos($uri, '/register') !== false ||
     strpos($uri, '/account/delete') !== false ||
+    strpos($uri, '/forgot-password') !== false ||
+    strpos($uri, '/reset-password') !== false ||
+    strpos($uri, '/verify-email') !== false ||
+    strpos($uri, '/resend-verification') !== false ||
     strpos($uri, 'auth') !== false
   );
 

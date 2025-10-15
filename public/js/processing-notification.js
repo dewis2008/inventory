@@ -227,6 +227,7 @@ class ProcessingNotification {
       timerProgressBar: true,
       showConfirmButton: true,
       confirmButtonText: "OK",
+      confirmButtonColor: "#1976d2",
       allowOutsideClick: false,
       padding: "2em",
       customClass: {
@@ -341,6 +342,7 @@ class ProcessingNotification {
       timer: 3000,
       timerProgressBar: true,
       showConfirmButton: true,
+      confirmButtonColor: "#1976d2",
       allowOutsideClick: false,
       padding: "2em",
     });

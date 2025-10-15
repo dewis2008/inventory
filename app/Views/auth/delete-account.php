@@ -243,14 +243,6 @@
 
       <form method="POST" action="/inventory/public/account/delete" id="deleteForm">
         <div class="form-group">
-          <label for="password" class="form-label">
-            <i class="fas fa-lock me-2"></i>Confirm Your Password
-          </label>
-          <input type="password" class="form-control" id="password" name="password"
-            placeholder="Enter your current password" required>
-        </div>
-
-        <div class="form-group">
           <label for="confirmation" class="form-label">
             <i class="fas fa-keyboard me-2"></i>Type <span class="danger-text">"DELETE"</span> to confirm
           </label>
@@ -280,16 +272,14 @@
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
   <script>
     document.addEventListener('DOMContentLoaded', function() {
-      const passwordInput = document.getElementById('password');
       const confirmationInput = document.getElementById('confirmation');
       const deleteButton = document.getElementById('deleteButton');
       const deleteForm = document.getElementById('deleteForm');
 
       function checkFormValidity() {
-        const passwordValid = passwordInput.value.length > 0;
         const confirmationValid = confirmationInput.value === 'DELETE';
 
-        deleteButton.disabled = !(passwordValid && confirmationValid);
+        deleteButton.disabled = !confirmationValid;
 
         if (confirmationValid) {
           confirmationInput.style.borderColor = '#28a745';
@@ -300,7 +290,6 @@
         }
       }
 
-      passwordInput.addEventListener('input', checkFormValidity);
       confirmationInput.addEventListener('input', checkFormValidity);
 
       deleteForm.addEventListener('submit', function(e) {

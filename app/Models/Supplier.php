@@ -210,55 +210,9 @@ class Supplier
     return $stmt->fetch(\PDO::FETCH_ASSOC);
   }
 
-  /**
-   * Check if adding a new supplier would exceed the tenant's supplier limit
-   */
-  private function checkSupplierLimit($userId)
-  {
-    try {
-      // Get current tenant ID from session or context
-      $tenantId = $_SESSION['tenant_id'] ?? null;
-      if (!$tenantId) {
-        // If no tenant context, skip limit check (for backwards compatibility)
-        return;
-      }
-
-      // Get tenant configurations
-      $masterConn = getMasterConnection();
-      require_once __DIR__ . '/Tenant.php';
-      $tenantModel = new Tenant($masterConn);
-      $configs = $tenantModel->getTenantConfigurations($tenantId);
-
-      // Check if max_suppliers limit exists
-      if (!isset($configs['max_suppliers'])) {
-        // No limit configured, allow creation
-        return;
-      }
-
-      $maxSuppliers = (int)$configs['max_suppliers'];
-
-      // Count current suppliers for the user
-      $currentCount = $this->count($userId);
-
-      if ($currentCount >= $maxSuppliers) {
-        throw new Exception("Supplier limit reached. You can have a maximum of {$maxSuppliers} suppliers. Please delete some suppliers or upgrade your plan to add more.");
-      }
-    } catch (Exception $e) {
-      // If it's our custom limit exception, re-throw it
-      if (strpos($e->getMessage(), 'Supplier limit reached') !== false) {
-        throw $e;
-      }
-      // For other errors (like missing tenant info), log and continue
-      error_log("Error checking supplier limit: " . $e->getMessage());
-    }
-  }
-
   public function createSupplier($userId, $data)
   {
     try {
-      // Check supplier limit before adding
-      $this->checkSupplierLimit($userId);
-
       // Validate required fields
       $requiredFields = ['name', 'email'];
       foreach ($requiredFields as $field) {

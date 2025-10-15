@@ -35,12 +35,25 @@ use App\Helpers\ActivityLogger;
 $uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 $uri = trim($uri, '/');
 
+// Check remember me token for auto-login (before routing)
+AuthController::checkRememberMe();
+
 // Check if this is a public route
 $publicRoutes = [
   'inventory/public/login',
   'inventory/public/register',
+  'inventory/public/forgot-password',
+  'inventory/public/forgot-password/send',
+  'inventory/public/reset-password',
+  'inventory/public/reset-password/verify',
+  'inventory/public/verify-email',
+  'inventory/public/resend-verification',
   'inventory/public/auth/check-duplicate-username',
-  'inventory/public/auth/check-duplicate-email'
+  'inventory/public/auth/check-duplicate-email',
+  'inventory/public/auth/google',
+  'inventory/public/auth/google/callback',
+  'inventory/public/auth/facebook',
+  'inventory/public/auth/facebook/callback'
 ];
 
 $isPublicRoute = in_array($uri, $publicRoutes);
@@ -111,6 +124,48 @@ if ($uri === 'inventory/public/login') {
 } elseif ($uri === 'inventory/public/auth/check-duplicate-email') {
   $controller = new AuthController($conn);
   $controller->checkDuplicateEmail();
+} elseif ($uri === 'inventory/public/auth/google') {
+  $controller = new AuthController($conn);
+  $controller->redirectToGoogle();
+} elseif ($uri === 'inventory/public/auth/google/callback') {
+  $controller = new AuthController($conn);
+  $controller->handleGoogleCallback();
+} elseif ($uri === 'inventory/public/auth/facebook') {
+  $controller = new AuthController($conn);
+  $controller->redirectToFacebook();
+} elseif ($uri === 'inventory/public/auth/facebook/callback') {
+  $controller = new AuthController($conn);
+  $controller->handleFacebookCallback();
+} elseif ($uri === 'inventory/public/forgot-password') {
+  $controller = new AuthController($conn);
+  if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $controller->sendResetCode();
+  } else {
+    $controller->showForgotPassword();
+  }
+} elseif ($uri === 'inventory/public/forgot-password/send') {
+  $controller = new AuthController($conn);
+  $controller->sendResetCode();
+} elseif ($uri === 'inventory/public/reset-password') {
+  $controller = new AuthController($conn);
+  if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $controller->resetPassword();
+  } else {
+    $controller->showResetPassword();
+  }
+} elseif ($uri === 'inventory/public/reset-password/verify') {
+  $controller = new AuthController($conn);
+  $controller->resetPassword();
+} elseif ($uri === 'inventory/public/verify-email') {
+  $controller = new AuthController($conn);
+  $controller->verifyEmail();
+} elseif ($uri === 'inventory/public/resend-verification') {
+  $controller = new AuthController($conn);
+  if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $controller->resendVerification();
+  } else {
+    $controller->showResendVerification();
+  }
 } elseif ($uri === 'inventory/public/account/delete') {
   // Account deletion requires special handling due to tenant deletion
   try {

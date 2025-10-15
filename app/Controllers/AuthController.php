@@ -3,10 +3,16 @@
 namespace App\Controllers;
 
 use App\Helpers\RateLimiter;
+use App\Helpers\EmailHelper;
 use Exception;
+use League\OAuth2\Client\Provider\Google;
+use League\OAuth2\Client\Provider\Facebook;
 
 require_once __DIR__ . '/../../config/user_database.php';
 require_once __DIR__ . '/../../config/security.php';
+require_once __DIR__ . '/../../config/oauth.php';
+require_once __DIR__ . '/../../config/email.php';
+require_once __DIR__ . '/../../config/env.php';
 
 class AuthController
 {
@@ -155,6 +161,11 @@ class AuthController
         $_SESSION['user_database'] = $user['database_name']; // Store user's database name
         $_SESSION['created_at'] = $user['created_at'] ?? null;
 
+        // Handle Remember Me functionality
+        if (isset($_POST['remember_me']) && $_POST['remember_me'] == '1') {
+          $this->createRememberMeToken($user['id']);
+        }
+
         header('Location: /inventory/public/dashboard');
         exit();
       } else {
@@ -196,6 +207,9 @@ class AuthController
     $success = $_SESSION['success'] ?? null;
     unset($_SESSION['success']);
 
+    // Get reCAPTCHA site key
+    $recaptchaSiteKey = \RecaptchaConfig::getSiteKey();
+
     require_once __DIR__ . '/../Views/auth/register.php';
   }
 
@@ -218,9 +232,28 @@ class AuthController
     $confirmPassword = $_POST['confirm_password'] ?? '';
     $firstName = trim($_POST['first_name'] ?? '');
     $lastName = trim($_POST['last_name'] ?? '');
+    $recaptchaResponse = $_POST['g-recaptcha-response'] ?? '';
 
     // Validate input with individual field errors for better UX
     $errors = [];
+
+    // Validate reCAPTCHA first
+    if (empty($recaptchaResponse)) {
+      $errors['recaptcha'] = 'Please complete the reCAPTCHA verification';
+    } else {
+      $remoteIp = $_SERVER['REMOTE_ADDR'] ?? null;
+      $recaptchaResult = \RecaptchaConfig::verify($recaptchaResponse, $remoteIp);
+
+      if (!$recaptchaResult['success']) {
+        $errorCodes = $recaptchaResult['error_codes'];
+        if (in_array('timeout-or-duplicate', $errorCodes)) {
+          $errors['recaptcha'] = 'reCAPTCHA has expired. Please try again.';
+        } else {
+          $errors['recaptcha'] = 'reCAPTCHA verification failed. Please try again.';
+        }
+        error_log('reCAPTCHA verification failed: ' . implode(', ', $errorCodes));
+      }
+    }
 
     if (empty($username)) {
       $errors['username'] = 'Username is required';
@@ -285,7 +318,21 @@ class AuthController
       $result = $manager->createUser($userData);
 
       if ($result['success']) {
-        $_SESSION['success'] = 'Registration successful! Your personal inventory database has been created. Please log in.';
+        // Send verification email if email is not already verified (OAuth users are auto-verified)
+        if (!$result['email_verified'] && isset($result['verification_token'])) {
+          $userName = trim($firstName . ' ' . $lastName);
+          $emailSent = EmailHelper::sendEmailVerification($email, $userName, $result['verification_token']);
+
+          if ($emailSent) {
+            $_SESSION['success'] = 'Registration successful! Please check your email to verify your account before logging in.';
+          } else {
+            $_SESSION['success'] = 'Registration successful! However, we couldn\'t send the verification email. Please contact support.';
+            error_log("Failed to send verification email to {$email}");
+          }
+        } else {
+          $_SESSION['success'] = 'Registration successful! Your personal inventory database has been created. Please log in.';
+        }
+
         header('Location: /inventory/public/login');
         exit();
       } else {
@@ -328,6 +375,9 @@ class AuthController
    */
   public function logout()
   {
+    // Clear remember me token if it exists
+    self::clearRememberMe();
+
     // Destroy the current session to log user out
     session_destroy();
 
@@ -569,15 +619,10 @@ class AuthController
       exit();
     }
 
-    $password = $_POST['password'] ?? '';
     $confirmation = $_POST['confirmation'] ?? '';
 
-    // Validate input - require both password and explicit confirmation
+    // Validate input - require explicit confirmation
     $errors = [];
-
-    if (empty($password)) {
-      $errors[] = 'Password is required to delete your account';
-    }
 
     // User must type exactly "DELETE" to confirm - prevents accidental deletion
     if ($confirmation !== 'DELETE') {
@@ -605,7 +650,7 @@ class AuthController
 
       // SECOND: Now delete the account and database
       $manager = \UserDatabaseManager::getInstance();
-      $result = $manager->deleteUser($email, $password);
+      $result = $manager->deleteUser($email);
 
       if ($result['success']) {
         // Clear any remaining session data
@@ -655,10 +700,7 @@ class AuthController
         error_log("Could not verify account deletion status: " . $checkError->getMessage());
       }
 
-      if (strpos($e->getMessage(), 'Invalid password') !== false) {
-        $_SESSION['swal_error'] = true;
-        $_SESSION['swal_message'] = 'Invalid Password|The password you entered is incorrect.|Please log in again and try deleting your account with the correct password.';
-      } elseif (strpos($e->getMessage(), 'not found') !== false) {
+      if (strpos($e->getMessage(), 'not found') !== false) {
         $_SESSION['swal_error'] = true;
         $_SESSION['swal_message'] = 'Account Not Found|Your account was not found or has already been deleted.|No further action is required.';
       } else {
@@ -667,6 +709,855 @@ class AuthController
       }
 
       header('Location: /inventory/public/login');
+      exit();
+    }
+  }
+
+  /**
+   * Redirect to Google OAuth
+   */
+  public function redirectToGoogle()
+  {
+    try {
+      // Check if Google OAuth is configured
+      if (!\OAuthConfig::isGoogleConfigured()) {
+        $_SESSION['errors'] = ['general' => 'Google authentication is not configured. Please contact administrator.'];
+        header('Location: /inventory/public/login');
+        exit();
+      }
+
+      $provider = new Google(\OAuthConfig::getGoogleConfig());
+
+      // Generate state for CSRF protection
+      $state = bin2hex(random_bytes(16));
+      $_SESSION['oauth_state'] = $state;
+
+      $authUrl = $provider->getAuthorizationUrl([
+        'state' => $state,
+        'scope' => ['email', 'profile']
+      ]);
+
+      header('Location: ' . $authUrl);
+      exit();
+    } catch (Exception $e) {
+      error_log("Google OAuth redirect error: " . $e->getMessage());
+      $_SESSION['errors'] = ['general' => 'Failed to connect to Google. Please try again.'];
+      header('Location: /inventory/public/login');
+      exit();
+    }
+  }
+
+  /**
+   * Handle Google OAuth callback
+   */
+  public function handleGoogleCallback()
+  {
+    try {
+      // Validate state to prevent CSRF
+      if (
+        empty($_GET['state']) ||
+        empty($_SESSION['oauth_state']) ||
+        $_GET['state'] !== $_SESSION['oauth_state']
+      ) {
+        throw new Exception('Invalid state parameter');
+      }
+
+      // Clear state
+      unset($_SESSION['oauth_state']);
+
+      // Check for errors from OAuth provider
+      if (isset($_GET['error'])) {
+        throw new Exception('OAuth error: ' . ($_GET['error_description'] ?? $_GET['error']));
+      }
+
+      if (empty($_GET['code'])) {
+        throw new Exception('No authorization code received');
+      }
+
+      $provider = new Google(\OAuthConfig::getGoogleConfig());
+
+      // Get access token
+      $token = $provider->getAccessToken('authorization_code', [
+        'code' => $_GET['code']
+      ]);
+
+      // Get user details
+      $googleUser = $provider->getResourceOwner($token);
+      $googleData = $googleUser->toArray();
+
+      // Extract user information
+      $email = $googleData['email'] ?? null;
+      $googleId = $googleData['sub'] ?? $googleData['id'] ?? null;
+      $firstName = $googleData['given_name'] ?? '';
+      $lastName = $googleData['family_name'] ?? '';
+      $fullName = $googleData['name'] ?? '';
+
+      if (!$email || !$googleId) {
+        throw new Exception('Unable to retrieve email or user ID from Google');
+      }
+
+      // Process OAuth login/registration
+      $this->processOAuthLogin('google', $googleId, $email, $firstName, $lastName, $fullName);
+    } catch (Exception $e) {
+      error_log("Google OAuth callback error: " . $e->getMessage());
+      $_SESSION['errors'] = ['general' => 'Google authentication failed: ' . $e->getMessage()];
+      header('Location: /inventory/public/login');
+      exit();
+    }
+  }
+
+  /**
+   * Redirect to Facebook OAuth
+   */
+  public function redirectToFacebook()
+  {
+    try {
+      // Check if Facebook OAuth is configured
+      if (!\OAuthConfig::isFacebookConfigured()) {
+        $_SESSION['errors'] = ['general' => 'Facebook authentication is not configured. Please contact administrator.'];
+        header('Location: /inventory/public/login');
+        exit();
+      }
+
+      $provider = new Facebook(\OAuthConfig::getFacebookConfig());
+
+      // Generate state for CSRF protection
+      $state = bin2hex(random_bytes(16));
+      $_SESSION['oauth_state'] = $state;
+
+      $authUrl = $provider->getAuthorizationUrl([
+        'state' => $state,
+        'scope' => ['email', 'public_profile']
+      ]);
+
+      header('Location: ' . $authUrl);
+      exit();
+    } catch (Exception $e) {
+      error_log("Facebook OAuth redirect error: " . $e->getMessage());
+      $_SESSION['errors'] = ['general' => 'Failed to connect to Facebook. Please try again.'];
+      header('Location: /inventory/public/login');
+      exit();
+    }
+  }
+
+  /**
+   * Handle Facebook OAuth callback
+   */
+  public function handleFacebookCallback()
+  {
+    try {
+      // Validate state to prevent CSRF
+      if (
+        empty($_GET['state']) ||
+        empty($_SESSION['oauth_state']) ||
+        $_GET['state'] !== $_SESSION['oauth_state']
+      ) {
+        throw new Exception('Invalid state parameter');
+      }
+
+      // Clear state
+      unset($_SESSION['oauth_state']);
+
+      // Check for errors from OAuth provider
+      if (isset($_GET['error'])) {
+        throw new Exception('OAuth error: ' . ($_GET['error_description'] ?? $_GET['error']));
+      }
+
+      if (empty($_GET['code'])) {
+        throw new Exception('No authorization code received');
+      }
+
+      $provider = new Facebook(\OAuthConfig::getFacebookConfig());
+
+      // Get access token
+      $token = $provider->getAccessToken('authorization_code', [
+        'code' => $_GET['code']
+      ]);
+
+      // Get user details
+      $facebookUser = $provider->getResourceOwner($token);
+      $facebookData = $facebookUser->toArray();
+
+      // Extract user information
+      $email = $facebookData['email'] ?? null;
+      $facebookId = $facebookData['id'] ?? null;
+      $firstName = $facebookData['first_name'] ?? '';
+      $lastName = $facebookData['last_name'] ?? '';
+      $fullName = $facebookData['name'] ?? '';
+
+      if (!$email) {
+        throw new Exception('Unable to retrieve email from Facebook. Please ensure you granted email permission.');
+      }
+
+      if (!$facebookId) {
+        throw new Exception('Unable to retrieve user ID from Facebook');
+      }
+
+      // Process OAuth login/registration
+      $this->processOAuthLogin('facebook', $facebookId, $email, $firstName, $lastName, $fullName);
+    } catch (Exception $e) {
+      error_log("Facebook OAuth callback error: " . $e->getMessage());
+      $_SESSION['errors'] = ['general' => 'Facebook authentication failed: ' . $e->getMessage()];
+      header('Location: /inventory/public/login');
+      exit();
+    }
+  }
+
+  /**
+   * Process OAuth login/registration
+   * Handles both new user creation and linking to existing accounts
+   * 
+   * @param string $provider OAuth provider (google, facebook)
+   * @param string $providerId OAuth provider user ID
+   * @param string $email User email
+   * @param string $firstName User first name
+   * @param string $lastName User last name
+   * @param string $fullName User full name
+   */
+  private function processOAuthLogin($provider, $providerId, $email, $firstName, $lastName, $fullName)
+  {
+    try {
+      $manager = \UserDatabaseManager::getInstance();
+
+      // Check if user already exists with this OAuth ID
+      $user = $manager->findUserByOAuthId($provider, $providerId);
+
+      if ($user) {
+        // User exists with OAuth ID, log them in
+        $this->createOAuthSession($user);
+        header('Location: /inventory/public/dashboard');
+        exit();
+      }
+
+      // Check if user exists with this email
+      $masterConn = getMasterConnection();
+      $stmt = $masterConn->prepare("SELECT id, username, email, first_name, last_name, database_name, created_at FROM users WHERE email = ? AND status = 'active'");
+      $stmt->execute([$email]);
+      $existingUser = $stmt->fetch();
+
+      if ($existingUser) {
+        // User exists with same email - link OAuth account
+        $manager->linkOAuthProvider($existingUser['id'], $provider, $providerId);
+
+        // Log user in
+        $this->createOAuthSession($existingUser);
+        header('Location: /inventory/public/dashboard');
+        exit();
+      }
+
+      // New user - create account
+      $username = $this->generateUsernameFromEmail($email);
+
+      // Ensure username is unique
+      $baseUsername = $username;
+      $counter = 1;
+      while ($this->usernameExists($username)) {
+        $username = $baseUsername . $counter;
+        $counter++;
+      }
+
+      // Split full name if first/last names are empty
+      if (empty($firstName) && empty($lastName) && !empty($fullName)) {
+        $nameParts = explode(' ', $fullName, 2);
+        $firstName = $nameParts[0] ?? '';
+        $lastName = $nameParts[1] ?? '';
+      }
+
+      $userData = [
+        'username' => $username,
+        'email' => $email,
+        'first_name' => $firstName,
+        'last_name' => $lastName,
+        'oauth_provider' => $provider,
+        'oauth_id' => $providerId
+      ];
+
+      $result = $manager->createUser($userData);
+
+      if ($result['success']) {
+        // Get created user
+        $stmt = $masterConn->prepare("SELECT id, username, email, first_name, last_name, database_name, created_at FROM users WHERE id = ?");
+        $stmt->execute([$result['user_id']]);
+        $newUser = $stmt->fetch();
+
+        // Log user in
+        $this->createOAuthSession($newUser);
+        header('Location: /inventory/public/dashboard');
+        exit();
+      } else {
+        throw new Exception('Failed to create user account');
+      }
+    } catch (Exception $e) {
+      error_log("OAuth login processing error: " . $e->getMessage());
+      throw $e;
+    }
+  }
+
+  /**
+   * Create session for OAuth authenticated user
+   * 
+   * @param array $user User data from database
+   */
+  private function createOAuthSession($user)
+  {
+    // Regenerate session ID for security
+    session_regenerate_id(true);
+
+    // Set session variables
+    $_SESSION['user_id'] = $user['id'];
+    $_SESSION['username'] = $user['username'];
+    $_SESSION['email'] = $user['email'];
+    $_SESSION['first_name'] = $user['first_name'];
+    $_SESSION['last_name'] = $user['last_name'];
+    $_SESSION['user_database'] = $user['database_name'];
+    $_SESSION['created_at'] = $user['created_at'] ?? null;
+
+    // Update last login
+    try {
+      $masterConn = getMasterConnection();
+      $stmt = $masterConn->prepare("UPDATE users SET last_login = NOW() WHERE id = ?");
+      $stmt->execute([$user['id']]);
+    } catch (Exception $e) {
+      error_log("Failed to update last login: " . $e->getMessage());
+    }
+  }
+
+  /**
+   * Generate username from email
+   * 
+   * @param string $email Email address
+   * @return string Generated username
+   */
+  private function generateUsernameFromEmail($email)
+  {
+    $username = explode('@', $email)[0];
+    // Remove special characters, keep only alphanumeric and underscore
+    $username = preg_replace('/[^a-zA-Z0-9_]/', '', $username);
+    // Ensure minimum length
+    if (strlen($username) < 3) {
+      $username = 'user_' . substr(md5($email), 0, 6);
+    }
+    return $username;
+  }
+
+  /**
+   * Check if username exists in database
+   * 
+   * @param string $username Username to check
+   * @return bool True if username exists
+   */
+  private function usernameExists($username)
+  {
+    try {
+      $masterConn = getMasterConnection();
+      $stmt = $masterConn->prepare("SELECT COUNT(*) FROM users WHERE username = ? AND status = 'active'");
+      $stmt->execute([$username]);
+      return $stmt->fetchColumn() > 0;
+    } catch (Exception $e) {
+      error_log("Username check error: " . $e->getMessage());
+      return false;
+    }
+  }
+
+  /**
+   * Show forgot password form
+   */
+  public function showForgotPassword()
+  {
+    // If user is already logged in, redirect to dashboard
+    if (self::isLoggedIn()) {
+      header('Location: /inventory/public/dashboard');
+      exit();
+    }
+
+    $error = $_SESSION['error'] ?? null;
+    $errors = $_SESSION['errors'] ?? null;
+    $formData = $_SESSION['form_data'] ?? null;
+    unset($_SESSION['error'], $_SESSION['errors'], $_SESSION['form_data']);
+
+    $success = $_SESSION['success'] ?? null;
+    unset($_SESSION['success']);
+
+    require_once __DIR__ . '/../Views/auth/forgot-password.php';
+  }
+
+  /**
+   * Send password reset code via email
+   */
+  public function sendResetCode()
+  {
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+      header('Location: /inventory/public/forgot-password');
+      exit();
+    }
+
+    $email = trim($_POST['email'] ?? '');
+
+    // Validate input
+    $errors = [];
+    if (empty($email)) {
+      $errors['email'] = 'Email is required';
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+      $errors['email'] = 'Please enter a valid email address';
+    }
+
+    if (!empty($errors)) {
+      $_SESSION['errors'] = $errors;
+      $_SESSION['form_data'] = ['email' => $email];
+      header('Location: /inventory/public/forgot-password');
+      exit();
+    }
+
+    try {
+      // Ensure auth tables exist
+      $manager = \UserDatabaseManager::getInstance();
+      $manager->ensureAuthTablesExist();
+
+      $masterConn = getMasterConnection();
+
+      // Check if user exists
+      $stmt = $masterConn->prepare("SELECT id, first_name, last_name FROM users WHERE email = ? AND status = 'active'");
+      $stmt->execute([$email]);
+      $user = $stmt->fetch();
+
+      if (!$user) {
+        // Email doesn't exist in the database
+        $_SESSION['error'] = 'No account found with this email address.';
+        $_SESSION['form_data'] = ['email' => $email];
+        header('Location: /inventory/public/forgot-password');
+        exit();
+      }
+
+      // Generate 6-digit code
+      $code = EmailHelper::generateVerificationCode();
+
+      // Set expiration (15 minutes from now)
+      $expiresAt = date('Y-m-d H:i:s', strtotime('+15 minutes'));
+
+      // Invalidate any existing codes for this user
+      $stmt = $masterConn->prepare("UPDATE password_reset_codes SET used = 1 WHERE user_id = ?");
+      $stmt->execute([$user['id']]);
+
+      // Store new code in database
+      $stmt = $masterConn->prepare("
+        INSERT INTO password_reset_codes (user_id, code, expires_at) 
+        VALUES (?, ?, ?)
+      ");
+      $stmt->execute([$user['id'], $code, $expiresAt]);
+
+      // Send email with code
+      $userName = trim($user['first_name'] . ' ' . $user['last_name']);
+      $emailSent = EmailHelper::sendPasswordResetCode($email, $userName, $code);
+
+      if ($emailSent) {
+        $_SESSION['success'] = 'A verification code has been sent to your email. Please check your inbox.';
+      } else {
+        $_SESSION['error'] = 'Failed to send verification code. Please try again later.';
+        error_log("Failed to send password reset email to {$email}");
+      }
+
+      header('Location: /inventory/public/reset-password');
+      exit();
+    } catch (Exception $e) {
+      error_log("Password reset code generation error: " . $e->getMessage());
+      $_SESSION['error'] = 'An error occurred. Please try again later.';
+      header('Location: /inventory/public/forgot-password');
+      exit();
+    }
+  }
+
+  /**
+   * Show reset password form
+   */
+  public function showResetPassword()
+  {
+    // If user is already logged in, redirect to dashboard
+    if (self::isLoggedIn()) {
+      header('Location: /inventory/public/dashboard');
+      exit();
+    }
+
+    $error = $_SESSION['error'] ?? null;
+    $errors = $_SESSION['errors'] ?? null;
+    $formData = $_SESSION['form_data'] ?? null;
+    unset($_SESSION['error'], $_SESSION['errors'], $_SESSION['form_data']);
+
+    $success = $_SESSION['success'] ?? null;
+    unset($_SESSION['success']);
+
+    require_once __DIR__ . '/../Views/auth/reset-password.php';
+  }
+
+  /**
+   * Verify code and reset password
+   */
+  public function resetPassword()
+  {
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+      header('Location: /inventory/public/reset-password');
+      exit();
+    }
+
+    $code = trim($_POST['code'] ?? '');
+    $password = $_POST['password'] ?? '';
+    $confirmPassword = $_POST['confirm_password'] ?? '';
+
+    // Validate input
+    $errors = [];
+
+    if (empty($code)) {
+      $errors['code'] = 'Verification code is required';
+    } elseif (!preg_match('/^[0-9]{6}$/', $code)) {
+      $errors['code'] = 'Invalid verification code format';
+    }
+
+    if (empty($password)) {
+      $errors['password'] = 'Password is required';
+    } else {
+      $passwordErrors = $this->validatePassword($password);
+      if (!empty($passwordErrors)) {
+        $errors['password'] = implode('. ', $passwordErrors);
+      }
+    }
+
+    if ($password !== $confirmPassword) {
+      $errors['confirm_password'] = 'Passwords do not match';
+    }
+
+    if (!empty($errors)) {
+      $_SESSION['errors'] = $errors;
+      $_SESSION['form_data'] = ['code' => $code];
+      header('Location: /inventory/public/reset-password');
+      exit();
+    }
+
+    try {
+      $masterConn = getMasterConnection();
+
+      // Find valid code
+      $stmt = $masterConn->prepare("
+        SELECT user_id, expires_at 
+        FROM password_reset_codes 
+        WHERE code = ? AND used = 0
+        ORDER BY created_at DESC 
+        LIMIT 1
+      ");
+      $stmt->execute([$code]);
+      $resetCode = $stmt->fetch();
+
+      if (!$resetCode) {
+        $_SESSION['errors'] = ['code' => 'Invalid or already used verification code'];
+        $_SESSION['form_data'] = ['code' => $code];
+        header('Location: /inventory/public/reset-password');
+        exit();
+      }
+
+      // Check if code has expired
+      if (strtotime($resetCode['expires_at']) < time()) {
+        $_SESSION['errors'] = ['code' => 'Verification code has expired. Please request a new one.'];
+        header('Location: /inventory/public/reset-password');
+        exit();
+      }
+
+      // Get current password hash to check if new password is the same
+      $stmt = $masterConn->prepare("SELECT password_hash FROM users WHERE id = ?");
+      $stmt->execute([$resetCode['user_id']]);
+      $user = $stmt->fetch();
+
+      // Check if new password is the same as current password
+      if ($user && !empty($user['password_hash']) && password_verify($password, $user['password_hash'])) {
+        $_SESSION['errors'] = ['password' => 'New password cannot be the same as your current password. Please choose a different password.'];
+        $_SESSION['form_data'] = ['code' => $code];
+        header('Location: /inventory/public/reset-password');
+        exit();
+      }
+
+      // Update password
+      $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
+      $stmt = $masterConn->prepare("UPDATE users SET password_hash = ? WHERE id = ?");
+      $stmt->execute([$hashedPassword, $resetCode['user_id']]);
+
+      // Mark code as used
+      $stmt = $masterConn->prepare("UPDATE password_reset_codes SET used = 1 WHERE code = ?");
+      $stmt->execute([$code]);
+
+      // Clear any remember me tokens for this user (force re-login)
+      $stmt = $masterConn->prepare("DELETE FROM remember_me_tokens WHERE user_id = ?");
+      $stmt->execute([$resetCode['user_id']]);
+
+      $_SESSION['success'] = 'Password reset successful! You can now log in with your new password.';
+      header('Location: /inventory/public/login');
+      exit();
+    } catch (Exception $e) {
+      error_log("Password reset error: " . $e->getMessage());
+      $_SESSION['error'] = 'An error occurred while resetting your password. Please try again.';
+      header('Location: /inventory/public/reset-password');
+      exit();
+    }
+  }
+
+  /**
+   * Create remember me token and set cookie
+   * 
+   * @param int $userId User ID
+   */
+  private function createRememberMeToken($userId)
+  {
+    try {
+      // Ensure auth tables exist
+      $manager = \UserDatabaseManager::getInstance();
+      $manager->ensureAuthTablesExist();
+
+      $masterConn = getMasterConnection();
+
+      // Generate secure token
+      $token = bin2hex(random_bytes(32));
+
+      // Set expiration (30 days from now)
+      $expiresAt = date('Y-m-d H:i:s', strtotime('+30 days'));
+
+      // Store token in database
+      $stmt = $masterConn->prepare("
+        INSERT INTO remember_me_tokens (user_id, token, expires_at) 
+        VALUES (?, ?, ?)
+      ");
+      $stmt->execute([$userId, $token, $expiresAt]);
+
+      // Set cookie (30 days)
+      setcookie(
+        'remember_me_token',
+        $token,
+        [
+          'expires' => strtotime('+30 days'),
+          'path' => '/inventory/public/',
+          'domain' => '',
+          'secure' => false, // Set to true in production with HTTPS
+          'httponly' => true,
+          'samesite' => 'Lax'
+        ]
+      );
+
+      return true;
+    } catch (Exception $e) {
+      error_log("Remember me token creation error: " . $e->getMessage());
+      return false;
+    }
+  }
+
+  /**
+   * Check and process remember me token for auto-login
+   * Should be called before routing
+   * 
+   * @return bool True if auto-login successful
+   */
+  public static function checkRememberMe()
+  {
+    // Skip if already logged in
+    if (self::isLoggedIn()) {
+      return false;
+    }
+
+    // Check if remember me cookie exists
+    if (!isset($_COOKIE['remember_me_token'])) {
+      return false;
+    }
+
+    try {
+      $token = $_COOKIE['remember_me_token'];
+
+      // Ensure auth tables exist
+      $manager = \UserDatabaseManager::getInstance();
+      $manager->ensureAuthTablesExist();
+
+      $masterConn = getMasterConnection();
+
+      // Find valid token
+      $stmt = $masterConn->prepare("
+        SELECT rt.user_id, rt.expires_at, u.* 
+        FROM remember_me_tokens rt
+        JOIN users u ON rt.user_id = u.id
+        WHERE rt.token = ? AND u.status = 'active'
+      ");
+      $stmt->execute([$token]);
+      $result = $stmt->fetch();
+
+      if (!$result) {
+        // Invalid token, clear cookie
+        setcookie('remember_me_token', '', time() - 3600, '/inventory/public/');
+        return false;
+      }
+
+      // Check if token has expired
+      if (strtotime($result['expires_at']) < time()) {
+        // Expired token, delete from DB and clear cookie
+        $stmt = $masterConn->prepare("DELETE FROM remember_me_tokens WHERE token = ?");
+        $stmt->execute([$token]);
+        setcookie('remember_me_token', '', time() - 3600, '/inventory/public/');
+        return false;
+      }
+
+      // Valid token - log user in
+      session_regenerate_id(true);
+
+      $_SESSION['user_id'] = $result['id'];
+      $_SESSION['username'] = $result['username'];
+      $_SESSION['email'] = $result['email'];
+      $_SESSION['first_name'] = $result['first_name'];
+      $_SESSION['last_name'] = $result['last_name'];
+      $_SESSION['user_database'] = $result['database_name'];
+      $_SESSION['created_at'] = $result['created_at'] ?? null;
+      $_SESSION['auto_login'] = true; // Flag to indicate auto-login
+
+      return true;
+    } catch (Exception $e) {
+      error_log("Remember me check error: " . $e->getMessage());
+      return false;
+    }
+  }
+
+  /**
+   * Clear remember me token (on logout)
+   */
+  public static function clearRememberMe()
+  {
+    if (isset($_COOKIE['remember_me_token'])) {
+      try {
+        $token = $_COOKIE['remember_me_token'];
+        $masterConn = getMasterConnection();
+
+        // Delete token from database
+        $stmt = $masterConn->prepare("DELETE FROM remember_me_tokens WHERE token = ?");
+        $stmt->execute([$token]);
+      } catch (Exception $e) {
+        error_log("Remember me cleanup error: " . $e->getMessage());
+      }
+
+      // Clear cookie
+      setcookie('remember_me_token', '', time() - 3600, '/inventory/public/');
+    }
+  }
+
+  /**
+   * Verify email address with token
+   */
+  public function verifyEmail()
+  {
+    // Get token from query string
+    $token = $_GET['token'] ?? '';
+
+    if (empty($token)) {
+      $_SESSION['error'] = 'Invalid verification link. No token provided.';
+      header('Location: /inventory/public/login');
+      exit();
+    }
+
+    try {
+      $manager = \UserDatabaseManager::getInstance();
+      $result = $manager->verifyEmail($token);
+
+      if ($result['success']) {
+        if (isset($result['already_verified']) && $result['already_verified']) {
+          $_SESSION['success'] = 'Your email is already verified. You can log in now.';
+        } else {
+          $_SESSION['success'] = 'Email verified successfully! You can now log in to your account.';
+        }
+        header('Location: /inventory/public/login');
+        exit();
+      } else {
+        // Check if token expired
+        if (isset($result['expired']) && $result['expired']) {
+          $_SESSION['error'] = $result['message'];
+          $_SESSION['show_resend'] = true;
+          header('Location: /inventory/public/resend-verification');
+          exit();
+        }
+
+        $_SESSION['error'] = $result['message'];
+        header('Location: /inventory/public/login');
+        exit();
+      }
+    } catch (Exception $e) {
+      error_log("Email verification error: " . $e->getMessage());
+      $_SESSION['error'] = 'An error occurred during email verification. Please try again.';
+      header('Location: /inventory/public/login');
+      exit();
+    }
+  }
+
+  /**
+   * Show resend verification email form
+   */
+  public function showResendVerification()
+  {
+    // If user is already logged in, redirect to dashboard
+    if (self::isLoggedIn()) {
+      header('Location: /inventory/public/dashboard');
+      exit();
+    }
+
+    $error = $_SESSION['error'] ?? null;
+    $errors = $_SESSION['errors'] ?? null;
+    $formData = $_SESSION['form_data'] ?? null;
+    $showResend = $_SESSION['show_resend'] ?? false;
+    unset($_SESSION['error'], $_SESSION['errors'], $_SESSION['form_data'], $_SESSION['show_resend']);
+
+    $success = $_SESSION['success'] ?? null;
+    unset($_SESSION['success']);
+
+    require_once __DIR__ . '/../Views/auth/resend-verification.php';
+  }
+
+  /**
+   * Resend verification email
+   */
+  public function resendVerification()
+  {
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+      header('Location: /inventory/public/resend-verification');
+      exit();
+    }
+
+    $email = trim($_POST['email'] ?? '');
+
+    // Validate input
+    $errors = [];
+    if (empty($email)) {
+      $errors['email'] = 'Email is required';
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+      $errors['email'] = 'Please enter a valid email address';
+    }
+
+    if (!empty($errors)) {
+      $_SESSION['errors'] = $errors;
+      $_SESSION['form_data'] = ['email' => $email];
+      header('Location: /inventory/public/resend-verification');
+      exit();
+    }
+
+    try {
+      $manager = \UserDatabaseManager::getInstance();
+      $result = $manager->resendVerificationEmail($email);
+
+      if ($result['success']) {
+        // Send email
+        $emailSent = EmailHelper::sendEmailVerification($email, $result['user_name'], $result['verification_token']);
+
+        if ($emailSent) {
+          $_SESSION['success'] = 'Verification email sent! Please check your inbox.';
+        } else {
+          $_SESSION['error'] = 'Failed to send verification email. Please try again later.';
+          error_log("Failed to resend verification email to {$email}");
+        }
+      } else {
+        $_SESSION['error'] = $result['message'];
+      }
+
+      header('Location: /inventory/public/resend-verification');
+      exit();
+    } catch (Exception $e) {
+      error_log("Resend verification error: " . $e->getMessage());
+      $_SESSION['error'] = 'An error occurred. Please try again later.';
+      header('Location: /inventory/public/resend-verification');
       exit();
     }
   }
