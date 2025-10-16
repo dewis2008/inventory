@@ -428,7 +428,7 @@ class SupplierController extends BaseController
   private function validateSupplierInput(string $name, string $email, string $phone, string $status): void
   {
     // Validate name
-    if ($error = ValidationHelper::validateName($name, 2, 255)) {
+    if ($error = ValidationHelper::validateName($name, 2, 50)) {
       throw new Exception($error);
     }
 

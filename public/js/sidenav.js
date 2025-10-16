@@ -72,13 +72,17 @@ document.addEventListener("DOMContentLoaded", function () {
             url.searchParams.set("show_out", showOut);
           }
 
-          // Preserve sort preferences
-          const sortColumn = localStorage.getItem("stockMovementsSortColumn");
-          const sortDirection = localStorage.getItem(
-            "stockMovementsSortDirection"
+          // Preserve sort preferences - check both table and grid preferences
+          const tableSortPref = localStorage.getItem(
+            "stockMovementsTableSortPreference"
           );
+          const gridSortPref = localStorage.getItem(
+            "stockMovementsGridSortPreference"
+          );
+          const sortPref = tableSortPref || gridSortPref;
 
-          if (sortColumn && sortDirection) {
+          if (sortPref && sortPref.includes("_")) {
+            const [sortColumn, sortDirection] = sortPref.split("_");
             url.searchParams.set("sort_column", sortColumn);
             url.searchParams.set("sort_direction", sortDirection);
           }
@@ -97,11 +101,17 @@ document.addEventListener("DOMContentLoaded", function () {
             url.searchParams.set("show_inactive", showInactive);
           }
 
-          // Preserve sort preferences
-          const sortColumn = localStorage.getItem("suppliersSortColumn");
-          const sortDirection = localStorage.getItem("suppliersSortDirection");
+          // Preserve sort preferences - check both table and grid preferences
+          const tableSortPref = localStorage.getItem(
+            "supplierTableSortPreference"
+          );
+          const gridSortPref = localStorage.getItem(
+            "supplierGridSortPreference"
+          );
+          const sortPref = tableSortPref || gridSortPref;
 
-          if (sortColumn && sortDirection) {
+          if (sortPref && sortPref.includes("_")) {
+            const [sortColumn, sortDirection] = sortPref.split("_");
             url.searchParams.set("sort_column", sortColumn);
             url.searchParams.set("sort_direction", sortDirection);
           }
@@ -120,11 +130,17 @@ document.addEventListener("DOMContentLoaded", function () {
             url.searchParams.set("show_inactive", showInactive);
           }
 
-          // Preserve sort preferences
-          const sortColumn = localStorage.getItem("categoriesSortColumn");
-          const sortDirection = localStorage.getItem("categoriesSortDirection");
+          // Preserve sort preferences - check both table and grid preferences
+          const tableSortPref = localStorage.getItem(
+            "categoryTableSortPreference"
+          );
+          const gridSortPref = localStorage.getItem(
+            "categoryGridSortPreference"
+          );
+          const sortPref = tableSortPref || gridSortPref;
 
-          if (sortColumn && sortDirection) {
+          if (sortPref && sortPref.includes("_")) {
+            const [sortColumn, sortDirection] = sortPref.split("_");
             url.searchParams.set("sort_column", sortColumn);
             url.searchParams.set("sort_direction", sortDirection);
           }
@@ -147,11 +163,17 @@ document.addEventListener("DOMContentLoaded", function () {
             url.searchParams.set("stock_status", stockStatus);
           }
 
-          // Preserve sort preferences
-          const sortColumn = localStorage.getItem("productsSortColumn");
-          const sortDirection = localStorage.getItem("productsSortDirection");
+          // Preserve sort preferences - check both table and grid preferences
+          const tableSortPref = localStorage.getItem(
+            "productTableSortPreference"
+          );
+          const gridSortPref = localStorage.getItem(
+            "productGridSortPreference"
+          );
+          const sortPref = tableSortPref || gridSortPref;
 
-          if (sortColumn && sortDirection) {
+          if (sortPref && sortPref.includes("_")) {
+            const [sortColumn, sortDirection] = sortPref.split("_");
             url.searchParams.set("sort_column", sortColumn);
             url.searchParams.set("sort_direction", sortDirection);
           }

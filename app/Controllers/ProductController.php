@@ -358,7 +358,15 @@ class ProductController extends BaseController
     if ($error = ValidationHelper::validateRequired($name, 'Product name')) {
       throw new Exception($error);
     }
+    // Validate name length
+    if ($error = ValidationHelper::validateName($name, 2, 50, 'Product name')) {
+      throw new Exception($error);
+    }
     if ($error = ValidationHelper::validateRequired($sku, 'SKU')) {
+      throw new Exception($error);
+    }
+    // Validate SKU length
+    if ($error = ValidationHelper::validateName($sku, 2, 16, 'SKU')) {
       throw new Exception($error);
     }
 

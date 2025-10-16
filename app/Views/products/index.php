@@ -794,6 +794,48 @@ require_once __DIR__ . '/../layouts/header.php';
           });
       }
 
+      // Function to truncate description to a few sentences
+      function truncateDescription(text) {
+        if (!text) return '';
+
+        // First, try to split by sentences (. ! ?)
+        const sentences = text.match(/[^.!?]+[.!?]+/g);
+
+        if (sentences && sentences.length > 0) {
+          // Take first 2-3 sentences, max 200 characters
+          let truncated = sentences.slice(0, 2).join(' ').trim();
+
+          if (truncated.length > 200) {
+            truncated = truncated.substring(0, 200).trim();
+            // Make sure we don't cut in the middle of a word
+            const lastSpace = truncated.lastIndexOf(' ');
+            if (lastSpace > 0) {
+              truncated = truncated.substring(0, lastSpace);
+            }
+            return truncated + '...';
+          }
+
+          // If we have more sentences, add ellipsis
+          if (sentences.length > 2) {
+            return truncated + '...';
+          }
+
+          return truncated;
+        }
+
+        // If no sentence endings found, just truncate at 200 chars
+        if (text.length > 200) {
+          let truncated = text.substring(0, 200).trim();
+          const lastSpace = truncated.lastIndexOf(' ');
+          if (lastSpace > 0) {
+            truncated = truncated.substring(0, lastSpace);
+          }
+          return truncated + '...';
+        }
+
+        return text;
+      }
+
       // Function to display product details in modal
       function displayProductDetails(product) {
         const lowThreshold = (window.appConfig && window.appConfig.inventory && window.appConfig.inventory.lowStockThreshold) || 25;
@@ -859,7 +901,7 @@ require_once __DIR__ . '/../layouts/header.php';
               ${product.description ? `
                 <div class="product-description">
                   <label>Description:</label>
-                  <p>${product.description}</p>
+                  <p>${truncateDescription(product.description)}</p>
                 </div>
               ` : ''}
               

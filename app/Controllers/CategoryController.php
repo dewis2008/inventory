@@ -354,6 +354,10 @@ class CategoryController extends BaseController
     if ($error = ValidationHelper::validateRequired($name, 'Category name')) {
       throw new Exception($error);
     }
+    // Validate name length
+    if ($error = ValidationHelper::validateName($name, 2, 50, 'Category name')) {
+      throw new Exception($error);
+    }
 
     // Validate status
     if ($error = ValidationHelper::validateStatus($status)) {

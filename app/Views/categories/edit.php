@@ -14,13 +14,13 @@
         type="text"
         name="name"
         required
-        maxlength="255"
+        maxlength="50"
         minlength="2"
         pattern="[a-zA-Z0-9\s\-'\.&]+"
         title="Only letters, numbers, spaces, hyphens, apostrophes, periods, and & are allowed"
         value="<?php echo htmlspecialchars($category['name']); ?>"
         placeholder="Enter category name">
-      <small class="form-text">Category name is required (2-255 characters)</small>
+      <small class="form-text">Category name is required (2-50 characters)</small>
     </div>
 
     <div class="form-group">
@@ -117,8 +117,8 @@
       return false;
     }
 
-    if (name.length > 255) {
-      showValidationError('Category name must not exceed 255 characters', 'name');
+    if (name.length > 50) {
+      showValidationError('Category name must not exceed 50 characters', 'name');
       return false;
     }
 
@@ -312,8 +312,8 @@
       return true; // Empty is handled by required validation
     }
 
-    if (value.length < 2 || value.length > 255) {
-      showFieldError(input, 'Name must be between 2 and 255 characters');
+    if (value.length < 2 || value.length > 50) {
+      showFieldError(input, 'Name must be between 2 and 50 characters');
       input.classList.add('error', 'has-error');
       return false;
     }

@@ -13,12 +13,12 @@
           type="text"
           name="name"
           required
-          maxlength="255"
+          maxlength="50"
           minlength="2"
           pattern="[a-zA-Z0-9\s\-'\.&]+"
           title="Only letters, numbers, spaces, hyphens, apostrophes, periods, and & are allowed"
           placeholder="Enter product name">
-        <small class="form-text">Product name is required (2-255 characters)</small>
+        <small class="form-text">Product name is required (2-50 characters)</small>
       </div>
       <div class="form-group">
         <label>SKU *</label>
@@ -26,13 +26,13 @@
           type="text"
           name="sku"
           required
-          maxlength="100"
+          maxlength="16"
           minlength="2"
           pattern="[A-Z0-9\-_]+"
           title="Only uppercase letters, numbers, hyphens, and underscores are allowed"
           placeholder="Enter SKU (e.g., PROD-001)"
           style="text-transform: uppercase;">
-        <small class="form-text">SKU is required (2-100 characters, uppercase letters, numbers, hyphens, underscores)</small>
+        <small class="form-text">SKU is required (2-16 characters, uppercase letters, numbers, hyphens, underscores)</small>
       </div>
     </div>
 
@@ -166,8 +166,8 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
       return false;
     }
 
-    if (name.length > 255) {
-      showValidationError('Product name must not exceed 255 characters', 'name');
+    if (name.length > 50) {
+      showValidationError('Product name must not exceed 50 characters', 'name');
       return false;
     }
 
@@ -189,8 +189,8 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
       return false;
     }
 
-    if (sku.length > 100) {
-      showValidationError('SKU must not exceed 100 characters', 'sku');
+    if (sku.length > 16) {
+      showValidationError('SKU must not exceed 16 characters', 'sku');
       return false;
     }
 
@@ -504,8 +504,8 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
       return true; // Empty is handled by required validation
     }
 
-    if (value.length < 2 || value.length > 255) {
-      showFieldError(input, 'Name must be between 2 and 255 characters');
+    if (value.length < 2 || value.length > 50) {
+      showFieldError(input, 'Name must be between 2 and 50 characters');
       input.classList.add('error', 'has-error');
       return false;
     }
@@ -554,8 +554,8 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
       return true; // Empty is handled by required validation
     }
 
-    if (value.length < 2 || value.length > 100) {
-      showFieldError(input, 'SKU must be between 2 and 100 characters');
+    if (value.length < 2 || value.length > 16) {
+      showFieldError(input, 'SKU must be between 2 and 16 characters');
       input.classList.add('error', 'has-error');
       return false;
     }
@@ -589,7 +589,7 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
   }
 
   function validatePriceField(input) {
-    const value = input.value.trim();
+    const value = input.value;
     const errorElement = input.parentElement.querySelector('.validation-error');
 
     // Remove existing error
@@ -600,7 +600,7 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
     // Remove error classes
     input.classList.remove('error', 'has-error', 'valid', 'has-success');
 
-    if (!value) {
+    if (!value || value === '') {
       return true; // Empty is handled by required validation
     }
 
@@ -622,7 +622,7 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
   }
 
   function validateStockField(input) {
-    const value = input.value.trim();
+    const value = input.value;
     const errorElement = input.parentElement.querySelector('.validation-error');
 
     // Remove existing error
@@ -633,7 +633,7 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
     // Remove error classes
     input.classList.remove('error', 'has-error', 'valid', 'has-success');
 
-    if (value === '') {
+    if (!value || value === '') {
       return true; // Empty is handled by required validation
     }
 
