@@ -12,7 +12,8 @@
     "league/oauth2-client": "^2.7",
     "league/oauth2-google": "^4.0",
     "league/oauth2-facebook": "^2.2",
-    "phpmailer/phpmailer": "^6.11"
+    "phpmailer/phpmailer": "^6.11",
+    "automattic/woocommerce": "^3.1"
   },
   "minimum-stability": "stable"
 }

@@ -174,10 +174,6 @@ require_once __DIR__ . '/../layouts/header.php';
             <?php foreach ($categories as $category): ?>
               <tr data-category-id="<?php echo $category['id']; ?>" class="<?php echo ($category['status'] ?? 'active') === 'inactive' ? 'inactive' : ''; ?>">
                 <td class="category-image">
-                  <!-- Move selection indicator inside first td -->
-                  <div class="selection-indicator">
-                    <i class="fas fa-check"></i>
-                  </div>
                   <?php
                   $imageUrl = !empty($category['image']) ? htmlspecialchars($category['image']) : 'https://placehold.co/300x300';
                   // Add a unique parameter to prevent caching issues
@@ -220,9 +216,6 @@ require_once __DIR__ . '/../layouts/header.php';
         <?php foreach ($categories as $category): ?>
           <div class="category-card <?php echo ($category['status'] ?? 'active') === 'inactive' ? 'inactive' : ''; ?>"
             data-category-id="<?php echo $category['id']; ?>">
-            <div class="selection-indicator">
-              <i class="fas fa-check"></i>
-            </div>
             <div class="category-image">
               <?php
               $imageUrl = !empty($category['image']) ? htmlspecialchars($category['image']) : 'https://placehold.co/300x300';
@@ -509,9 +502,6 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
               return `
               <tr data-category-id="${category.id}" class="${category.status === 'inactive' ? 'inactive' : ''}">
                 <td class="category-image">
-                  <div class="selection-indicator">
-                    <i class="fas fa-check"></i>
-                  </div>
                   <img src="${imageUrl}" alt="${category.name}" onerror="this.src='https://placehold.co/300x300'">
                 </td>
                 <td>${category.name}</td>
@@ -554,9 +544,6 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 
               return `
         <div class="category-card ${category.status === 'inactive' ? 'inactive' : ''}" data-category-id="${category.id}">
-          <div class="selection-indicator">
-            <i class="fas fa-check"></i>
-          </div>
           <div class="category-image">
             <img src="${imageUrl}" alt="${category.name}" onerror="this.src='https://placehold.co/300x300'">
           </div>

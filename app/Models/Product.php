@@ -281,7 +281,8 @@ class Product
       }
 
       if ($stmt->execute()) {
-        return ['success' => true, 'message' => 'Product added successfully'];
+        $productId = $this->conn->lastInsertId();
+        return ['success' => true, 'message' => 'Product added successfully', 'product_id' => $productId];
       }
 
       return ['success' => false, 'message' => $stmt->errorInfo()[2]];
@@ -591,6 +592,37 @@ class Product
   }
 
   /**
+   * Get WooCommerce sync status for a product
+   */
+  public function getWooSyncStatus($userId, $productId)
+  {
+    try {
+      $sql = "SELECT setting_value FROM settings 
+              WHERE setting_key = ? AND user_id = ?";
+      $stmt = $this->conn->prepare($sql);
+      $stmt->execute(["woo_sync_{$productId}", $userId]);
+      $result = $stmt->fetch(\PDO::FETCH_ASSOC);
+
+      if ($result) {
+        return json_decode($result['setting_value'], true);
+      }
+
+      return null;
+    } catch (Exception $e) {
+      error_log("Error getting WooCommerce sync status: " . $e->getMessage());
+      return null;
+    }
+  }
+
+  /**
+   * Check if a product is synced with WooCommerce
+   */
+  public function isWooSynced($userId, $productId)
+  {
+    return $this->getWooSyncStatus($userId, $productId) !== null;
+  }
+
+  /**
    * Get filtered count of products based on filters and search
    */
   public function getFilteredCount($userId, $filter = null, $search = null)
@@ -662,5 +694,128 @@ class Product
     $stmt->execute();
     $result = $stmt->fetch(\PDO::FETCH_ASSOC);
     return (int)$result['total'];
+  }
+
+  /**
+   * Get product by SKU
+   */
+  public function getProductBySku($userId, $sku)
+  {
+    try {
+      $sql = "SELECT * FROM products WHERE sku = ?";
+      $params = [$sku];
+
+      // Add user filtering if column exists
+      $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'products', $userId);
+      if ($userWhere) {
+        $sql .= $userWhere;
+        $params[] = $userId;
+      }
+
+      $stmt = $this->conn->prepare($sql);
+      $stmt->execute($params);
+      return $stmt->fetch(\PDO::FETCH_ASSOC);
+    } catch (Exception $e) {
+      error_log("Error getting product by SKU: " . $e->getMessage());
+      return null;
+    }
+  }
+
+  /**
+   * Create product from WooCommerce data
+   */
+  public function createFromWooCommerce($userId, $wooProduct)
+  {
+    try {
+      $name = $wooProduct['name'] ?? 'Unnamed Product';
+      $sku = $wooProduct['sku'] ?? 'WOO-' . time();
+      $description = $wooProduct['description'] ?? '';
+      $price = floatval($wooProduct['price'] ?? 0);
+      $stock = intval($wooProduct['stock'] ?? 0);
+      $status = $wooProduct['status'] ?? 'active';
+
+      // Use category_id from WooCommerce if provided, otherwise null
+      $categoryId = $wooProduct['category_id'] ?? null;
+      $supplierId = null;
+      $image = null;
+
+      // Build adaptive INSERT query
+      $baseColumns = ['name', 'sku', 'description', 'price', 'stock', 'category_id', 'supplier_id', 'image', 'status'];
+      $columns = DatabaseSchemaHelper::getInsertColumns($this->conn, 'products', $baseColumns, $userId);
+      $values = DatabaseSchemaHelper::getInsertValues($this->conn, 'products', [$name, $sku, $description, $price, $stock, $categoryId, $supplierId, $image, $status], $userId);
+      $placeholders = DatabaseSchemaHelper::getInsertPlaceholders($this->conn, 'products', count($baseColumns), $userId);
+
+      $sql = "INSERT INTO products (" . implode(', ', $columns) . ") VALUES ({$placeholders})";
+      $stmt = $this->conn->prepare($sql);
+
+      foreach ($values as $i => $value) {
+        $stmt->bindValue($i + 1, $value, is_int($value) ? \PDO::PARAM_INT : \PDO::PARAM_STR);
+      }
+
+      if ($stmt->execute()) {
+        $productId = $this->conn->lastInsertId();
+        return ['success' => true, 'message' => 'Product imported from WooCommerce', 'product_id' => $productId];
+      }
+
+      return ['success' => false, 'message' => $stmt->errorInfo()[2]];
+    } catch (Exception $e) {
+      error_log("Error creating product from WooCommerce: " . $e->getMessage());
+      return ['success' => false, 'message' => $e->getMessage()];
+    }
+  }
+
+  /**
+   * Update product from WooCommerce data
+   */
+  public function updateFromWooCommerce($userId, $productId, $wooProduct)
+  {
+    try {
+      // Get current product
+      $currentProduct = $this->getProductById($userId, $productId);
+      if (!$currentProduct) {
+        throw new Exception('Product not found');
+      }
+
+      $name = $wooProduct['name'] ?? $currentProduct['name'];
+      $sku = $wooProduct['sku'] ?? $currentProduct['sku'];
+      $description = $wooProduct['description'] ?? $currentProduct['description'];
+      $price = floatval($wooProduct['price'] ?? $currentProduct['price']);
+      $stock = intval($wooProduct['stock'] ?? $currentProduct['stock']);
+      $status = $wooProduct['status'] ?? $currentProduct['status'];
+
+      // Update category if provided from WooCommerce, otherwise keep existing
+      $categoryId = $wooProduct['category_id'] ?? $currentProduct['category_id'];
+      $supplierId = $currentProduct['supplier_id'];
+      $image = $currentProduct['image'];
+
+      $sql = "UPDATE products 
+              SET name = ?, sku = ?, category_id = ?, supplier_id = ?, 
+                  price = ?, stock = ?, description = ?, image = ?, status = ? 
+              WHERE id = ?";
+
+      $params = [$name, $sku, $categoryId, $supplierId, $price, $stock, $description, $image, $status, $productId];
+
+      // Add user filtering if column exists
+      $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'products', $userId);
+      if ($userWhere) {
+        $sql .= $userWhere;
+        $params[] = $userId;
+      }
+
+      $stmt = $this->conn->prepare($sql);
+
+      foreach ($params as $i => $param) {
+        $stmt->bindValue($i + 1, $param, is_int($param) ? \PDO::PARAM_INT : \PDO::PARAM_STR);
+      }
+
+      if ($stmt->execute()) {
+        return ['success' => true, 'message' => 'Product updated from WooCommerce'];
+      }
+
+      throw new Exception($stmt->errorInfo()[2] ?? 'Failed to update product');
+    } catch (Exception $e) {
+      error_log("Error updating product from WooCommerce: " . $e->getMessage());
+      return ['success' => false, 'message' => $e->getMessage()];
+    }
   }
 }

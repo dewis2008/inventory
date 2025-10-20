@@ -31,6 +31,7 @@ class ComposerStaticInitff029387960efbbd5de65e13edeb758c
         ),
         'A' => 
         array (
+            'Automattic\\WooCommerce\\' => 23,
             'App\\' => 4,
         ),
     );
@@ -66,6 +67,10 @@ class ComposerStaticInitff029387960efbbd5de65e13edeb758c
         'GuzzleHttp\\' => 
         array (
             0 => __DIR__ . '/..' . '/guzzlehttp/guzzle/src',
+        ),
+        'Automattic\\WooCommerce\\' => 
+        array (
+            0 => __DIR__ . '/..' . '/automattic/woocommerce/src/WooCommerce',
         ),
         'App\\' => 
         array (

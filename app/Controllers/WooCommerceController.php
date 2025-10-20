@@ -1,0 +1,864 @@
+<?php
+
+namespace App\Controllers;
+
+use App\Models\WooCommerceAPI;
+use App\Models\Product;
+use App\Models\Category;
+use App\Services\WooCommerceService;
+use Exception;
+
+/**
+ * WooCommerceController
+ * Handles WooCommerce integration operations
+ */
+class WooCommerceController extends BaseController
+{
+  private $wooApiModel;
+  private $productModel;
+  private $categoryModel;
+
+  public function __construct($conn)
+  {
+    parent::__construct($conn);
+    $userId = $_SESSION['user_id'] ?? null;
+    $this->wooApiModel = new WooCommerceAPI($conn, $userId);
+    $this->productModel = new Product($conn);
+    $this->categoryModel = new Category($conn);
+
+    // Ensure table exists
+    $this->wooApiModel->createTableIfNotExists();
+  }
+
+  /**
+   * Get all WooCommerce API configurations
+   */
+  public function getApis()
+  {
+    $userId = $this->requireAuth();
+
+    try {
+      $apis = $this->wooApiModel->getAll();
+
+      // Mask the consumer secret for security, but keep consumer_key for editing
+      foreach ($apis as &$api) {
+        $api['consumer_key_masked'] = $this->maskSecret($api['consumer_key']);
+        $api['consumer_secret_masked'] = $this->maskSecret($api['consumer_secret']);
+        // Keep the actual keys for internal use but don't expose secrets in list view
+        // We'll need the full keys for editing
+      }
+
+      $this->jsonResponse([
+        'success' => true,
+        'apis' => $apis,
+        'count' => count($apis)
+      ]);
+    } catch (Exception $e) {
+      $this->jsonResponse([
+        'success' => false,
+        'message' => $e->getMessage()
+      ], 500);
+    }
+  }
+
+  /**
+   * Add a new WooCommerce API configuration
+   */
+  public function addApi()
+  {
+    $userId = $this->requireAuth();
+
+    try {
+      $input = json_decode(file_get_contents('php://input'), true);
+
+      if (!$input) {
+        throw new Exception('Invalid input data');
+      }
+
+      // Validate required fields
+      $required = ['name', 'store_url', 'consumer_key', 'consumer_secret'];
+      foreach ($required as $field) {
+        if (empty($input[$field])) {
+          throw new Exception("Field '{$field}' is required");
+        }
+      }
+
+      $result = $this->wooApiModel->add(
+        $input['name'],
+        $input['store_url'],
+        $input['consumer_key'],
+        $input['consumer_secret'],
+        $input['is_active'] ?? true
+      );
+
+      $this->jsonResponse($result, $result['success'] ? 200 : 400);
+    } catch (Exception $e) {
+      $this->jsonResponse([
+        'success' => false,
+        'message' => $e->getMessage()
+      ], 400);
+    }
+  }
+
+  /**
+   * Update a WooCommerce API configuration
+   */
+  public function updateApi()
+  {
+    $userId = $this->requireAuth();
+
+    try {
+      $input = json_decode(file_get_contents('php://input'), true);
+
+      if (!$input || empty($input['id'])) {
+        throw new Exception('Invalid input data');
+      }
+
+      $result = $this->wooApiModel->update(
+        $input['id'],
+        $input['name'],
+        $input['store_url'],
+        $input['consumer_key'],
+        $input['consumer_secret'],
+        $input['is_active'] ?? true
+      );
+
+      $this->jsonResponse($result, $result['success'] ? 200 : 400);
+    } catch (Exception $e) {
+      $this->jsonResponse([
+        'success' => false,
+        'message' => $e->getMessage()
+      ], 400);
+    }
+  }
+
+  /**
+   * Delete a WooCommerce API configuration
+   */
+  public function deleteApi($id)
+  {
+    $userId = $this->requireAuth();
+
+    try {
+      $result = $this->wooApiModel->delete($id);
+      $this->jsonResponse($result, $result['success'] ? 200 : 404);
+    } catch (Exception $e) {
+      $this->jsonResponse([
+        'success' => false,
+        'message' => $e->getMessage()
+      ], 400);
+    }
+  }
+
+  /**
+   * Toggle API active status
+   */
+  public function toggleApiStatus($id)
+  {
+    $userId = $this->requireAuth();
+
+    try {
+      $result = $this->wooApiModel->toggleActive($id);
+      $this->jsonResponse($result, $result['success'] ? 200 : 404);
+    } catch (Exception $e) {
+      $this->jsonResponse([
+        'success' => false,
+        'message' => $e->getMessage()
+      ], 400);
+    }
+  }
+
+  /**
+   * Test API connection
+   */
+  public function testConnection($id)
+  {
+    $userId = $this->requireAuth();
+
+    try {
+      // Get the API configuration first
+      $api = $this->wooApiModel->getById($id);
+
+      if (!$api) {
+        $this->jsonResponse([
+          'success' => false,
+          'message' => 'API configuration not found'
+        ], 404);
+        return;
+      }
+
+      // Validate required fields
+      if (empty($api['store_url']) || empty($api['consumer_key']) || empty($api['consumer_secret'])) {
+        $this->jsonResponse([
+          'success' => false,
+          'message' => 'API configuration is incomplete. Please check your Store URL, Consumer Key, and Consumer Secret.'
+        ], 400);
+        return;
+      }
+
+      // Test the connection
+      $result = $this->wooApiModel->testConnection($id);
+      $this->jsonResponse($result, $result['success'] ? 200 : 400);
+    } catch (Exception $e) {
+      error_log("WooCommerce test connection error: " . $e->getMessage());
+      $this->jsonResponse([
+        'success' => false,
+        'message' => 'Test failed: ' . $e->getMessage()
+      ], 500);
+    }
+  }
+
+  /**
+   * Sync a single product to WooCommerce
+   */
+  public function syncProduct()
+  {
+    $userId = $this->requireAuth();
+
+    try {
+      $input = json_decode(file_get_contents('php://input'), true);
+
+      if (!$input || empty($input['product_id']) || empty($input['api_id'])) {
+        throw new Exception('Product ID and API ID are required');
+      }
+
+      // Get product details
+      $product = $this->productModel->getProductById($userId, $input['product_id']);
+      if (!$product) {
+        throw new Exception('Product not found');
+      }
+
+      // Get category details if product has a category
+      $category = null;
+      if (!empty($product['category_id'])) {
+        $category = $this->categoryModel->getCategoryById($userId, $product['category_id']);
+      }
+
+      // Get API configuration
+      $api = $this->wooApiModel->getById($input['api_id']);
+      if (!$api) {
+        throw new Exception('API configuration not found');
+      }
+
+      if (!$api['is_active']) {
+        throw new Exception('API configuration is not active');
+      }
+
+      // Create WooCommerce service and sync
+      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret']);
+      $result = $service->syncProduct($product, $category);
+
+      // Update product with WooCommerce sync status if successful
+      if ($result['success']) {
+        $this->updateProductWooStatus($input['product_id'], $input['api_id'], $result['woo_id'] ?? null);
+      }
+
+      $this->jsonResponse($result);
+    } catch (Exception $e) {
+      $this->jsonResponse([
+        'success' => false,
+        'message' => $e->getMessage()
+      ], 400);
+    }
+  }
+
+  /**
+   * Sync multiple products to WooCommerce
+   */
+  public function syncMultipleProducts()
+  {
+    $userId = $this->requireAuth();
+
+    try {
+      $input = json_decode(file_get_contents('php://input'), true);
+
+      if (!$input || empty($input['product_ids']) || empty($input['api_id'])) {
+        throw new Exception('Product IDs and API ID are required');
+      }
+
+      // Get API configuration
+      $api = $this->wooApiModel->getById($input['api_id']);
+      if (!$api) {
+        throw new Exception('API configuration not found');
+      }
+
+      if (!$api['is_active']) {
+        throw new Exception('API configuration is not active');
+      }
+
+      // Get all products with their categories
+      $products = [];
+      foreach ($input['product_ids'] as $productId) {
+        $product = $this->productModel->getProductById($userId, $productId);
+        if ($product) {
+          // Get category details if product has a category
+          if (!empty($product['category_id'])) {
+            $category = $this->categoryModel->getCategoryById($userId, $product['category_id']);
+            $product['category_data'] = $category;
+          }
+          $products[] = $product;
+        }
+      }
+
+      if (empty($products)) {
+        throw new Exception('No valid products found');
+      }
+
+      // Create WooCommerce service and sync
+      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret']);
+
+      // Sync each product with its category
+      $results = [];
+      $successCount = 0;
+      $failCount = 0;
+
+      foreach ($products as $product) {
+        $category = $product['category_data'] ?? null;
+        $result = $service->syncProduct($product, $category);
+        $results[] = [
+          'product_id' => $product['id'],
+          'product_name' => $product['name'],
+          'result' => $result
+        ];
+
+        if ($result['success']) {
+          $successCount++;
+          $this->updateProductWooStatus($product['id'], $input['api_id'], $result['woo_id'] ?? null);
+        } else {
+          $failCount++;
+        }
+      }
+
+      $this->jsonResponse([
+        'success' => $failCount === 0,
+        'message' => "Synced {$successCount} product(s), {$failCount} failed",
+        'total' => count($products),
+        'success_count' => $successCount,
+        'fail_count' => $failCount,
+        'details' => $results
+      ]);
+    } catch (Exception $e) {
+      $this->jsonResponse([
+        'success' => false,
+        'message' => $e->getMessage()
+      ], 400);
+    }
+  }
+
+  /**
+   * Sync all products to WooCommerce
+   */
+  public function syncAllProducts()
+  {
+    $userId = $this->requireAuth();
+
+    try {
+      $input = json_decode(file_get_contents('php://input'), true);
+
+      if (!$input || empty($input['api_id'])) {
+        throw new Exception('API ID is required');
+      }
+
+      // Get API configuration
+      $api = $this->wooApiModel->getById($input['api_id']);
+      if (!$api) {
+        throw new Exception('API configuration not found');
+      }
+
+      if (!$api['is_active']) {
+        throw new Exception('API configuration is not active');
+      }
+
+      // Get all products for the user
+      $products = $this->productModel->getAllProducts($userId, null, null, [], '');
+
+      if (empty($products)) {
+        throw new Exception('No products found to sync');
+      }
+
+      // Create WooCommerce service and sync
+      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret']);
+
+      // Sync each product with its category
+      $results = [];
+      $successCount = 0;
+      $failCount = 0;
+
+      foreach ($products as $product) {
+        // Get category details if product has a category
+        $category = null;
+        if (!empty($product['category_id'])) {
+          $category = $this->categoryModel->getCategoryById($userId, $product['category_id']);
+        }
+
+        $result = $service->syncProduct($product, $category);
+        $results[] = [
+          'product_id' => $product['id'],
+          'product_name' => $product['name'],
+          'result' => $result
+        ];
+
+        if ($result['success']) {
+          $successCount++;
+          $this->updateProductWooStatus($product['id'], $input['api_id'], $result['woo_id'] ?? null);
+        } else {
+          $failCount++;
+        }
+      }
+
+      $this->jsonResponse([
+        'success' => $failCount === 0,
+        'message' => "Synced {$successCount} product(s), {$failCount} failed",
+        'total' => count($products),
+        'success_count' => $successCount,
+        'fail_count' => $failCount,
+        'details' => $results
+      ]);
+    } catch (Exception $e) {
+      $this->jsonResponse([
+        'success' => false,
+        'message' => $e->getMessage()
+      ], 400);
+    }
+  }
+
+  /**
+   * Get WooCommerce sync status for products
+   */
+  public function getSyncStatus()
+  {
+    $userId = $this->requireAuth();
+
+    try {
+      $input = json_decode(file_get_contents('php://input'), true);
+      $productIds = $input['product_ids'] ?? [];
+
+      if (empty($productIds)) {
+        throw new Exception('Product IDs are required');
+      }
+
+      $syncStatuses = [];
+      foreach ($productIds as $productId) {
+        $settingKey = "woo_sync_{$productId}";
+        $sql = "SELECT setting_value FROM settings WHERE setting_key = ? AND user_id = ?";
+        $stmt = $this->conn->prepare($sql);
+        $stmt->execute([$settingKey, $userId]);
+        $result = $stmt->fetch(\PDO::FETCH_ASSOC);
+
+        if ($result) {
+          $syncStatuses[$productId] = json_decode($result['setting_value'], true);
+        } else {
+          $syncStatuses[$productId] = null;
+        }
+      }
+
+      $this->jsonResponse([
+        'success' => true,
+        'sync_statuses' => $syncStatuses
+      ]);
+    } catch (Exception $e) {
+      $this->jsonResponse([
+        'success' => false,
+        'message' => $e->getMessage()
+      ], 400);
+    }
+  }
+
+  /**
+   * Import a single product from WooCommerce to inventory
+   */
+  public function importFromWooCommerce()
+  {
+    $userId = $this->requireAuth();
+
+    try {
+      $input = json_decode(file_get_contents('php://input'), true);
+
+      if (!$input || empty($input['woo_product_id']) || empty($input['api_id'])) {
+        throw new Exception('WooCommerce Product ID and API ID are required');
+      }
+
+      // Get API configuration
+      $api = $this->wooApiModel->getById($input['api_id']);
+      if (!$api) {
+        throw new Exception('API configuration not found');
+      }
+
+      if (!$api['is_active']) {
+        throw new Exception('API configuration is not active');
+      }
+
+      // Get product from WooCommerce
+      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret']);
+      $wooResult = $service->importProduct($input['woo_product_id']);
+
+      if (!$wooResult['success']) {
+        throw new Exception($wooResult['message'] ?? 'Failed to fetch product from WooCommerce');
+      }
+
+      $wooProduct = $wooResult['product'];
+
+      // Handle category if product has one
+      if (!empty($wooProduct['category_name'])) {
+        $categoryName = trim($wooProduct['category_name']);
+        $localCategory = $this->categoryModel->getCategoryByName($userId, $categoryName);
+
+        if (!$localCategory) {
+          // Create category from WooCommerce
+          $categoryData = [
+            'name' => $categoryName,
+            'description' => $wooProduct['category_description'] ?? ''
+          ];
+          $categoryResult = $this->categoryModel->createFromWooCommerce($userId, $categoryData);
+          if ($categoryResult['success']) {
+            $wooProduct['category_id'] = $categoryResult['category_id'];
+          }
+        } else {
+          $wooProduct['category_id'] = $localCategory['id'];
+        }
+      }
+
+      // Check if product with this SKU already exists in inventory
+      if (!empty($wooProduct['sku'])) {
+        $existingProduct = $this->productModel->getProductBySku($userId, $wooProduct['sku']);
+
+        if ($existingProduct) {
+          // Update existing product
+          $result = $this->productModel->updateFromWooCommerce(
+            $userId,
+            $existingProduct['id'],
+            $wooProduct
+          );
+
+          if ($result['success']) {
+            // Update sync status
+            $this->updateProductWooStatus($existingProduct['id'], $input['api_id'], $input['woo_product_id']);
+
+            $this->jsonResponse([
+              'success' => true,
+              'message' => 'Product updated from WooCommerce',
+              'action' => 'updated',
+              'product_id' => $existingProduct['id']
+            ]);
+            return;
+          } else {
+            throw new Exception($result['message'] ?? 'Failed to update product');
+          }
+        }
+      }
+
+      // Create new product
+      $result = $this->productModel->createFromWooCommerce($userId, $wooProduct);
+
+      if ($result['success']) {
+        // Update sync status
+        $this->updateProductWooStatus($result['product_id'], $input['api_id'], $input['woo_product_id']);
+
+        $this->jsonResponse([
+          'success' => true,
+          'message' => 'Product imported from WooCommerce',
+          'action' => 'created',
+          'product_id' => $result['product_id']
+        ]);
+      } else {
+        throw new Exception($result['message'] ?? 'Failed to create product');
+      }
+    } catch (Exception $e) {
+      $this->jsonResponse([
+        'success' => false,
+        'message' => $e->getMessage()
+      ], 400);
+    }
+  }
+
+  /**
+   * Import all products from WooCommerce to inventory
+   */
+  public function importAllFromWooCommerce()
+  {
+    $userId = $this->requireAuth();
+
+    try {
+      $input = json_decode(file_get_contents('php://input'), true);
+
+      if (!$input || empty($input['api_id'])) {
+        throw new Exception('API ID is required');
+      }
+
+      // Get API configuration
+      $api = $this->wooApiModel->getById($input['api_id']);
+      if (!$api) {
+        throw new Exception('API configuration not found');
+      }
+
+      if (!$api['is_active']) {
+        throw new Exception('API configuration is not active');
+      }
+
+      // Get products from WooCommerce
+      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret']);
+
+      $page = 1;
+      $perPage = 100;
+      $allProducts = [];
+      $hasMore = true;
+
+      // Fetch all products (pagination)
+      while ($hasMore) {
+        $result = $service->getProducts($page, $perPage);
+
+        if (!$result['success']) {
+          throw new Exception($result['message'] ?? 'Failed to fetch products from WooCommerce');
+        }
+
+        $products = $result['products'];
+        if (empty($products)) {
+          $hasMore = false;
+        } else {
+          $allProducts = array_merge($allProducts, $products);
+          $page++;
+        }
+
+        // Safety limit to prevent infinite loops
+        if ($page > 100) {
+          break;
+        }
+      }
+
+      if (empty($allProducts)) {
+        throw new Exception('No products found in WooCommerce store');
+      }
+
+      // Import each product
+      $results = [];
+      $successCount = 0;
+      $failCount = 0;
+      $updatedCount = 0;
+      $createdCount = 0;
+
+      foreach ($allProducts as $wooProduct) {
+        try {
+          $productData = [
+            'name' => $wooProduct->name ?? '',
+            'sku' => $wooProduct->sku ?? '',
+            'description' => $wooProduct->description ?? '',
+            'price' => $wooProduct->regular_price ?? 0,
+            'stock' => $wooProduct->stock_quantity ?? 0,
+            'status' => $wooProduct->status === 'publish' ? 'active' : 'inactive',
+            'woo_product_id' => $wooProduct->id
+          ];
+
+          // Handle category if product has one
+          if (!empty($wooProduct->categories) && is_array($wooProduct->categories) && count($wooProduct->categories) > 0) {
+            $wooCategory = $wooProduct->categories[0]; // Use first category
+
+            // Get category name - handle both object and array format
+            $categoryName = is_object($wooCategory) ? ($wooCategory->name ?? '') : ($wooCategory['name'] ?? '');
+
+            if (!empty($categoryName)) {
+              // Check if category exists locally
+              $localCategory = $this->categoryModel->getCategoryByName($userId, $categoryName);
+
+              if (!$localCategory) {
+                // Create category from WooCommerce
+                $categoryDescription = is_object($wooCategory) ? ($wooCategory->description ?? '') : ($wooCategory['description'] ?? '');
+                $categoryData = [
+                  'name' => $categoryName,
+                  'description' => $categoryDescription
+                ];
+                $categoryResult = $this->categoryModel->createFromWooCommerce($userId, $categoryData);
+                if ($categoryResult['success']) {
+                  $productData['category_id'] = $categoryResult['category_id'];
+                }
+              } else {
+                $productData['category_id'] = $localCategory['id'];
+              }
+            }
+          }
+
+          // Check if product exists by SKU
+          $existingProduct = null;
+          if (!empty($productData['sku'])) {
+            $existingProduct = $this->productModel->getProductBySku($userId, $productData['sku']);
+          }
+
+          if ($existingProduct) {
+            // Update existing product
+            $result = $this->productModel->updateFromWooCommerce(
+              $userId,
+              $existingProduct['id'],
+              $productData
+            );
+
+            if ($result['success']) {
+              $this->updateProductWooStatus($existingProduct['id'], $input['api_id'], $wooProduct->id);
+              $successCount++;
+              $updatedCount++;
+              $results[] = [
+                'product_name' => $productData['name'],
+                'action' => 'updated',
+                'success' => true
+              ];
+            } else {
+              $failCount++;
+              $results[] = [
+                'product_name' => $productData['name'],
+                'action' => 'update_failed',
+                'success' => false,
+                'message' => $result['message'] ?? 'Unknown error'
+              ];
+            }
+          } else {
+            // Create new product
+            $result = $this->productModel->createFromWooCommerce($userId, $productData);
+
+            if ($result['success']) {
+              $this->updateProductWooStatus($result['product_id'], $input['api_id'], $wooProduct->id);
+              $successCount++;
+              $createdCount++;
+              $results[] = [
+                'product_name' => $productData['name'],
+                'action' => 'created',
+                'success' => true
+              ];
+            } else {
+              $failCount++;
+              $results[] = [
+                'product_name' => $productData['name'],
+                'action' => 'create_failed',
+                'success' => false,
+                'message' => $result['message'] ?? 'Unknown error'
+              ];
+            }
+          }
+        } catch (Exception $e) {
+          $failCount++;
+          $results[] = [
+            'product_name' => $wooProduct->name ?? 'Unknown',
+            'action' => 'failed',
+            'success' => false,
+            'message' => $e->getMessage()
+          ];
+        }
+      }
+
+      $this->jsonResponse([
+        'success' => $failCount === 0,
+        'message' => "Imported {$successCount} product(s) ({$createdCount} new, {$updatedCount} updated), {$failCount} failed",
+        'total' => count($allProducts),
+        'success_count' => $successCount,
+        'created_count' => $createdCount,
+        'updated_count' => $updatedCount,
+        'fail_count' => $failCount,
+        'details' => $results
+      ]);
+    } catch (Exception $e) {
+      $this->jsonResponse([
+        'success' => false,
+        'message' => $e->getMessage()
+      ], 400);
+    }
+  }
+
+  /**
+   * Sync product from WooCommerce (update existing product with WooCommerce data)
+   */
+  public function syncFromWooCommerce()
+  {
+    $userId = $this->requireAuth();
+
+    try {
+      $input = json_decode(file_get_contents('php://input'), true);
+
+      if (!$input || empty($input['product_id'])) {
+        throw new Exception('Product ID is required');
+      }
+
+      $productId = $input['product_id'];
+
+      // Get product's sync status to find the WooCommerce product ID
+      $syncStatus = $this->productModel->getWooSyncStatus($userId, $productId);
+
+      if (!$syncStatus || empty($syncStatus['woo_id']) || empty($syncStatus['api_id'])) {
+        throw new Exception('Product is not linked to WooCommerce. Please sync to WooCommerce first.');
+      }
+
+      // Get API configuration
+      $api = $this->wooApiModel->getById($syncStatus['api_id']);
+      if (!$api) {
+        throw new Exception('API configuration not found');
+      }
+
+      if (!$api['is_active']) {
+        throw new Exception('API configuration is not active');
+      }
+
+      // Get product from WooCommerce
+      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret']);
+      $wooResult = $service->importProduct($syncStatus['woo_id']);
+
+      if (!$wooResult['success']) {
+        throw new Exception($wooResult['message'] ?? 'Failed to fetch product from WooCommerce');
+      }
+
+      $wooProduct = $wooResult['product'];
+
+      // Update product in inventory
+      $result = $this->productModel->updateFromWooCommerce($userId, $productId, $wooProduct);
+
+      if ($result['success']) {
+        $this->jsonResponse([
+          'success' => true,
+          'message' => 'Product synced from WooCommerce successfully'
+        ]);
+      } else {
+        throw new Exception($result['message'] ?? 'Failed to update product');
+      }
+    } catch (Exception $e) {
+      $this->jsonResponse([
+        'success' => false,
+        'message' => $e->getMessage()
+      ], 400);
+    }
+  }
+
+  /**
+   * Update product WooCommerce sync status
+   */
+  private function updateProductWooStatus($productId, $apiId, $wooId = null)
+  {
+    try {
+      // Store WooCommerce sync info in settings
+      $settingKey = "woo_sync_{$productId}";
+      $settingValue = json_encode([
+        'api_id' => $apiId,
+        'woo_id' => $wooId,
+        'synced_at' => date('Y-m-d H:i:s')
+      ]);
+
+      $sql = "INSERT INTO settings (setting_key, setting_value, data_type, user_id)
+              VALUES (?, ?, 'json', ?)
+              ON DUPLICATE KEY UPDATE
+              setting_value = VALUES(setting_value),
+              updated_at = CURRENT_TIMESTAMP";
+
+      $stmt = $this->conn->prepare($sql);
+      $stmt->execute([$settingKey, $settingValue, $_SESSION['user_id']]);
+    } catch (Exception $e) {
+      error_log("Error updating product WooCommerce status: " . $e->getMessage());
+    }
+  }
+
+  /**
+   * Mask secret for display
+   */
+  private function maskSecret($secret)
+  {
+    $length = strlen($secret);
+    if ($length <= 8) {
+      return str_repeat('*', $length);
+    }
+
+    return substr($secret, 0, 4) . str_repeat('*', $length - 8) . substr($secret, -4);
+  }
+}

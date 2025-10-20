@@ -178,10 +178,6 @@ require_once __DIR__ . '/../layouts/header.php';
             <?php foreach ($suppliers as $supplier): ?>
               <tr data-supplier-id="<?php echo $supplier['id']; ?>" class="<?php echo ($supplier['status'] ?? 'active') === 'inactive' ? 'inactive' : ''; ?>">
                 <td class="supplier-logo">
-                  <!-- Add selection indicator inside first td -->
-                  <div class="selection-indicator">
-                    <i class="fas fa-check"></i>
-                  </div>
                   <?php
                   $logoSrc = (!empty($supplier['image'])) ? $baseUrl . '/' . htmlspecialchars($supplier['image']) : 'https://placehold.co/300x300';
                   ?>
@@ -221,10 +217,6 @@ require_once __DIR__ . '/../layouts/header.php';
       <div class="suppliers-grid" id="grid-view" style="display: none;">
         <?php foreach ($suppliers as $supplier): ?>
           <div class="supplier-card <?php echo ($supplier['status'] ?? 'active') === 'inactive' ? 'inactive' : ''; ?>" data-supplier-id="<?php echo $supplier['id']; ?>">
-            <!-- Add selection indicator at top level of card -->
-            <div class="selection-indicator">
-              <i class="fas fa-check"></i>
-            </div>
             <div class="supplier-logo">
               <?php
               $logoSrc = (!empty($supplier['image'])) ? $baseUrl . '/' . htmlspecialchars($supplier['image']) : 'https://placehold.co/300x300';
@@ -406,149 +398,163 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 
 <script>
   document.addEventListener('DOMContentLoaded', function() {
-    // Initialize view controller
-    new ViewController({
-      storagePrefix: 'supplier'
-    });
-
-    // Initialize selection manager with supplier-specific settings
-    new SelectionManager({
-      storagePrefix: 'supplier',
-      deleteEndpoint: '/inventory/public/suppliers/bulk-delete',
-      idAttribute: 'supplierId',
-      tableRowSelector: '.suppliers-table tbody tr',
-      cardSelector: '.supplier-card'
-    });
-
-    // Initialize rows per page
-    new RowsPerPage({
-      storagePrefix: 'supplier',
-      onChange: function() {
-        document.getElementById('per_page_input').value = this.getRowsPerPage();
-        document.getElementById('filter-form').submit();
-      }
-    });
-
-    // Initialize filter manager with supplier-specific settings
-    window.filterManager = new FilterManager({
-      storagePrefix: 'supplier',
-      itemSelector: '.suppliers-table tbody tr, .suppliers-grid .supplier-card',
-      containerSelector: '.content-wrapper',
-      activeId: 'show-active',
-      inactiveId: 'show-inactive',
-      baseUrl: '<?php echo $baseUrl; ?>',
-      noResultsSelector: '.no-results-message'
-    });
-
-    // Bind pagination events
-    document.querySelectorAll('.pagination a[data-pagination]').forEach(function(link) {
-      link.addEventListener('click', function(e) {
-        e.preventDefault();
-
-        const url = new URL(this.href);
-        const page = url.searchParams.get('page');
-
-        // Add the page parameter to the filter form
-        const pageInput = document.createElement('input');
-        pageInput.type = 'hidden';
-        pageInput.name = 'page';
-        pageInput.value = page;
-
-        const filterForm = document.getElementById('filter-form');
-        filterForm.appendChild(pageInput);
-        filterForm.submit();
+    try {
+      // Initialize view controller
+      new ViewController({
+        storagePrefix: 'supplier'
       });
-    });
 
-    // Initialize AJAX search handler
-    new AjaxSearchHandler({
-      searchInputSelector: '#searchSuppliers',
-      searchEndpoint: '/inventory/public/suppliers/search-ajax',
-      storagePrefix: 'supplier',
-      paginationSelector: '.pagination',
-      onBeforeSearch: function() {
-        // Store current view
-        currentView = localStorage.getItem('supplierPreferredView') || 'table';
-      },
-      onResultsReceived: function(data) {
-        // Update suppliers
-        if (data.suppliers) {
-          // Get references to both no-results messages
-          const filterNoResultsMessage = document.querySelector('.no-results-message');
-          const searchNoResultsMessage = document.querySelector('.search-no-results-message');
+      // Initialize selection manager
+      window.selectionManager = new SelectionManager({
+        storagePrefix: 'supplier',
+        deleteEndpoint: '/inventory/public/suppliers/bulk-delete',
+        idAttribute: 'supplierId',
+        tableRowSelector: '.suppliers-table tbody tr',
+        cardSelector: '.supplier-card'
+      });
 
-          // Hide both no-results messages first
-          if (filterNoResultsMessage) filterNoResultsMessage.style.display = 'none';
-          if (searchNoResultsMessage) searchNoResultsMessage.style.display = 'none';
+      // Debug logging
+      console.log('=== SUPPLIER SELECTION DEBUG ===');
+      console.log('Total supplier rows in DOM:', document.querySelectorAll('.suppliers-table tbody tr').length);
+      console.log('Total supplier cards in DOM:', document.querySelectorAll('.supplier-card').length);
+      console.log('Table view display:', document.getElementById('table-view')?.style.display);
+      console.log('Grid view display:', document.getElementById('grid-view')?.style.display);
+      console.log('Current view preference:', localStorage.getItem('supplierPreferredView') || 'table');
 
-          const tableBody = document.querySelector('.suppliers-table tbody');
-          const gridContainer = document.querySelector('.suppliers-grid');
-          const tableWrapper = document.querySelector('.suppliers-table-wrapper');
-          const contentWrapper = document.querySelector('.content-wrapper');
-          const paginationControls = document.querySelector('.pagination-controls');
-          const sortControls = document.getElementById('sort-controls');
-          const gridSortControls = document.getElementById('grid-sort-controls');
-          const selectionToolbar = document.querySelector('.selection-toolbar');
-          const tableActions = document.querySelector('.table-actions');
+      // Test one supplier element
+      const firstRow = document.querySelector('.suppliers-table tbody tr');
+      if (firstRow) {
+        console.log('First supplier data-supplier-id:', firstRow.dataset.supplierId);
+        console.log('First supplier offsetParent:', firstRow.offsetParent);
+        console.log('First supplier visibility:', window.getComputedStyle(firstRow).display);
+      }
 
-          // Check if we have suppliers
-          if (!data.suppliers.length) {
-            // Hide both table and grid views
-            if (tableWrapper) tableWrapper.style.display = 'none';
-            if (gridContainer) gridContainer.style.display = 'none';
+      // Initialize rows per page
+      new RowsPerPage({
+        storagePrefix: 'supplier',
+        onChange: function() {
+          document.getElementById('per_page_input').value = this.getRowsPerPage();
+          document.getElementById('filter-form').submit();
+        }
+      });
 
-            // Hide sort controls, pagination, and toolbars for no search results
-            // NOTE: We keep header actions visible as requested
-            if (sortControls) sortControls.style.display = 'none';
-            if (gridSortControls) gridSortControls.style.display = 'none';
-            if (paginationControls) paginationControls.style.display = 'none';
-            if (selectionToolbar) selectionToolbar.style.display = 'none';
-            if (tableActions) tableActions.style.display = 'none';
+      // Initialize filter manager with supplier-specific settings
+      window.filterManager = new FilterManager({
+        storagePrefix: 'supplier',
+        itemSelector: '.suppliers-table tbody tr, .suppliers-grid .supplier-card',
+        containerSelector: '.content-wrapper',
+        activeId: 'show-active',
+        inactiveId: 'show-inactive',
+        baseUrl: '<?php echo $baseUrl; ?>',
+        noResultsSelector: '.no-results-message'
+      });
 
-            // Show "All items shown" when pagination is hidden
-            const paginationLinks = document.querySelector('.pagination');
-            if (paginationLinks) {
-              paginationLinks.innerHTML = '<span class="pagination-info">All items shown</span>';
+      // Bind pagination events
+      document.querySelectorAll('.pagination a[data-pagination]').forEach(function(link) {
+        link.addEventListener('click', function(e) {
+          e.preventDefault();
+
+          const url = new URL(this.href);
+          const page = url.searchParams.get('page');
+
+          // Add the page parameter to the filter form
+          const pageInput = document.createElement('input');
+          pageInput.type = 'hidden';
+          pageInput.name = 'page';
+          pageInput.value = page;
+
+          const filterForm = document.getElementById('filter-form');
+          filterForm.appendChild(pageInput);
+          filterForm.submit();
+        });
+      });
+
+      // Initialize AJAX search handler
+      new AjaxSearchHandler({
+        searchInputSelector: '#searchSuppliers',
+        searchEndpoint: '/inventory/public/suppliers/search-ajax',
+        storagePrefix: 'supplier',
+        paginationSelector: '.pagination',
+        onBeforeSearch: function() {
+          // Store current view
+          currentView = localStorage.getItem('supplierPreferredView') || 'table';
+        },
+        onResultsReceived: function(data) {
+          // Update suppliers
+          if (data.suppliers) {
+            // Get references to both no-results messages
+            const filterNoResultsMessage = document.querySelector('.no-results-message');
+            const searchNoResultsMessage = document.querySelector('.search-no-results-message');
+
+            // Hide both no-results messages first
+            if (filterNoResultsMessage) filterNoResultsMessage.style.display = 'none';
+            if (searchNoResultsMessage) searchNoResultsMessage.style.display = 'none';
+
+            const tableBody = document.querySelector('.suppliers-table tbody');
+            const gridContainer = document.querySelector('.suppliers-grid');
+            const tableWrapper = document.querySelector('.suppliers-table-wrapper');
+            const contentWrapper = document.querySelector('.content-wrapper');
+            const paginationControls = document.querySelector('.pagination-controls');
+            const sortControls = document.getElementById('sort-controls');
+            const gridSortControls = document.getElementById('grid-sort-controls');
+            const selectionToolbar = document.querySelector('.selection-toolbar');
+            const tableActions = document.querySelector('.table-actions');
+
+            // Check if we have suppliers
+            if (!data.suppliers.length) {
+              // Hide both table and grid views
+              if (tableWrapper) tableWrapper.style.display = 'none';
+              if (gridContainer) gridContainer.style.display = 'none';
+
+              // Hide sort controls, pagination, and toolbars for no search results
+              // NOTE: We keep header actions visible as requested
+              if (sortControls) sortControls.style.display = 'none';
+              if (gridSortControls) gridSortControls.style.display = 'none';
+              if (paginationControls) paginationControls.style.display = 'none';
+              if (selectionToolbar) selectionToolbar.style.display = 'none';
+              if (tableActions) tableActions.style.display = 'none';
+
+              // Show "All items shown" when pagination is hidden
+              const paginationLinks = document.querySelector('.pagination');
+              if (paginationLinks) {
+                paginationLinks.innerHTML = '<span class="pagination-info">All items shown</span>';
+              }
+
+              // Show the search-specific no results message
+              if (searchNoResultsMessage) {
+                searchNoResultsMessage.style.display = 'block';
+              }
+
+              // Set the flag for no results
+              window.noSearchResults = true;
+              return;
             }
 
-            // Show the search-specific no results message
-            if (searchNoResultsMessage) {
-              searchNoResultsMessage.style.display = 'block';
+            // Clear the flag since we have results
+            window.noSearchResults = false;
+
+            // Show sort controls, pagination, and toolbars when we have results
+            if (sortControls) sortControls.style.display = '';
+            if (paginationControls) paginationControls.style.display = '';
+            if (selectionToolbar) selectionToolbar.style.display = '';
+            if (tableActions) tableActions.style.display = '';
+
+            // If we have results, respect the current view preference
+            const currentView = localStorage.getItem('supplierPreferredView') || 'table';
+
+            if (tableWrapper) {
+              tableWrapper.style.display = currentView === 'table' ? '' : 'none';
             }
 
-            // Set the flag for no results
-            window.noSearchResults = true;
-            return;
-          }
+            if (gridContainer) {
+              gridContainer.style.display = currentView === 'grid' ? 'grid' : 'none';
+            }
 
-          // Clear the flag since we have results
-          window.noSearchResults = false;
-
-          // Show sort controls, pagination, and toolbars when we have results
-          if (sortControls) sortControls.style.display = '';
-          if (paginationControls) paginationControls.style.display = '';
-          if (selectionToolbar) selectionToolbar.style.display = '';
-          if (tableActions) tableActions.style.display = '';
-
-          // If we have results, respect the current view preference
-          const currentView = localStorage.getItem('supplierPreferredView') || 'table';
-
-          if (tableWrapper) {
-            tableWrapper.style.display = currentView === 'table' ? '' : 'none';
-          }
-
-          if (gridContainer) {
-            gridContainer.style.display = currentView === 'grid' ? 'grid' : 'none';
-          }
-
-          // Update table view
-          if (tableBody) {
-            tableBody.innerHTML = data.suppliers.map(supplier => `
+            // Update table view
+            if (tableBody) {
+              tableBody.innerHTML = data.suppliers.map(supplier => `
               <tr data-supplier-id="${supplier.id}" class="${supplier.status === 'inactive' ? 'inactive' : ''}">
                 <td class="supplier-logo">
-                  <div class="selection-indicator">
-                    <i class="fas fa-check"></i>
-                  </div>
                   <img src="${supplier.image ? window.filterManager.options.baseUrl + '/' + supplier.image : 'https://placehold.co/300x300'}" alt="${supplier.name}">
                 </td>
                 <td>${supplier.name}</td>
@@ -576,15 +582,12 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
                 </td>
               </tr>
             `).join('');
-          }
+            }
 
-          // Update grid view
-          if (gridContainer) {
-            gridContainer.innerHTML = data.suppliers.map(supplier => `
+            // Update grid view
+            if (gridContainer) {
+              gridContainer.innerHTML = data.suppliers.map(supplier => `
               <div class="supplier-card ${supplier.status === 'inactive' ? 'inactive' : ''}" data-supplier-id="${supplier.id}">
-                <div class="selection-indicator">
-                  <i class="fas fa-check"></i>
-                </div>
                 <div class="supplier-logo">
                   <img src="${supplier.image ? window.filterManager.options.baseUrl + '/' + supplier.image : 'https://placehold.co/300x300'}" alt="${supplier.name}">
                 </div>
@@ -613,141 +616,184 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
                 </div>
               </div>
             `).join('');
-          }
+            }
 
-          // Re-bind supplier detail buttons after updating content
-          if (window.bindSupplierDetailButtons) {
-            window.bindSupplierDetailButtons();
-          }
+            // IMPORTANT: Check if we're in selection mode before replacing content
+            const wasInSelectionMode = document.querySelector('.main')?.classList.contains('selection-mode');
 
-          // Update pagination if available
-          if (data.pagination) {
-            const paginationContainer = document.querySelector('.pagination');
-            if (paginationContainer) {
-              paginationContainer.innerHTML = data.pagination;
+            // Add a delay to ensure DOM is fully updated
+            setTimeout(() => {
+              // Rebind selection manager events safely
+              if (window.selectionManager) {
+                window.selectionManager.bindEvents();
+              }
 
-              // Rebind pagination events for the newly added pagination links
-              setTimeout(function() {
-                document.querySelectorAll('.pagination a[data-pagination]').forEach(function(link) {
-                  link.addEventListener('click', function(e) {
-                    e.preventDefault();
+              // Re-bind supplier detail buttons after updating content
+              if (window.bindSupplierDetailButtons) {
+                window.bindSupplierDetailButtons();
+              }
 
-                    const url = new URL(this.href);
-                    const page = url.searchParams.get('page');
+              // Restore selection mode if it was active
+              if (wasInSelectionMode && window.selectionManager) {
+                console.log("Restoring selection mode after search");
 
-                    // Add the page parameter to the search input
-                    const searchInput = document.getElementById('searchSuppliers');
-                    const currentValue = searchInput.value;
+                if (typeof window.selectionManager.reapplySelectionMode === 'function') {
+                  window.selectionManager.reapplySelectionMode();
+                } else {
+                  // Handle older versions that don't have the reapplySelectionMode method
+                  console.log("Manual restoration of selection mode");
+                  document.querySelector(".main").classList.add("selection-mode");
 
-                    // Trigger a search with the page parameter
-                    const ajaxHandler = document.querySelector('#searchSuppliers').__ajaxHandler;
-                    if (ajaxHandler) {
-                      ajaxHandler.performSearch(currentValue, page);
-                    }
+                  const toolbar = document.querySelector(".selection-toolbar");
+                  if (toolbar) {
+                    toolbar.style.display = "flex";
+                    toolbar.classList.add("active");
+                  }
+
+                  const pagination = document.querySelector(".pagination");
+                  const rowsPerPage = document.getElementById("rows-per-page");
+                  if (pagination) pagination.style.display = "none";
+                  if (rowsPerPage) rowsPerPage.style.display = "none";
+
+                  // Make sure filter manager knows we're in selection mode
+                  if (window.filterManager && typeof window.filterManager.setSelectionMode === 'function') {
+                    window.filterManager.setSelectionMode(true, true);
+                  }
+                }
+              }
+            }, 100);
+
+            // Update pagination if available
+            if (data.pagination) {
+              const paginationContainer = document.querySelector('.pagination');
+              if (paginationContainer) {
+                paginationContainer.innerHTML = data.pagination;
+
+                // Rebind pagination events for the newly added pagination links
+                setTimeout(function() {
+                  document.querySelectorAll('.pagination a[data-pagination]').forEach(function(link) {
+                    link.addEventListener('click', function(e) {
+                      e.preventDefault();
+
+                      const url = new URL(this.href);
+                      const page = url.searchParams.get('page');
+
+                      // Add the page parameter to the search input
+                      const searchInput = document.getElementById('searchSuppliers');
+                      const currentValue = searchInput.value;
+
+                      // Trigger a search with the page parameter
+                      const ajaxHandler = document.querySelector('#searchSuppliers').__ajaxHandler;
+                      if (ajaxHandler) {
+                        ajaxHandler.performSearch(currentValue, page);
+                      }
+                    });
                   });
-                });
-              }, 0);
+                }, 0);
+              }
             }
           }
         }
-      }
-    });
-
-    // Update hidden form fields when checkbox states change
-    const applyFiltersButton = document.getElementById('apply-filters');
-    if (applyFiltersButton) {
-      applyFiltersButton.addEventListener('click', function() {
-        // Get current checkbox states
-        const showActive = document.getElementById('show-active').checked;
-        const showInactive = document.getElementById('show-inactive').checked;
-
-        // Update form values
-        document.getElementById('show_active_input').value = showActive ? '1' : '0';
-        document.getElementById('show_inactive_input').value = showInactive ? '1' : '0';
-
-        // Save filter preferences
-        saveSupplierFilterPreferences();
-
-        // Submit the form
-        document.getElementById('filter-form').submit();
       });
-    }
 
-    // Monitor changes to filter checkboxes
-    const filterCheckboxes = document.querySelectorAll('#show-active, #show-inactive');
-    filterCheckboxes.forEach(checkbox => {
-      checkbox.addEventListener('change', function() {
-        // Enable apply button when changes are made
-        if (applyFiltersButton) {
-          applyFiltersButton.disabled = false;
+      // Update hidden form fields when checkbox states change
+      const applyFiltersButton = document.getElementById('apply-filters');
+      if (applyFiltersButton) {
+        applyFiltersButton.addEventListener('click', function() {
+          // Get current checkbox states
+          const showActive = document.getElementById('show-active').checked;
+          const showInactive = document.getElementById('show-inactive').checked;
+
+          // Update form values
+          document.getElementById('show_active_input').value = showActive ? '1' : '0';
+          document.getElementById('show_inactive_input').value = showInactive ? '1' : '0';
+
+          // Save filter preferences
+          saveSupplierFilterPreferences();
+
+          // Submit the form
+          document.getElementById('filter-form').submit();
+        });
+      }
+
+      // Monitor changes to filter checkboxes
+      const filterCheckboxes = document.querySelectorAll('#show-active, #show-inactive');
+      filterCheckboxes.forEach(checkbox => {
+        checkbox.addEventListener('change', function() {
+          // Enable apply button when changes are made
+          if (applyFiltersButton) {
+            applyFiltersButton.disabled = false;
+          }
+        });
+      });
+
+      // Clear filters button handler
+      const clearFiltersButton = document.getElementById('clear-filters');
+      if (clearFiltersButton) {
+        clearFiltersButton.addEventListener('click', function() {
+          document.getElementById('show_active_input').value = '1';
+          document.getElementById('show_inactive_input').value = '1';
+
+          // Clear filter preferences from localStorage
+          clearSupplierFilterPreferences();
+
+          document.getElementById('filter-form').submit();
+        });
+      }
+
+      // Quick reset filter button handler
+      const quickResetButton = document.getElementById('quick-reset-filter');
+      if (quickResetButton) {
+        quickResetButton.addEventListener('click', function() {
+          document.getElementById('show_active_input').value = '1';
+          document.getElementById('show_inactive_input').value = '1';
+
+          // Clear filter preferences from localStorage
+          clearSupplierFilterPreferences();
+
+          document.getElementById('filter-form').submit();
+        });
+      }
+
+      // Initialize supplier details modal
+      initSupplierDetailsModal();
+
+      // Filter persistence functions
+      function loadSupplierFilterPreferences() {
+        // Load filter preferences from localStorage
+        const showActive = localStorage.getItem("suppliersShowActive");
+        const showInactive = localStorage.getItem("suppliersShowInactive");
+
+        if (showActive !== null) {
+          document.getElementById('show-active').checked = showActive === "1";
+          document.getElementById('show_active_input').value = showActive;
         }
-      });
-    });
-
-    // Clear filters button handler
-    const clearFiltersButton = document.getElementById('clear-filters');
-    if (clearFiltersButton) {
-      clearFiltersButton.addEventListener('click', function() {
-        document.getElementById('show_active_input').value = '1';
-        document.getElementById('show_inactive_input').value = '1';
-
-        // Clear filter preferences from localStorage
-        clearSupplierFilterPreferences();
-
-        document.getElementById('filter-form').submit();
-      });
-    }
-
-    // Quick reset filter button handler
-    const quickResetButton = document.getElementById('quick-reset-filter');
-    if (quickResetButton) {
-      quickResetButton.addEventListener('click', function() {
-        document.getElementById('show_active_input').value = '1';
-        document.getElementById('show_inactive_input').value = '1';
-
-        // Clear filter preferences from localStorage
-        clearSupplierFilterPreferences();
-
-        document.getElementById('filter-form').submit();
-      });
-    }
-
-    // Initialize supplier details modal
-    initSupplierDetailsModal();
-
-    // Filter persistence functions
-    function loadSupplierFilterPreferences() {
-      // Load filter preferences from localStorage
-      const showActive = localStorage.getItem("suppliersShowActive");
-      const showInactive = localStorage.getItem("suppliersShowInactive");
-
-      if (showActive !== null) {
-        document.getElementById('show-active').checked = showActive === "1";
-        document.getElementById('show_active_input').value = showActive;
+        if (showInactive !== null) {
+          document.getElementById('show-inactive').checked = showInactive === "1";
+          document.getElementById('show_inactive_input').value = showInactive;
+        }
       }
-      if (showInactive !== null) {
-        document.getElementById('show-inactive').checked = showInactive === "1";
-        document.getElementById('show_inactive_input').value = showInactive;
+
+      function saveSupplierFilterPreferences() {
+        // Save filter preferences to localStorage
+        const showActive = document.getElementById('show-active').checked ? "1" : "0";
+        const showInactive = document.getElementById('show-inactive').checked ? "1" : "0";
+
+        localStorage.setItem("suppliersShowActive", showActive);
+        localStorage.setItem("suppliersShowInactive", showInactive);
       }
+
+      function clearSupplierFilterPreferences() {
+        // Clear filter preferences from localStorage
+        localStorage.removeItem("suppliersShowActive");
+        localStorage.removeItem("suppliersShowInactive");
+      }
+
+      // Load filter preferences on page load
+      loadSupplierFilterPreferences();
+    } catch (error) {
+      console.error('Error initializing components:', error);
     }
-
-    function saveSupplierFilterPreferences() {
-      // Save filter preferences to localStorage
-      const showActive = document.getElementById('show-active').checked ? "1" : "0";
-      const showInactive = document.getElementById('show-inactive').checked ? "1" : "0";
-
-      localStorage.setItem("suppliersShowActive", showActive);
-      localStorage.setItem("suppliersShowInactive", showInactive);
-    }
-
-    function clearSupplierFilterPreferences() {
-      // Clear filter preferences from localStorage
-      localStorage.removeItem("suppliersShowActive");
-      localStorage.removeItem("suppliersShowInactive");
-    }
-
-    // Load filter preferences on page load
-    loadSupplierFilterPreferences();
   });
 
   // Supplier Details Modal Functions

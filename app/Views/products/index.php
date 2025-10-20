@@ -9,6 +9,7 @@ require_once __DIR__ . '/../layouts/header.php';
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/pagination.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/products-sort.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/product-details-modal.css">
+<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/woocommerce.css">
 
 
 <div class="main">
@@ -39,6 +40,30 @@ require_once __DIR__ . '/../layouts/header.php';
         <button id="toggle-selection" class="btn btn-primary">
           <i class="fas fa-check-square"></i> Select Items
         </button>
+
+        <!-- WooCommerce Sync Buttons -->
+        <div class="woo-sync-dropdown-wrapper">
+          <button class="btn btn-success woo-sync-toggle" id="woo-sync-toggle">
+            <i class="fas fa-sync-alt"></i> WooCommerce
+          </button>
+
+          <div class="woo-sync-dropdown" id="woo-sync-dropdown">
+            <div class="woo-sync-header">
+              <h4><i class="fas fa-shopping-cart"></i> WooCommerce Sync</h4>
+            </div>
+            <div class="woo-sync-options">
+              <button class="woo-sync-btn import-all" onclick="importAllFromWoo()">
+                <i class="fas fa-download"></i> Import All Products
+                <small>Get all products from shop</small>
+              </button>
+
+              <button class="woo-sync-btn sync-all" onclick="syncAllToWoo()">
+                <i class="fas fa-upload"></i> Push All Products
+                <small>Send all to shop</small>
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div class="view-toggle">
@@ -200,8 +225,15 @@ require_once __DIR__ . '/../layouts/header.php';
                   <img src="<?php echo htmlspecialchars($product['image'] ?: 'https://placehold.co/300x300'); ?>"
                     alt="<?php echo htmlspecialchars($product['name']); ?>">
                 </td>
-                <td><?php echo htmlspecialchars($product['name']); ?></td>
-                <td><?php echo htmlspecialchars($product['category_name']); ?></td>
+                <td>
+                  <?php echo htmlspecialchars($product['name']); ?>
+                  <?php if (!empty($product['woo_synced'])): ?>
+                    <span class="woo-badge" title="Synced with WooCommerce">
+                      <i class="fab fa-woocommerce"></i> WOO
+                    </span>
+                  <?php endif; ?>
+                </td>
+                <td><?php echo htmlspecialchars($product['category_name'] ?? 'No Category'); ?></td>
                 <td><span class="sku"><?php echo htmlspecialchars($product['sku']); ?></span></td>
                 <td><?php echo htmlspecialchars($product['supplier_name'] ?? 'No Supplier'); ?></td>
                 <td class="price"><?php echo $currencySymbol . number_format($product['price'], 2); ?></td>
@@ -245,12 +277,17 @@ require_once __DIR__ . '/../layouts/header.php';
             <div class="selection-indicator">
               <i class="fas fa-check"></i>
             </div>
+            <?php if (!empty($product['woo_synced'])): ?>
+              <div class="product-woo-status" title="Synced with WooCommerce">
+                <i class="fab fa-woocommerce"></i>
+              </div>
+            <?php endif; ?>
             <div class="product-image">
               <img src="<?php echo htmlspecialchars($product['image'] ?: 'https://placehold.co/300x300'); ?>"
                 alt="<?php echo htmlspecialchars($product['name']); ?>">
             </div>
             <div class="product-info">
-              <span class="product-category"><?php echo htmlspecialchars($product['category_name']); ?></span>
+              <span class="product-category"><?php echo htmlspecialchars($product['category_name'] ?? 'No Category'); ?></span>
               <h3><?php echo htmlspecialchars($product['name']); ?></h3>
               <div class="product-meta">
                 <span class="sku">SKU: <?php echo htmlspecialchars($product['sku']); ?></span>
@@ -973,6 +1010,131 @@ require_once __DIR__ . '/../layouts/header.php';
         redirectUrl: '/inventory/public/products',
         customErrorMessage: 'Cannot delete this product'
       });
+    };
+
+    // ========== WooCommerce Sync Functions ==========
+
+    // Toggle WooCommerce dropdown
+    const wooSyncToggle = document.getElementById('woo-sync-toggle');
+    const wooSyncDropdown = document.getElementById('woo-sync-dropdown');
+
+    if (wooSyncToggle && wooSyncDropdown) {
+      wooSyncToggle.addEventListener('click', function(e) {
+        e.stopPropagation();
+        wooSyncDropdown.classList.toggle('show');
+      });
+
+      // Close dropdown when clicking outside
+      document.addEventListener('click', function(e) {
+        if (!wooSyncToggle.contains(e.target) && !wooSyncDropdown.contains(e.target)) {
+          wooSyncDropdown.classList.remove('show');
+        }
+      });
+    }
+
+    // Get API ID (default to 1, or get from settings)
+    const WOO_API_ID = 1;
+
+    // Helper: Show loading notification
+    function showWooLoading(message = 'Syncing...') {
+      Swal.fire({
+        title: message,
+        html: '<i class="fas fa-spinner fa-spin fa-3x"></i>',
+        showConfirmButton: false,
+        allowOutsideClick: false
+      });
+    }
+
+    // Helper: Show result notification
+    function showWooResult(success, message, details = '') {
+      Swal.fire({
+        icon: success ? 'success' : 'error',
+        title: success ? 'Success!' : 'Error',
+        html: message + (details ? `<br><small>${details}</small>` : ''),
+        confirmButtonText: 'OK'
+      });
+    }
+
+    // 1. Import ALL products from WooCommerce
+    window.importAllFromWoo = async function() {
+      const result = await Swal.fire({
+        icon: 'question',
+        title: 'Import All Products?',
+        html: 'This will import all products from your WooCommerce store.<br><small>Existing products will be updated by SKU</small>',
+        showCancelButton: true,
+        confirmButtonText: 'Yes, Import All',
+        cancelButtonText: 'Cancel',
+        confirmButtonColor: '#ff9800'
+      });
+
+      if (!result.isConfirmed) return;
+
+      showWooLoading('Importing from WooCommerce...<br>This may take a while...');
+
+      try {
+        const response = await fetch('/inventory/public/woocommerce/import/all', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            api_id: WOO_API_ID
+          })
+        });
+
+        const data = await response.json();
+
+        if (data.success || data.success_count > 0) {
+          showWooResult(true, data.message,
+            `Created: ${data.created_count}, Updated: ${data.updated_count}, Failed: ${data.fail_count}`);
+          setTimeout(() => location.reload(), 2000);
+        } else {
+          showWooResult(false, data.message || 'Import failed');
+        }
+      } catch (error) {
+        showWooResult(false, 'Error: ' + error.message);
+      }
+    };
+
+    // 2. Sync ALL products TO WooCommerce
+    window.syncAllToWoo = async function() {
+      const result = await Swal.fire({
+        icon: 'warning',
+        title: 'Sync All Products?',
+        html: 'This will push ALL inventory products to WooCommerce.<br><small>This may take several minutes</small>',
+        showCancelButton: true,
+        confirmButtonText: 'Yes, Sync All',
+        cancelButtonText: 'Cancel',
+        confirmButtonColor: '#f44336'
+      });
+
+      if (!result.isConfirmed) return;
+
+      showWooLoading('Syncing all products to WooCommerce...<br>Please wait...');
+
+      try {
+        const response = await fetch('/inventory/public/woocommerce/sync/all', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            api_id: WOO_API_ID
+          })
+        });
+
+        const data = await response.json();
+
+        if (data.success || data.success_count > 0) {
+          showWooResult(true, data.message,
+            `Success: ${data.success_count}, Failed: ${data.fail_count}`);
+          setTimeout(() => location.reload(), 2000);
+        } else {
+          showWooResult(false, data.message || 'Sync failed');
+        }
+      } catch (error) {
+        showWooResult(false, 'Error: ' + error.message);
+      }
     };
   });
 </script>

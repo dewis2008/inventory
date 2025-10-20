@@ -29,6 +29,7 @@ use App\Controllers\StockMovementController;
 use App\Controllers\DashboardController;
 use App\Controllers\AuthController;
 use App\Controllers\SettingsController;
+use App\Controllers\WooCommerceController;
 use App\Helpers\ActivityLogger;
 
 // Simple routing
@@ -347,6 +348,60 @@ elseif ($uri === 'inventory/public/stock-movements') {
   AuthController::requireLogin();
   $controller = new SettingsController($conn);
   $controller->getInventorySettings();
+}
+// WooCommerce routes
+elseif ($uri === 'inventory/public/woocommerce/apis') {
+  AuthController::requireLogin();
+  $controller = new WooCommerceController($conn);
+  $controller->getApis();
+} elseif ($uri === 'inventory/public/woocommerce/api/add' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new WooCommerceController($conn);
+  $controller->addApi();
+} elseif ($uri === 'inventory/public/woocommerce/api/update' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new WooCommerceController($conn);
+  $controller->updateApi();
+} elseif (preg_match('/^inventory\/public\/woocommerce\/api\/delete\/(\d+)$/', $uri, $matches) && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new WooCommerceController($conn);
+  $controller->deleteApi($matches[1]);
+} elseif (preg_match('/^inventory\/public\/woocommerce\/api\/toggle\/(\d+)$/', $uri, $matches) && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new WooCommerceController($conn);
+  $controller->toggleApiStatus($matches[1]);
+} elseif (preg_match('/^inventory\/public\/woocommerce\/api\/test\/(\d+)$/', $uri, $matches) && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new WooCommerceController($conn);
+  $controller->testConnection($matches[1]);
+} elseif ($uri === 'inventory/public/woocommerce/sync/product' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new WooCommerceController($conn);
+  $controller->syncProduct();
+} elseif ($uri === 'inventory/public/woocommerce/sync/multiple' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new WooCommerceController($conn);
+  $controller->syncMultipleProducts();
+} elseif ($uri === 'inventory/public/woocommerce/sync/all' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new WooCommerceController($conn);
+  $controller->syncAllProducts();
+} elseif ($uri === 'inventory/public/woocommerce/sync/status' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new WooCommerceController($conn);
+  $controller->getSyncStatus();
+} elseif ($uri === 'inventory/public/woocommerce/import/product' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new WooCommerceController($conn);
+  $controller->importFromWooCommerce();
+} elseif ($uri === 'inventory/public/woocommerce/import/all' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new WooCommerceController($conn);
+  $controller->importAllFromWooCommerce();
+} elseif ($uri === 'inventory/public/woocommerce/sync-from/product' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new WooCommerceController($conn);
+  $controller->syncFromWooCommerce();
 } else {
   // Default route - redirect to login if not authenticated, or dashboard if authenticated
   if (AuthController::isLoggedIn()) {

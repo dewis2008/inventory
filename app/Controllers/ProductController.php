@@ -5,6 +5,8 @@ namespace App\Controllers;
 use App\Models\Product;
 use App\Models\Category;
 use App\Models\Supplier;
+use App\Models\WooCommerceAPI;
+use App\Services\WooCommerceService;
 use App\Helpers\PaginationBuilder;
 use App\Helpers\ValidationHelper;
 use App\Helpers\ActivityLogger;
@@ -21,6 +23,7 @@ class ProductController extends BaseController
   private $productModel;
   private $categoryModel;
   private $supplierModel;
+  private $wooApiModel;
 
   /**
    * Constructor
@@ -33,6 +36,8 @@ class ProductController extends BaseController
     $this->productModel = new Product($conn);
     $this->categoryModel = new Category($conn);
     $this->supplierModel = new Supplier($conn);
+    $userId = $_SESSION['user_id'] ?? null;
+    $this->wooApiModel = new WooCommerceAPI($conn, $userId);
   }
 
   /**
@@ -70,6 +75,13 @@ class ProductController extends BaseController
       $pagination['search'],
       $sort
     );
+
+    // Add WooCommerce sync status to each product
+    foreach ($products as &$product) {
+      $product['woo_synced'] = $this->productModel->isWooSynced($userId, $product['id']);
+      $product['woo_sync_info'] = $this->productModel->getWooSyncStatus($userId, $product['id']);
+    }
+    unset($product); // Break the reference
 
     // Get categories and suppliers for dropdowns
     $categories = $this->categoryModel->getAllCategories($userId);
@@ -119,8 +131,11 @@ class ProductController extends BaseController
         );
 
         // Log activity on success
-        if ($result['success']) {
+        if ($result['success'] && isset($result['product_id'])) {
           ActivityLogger::log('product', $productData['name'], 'created', null, $userId);
+
+          // Auto-sync to WooCommerce if auto-sync is enabled
+          $this->autoSyncToWooCommerce($result['product_id'], $userId, true);
         }
 
         // Handle response (automatically detects AJAX vs regular request)
@@ -184,6 +199,9 @@ class ProductController extends BaseController
         // Log activity on success
         if ($result['success']) {
           ActivityLogger::log('product', $productData['name'], 'updated', null, $userId);
+
+          // Auto-sync to WooCommerce if product was previously synced or auto-sync is enabled
+          $this->autoSyncToWooCommerce($id, $userId);
         }
 
         // Handle response
@@ -394,5 +412,151 @@ class ProductController extends BaseController
       'status' => $status,
       'image' => $image
     ];
+  }
+
+  /**
+   * Auto-sync product to WooCommerce
+   * This is called automatically after product create/update
+   * 
+   * @param int $productId Product ID to sync
+   * @param int $userId User ID
+   * @param bool $isNewProduct Whether this is a new product
+   */
+  private function autoSyncToWooCommerce($productId, $userId, $isNewProduct = false)
+  {
+    try {
+      // Check if product was previously synced
+      $syncStatus = $this->productModel->getWooSyncStatus($userId, $productId);
+
+      // Only sync if:
+      // 1. Product was previously synced (so we keep it in sync)
+      // 2. OR it's a new product and auto-sync for new products is enabled in settings
+      $shouldSync = false;
+
+      if ($syncStatus !== null) {
+        // Product was previously synced, so keep it in sync
+        $shouldSync = true;
+        $apiId = $syncStatus['api_id'];
+      } elseif ($isNewProduct) {
+        // Check if auto-sync for new products is enabled
+        $autoSyncEnabled = $this->getAutoSyncSetting($userId);
+        if ($autoSyncEnabled) {
+          // Get the first active API
+          $activeApi = $this->getActiveWooApi();
+          if ($activeApi) {
+            $shouldSync = true;
+            $apiId = $activeApi['id'];
+          }
+        }
+      }
+
+      if (!$shouldSync) {
+        return; // No sync needed
+      }
+
+      // Get product details
+      $product = $this->productModel->getProductById($userId, $productId);
+      if (!$product) {
+        error_log("Auto-sync failed: Product not found (ID: {$productId})");
+        return;
+      }
+
+      // Get category details if product has a category
+      $category = null;
+      if (!empty($product['category_id'])) {
+        $category = $this->categoryModel->getCategoryById($userId, $product['category_id']);
+      }
+
+      // Get API configuration
+      $api = $this->wooApiModel->getById($apiId);
+      if (!$api || !$api['is_active']) {
+        error_log("Auto-sync failed: API configuration not found or inactive (API ID: {$apiId})");
+        return;
+      }
+
+      // Sync to WooCommerce with category
+      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret']);
+      $result = $service->syncProduct($product, $category);
+
+      // Update product with WooCommerce sync status if successful
+      if ($result['success']) {
+        $this->updateProductWooStatus($productId, $apiId, $result['woo_id'] ?? null);
+        error_log("Auto-sync successful: Product '{$product['name']}' (ID: {$productId}) synced to WooCommerce");
+      } else {
+        error_log("Auto-sync failed: " . ($result['message'] ?? 'Unknown error'));
+      }
+    } catch (Exception $e) {
+      error_log("Auto-sync error: " . $e->getMessage());
+      // Don't throw exception - we don't want to break the product update if sync fails
+    }
+  }
+
+  /**
+   * Get the first active WooCommerce API configuration
+   * 
+   * @return array|null API configuration or null
+   */
+  private function getActiveWooApi()
+  {
+    try {
+      $apis = $this->wooApiModel->getAll(true); // Get only active APIs
+      return !empty($apis) ? $apis[0] : null;
+    } catch (Exception $e) {
+      error_log("Error getting active WooCommerce API: " . $e->getMessage());
+      return null;
+    }
+  }
+
+  /**
+   * Check if auto-sync for new products is enabled
+   * 
+   * @param int $userId User ID
+   * @return bool True if enabled
+   */
+  private function getAutoSyncSetting($userId)
+  {
+    try {
+      require_once __DIR__ . '/SettingsController.php';
+      return (bool)SettingsController::getSetting($this->conn, $userId, 'woo_auto_sync_new', false);
+    } catch (Exception $e) {
+      error_log("Error getting auto-sync setting: " . $e->getMessage());
+      return false;
+    }
+  }
+
+  /**
+   * Update product WooCommerce sync status
+   * 
+   * @param int $productId Product ID
+   * @param int $apiId WooCommerce API ID
+   * @param int|null $wooId WooCommerce product ID
+   */
+  private function updateProductWooStatus($productId, $apiId, $wooId = null)
+  {
+    try {
+      $userId = $_SESSION['user_id'] ?? null;
+      if (!$userId) {
+        return;
+      }
+
+      // Store WooCommerce sync info in settings
+      $settingKey = "woo_sync_{$productId}";
+      $settingValue = json_encode([
+        'api_id' => $apiId,
+        'woo_id' => $wooId,
+        'synced_at' => date('Y-m-d H:i:s')
+      ]);
+
+      $sql = "INSERT INTO settings (setting_key, setting_value, data_type, user_id)
+              VALUES (?, ?, 'json', ?)
+              ON DUPLICATE KEY UPDATE
+              setting_value = VALUES(setting_value),
+              updated_at = CURRENT_TIMESTAMP";
+
+      $stmt = $this->conn->prepare($sql);
+      $stmt->execute([$settingKey, $settingValue, $userId]);
+    } catch (Exception $e) {
+      error_log("Error updating product WooCommerce status: " . $e->getMessage());
+    }
   }
 }

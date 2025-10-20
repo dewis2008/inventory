@@ -487,4 +487,112 @@ class Category
   {
     return $this->categoryNameExists($userId, $name, $excludeId);
   }
+
+  /**
+   * Get category by name
+   */
+  public function getCategoryByName($userId, $name)
+  {
+    $sql = "SELECT * FROM categories WHERE LOWER(name) = LOWER(?)";
+    $params = [trim($name)];
+
+    // Add user filtering if column exists
+    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'categories', $userId);
+    if ($userWhere) {
+      $sql .= $userWhere;
+      $params[] = $userId;
+    }
+
+    $stmt = $this->conn->prepare($sql);
+    $stmt->execute($params);
+    return $stmt->fetch(\PDO::FETCH_ASSOC);
+  }
+
+  /**
+   * Create category from WooCommerce data
+   */
+  public function createFromWooCommerce($userId, $categoryData)
+  {
+    try {
+      $name = $categoryData['name'] ?? '';
+      $description = $categoryData['description'] ?? '';
+
+      if (empty($name)) {
+        return ['success' => false, 'message' => 'Category name is required'];
+      }
+
+      // Check if category already exists
+      if ($this->categoryNameExists($userId, $name)) {
+        return ['success' => false, 'message' => 'Category already exists'];
+      }
+
+      // Build adaptive INSERT query
+      $baseColumns = ['name', 'description', 'status'];
+      $columns = DatabaseSchemaHelper::getInsertColumns($this->conn, 'categories', $baseColumns, $userId);
+      $values = DatabaseSchemaHelper::getInsertValues($this->conn, 'categories', [$name, $description, 'active'], $userId);
+      $placeholders = DatabaseSchemaHelper::getInsertPlaceholders($this->conn, 'categories', count($baseColumns), $userId);
+
+      $sql = "INSERT INTO categories (" . implode(', ', $columns) . ") VALUES ({$placeholders})";
+      $stmt = $this->conn->prepare($sql);
+
+      foreach ($values as $i => $value) {
+        $stmt->bindValue($i + 1, $value, is_int($value) ? \PDO::PARAM_INT : \PDO::PARAM_STR);
+      }
+
+      if ($stmt->execute()) {
+        return [
+          'success' => true,
+          'message' => 'Category created from WooCommerce',
+          'category_id' => $this->conn->lastInsertId()
+        ];
+      }
+
+      return ['success' => false, 'message' => 'Failed to create category'];
+    } catch (Exception $e) {
+      error_log("Error creating category from WooCommerce: " . $e->getMessage());
+      return ['success' => false, 'message' => $e->getMessage()];
+    }
+  }
+
+  /**
+   * Update category from WooCommerce data
+   */
+  public function updateFromWooCommerce($userId, $categoryId, $categoryData)
+  {
+    try {
+      $name = $categoryData['name'] ?? '';
+      $description = $categoryData['description'] ?? '';
+
+      if (empty($name)) {
+        return ['success' => false, 'message' => 'Category name is required'];
+      }
+
+      // Check if name conflicts with another category
+      if ($this->categoryNameExists($userId, $name, $categoryId)) {
+        return ['success' => false, 'message' => 'Category name already exists'];
+      }
+
+      $sql = "UPDATE categories SET name = ?, description = ? WHERE id = ?";
+      $params = [$name, $description, $categoryId];
+
+      // Add user filtering if column exists
+      $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'categories', $userId);
+      if ($userWhere) {
+        $sql .= $userWhere;
+        $params[] = $userId;
+      }
+
+      $stmt = $this->conn->prepare($sql);
+      $stmt->execute($params);
+
+      if ($stmt->rowCount() > 0) {
+        return ['success' => true, 'message' => 'Category updated from WooCommerce'];
+      }
+
+      return ['success' => false, 'message' => 'Category not found or no changes made'];
+    } catch (Exception $e) {
+      error_log("Error updating category from WooCommerce: " . $e->getMessage());
+      return ['success' => false, 'message' => $e->getMessage()];
+    }
+  }
 }
