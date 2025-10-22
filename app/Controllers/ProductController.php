@@ -141,10 +141,12 @@ class ProductController extends BaseController
     // Show form - load categories and suppliers
     $categories = $this->categoryModel->getAllCategories($userId);
     $suppliers = $this->supplierModel->getAllSuppliers($userId);
+    $hasWooCommerce = $this->hasWooCommerceAPI();
 
     $this->render('products/new.php', [
       'categories' => $categories,
-      'suppliers' => $suppliers
+      'suppliers' => $suppliers,
+      'hasWooCommerce' => $hasWooCommerce
     ]);
   }
 
@@ -195,11 +197,13 @@ class ProductController extends BaseController
     // Show edit form - load categories and suppliers
     $categories = $this->categoryModel->getAllCategories($userId);
     $suppliers = $this->supplierModel->getAllSuppliers($userId);
+    $hasWooCommerce = $this->hasWooCommerceAPI();
 
     $this->render('products/edit.php', [
       'product' => $product,
       'categories' => $categories,
-      'suppliers' => $suppliers
+      'suppliers' => $suppliers,
+      'hasWooCommerce' => $hasWooCommerce
     ]);
   }
 
@@ -327,6 +331,23 @@ class ProductController extends BaseController
       $this->jsonSuccess(['duplicates' => $duplicates]);
     } catch (Exception $e) {
       $this->jsonError($e->getMessage(), 500);
+    }
+  }
+
+  /**
+   * Check if WooCommerce API is configured and active
+   * 
+   * @return bool True if at least one active WooCommerce API exists
+   */
+  private function hasWooCommerceAPI(): bool
+  {
+    try {
+      // Get only active APIs
+      $activeApis = $this->wooApiModel->getAll(true);
+      return !empty($activeApis);
+    } catch (Exception $e) {
+      error_log("Error checking WooCommerce API: " . $e->getMessage());
+      return false;
     }
   }
 

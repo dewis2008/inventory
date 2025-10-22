@@ -3,8 +3,45 @@
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/new-product.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/validation.css">
 
+<style>
+  .woo-fields {
+    border-left: 3px solid #7f54b3;
+    padding-left: 20px;
+    margin: 20px 0;
+    background: #f9f7fc;
+    padding: 15px 20px;
+    border-radius: 4px;
+  }
+
+  .woo-notice {
+    background: #e8f4f8;
+    border-left: 4px solid #0073aa;
+    padding: 12px 15px;
+    margin: 20px 0;
+    border-radius: 4px;
+  }
+
+  .woo-notice p {
+    margin: 0;
+    color: #0073aa;
+    font-size: 14px;
+  }
+
+  .woo-notice a {
+    color: #0073aa;
+    font-weight: 600;
+    text-decoration: underline;
+  }
+</style>
+
 <div class="main">
   <h1>Edit Product</h1>
+
+  <?php if (empty($hasWooCommerce)): ?>
+    <div class="woo-notice">
+      <p><strong>📦 Basic Mode:</strong> WooCommerce integration is not configured or inactive. Only basic product fields are shown. <a href="/inventory/public/settings">Configure and activate WooCommerce API</a> to enable advanced e-commerce features.</p>
+    </div>
+  <?php endif; ?>
   <form method="POST" action="/inventory/public/products/edit/<?php echo $product['id']; ?>" enctype="multipart/form-data" onsubmit="return handleFormSubmit(event)" novalidate>
     <input type="hidden" name="product_id" value="<?php echo htmlspecialchars($product['id']); ?>">
 
@@ -54,42 +91,6 @@
         <small class="form-text">Regular price (minimum <?php echo $currencySymbol; ?>0.01, maximum <?php echo $currencySymbol; ?>999,999.99)</small>
       </div>
       <div class="form-group">
-        <label>Sale Price <span class="currency-indicator">(<?php echo $currencySymbol; ?>)</span></label>
-        <input
-          type="number"
-          step="0.01"
-          name="sale_price"
-          value="<?php echo htmlspecialchars($product['sale_price'] ?? ''); ?>"
-          min="0.01"
-          max="999999.99"
-          placeholder="0.00">
-        <small class="form-text">Sale price (optional)</small>
-      </div>
-    </div>
-
-    <div class="form-row">
-      <div class="form-group">
-        <label>Sale Start Date</label>
-        <input
-          type="date"
-          name="sale_date_from"
-          value="<?php echo htmlspecialchars($product['sale_date_from'] ?? ''); ?>"
-          placeholder="YYYY-MM-DD">
-        <small class="form-text">Start date of sale (optional)</small>
-      </div>
-      <div class="form-group">
-        <label>Sale End Date</label>
-        <input
-          type="date"
-          name="sale_date_to"
-          value="<?php echo htmlspecialchars($product['sale_date_to'] ?? ''); ?>"
-          placeholder="YYYY-MM-DD">
-        <small class="form-text">End date of sale (optional)</small>
-      </div>
-    </div>
-
-    <div class="form-row">
-      <div class="form-group">
         <label>Stock *</label>
         <input
           type="number"
@@ -101,39 +102,80 @@
           placeholder="0">
         <small class="form-text">Stock quantity is required (0-999,999)</small>
       </div>
-      <div class="form-group">
-        <label>Low Stock Threshold</label>
-        <input
-          type="number"
-          name="low_stock_amount"
-          value="<?php echo htmlspecialchars($product['low_stock_amount'] ?? ''); ?>"
-          min="0"
-          max="999999"
-          placeholder="Leave blank to use store default">
-        <small class="form-text">When stock reaches this amount, you'll be notified</small>
-      </div>
     </div>
 
-    <div class="form-row">
-      <div class="form-group">
-        <label>Tax Status</label>
-        <select name="tax_status">
-          <option value="taxable" <?php echo ($product['tax_status'] ?? 'taxable') === 'taxable' ? 'selected' : ''; ?>>Taxable</option>
-          <option value="shipping" <?php echo ($product['tax_status'] ?? '') === 'shipping' ? 'selected' : ''; ?>>Shipping only</option>
-          <option value="none" <?php echo ($product['tax_status'] ?? '') === 'none' ? 'selected' : ''; ?>>None</option>
-        </select>
-        <small class="form-text">Tax status for this product</small>
+    <?php if (!empty($hasWooCommerce)): ?>
+      <!-- WooCommerce Fields - Only shown when API is configured -->
+      <div class="woo-fields">
+        <div class="form-row">
+          <div class="form-group">
+            <label>Sale Price <span class="currency-indicator">(<?php echo $currencySymbol; ?>)</span></label>
+            <input
+              type="number"
+              step="0.01"
+              name="sale_price"
+              value="<?php echo htmlspecialchars($product['sale_price'] ?? ''); ?>"
+              min="0.01"
+              max="999999.99"
+              placeholder="0.00">
+            <small class="form-text">Sale price (optional)</small>
+          </div>
+          <div class="form-group">
+            <label>Low Stock Threshold</label>
+            <input
+              type="number"
+              name="low_stock_amount"
+              value="<?php echo htmlspecialchars($product['low_stock_amount'] ?? ''); ?>"
+              min="0"
+              max="999999"
+              placeholder="Leave blank to use store default">
+            <small class="form-text">When stock reaches this amount, you'll be notified</small>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Sale Start Date</label>
+            <input
+              type="date"
+              name="sale_date_from"
+              value="<?php echo htmlspecialchars($product['sale_date_from'] ?? ''); ?>"
+              placeholder="YYYY-MM-DD">
+            <small class="form-text">Start date of sale (optional)</small>
+          </div>
+          <div class="form-group">
+            <label>Sale End Date</label>
+            <input
+              type="date"
+              name="sale_date_to"
+              value="<?php echo htmlspecialchars($product['sale_date_to'] ?? ''); ?>"
+              placeholder="YYYY-MM-DD">
+            <small class="form-text">End date of sale (optional)</small>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Tax Status</label>
+            <select name="tax_status">
+              <option value="taxable" <?php echo ($product['tax_status'] ?? 'taxable') === 'taxable' ? 'selected' : ''; ?>>Taxable</option>
+              <option value="shipping" <?php echo ($product['tax_status'] ?? '') === 'shipping' ? 'selected' : ''; ?>>Shipping only</option>
+              <option value="none" <?php echo ($product['tax_status'] ?? '') === 'none' ? 'selected' : ''; ?>>None</option>
+            </select>
+            <small class="form-text">Tax status for this product</small>
+          </div>
+          <div class="form-group">
+            <label>Tax Class</label>
+            <select name="tax_class">
+              <option value="" <?php echo empty($product['tax_class']) ? 'selected' : ''; ?>>Standard</option>
+              <option value="reduced-rate" <?php echo ($product['tax_class'] ?? '') === 'reduced-rate' ? 'selected' : ''; ?>>Reduced rate</option>
+              <option value="zero-rate" <?php echo ($product['tax_class'] ?? '') === 'zero-rate' ? 'selected' : ''; ?>>Zero rate</option>
+            </select>
+            <small class="form-text">Tax class for this product</small>
+          </div>
+        </div>
       </div>
-      <div class="form-group">
-        <label>Tax Class</label>
-        <select name="tax_class">
-          <option value="" <?php echo empty($product['tax_class']) ? 'selected' : ''; ?>>Standard</option>
-          <option value="reduced-rate" <?php echo ($product['tax_class'] ?? '') === 'reduced-rate' ? 'selected' : ''; ?>>Reduced rate</option>
-          <option value="zero-rate" <?php echo ($product['tax_class'] ?? '') === 'zero-rate' ? 'selected' : ''; ?>>Zero rate</option>
-        </select>
-        <small class="form-text">Tax class for this product</small>
-      </div>
-    </div>
+    <?php endif; ?>
 
     <div class="form-row">
       <div class="form-group">
@@ -164,106 +206,111 @@
       </div>
     </div>
 
-    <div class="form-row">
-      <div class="form-group">
-        <label>Weight <span class="currency-indicator">(kg)</span></label>
-        <input
-          type="number"
-          step="0.01"
-          name="weight"
-          value="<?php echo htmlspecialchars($product['weight'] ?? ''); ?>"
-          min="0"
-          max="999999"
-          placeholder="0.00">
-        <small class="form-text">Product weight in kilograms (optional)</small>
-      </div>
-      <div class="form-group">
-        <label>Shipping Class</label>
-        <select name="shipping_class">
-          <option value="" <?php echo empty($product['shipping_class']) ? 'selected' : ''; ?>>No shipping class</option>
-          <option value="standard" <?php echo ($product['shipping_class'] ?? '') === 'standard' ? 'selected' : ''; ?>>Standard</option>
-          <option value="express" <?php echo ($product['shipping_class'] ?? '') === 'express' ? 'selected' : ''; ?>>Express</option>
-          <option value="priority" <?php echo ($product['shipping_class'] ?? '') === 'priority' ? 'selected' : ''; ?>>Priority</option>
-        </select>
-        <small class="form-text">Shipping class for this product</small>
-      </div>
-    </div>
+    <?php if (!empty($hasWooCommerce)): ?>
+      <!-- WooCommerce Shipping & Dimensions -->
+      <div class="woo-fields">
+        <div class="form-row">
+          <div class="form-group">
+            <label>Weight <span class="currency-indicator">(kg)</span></label>
+            <input
+              type="number"
+              step="0.01"
+              name="weight"
+              value="<?php echo htmlspecialchars($product['weight'] ?? ''); ?>"
+              min="0"
+              max="999999"
+              placeholder="0.00">
+            <small class="form-text">Product weight in kilograms (optional)</small>
+          </div>
+          <div class="form-group">
+            <label>Shipping Class</label>
+            <select name="shipping_class">
+              <option value="" <?php echo empty($product['shipping_class']) ? 'selected' : ''; ?>>No shipping class</option>
+              <option value="standard" <?php echo ($product['shipping_class'] ?? '') === 'standard' ? 'selected' : ''; ?>>Standard</option>
+              <option value="express" <?php echo ($product['shipping_class'] ?? '') === 'express' ? 'selected' : ''; ?>>Express</option>
+              <option value="priority" <?php echo ($product['shipping_class'] ?? '') === 'priority' ? 'selected' : ''; ?>>Priority</option>
+            </select>
+            <small class="form-text">Shipping class for this product</small>
+          </div>
+        </div>
 
-    <div class="form-row">
-      <div class="form-group">
-        <label>Length <span class="currency-indicator">(cm)</span></label>
-        <input
-          type="number"
-          step="0.01"
-          name="length"
-          value="<?php echo htmlspecialchars($product['length'] ?? ''); ?>"
-          min="0"
-          max="999999"
-          placeholder="0.00">
-        <small class="form-text">Product length in centimeters (optional)</small>
-      </div>
-      <div class="form-group">
-        <label>Width <span class="currency-indicator">(cm)</span></label>
-        <input
-          type="number"
-          step="0.01"
-          name="width"
-          value="<?php echo htmlspecialchars($product['width'] ?? ''); ?>"
-          min="0"
-          max="999999"
-          placeholder="0.00">
-        <small class="form-text">Product width in centimeters (optional)</small>
-      </div>
-      <div class="form-group">
-        <label>Height <span class="currency-indicator">(cm)</span></label>
-        <input
-          type="number"
-          step="0.01"
-          name="height"
-          value="<?php echo htmlspecialchars($product['height'] ?? ''); ?>"
-          min="0"
-          max="999999"
-          placeholder="0.00">
-        <small class="form-text">Product height in centimeters (optional)</small>
-      </div>
-    </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Length <span class="currency-indicator">(cm)</span></label>
+            <input
+              type="number"
+              step="0.01"
+              name="length"
+              value="<?php echo htmlspecialchars($product['length'] ?? ''); ?>"
+              min="0"
+              max="999999"
+              placeholder="0.00">
+            <small class="form-text">Product length in centimeters (optional)</small>
+          </div>
+          <div class="form-group">
+            <label>Width <span class="currency-indicator">(cm)</span></label>
+            <input
+              type="number"
+              step="0.01"
+              name="width"
+              value="<?php echo htmlspecialchars($product['width'] ?? ''); ?>"
+              min="0"
+              max="999999"
+              placeholder="0.00">
+            <small class="form-text">Product width in centimeters (optional)</small>
+          </div>
+          <div class="form-group">
+            <label>Height <span class="currency-indicator">(cm)</span></label>
+            <input
+              type="number"
+              step="0.01"
+              name="height"
+              value="<?php echo htmlspecialchars($product['height'] ?? ''); ?>"
+              min="0"
+              max="999999"
+              placeholder="0.00">
+            <small class="form-text">Product height in centimeters (optional)</small>
+          </div>
+        </div>
 
-    <div class="form-group">
-      <label>Purchase Note</label>
-      <textarea
-        name="purchase_note"
-        rows="2"
-        maxlength="500"
-        placeholder="Note sent to customer after purchase (optional)"><?php echo htmlspecialchars($product['purchase_note'] ?? ''); ?></textarea>
-      <small class="form-text">Optional note sent to customer after purchase</small>
-    </div>
+        <div class="form-group">
+          <label>Purchase Note</label>
+          <textarea
+            name="purchase_note"
+            rows="2"
+            maxlength="500"
+            placeholder="Note sent to customer after purchase (optional)"><?php echo htmlspecialchars($product['purchase_note'] ?? ''); ?></textarea>
+          <small class="form-text">Optional note sent to customer after purchase</small>
+        </div>
 
-    <div class="form-group">
-      <label>Product Tags</label>
-      <input
-        type="text"
-        name="tags"
-        value="<?php echo htmlspecialchars($product['tags'] ?? ''); ?>"
-        placeholder="Enter tags separated by commas (e.g., leather, shoes, oxford)">
-      <small class="form-text">Tags help customers find products (optional)</small>
-    </div>
+        <div class="form-group">
+          <label>Product Tags</label>
+          <input
+            type="text"
+            name="tags"
+            value="<?php echo htmlspecialchars($product['tags'] ?? ''); ?>"
+            placeholder="Enter tags separated by commas (e.g., leather, shoes, oxford)">
+          <small class="form-text">Tags help customers find products (optional)</small>
+        </div>
 
-    <div class="form-row">
-      <div class="form-group">
-        <label>
-          <input type="checkbox" name="reviews_allowed" value="1" <?php echo ($product['reviews_allowed'] ?? 1) ? 'checked' : ''; ?>>
-          Enable Product Reviews
-        </label>
-        <small class="form-text">Allow customers to review this product</small>
+        <div class="form-row">
+          <div class="form-group">
+            <label>
+              <input type="checkbox" name="reviews_allowed" value="1" <?php echo ($product['reviews_allowed'] ?? 1) ? 'checked' : ''; ?>>
+              Enable Product Reviews
+            </label>
+            <small class="form-text">Allow customers to review this product</small>
+          </div>
+          <div class="form-group">
+            <label>
+              <input type="checkbox" name="sold_individually" value="1" <?php echo (!empty($product['sold_individually'])) ? 'checked' : ''; ?>>
+              Sold Individually
+            </label>
+            <small class="form-text">Only allow one of this item per order</small>
+          </div>
+        </div>
       </div>
-      <div class="form-group">
-        <label>
-          <input type="checkbox" name="sold_individually" value="1" <?php echo (!empty($product['sold_individually'])) ? 'checked' : ''; ?>>
-          Sold Individually
-        </label>
-        <small class="form-text">Only allow one of this item per order</small>
-      </div>
-    </div>
+    <?php endif; ?>
 
     <div class="form-group">
       <label>Status</label>
@@ -294,45 +341,50 @@
       <small class="form-text">Full description shown on product page (maximum 1000 characters)</small>
     </div>
 
-    <div class="form-row">
-      <div class="form-group">
-        <label>Product Type</label>
-        <select name="product_type">
-          <option value="simple" <?php echo ($product['product_type'] ?? 'simple') === 'simple' ? 'selected' : ''; ?>>Simple Product</option>
-          <option value="variable" <?php echo ($product['product_type'] ?? '') === 'variable' ? 'selected' : ''; ?>>Variable Product</option>
-          <option value="grouped" <?php echo ($product['product_type'] ?? '') === 'grouped' ? 'selected' : ''; ?>>Grouped Product</option>
-          <option value="external" <?php echo ($product['product_type'] ?? '') === 'external' ? 'selected' : ''; ?>>External/Affiliate Product</option>
-        </select>
-        <small class="form-text">Select the product type</small>
-      </div>
-      <div class="form-group">
-        <label>Catalog Visibility</label>
-        <select name="catalog_visibility">
-          <option value="visible" <?php echo ($product['catalog_visibility'] ?? 'visible') === 'visible' ? 'selected' : ''; ?>>Shop and search results</option>
-          <option value="catalog" <?php echo ($product['catalog_visibility'] ?? '') === 'catalog' ? 'selected' : ''; ?>>Shop only</option>
-          <option value="search" <?php echo ($product['catalog_visibility'] ?? '') === 'search' ? 'selected' : ''; ?>>Search results only</option>
-          <option value="hidden" <?php echo ($product['catalog_visibility'] ?? '') === 'hidden' ? 'selected' : ''; ?>>Hidden</option>
-        </select>
-        <small class="form-text">Where should this product be visible?</small>
-      </div>
-    </div>
+    <?php if (!empty($hasWooCommerce)): ?>
+      <!-- WooCommerce Advanced Fields -->
+      <div class="woo-fields">
+        <div class="form-row">
+          <div class="form-group">
+            <label>Product Type</label>
+            <select name="product_type">
+              <option value="simple" <?php echo ($product['product_type'] ?? 'simple') === 'simple' ? 'selected' : ''; ?>>Simple Product</option>
+              <option value="variable" <?php echo ($product['product_type'] ?? '') === 'variable' ? 'selected' : ''; ?>>Variable Product</option>
+              <option value="grouped" <?php echo ($product['product_type'] ?? '') === 'grouped' ? 'selected' : ''; ?>>Grouped Product</option>
+              <option value="external" <?php echo ($product['product_type'] ?? '') === 'external' ? 'selected' : ''; ?>>External/Affiliate Product</option>
+            </select>
+            <small class="form-text">Select the product type</small>
+          </div>
+          <div class="form-group">
+            <label>Catalog Visibility</label>
+            <select name="catalog_visibility">
+              <option value="visible" <?php echo ($product['catalog_visibility'] ?? 'visible') === 'visible' ? 'selected' : ''; ?>>Shop and search results</option>
+              <option value="catalog" <?php echo ($product['catalog_visibility'] ?? '') === 'catalog' ? 'selected' : ''; ?>>Shop only</option>
+              <option value="search" <?php echo ($product['catalog_visibility'] ?? '') === 'search' ? 'selected' : ''; ?>>Search results only</option>
+              <option value="hidden" <?php echo ($product['catalog_visibility'] ?? '') === 'hidden' ? 'selected' : ''; ?>>Hidden</option>
+            </select>
+            <small class="form-text">Where should this product be visible?</small>
+          </div>
+        </div>
 
-    <div class="form-row">
-      <div class="form-group">
-        <label>
-          <input type="checkbox" name="featured" value="1" <?php echo (!empty($product['featured'])) ? 'checked' : ''; ?>>
-          Featured Product
-        </label>
-        <small class="form-text">Mark this product as featured</small>
+        <div class="form-row">
+          <div class="form-group">
+            <label>
+              <input type="checkbox" name="featured" value="1" <?php echo (!empty($product['featured'])) ? 'checked' : ''; ?>>
+              Featured Product
+            </label>
+            <small class="form-text">Mark this product as featured</small>
+          </div>
+          <div class="form-group">
+            <label>
+              <input type="checkbox" name="virtual" value="1" <?php echo (!empty($product['virtual'])) ? 'checked' : ''; ?>>
+              Virtual Product
+            </label>
+            <small class="form-text">Virtual products don't require shipping</small>
+          </div>
+        </div>
       </div>
-      <div class="form-group">
-        <label>
-          <input type="checkbox" name="virtual" value="1" <?php echo (!empty($product['virtual'])) ? 'checked' : ''; ?>>
-          Virtual Product
-        </label>
-        <small class="form-text">Virtual products don't require shipping</small>
-      </div>
-    </div>
+    <?php endif; ?>
 
     <div class="form-group">
       <label>Image</label>
