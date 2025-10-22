@@ -292,6 +292,18 @@ $currentUser = $currentUser ?? [];
             <small class="help-text">WooCommerce REST API Consumer Secret</small>
           </div>
 
+          <div class="form-group">
+            <label for="wooAppUsername">Application Username:</label>
+            <input type="text" id="wooAppUsername" name="app_username" class="form-control" placeholder="wordpress-username">
+            <small class="help-text">WordPress username paired with the application password (required for image uploads)</small>
+          </div>
+
+          <div class="form-group">
+            <label for="wooAppPassword">Application Password:</label>
+            <input type="password" id="wooAppPassword" name="app_password" class="form-control" placeholder="xxxx xxxx xxxx xxxx">
+            <small class="help-text">WordPress Application Password for image uploads (optional but recommended for image sync)</small>
+          </div>
+
           <div class="checkbox-group">
             <input type="checkbox" id="wooIsActive" name="is_active" checked>
             <label for="wooIsActive">Active</label>
@@ -626,6 +638,7 @@ $currentUser = $currentUser ?? [];
               <p><strong>Store:</strong> ${api.store_url}</p>
               <p><strong>Consumer Key:</strong> ${api.consumer_key_masked}</p>
               <p><strong>Consumer Secret:</strong> ${api.consumer_secret_masked}</p>
+              <p><strong>App Password:</strong> ${api.app_password_masked}</p>
               <p><small>Added: ${new Date(api.created_at).toLocaleDateString()}</small></p>
             </div>
             <div class="api-card-actions">
@@ -701,6 +714,8 @@ $currentUser = $currentUser ?? [];
         store_url: document.getElementById('wooStoreUrl').value,
         consumer_key: document.getElementById('wooConsumerKey').value,
         consumer_secret: document.getElementById('wooConsumerSecret').value,
+        app_username: document.getElementById('wooAppUsername').value,
+        app_password: document.getElementById('wooAppPassword').value,
         is_active: document.getElementById('wooIsActive').checked
       };
 
@@ -766,6 +781,8 @@ $currentUser = $currentUser ?? [];
             document.getElementById('wooStoreUrl').value = api.store_url;
             document.getElementById('wooConsumerKey').value = api.consumer_key;
             document.getElementById('wooConsumerSecret').value = ''; // Don't populate secret
+            document.getElementById('wooAppUsername').value = '';
+            document.getElementById('wooAppPassword').value = ''; // Don't populate app password
             document.getElementById('wooIsActive').checked = api.is_active;
             wooApiModal.style.display = 'block';
           }

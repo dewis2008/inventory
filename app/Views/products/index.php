@@ -1032,8 +1032,22 @@ require_once __DIR__ . '/../layouts/header.php';
       });
     }
 
-    // Get API ID (default to 1, or get from settings)
-    const WOO_API_ID = 1;
+    // Resolve active Woo API dynamically (fallback to 1 if none found)
+    let WOO_API_ID = 1;
+    (async function initWooApiId() {
+      try {
+        const resp = await fetch('/inventory/public/woocommerce/apis');
+        const data = await resp.json();
+        if (data && data.success && Array.isArray(data.apis)) {
+          const activeApis = data.apis.filter(a => a.is_active);
+          if (activeApis.length > 0) {
+            WOO_API_ID = activeApis[0].id;
+          }
+        }
+      } catch (e) {
+        console.warn('Unable to auto-detect Woo API. Falling back to ID 1.');
+      }
+    })();
 
     // Helper: Show loading notification
     function showWooLoading(message = 'Syncing...') {

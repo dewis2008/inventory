@@ -65,7 +65,7 @@
 
     <div class="form-row">
       <div class="form-group">
-        <label>Price * <span class="currency-indicator">(<?php echo $currencySymbol; ?>)</span></label>
+        <label>Regular Price * <span class="currency-indicator">(<?php echo $currencySymbol; ?>)</span></label>
         <input
           type="number"
           step="0.01"
@@ -74,8 +74,41 @@
           min="0.01"
           max="999999.99"
           placeholder="0.00">
-        <small class="form-text">Price is required (minimum <?php echo $currencySymbol; ?>0.01, maximum <?php echo $currencySymbol; ?>999,999.99)</small>
+        <small class="form-text">Regular price (minimum <?php echo $currencySymbol; ?>0.01, maximum <?php echo $currencySymbol; ?>999,999.99)</small>
       </div>
+      <div class="form-group">
+        <label>Sale Price <span class="currency-indicator">(<?php echo $currencySymbol; ?>)</span></label>
+        <input
+          type="number"
+          step="0.01"
+          name="sale_price"
+          min="0.01"
+          max="999999.99"
+          placeholder="0.00">
+        <small class="form-text">Sale price (optional)</small>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>Sale Start Date</label>
+        <input
+          type="date"
+          name="sale_date_from"
+          placeholder="YYYY-MM-DD">
+        <small class="form-text">Start date of sale (optional)</small>
+      </div>
+      <div class="form-group">
+        <label>Sale End Date</label>
+        <input
+          type="date"
+          name="sale_date_to"
+          placeholder="YYYY-MM-DD">
+        <small class="form-text">End date of sale (optional)</small>
+      </div>
+    </div>
+
+    <div class="form-row">
       <div class="form-group">
         <label>Stock *</label>
         <input
@@ -87,16 +120,97 @@
           placeholder="0">
         <small class="form-text">Stock quantity is required (0-999,999)</small>
       </div>
+      <div class="form-group">
+        <label>Low Stock Threshold</label>
+        <input
+          type="number"
+          name="low_stock_amount"
+          min="0"
+          max="999999"
+          placeholder="Leave blank to use store default">
+        <small class="form-text">When stock reaches this amount, you'll be notified</small>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>Tax Status</label>
+        <select name="tax_status">
+          <option value="taxable" selected>Taxable</option>
+          <option value="shipping">Shipping only</option>
+          <option value="none">None</option>
+        </select>
+        <small class="form-text">Tax status for this product</small>
+      </div>
+      <div class="form-group">
+        <label>Tax Class</label>
+        <select name="tax_class">
+          <option value="" selected>Standard</option>
+          <option value="reduced-rate">Reduced rate</option>
+          <option value="zero-rate">Zero rate</option>
+        </select>
+        <small class="form-text">Tax class for this product</small>
+      </div>
     </div>
 
     <div class="form-group">
-      <label>Description</label>
+      <label>Short Description</label>
+      <textarea
+        name="short_description"
+        rows="2"
+        maxlength="500"
+        placeholder="Enter product short description (optional)"></textarea>
+      <small class="form-text">Short description shown in product listings (maximum 500 characters)</small>
+    </div>
+
+    <div class="form-group">
+      <label>Full Description</label>
       <textarea
         name="description"
         rows="4"
         maxlength="1000"
-        placeholder="Enter product description (optional)"></textarea>
-      <small class="form-text">Optional description (maximum 1000 characters)</small>
+        placeholder="Enter product full description (optional)"></textarea>
+      <small class="form-text">Full description shown on product page (maximum 1000 characters)</small>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>Product Type</label>
+        <select name="product_type">
+          <option value="simple" selected>Simple Product</option>
+          <option value="variable">Variable Product</option>
+          <option value="grouped">Grouped Product</option>
+          <option value="external">External/Affiliate Product</option>
+        </select>
+        <small class="form-text">Select the product type</small>
+      </div>
+      <div class="form-group">
+        <label>Catalog Visibility</label>
+        <select name="catalog_visibility">
+          <option value="visible" selected>Shop and search results</option>
+          <option value="catalog">Shop only</option>
+          <option value="search">Search results only</option>
+          <option value="hidden">Hidden</option>
+        </select>
+        <small class="form-text">Where should this product be visible?</small>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>
+          <input type="checkbox" name="featured" value="1">
+          Featured Product
+        </label>
+        <small class="form-text">Mark this product as featured</small>
+      </div>
+      <div class="form-group">
+        <label>
+          <input type="checkbox" name="virtual" value="1">
+          Virtual Product
+        </label>
+        <small class="form-text">Virtual products don't require shipping</small>
+      </div>
     </div>
 
     <div class="form-group">
@@ -110,11 +224,107 @@
       <small class="form-text">Max file size: 5MB, Min dimensions: 50x50px</small>
     </div>
 
+    <div class="form-row">
+      <div class="form-group">
+        <label>Weight <span class="currency-indicator">(kg)</span></label>
+        <input
+          type="number"
+          step="0.01"
+          name="weight"
+          min="0"
+          max="999999"
+          placeholder="0.00">
+        <small class="form-text">Product weight in kilograms (optional)</small>
+      </div>
+      <div class="form-group">
+        <label>Shipping Class</label>
+        <select name="shipping_class">
+          <option value="" selected>No shipping class</option>
+          <option value="standard">Standard</option>
+          <option value="express">Express</option>
+          <option value="priority">Priority</option>
+        </select>
+        <small class="form-text">Shipping class for this product</small>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>Length <span class="currency-indicator">(cm)</span></label>
+        <input
+          type="number"
+          step="0.01"
+          name="length"
+          min="0"
+          max="999999"
+          placeholder="0.00">
+        <small class="form-text">Product length in centimeters (optional)</small>
+      </div>
+      <div class="form-group">
+        <label>Width <span class="currency-indicator">(cm)</span></label>
+        <input
+          type="number"
+          step="0.01"
+          name="width"
+          min="0"
+          max="999999"
+          placeholder="0.00">
+        <small class="form-text">Product width in centimeters (optional)</small>
+      </div>
+      <div class="form-group">
+        <label>Height <span class="currency-indicator">(cm)</span></label>
+        <input
+          type="number"
+          step="0.01"
+          name="height"
+          min="0"
+          max="999999"
+          placeholder="0.00">
+        <small class="form-text">Product height in centimeters (optional)</small>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Purchase Note</label>
+      <textarea
+        name="purchase_note"
+        rows="2"
+        maxlength="500"
+        placeholder="Note sent to customer after purchase (optional)"></textarea>
+      <small class="form-text">Optional note sent to customer after purchase</small>
+    </div>
+
+    <div class="form-group">
+      <label>Product Tags</label>
+      <input
+        type="text"
+        name="tags"
+        placeholder="Enter tags separated by commas (e.g., leather, shoes, oxford)">
+      <small class="form-text">Tags help customers find products (optional)</small>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>
+          <input type="checkbox" name="reviews_allowed" value="1" checked>
+          Enable Product Reviews
+        </label>
+        <small class="form-text">Allow customers to review this product</small>
+      </div>
+      <div class="form-group">
+        <label>
+          <input type="checkbox" name="sold_individually" value="1">
+          Sold Individually
+        </label>
+        <small class="form-text">Only allow one of this item per order</small>
+      </div>
+    </div>
+
     <div class="form-group">
       <label>Status</label>
       <select name="status" required>
-        <option value="active" selected>Active</option>
-        <option value="inactive">Inactive</option>
+        <option value="active" selected>Active (Published)</option>
+        <option value="inactive">Inactive (Draft)</option>
       </select>
       <small class="form-text">Set product status</small>
     </div>

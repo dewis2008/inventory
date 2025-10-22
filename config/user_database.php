@@ -444,6 +444,32 @@ class UserDatabaseManager
         timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         INDEX idx_item_type (item_type),
         INDEX idx_timestamp (timestamp)
+      ) ENGINE=InnoDB",
+
+      "CREATE TABLE woocommerce_apis (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        name VARCHAR(100) NOT NULL,
+        store_url VARCHAR(255) NOT NULL,
+        consumer_key VARCHAR(255) NOT NULL,
+        consumer_secret VARCHAR(255) NOT NULL,
+        app_username VARCHAR(191) NULL,
+        app_password VARCHAR(255) NULL,
+        is_active BOOLEAN DEFAULT 1,
+        user_id INT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        UNIQUE KEY unique_api (name, user_id)
+      ) ENGINE=InnoDB",
+
+      "CREATE TABLE settings (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        setting_key VARCHAR(100) NOT NULL,
+        setting_value TEXT,
+        data_type ENUM('string', 'number', 'boolean', 'json') DEFAULT 'string',
+        user_id INT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        UNIQUE KEY unique_setting (setting_key, user_id)
       ) ENGINE=InnoDB"
     ];
 

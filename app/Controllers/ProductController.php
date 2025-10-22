@@ -117,18 +117,7 @@ class ProductController extends BaseController
         $productData = $this->validateProductInput();
 
         // Create product
-        $result = $this->productModel->addProduct(
-          $userId,
-          $productData['name'],
-          $productData['sku'],
-          $productData['description'],
-          $productData['price'],
-          $productData['stock'],
-          $productData['category'],
-          $productData['supplier'],
-          $productData['image'],
-          $productData['status']
-        );
+        $result = $this->productModel->addProduct($userId, $productData);
 
         // Log activity on success
         if ($result['success'] && isset($result['product_id'])) {
@@ -182,19 +171,7 @@ class ProductController extends BaseController
         $productData = $this->validateProductInput();
 
         // Update product
-        $result = $this->productModel->updateProduct(
-          $userId,
-          $id,
-          $productData['name'],
-          $productData['sku'],
-          $productData['category'],
-          $productData['supplier'],
-          $productData['price'],
-          $productData['stock'],
-          $productData['description'],
-          $productData['image'],
-          $productData['status']
-        );
+        $result = $this->productModel->updateProduct($userId, $id, $productData);
 
         // Log activity on success
         if ($result['success']) {
@@ -361,16 +338,38 @@ class ProductController extends BaseController
    */
   private function validateProductInput(): array
   {
-    // Sanitize input
+    // Sanitize basic input
     $name = trim($_POST['name'] ?? '');
     $sku = trim($_POST['sku'] ?? '');
     $description = trim($_POST['description'] ?? '');
+    $short_description = trim($_POST['short_description'] ?? '');
     $price = floatval($_POST['price'] ?? 0);
     $stock = intval($_POST['stock'] ?? 0);
     $category = intval($_POST['category'] ?? 0);
     $supplier = intval($_POST['supplier'] ?? 0);
     $status = $_POST['status'] ?? 'active';
     $image = $_FILES['image'] ?? null;
+
+    // Sanitize WooCommerce fields
+    $sale_price = !empty($_POST['sale_price']) ? floatval($_POST['sale_price']) : null;
+    $sale_date_from = !empty($_POST['sale_date_from']) ? $_POST['sale_date_from'] : null;
+    $sale_date_to = !empty($_POST['sale_date_to']) ? $_POST['sale_date_to'] : null;
+    $low_stock_amount = !empty($_POST['low_stock_amount']) ? intval($_POST['low_stock_amount']) : null;
+    $product_type = $_POST['product_type'] ?? 'simple';
+    $catalog_visibility = $_POST['catalog_visibility'] ?? 'visible';
+    $featured = isset($_POST['featured']) ? 1 : 0;
+    $virtual = isset($_POST['virtual']) ? 1 : 0;
+    $tax_status = $_POST['tax_status'] ?? 'taxable';
+    $tax_class = trim($_POST['tax_class'] ?? '');
+    $weight = !empty($_POST['weight']) ? floatval($_POST['weight']) : null;
+    $length = !empty($_POST['length']) ? floatval($_POST['length']) : null;
+    $width = !empty($_POST['width']) ? floatval($_POST['width']) : null;
+    $height = !empty($_POST['height']) ? floatval($_POST['height']) : null;
+    $shipping_class = trim($_POST['shipping_class'] ?? '');
+    $purchase_note = trim($_POST['purchase_note'] ?? '');
+    $tags = trim($_POST['tags'] ?? '');
+    $reviews_allowed = isset($_POST['reviews_allowed']) ? 1 : 0;
+    $sold_individually = isset($_POST['sold_individually']) ? 1 : 0;
 
     // Validate required fields
     if ($error = ValidationHelper::validateRequired($name, 'Product name')) {
@@ -396,6 +395,28 @@ class ProductController extends BaseController
       throw new Exception($error);
     }
 
+    // Validate sale price if provided
+    if ($sale_price !== null && $sale_price < 0) {
+      throw new Exception('Sale price cannot be negative');
+    }
+    if ($sale_price !== null && $sale_price > $price) {
+      throw new Exception('Sale price cannot be higher than regular price');
+    }
+
+    // Validate dimensions if provided
+    if ($weight !== null && $weight < 0) {
+      throw new Exception('Weight cannot be negative');
+    }
+    if ($length !== null && $length < 0) {
+      throw new Exception('Length cannot be negative');
+    }
+    if ($width !== null && $width < 0) {
+      throw new Exception('Width cannot be negative');
+    }
+    if ($height !== null && $height < 0) {
+      throw new Exception('Height cannot be negative');
+    }
+
     // Validate status
     if ($error = ValidationHelper::validateStatus($status)) {
       throw new Exception($error);
@@ -405,11 +426,31 @@ class ProductController extends BaseController
       'name' => $name,
       'sku' => $sku,
       'description' => $description,
+      'short_description' => $short_description,
       'price' => $price,
+      'sale_price' => $sale_price,
+      'sale_date_from' => $sale_date_from,
+      'sale_date_to' => $sale_date_to,
       'stock' => $stock,
-      'category' => $category,
-      'supplier' => $supplier,
+      'low_stock_amount' => $low_stock_amount,
+      'category_id' => $category,
+      'supplier_id' => $supplier,
       'status' => $status,
+      'product_type' => $product_type,
+      'catalog_visibility' => $catalog_visibility,
+      'featured' => $featured,
+      'virtual' => $virtual,
+      'tax_status' => $tax_status,
+      'tax_class' => $tax_class,
+      'weight' => $weight,
+      'length' => $length,
+      'width' => $width,
+      'height' => $height,
+      'shipping_class' => $shipping_class,
+      'purchase_note' => $purchase_note,
+      'tags' => $tags,
+      'reviews_allowed' => $reviews_allowed,
+      'sold_individually' => $sold_individually,
       'image' => $image
     ];
   }
@@ -475,7 +516,9 @@ class ProductController extends BaseController
       }
 
       // Sync to WooCommerce with category
-      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret']);
+      $enableImageSync = !empty($api['app_password']);
+      error_log("Auto-sync: Image sync " . ($enableImageSync ? "enabled" : "disabled") . " for product '{$product['name']}' (Image: " . ($product['image'] ?: 'none') . ")");
+      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null);
       $result = $service->syncProduct($product, $category);
 
       // Update product with WooCommerce sync status if successful

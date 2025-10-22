@@ -15,12 +15,26 @@ class WooCommerceService
   private $storeUrl;
   private $consumerKey;
   private $consumerSecret;
+  private $appUsername;
+  private $appPassword;
+  private $enableImageSync = false; // Disabled by default - enable after setting up Application Passwords
 
-  public function __construct($storeUrl, $consumerKey, $consumerSecret)
+  public function __construct($storeUrl, $consumerKey, $consumerSecret, $appPassword = null, $enableImageSync = false, $appUsername = null)
   {
     $this->storeUrl = rtrim($storeUrl, '/');
     $this->consumerKey = $consumerKey;
     $this->consumerSecret = $consumerSecret;
+    $this->appUsername = $appUsername;
+    $this->appPassword = $appPassword;
+    // Auto-enable image sync when an Application Password is provided
+    $this->enableImageSync = ($enableImageSync || !empty($appPassword));
+
+    // Debug logging
+    error_log("WooCommerceService initialized:");
+    error_log("  - Store URL: " . $this->storeUrl);
+    error_log("  - App Username: " . ($this->appUsername ?: 'Not set'));
+    error_log("  - App Password: " . ($this->appPassword ? 'Set (' . strlen($this->appPassword) . ' chars)' : 'Not set'));
+    error_log("  - Image Sync Enabled: " . ($this->enableImageSync ? 'Yes' : 'No'));
 
     try {
       $this->client = new Client(
@@ -30,14 +44,24 @@ class WooCommerceService
         [
           'wp_api' => true,
           'version' => 'wc/v3',
-          'timeout' => 30,
-          'verify_ssl' => false // Allow testing with self-signed certificates
+          'timeout' => 60, // Increased timeout for image uploads
+          'verify_ssl' => false, // Allow testing with self-signed certificates
+          'query_string_auth' => true // Use query string auth for better compatibility
         ]
       );
     } catch (Exception $e) {
       error_log("Error initializing WooCommerce client: " . $e->getMessage());
       throw new Exception("Failed to initialize WooCommerce client: " . $e->getMessage());
     }
+  }
+
+  /**
+   * Enable or disable image synchronization
+   */
+  public function setImageSync($enable)
+  {
+    $this->enableImageSync = $enable;
+    error_log($enable ? "✓ Image sync enabled" : "ℹ️  Image sync disabled");
   }
 
   /**
@@ -105,16 +129,75 @@ class WooCommerceService
         ];
       }
 
-      // Prepare product data
+      // Prepare product data with all WooCommerce fields
       $productData = [
         'name' => $product['name'],
         'sku' => $product['sku'],
         'description' => $product['description'] ?? '',
+        'short_description' => $product['short_description'] ?? '',
         'regular_price' => (string)$product['price'],
         'manage_stock' => true,
         'stock_quantity' => (int)$product['stock'],
-        'status' => $product['status'] === 'active' ? 'publish' : 'draft'
+        'status' => $product['status'] === 'active' ? 'publish' : 'draft',
+        'type' => $product['product_type'] ?? 'simple',
+        'catalog_visibility' => $product['catalog_visibility'] ?? 'visible',
+        'featured' => !empty($product['featured']),
+        'virtual' => !empty($product['virtual']),
+        'tax_status' => $product['tax_status'] ?? 'taxable',
+        'reviews_allowed' => !empty($product['reviews_allowed']),
+        'sold_individually' => !empty($product['sold_individually'])
       ];
+
+      // Add sale price if set
+      if (!empty($product['sale_price'])) {
+        $productData['sale_price'] = (string)$product['sale_price'];
+      }
+
+      // Add sale dates if set
+      if (!empty($product['sale_date_from'])) {
+        $productData['date_on_sale_from'] = $product['sale_date_from'];
+      }
+      if (!empty($product['sale_date_to'])) {
+        $productData['date_on_sale_to'] = $product['sale_date_to'];
+      }
+
+      // Add low stock amount if set
+      if (!empty($product['low_stock_amount'])) {
+        $productData['low_stock_amount'] = (int)$product['low_stock_amount'];
+      }
+
+      // Add tax class if set
+      if (!empty($product['tax_class'])) {
+        $productData['tax_class'] = $product['tax_class'];
+      }
+
+      // Add dimensions if set
+      if (!empty($product['weight']) || !empty($product['length']) || !empty($product['width']) || !empty($product['height'])) {
+        $productData['weight'] = !empty($product['weight']) ? (string)$product['weight'] : '';
+        $productData['dimensions'] = [
+          'length' => !empty($product['length']) ? (string)$product['length'] : '',
+          'width' => !empty($product['width']) ? (string)$product['width'] : '',
+          'height' => !empty($product['height']) ? (string)$product['height'] : ''
+        ];
+      }
+
+      // Add shipping class if set
+      if (!empty($product['shipping_class'])) {
+        $productData['shipping_class'] = $product['shipping_class'];
+      }
+
+      // Add purchase note if set
+      if (!empty($product['purchase_note'])) {
+        $productData['purchase_note'] = $product['purchase_note'];
+      }
+
+      // Add tags if set
+      if (!empty($product['tags'])) {
+        $tags = array_map('trim', explode(',', $product['tags']));
+        $productData['tags'] = array_map(function ($tag) {
+          return ['name' => $tag];
+        }, $tags);
+      }
 
       // Add category if provided
       if ($category) {
@@ -128,14 +211,20 @@ class WooCommerceService
         }
       }
 
-      // Add image if available
-      if (!empty($product['image'])) {
-        $imageUrl = $this->getProductImageUrl($product['image']);
-        if ($imageUrl) {
-          $productData['images'] = [
-            ['src' => $imageUrl]
-          ];
+      // Add image if available and enabled
+      if (!empty($product['image']) && $this->enableImageSync) {
+        error_log("Processing image for product '{$product['name']}': {$product['image']}");
+        $imageData = $this->prepareProductImage($product['image'], $product['name']);
+        if ($imageData) {
+          $productData['images'] = [$imageData];
+          error_log("✓ Image prepared successfully for product: " . $product['name'] . " (Media ID: " . $imageData['id'] . ")");
+        } else {
+          error_log("⚠️  Failed to prepare image for product: " . $product['name'] . " - Product will sync without image");
         }
+      } elseif (!empty($product['image']) && !$this->enableImageSync) {
+        error_log("ℹ️  Image sync disabled for product '{$product['name']}'. To enable: Set up WordPress Application Passwords (see INSTRUCTIONS_WP_CONFIG.md)");
+      } elseif (empty($product['image'])) {
+        error_log("ℹ️  No image found for product '{$product['name']}' - syncing without image");
       }
 
       // Check if product already exists in WooCommerce (by SKU)
@@ -144,6 +233,14 @@ class WooCommerceService
       if ($existingProduct) {
         // Update existing product
         $result = $this->client->put('products/' . $existingProduct['id'], $productData);
+
+        // Log image upload result
+        if (isset($productData['images']) && !empty($result->images)) {
+          error_log("Product image updated successfully for: " . $product['name'] . " (WooCommerce ID: " . $existingProduct['id'] . ")");
+        } elseif (isset($productData['images']) && empty($result->images)) {
+          error_log("WARNING: Product image may have failed to upload for: " . $product['name'] . " (WooCommerce ID: " . $existingProduct['id'] . ")");
+        }
+
         return [
           'success' => true,
           'message' => 'Product updated in WooCommerce',
@@ -153,6 +250,14 @@ class WooCommerceService
       } else {
         // Create new product
         $result = $this->client->post('products', $productData);
+
+        // Log image upload result
+        if (isset($productData['images']) && !empty($result->images)) {
+          error_log("Product image uploaded successfully for: " . $product['name'] . " (WooCommerce ID: " . ($result->id ?? 'unknown') . ")");
+        } elseif (isset($productData['images']) && empty($result->images)) {
+          error_log("WARNING: Product image may have failed to upload for: " . $product['name'] . " (WooCommerce ID: " . ($result->id ?? 'unknown') . ")");
+        }
+
         return [
           'success' => true,
           'message' => 'Product created in WooCommerce',
@@ -169,6 +274,12 @@ class WooCommerceService
       // Parse common WooCommerce errors for better user feedback
       if (strpos($errorMessage, 'regular_price') !== false) {
         $errorMessage = 'Invalid price format. Please ensure the product has a valid price.';
+      } elseif (strpos($errorMessage, 'already present in the lookup table') !== false || strpos($errorMessage, 'woocommerce_rest_product_not_created') !== false) {
+        error_log("⚠️ SKU CONFLICT: The SKU '{$product['sku']}' exists in WooCommerce's lookup table.");
+        error_log("   → This usually happens when a product was deleted but not permanently removed.");
+        error_log("   → SOLUTION: Go to WooCommerce → Products → Trash, find and permanently delete products with this SKU.");
+        error_log("   → Or sync this product again - it will auto-cleanup trashed products.");
+        $errorMessage = 'SKU already exists in WooCommerce trash. Please permanently delete the trashed product and try again.';
       } elseif (strpos($errorMessage, 'sku') !== false) {
         $errorMessage = 'SKU error: ' . $errorMessage;
       } elseif (strpos($errorMessage, 'name') !== false) {
@@ -273,9 +384,23 @@ class WooCommerceService
       $result = $this->client->get('products', ['sku' => $sku]);
 
       if (!empty($result) && is_array($result) && count($result) > 0) {
+        // Check if product is in trash
+        $product = $result[0];
+        if (isset($product->status) && $product->status === 'trash') {
+          error_log("Product with SKU {$sku} found in trash. WooCommerce ID: {$product->id}");
+          // Permanently delete the trashed product to clean up
+          try {
+            $this->client->delete('products/' . $product->id, ['force' => true]);
+            error_log("Permanently deleted trashed product with SKU {$sku}");
+            return null; // Product is now completely removed
+          } catch (Exception $deleteError) {
+            error_log("Failed to delete trashed product: " . $deleteError->getMessage());
+          }
+        }
+
         return [
-          'id' => $result[0]->id,
-          'name' => $result[0]->name
+          'id' => $product->id,
+          'name' => $product->name
         ];
       }
 
@@ -323,6 +448,9 @@ class WooCommerceService
         return ['success' => false, 'message' => 'Product not found in WooCommerce'];
       }
 
+      // Debug: Log the full product data to understand the structure
+      error_log("WooCommerce product data for ID {$wooProductId}: " . json_encode($wooProduct, JSON_PRETTY_PRINT));
+
       $productData = [
         'name' => $wooProduct->name,
         'sku' => $wooProduct->sku ?? '',
@@ -339,6 +467,17 @@ class WooCommerceService
         $productData['category_description'] = $wooProduct->categories[0]->description ?? '';
       }
 
+      // Handle images if available
+      if (!empty($wooProduct->images) && is_array($wooProduct->images) && count($wooProduct->images) > 0) {
+        $mainImage = $wooProduct->images[0];
+        if (!empty($mainImage->src)) {
+          error_log("Found main image for product '{$wooProduct->name}': {$mainImage->src}");
+          $productData['image'] = $this->downloadImageFromWooCommerce($mainImage->src, $wooProduct->name);
+        }
+      } else {
+        error_log("No images found for product '{$wooProduct->name}'");
+      }
+
       return [
         'success' => true,
         'product' => $productData
@@ -349,6 +488,63 @@ class WooCommerceService
         'success' => false,
         'message' => 'Import failed: ' . $e->getMessage()
       ];
+    }
+  }
+
+  /**
+   * Download image from WooCommerce and save it locally
+   * Returns the local image path on success, null on failure
+   */
+  private function downloadImageFromWooCommerce($imageUrl, $productName = '')
+  {
+    try {
+      if (empty($imageUrl)) {
+        return null;
+      }
+
+      error_log("Downloading image from WooCommerce: {$imageUrl}");
+
+      // Create uploads directory if it doesn't exist
+      $uploadsDir = $_SERVER['DOCUMENT_ROOT'] . '/inventory/public/uploads/products/';
+      if (!is_dir($uploadsDir)) {
+        mkdir($uploadsDir, 0755, true);
+      }
+
+      // Get file extension from URL
+      $pathInfo = pathinfo(parse_url($imageUrl, PHP_URL_PATH));
+      $extension = $pathInfo['extension'] ?? 'jpg';
+
+      // Generate unique filename
+      $sanitizedName = $this->sanitizeFileName($productName);
+      $uniqueFileName = $sanitizedName . '-' . time() . '.' . $extension;
+      $localPath = $uploadsDir . $uniqueFileName;
+
+      // Download the image
+      $imageData = file_get_contents($imageUrl);
+      if ($imageData === false) {
+        error_log("Failed to download image from: {$imageUrl}");
+        return null;
+      }
+
+      // Save the image locally
+      if (file_put_contents($localPath, $imageData) === false) {
+        error_log("Failed to save image to: {$localPath}");
+        return null;
+      }
+
+      // Verify the image was saved correctly
+      if (!file_exists($localPath) || filesize($localPath) === 0) {
+        error_log("Image file not saved correctly: {$localPath}");
+        return null;
+      }
+
+      // Return relative path for database storage
+      $relativePath = 'uploads/products/' . $uniqueFileName;
+      error_log("Successfully downloaded and saved image: {$relativePath}");
+      return $relativePath;
+    } catch (Exception $e) {
+      error_log("Error downloading image from WooCommerce: " . $e->getMessage());
+      return null;
     }
   }
 
@@ -396,25 +592,54 @@ class WooCommerceService
   }
 
   /**
-   * Get product image URL
+   * Prepare product image for upload to WooCommerce
+   * Uploads image to WordPress media library first, then returns the media ID
    */
-  private function getProductImageUrl($imagePath)
+  private function prepareProductImage($imagePath, $productName = '')
   {
     if (empty($imagePath)) {
       return null;
     }
 
-    // Get the base URL
-    $protocol = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http';
-    $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+    // Construct the full file path
+    $uploadsDir = $_SERVER['DOCUMENT_ROOT'] . '/inventory/public/uploads/products/';
 
-    // Construct the full image URL
-    $baseUrl = $protocol . '://' . $host;
+    // Handle both relative and absolute paths
+    if (strpos($imagePath, '/') === 0) {
+      // Absolute path
+      $filePath = $imagePath;
+    } elseif (strpos($imagePath, 'uploads/products/') !== false) {
+      // Path already includes uploads/products/
+      $filePath = $_SERVER['DOCUMENT_ROOT'] . '/inventory/public/' . $imagePath;
+    } else {
+      // Just filename
+      $filePath = $uploadsDir . basename($imagePath);
+    }
 
-    // Clean up the image path
-    $imagePath = ltrim($imagePath, '/');
+    // Check if file exists
+    error_log("Checking image file: " . $filePath);
+    if (!file_exists($filePath)) {
+      error_log("Product image file not found: " . $filePath);
+      error_log("Original image path: " . $imagePath);
+      error_log("Uploads directory: " . $uploadsDir);
+      return null;
+    }
 
-    return $baseUrl . '/inventory/public/uploads/products/' . basename($imagePath);
+    try {
+      // Upload to WordPress media library and get the media ID
+      $mediaId = $this->uploadToWordPressMedia($filePath, $productName);
+
+      if ($mediaId) {
+        error_log("Successfully uploaded product image to WooCommerce media library. Media ID: " . $mediaId);
+        return ['id' => $mediaId];
+      }
+
+      error_log("Failed to upload product image to WooCommerce media library");
+      return null;
+    } catch (Exception $e) {
+      error_log("Error preparing product image: " . $e->getMessage());
+      return null;
+    }
   }
 
   /**
@@ -456,11 +681,14 @@ class WooCommerceService
         'slug' => $this->generateSlug($category['name'])
       ];
 
-      // Add image if available
-      if (!empty($category['image'])) {
-        $imageUrl = $this->getCategoryImageUrl($category['image']);
-        if ($imageUrl) {
-          $categoryData['image'] = ['src' => $imageUrl];
+      // Add image if available and enabled
+      if (!empty($category['image']) && $this->enableImageSync) {
+        $imageData = $this->prepareCategoryImage($category['image'], $category['name']);
+        if ($imageData) {
+          $categoryData['image'] = $imageData;
+          error_log("✓ Category image prepared successfully for: " . $category['name']);
+        } else {
+          error_log("⚠️  Failed to prepare category image for: " . $category['name']);
         }
       }
 
@@ -578,24 +806,183 @@ class WooCommerceService
   }
 
   /**
-   * Get category image URL
+   * Prepare category image for upload to WooCommerce
+   * Uploads image to WordPress media library first, then returns the media ID
    */
-  private function getCategoryImageUrl($imagePath)
+  private function prepareCategoryImage($imagePath, $categoryName = '')
   {
     if (empty($imagePath)) {
       return null;
     }
 
-    // Get the base URL
-    $protocol = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http';
-    $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+    // Construct the full file path
+    $uploadsDir = $_SERVER['DOCUMENT_ROOT'] . '/inventory/public/uploads/categories/';
+    $filePath = $uploadsDir . basename($imagePath);
 
-    // Construct the full image URL
-    $baseUrl = $protocol . '://' . $host;
+    // Check if file exists
+    if (!file_exists($filePath)) {
+      error_log("Category image file not found: " . $filePath);
+      return null;
+    }
 
-    // Clean up the image path
-    $imagePath = ltrim($imagePath, '/');
+    try {
+      // Upload to WordPress media library and get the media ID
+      $mediaId = $this->uploadToWordPressMedia($filePath, $categoryName);
 
-    return $baseUrl . '/inventory/public/uploads/categories/' . basename($imagePath);
+      if ($mediaId) {
+        error_log("Successfully uploaded category image to WooCommerce media library. Media ID: " . $mediaId);
+        return ['id' => $mediaId];
+      }
+
+      error_log("Failed to upload category image to WooCommerce media library");
+      return null;
+    } catch (Exception $e) {
+      error_log("Error preparing category image: " . $e->getMessage());
+      return null;
+    }
+  }
+
+  /**
+   * Sanitize a string to be used as a filename
+   */
+  private function sanitizeFileName($name)
+  {
+    // Convert to lowercase
+    $name = strtolower($name);
+    // Replace spaces and special characters with hyphens
+    $name = preg_replace('/[^a-z0-9]+/', '-', $name);
+    // Remove leading/trailing hyphens
+    $name = trim($name, '-');
+    // Limit length
+    $name = substr($name, 0, 50);
+    return $name;
+  }
+
+  /**
+   * Upload an image to WordPress media library
+   * Returns the media ID on success, null on failure
+   */
+  private function uploadToWordPressMedia($filePath, $title = '')
+  {
+    try {
+      // Read the image file
+      $imageData = file_get_contents($filePath);
+      if ($imageData === false) {
+        error_log("Failed to read image file: " . $filePath);
+        return null;
+      }
+
+      // Get file info
+      $fileName = basename($filePath);
+      $finfo = finfo_open(FILEINFO_MIME_TYPE);
+      $mimeType = finfo_file($finfo, $filePath);
+      finfo_close($finfo);
+
+      // Generate a unique filename
+      $imageName = !empty($title) ? $this->sanitizeFileName($title) : pathinfo($fileName, PATHINFO_FILENAME);
+      $extension = pathinfo($fileName, PATHINFO_EXTENSION);
+      $uniqueFileName = $imageName . '-' . time() . '.' . $extension;
+
+      // Prepare the multipart form data
+      $boundary = '----WebKitFormBoundary' . bin2hex(random_bytes(16));
+      $body = '';
+
+      // Add file data
+      $body .= "--{$boundary}\r\n";
+      $body .= 'Content-Disposition: form-data; name="file"; filename="' . $uniqueFileName . '"' . "\r\n";
+      $body .= 'Content-Type: ' . $mimeType . "\r\n\r\n";
+      $body .= $imageData . "\r\n";
+
+      // Add title if provided
+      if (!empty($title)) {
+        $body .= "--{$boundary}\r\n";
+        $body .= 'Content-Disposition: form-data; name="title"' . "\r\n\r\n";
+        $body .= $title . "\r\n";
+      }
+
+      $body .= "--{$boundary}--\r\n";
+
+      // Build the URL with query string authentication
+      $url = $this->storeUrl . '/wp-json/wp/v2/media';
+
+      // Use app password if available, otherwise fall back to consumer key/secret
+      if ($this->appPassword) {
+        // For WordPress Application Passwords, a valid WordPress username is REQUIRED
+        if (empty($this->appUsername)) {
+          error_log("⚠️ Application Password is set but app_username is missing. Set your WordPress username in Settings → WooCommerce → API Connections.");
+          return null;
+        }
+
+        $username = $this->appUsername;
+        $auth = base64_encode($username . ':' . $this->appPassword);
+        error_log("Using Application Password authentication for image upload. Username: {$username}");
+      } else {
+        // Fall back to WooCommerce API authentication
+        $url .= '?consumer_key=' . urlencode($this->consumerKey);
+        $url .= '&consumer_secret=' . urlencode($this->consumerSecret);
+        error_log("Using WooCommerce API authentication for image upload");
+      }
+
+      // Upload using cURL
+      $ch = curl_init();
+      curl_setopt($ch, CURLOPT_URL, $url);
+      curl_setopt($ch, CURLOPT_POST, true);
+      curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
+      curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+      curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+      curl_setopt($ch, CURLOPT_TIMEOUT, 60);
+
+      // Prepare headers
+      $headers = [
+        'Content-Type: multipart/form-data; boundary=' . $boundary,
+        'Content-Length: ' . strlen($body)
+      ];
+
+      // Add Basic Auth header if using app password
+      if ($this->appPassword && isset($auth)) {
+        $headers[] = 'Authorization: Basic ' . $auth;
+      }
+
+      curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
+
+      $response = curl_exec($ch);
+      $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+      $curlError = curl_error($ch);
+      curl_close($ch);
+
+      if ($httpCode === 201) {
+        $result = json_decode($response, true);
+        $mediaId = $result['id'] ?? null;
+        if ($mediaId) {
+          error_log("✓ Image uploaded successfully to WooCommerce. Media ID: {$mediaId}, Filename: {$uniqueFileName}");
+          return $mediaId;
+        }
+      }
+
+      // Provide helpful error messages
+      if ($httpCode === 401) {
+        $responseData = json_decode($response, true);
+        $errorCode = $responseData['code'] ?? 'unknown';
+
+        if ($errorCode === 'rest_cannot_create') {
+          error_log("⚠️ PERMISSION ERROR: WooCommerce API key lacks permission to upload media.");
+          error_log("   → Solution: In WooCommerce admin, go to Settings → Advanced → REST API");
+          error_log("   → Edit your API key and ensure permissions are set to 'Read/Write'");
+          error_log("   → If using WooCommerce.com, you may need Application Passwords instead");
+        } elseif ($errorCode === 'invalid_username') {
+          error_log("⚠️ INVALID USERNAME: The provided app_username does not match any WordPress user.");
+          error_log("   → Solution: In Settings → WooCommerce → API Connections, set 'Application Username' to the exact WordPress login username associated with the Application Password.");
+        } else {
+          error_log("⚠️ Authentication failed. HTTP Code: {$httpCode}, Response: {$response}");
+        }
+      } else {
+        error_log("WooCommerce media upload failed. HTTP Code: {$httpCode}, cURL Error: {$curlError}, Response: {$response}");
+      }
+
+      return null;
+    } catch (Exception $e) {
+      error_log("Exception uploading image to WooCommerce: " . $e->getMessage());
+      return null;
+    }
   }
 }

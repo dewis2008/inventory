@@ -31,6 +31,8 @@ class WooCommerceAPI
       store_url VARCHAR(255) NOT NULL,
       consumer_key VARCHAR(255) NOT NULL,
       consumer_secret VARCHAR(255) NOT NULL,
+        app_username VARCHAR(191) NULL,
+      app_password VARCHAR(255) NULL,
       is_active BOOLEAN DEFAULT 1,
       user_id INT NULL,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -50,7 +52,7 @@ class WooCommerceAPI
   /**
    * Add a new WooCommerce API configuration
    */
-  public function add($name, $storeUrl, $consumerKey, $consumerSecret, $isActive = true)
+  public function add($name, $storeUrl, $consumerKey, $consumerSecret, $appUsername = null, $appPassword = null, $isActive = true)
   {
     try {
       // Clean and validate store URL
@@ -61,11 +63,11 @@ class WooCommerceAPI
         throw new Exception("An API configuration with this name already exists");
       }
 
-      $sql = "INSERT INTO woocommerce_apis (name, store_url, consumer_key, consumer_secret, is_active, user_id)
-              VALUES (?, ?, ?, ?, ?, ?)";
+      $sql = "INSERT INTO woocommerce_apis (name, store_url, consumer_key, consumer_secret, app_username, app_password, is_active, user_id)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
 
       $stmt = $this->conn->prepare($sql);
-      $result = $stmt->execute([$name, $storeUrl, $consumerKey, $consumerSecret, $isActive ? 1 : 0, $this->userId]);
+      $result = $stmt->execute([$name, $storeUrl, $consumerKey, $consumerSecret, $appUsername, $appPassword, $isActive ? 1 : 0, $this->userId]);
 
       if ($result) {
         return [
@@ -85,7 +87,7 @@ class WooCommerceAPI
   /**
    * Update an existing WooCommerce API configuration
    */
-  public function update($id, $name, $storeUrl, $consumerKey, $consumerSecret, $isActive = true)
+  public function update($id, $name, $storeUrl, $consumerKey, $consumerSecret, $appUsername = null, $appPassword = null, $isActive = true)
   {
     try {
       $storeUrl = rtrim($storeUrl, '/');
@@ -96,11 +98,11 @@ class WooCommerceAPI
       }
 
       $sql = "UPDATE woocommerce_apis 
-              SET name = ?, store_url = ?, consumer_key = ?, consumer_secret = ?, is_active = ?
+              SET name = ?, store_url = ?, consumer_key = ?, consumer_secret = ?, app_username = ?, app_password = ?, is_active = ?
               WHERE id = ? AND user_id = ?";
 
       $stmt = $this->conn->prepare($sql);
-      $result = $stmt->execute([$name, $storeUrl, $consumerKey, $consumerSecret, $isActive ? 1 : 0, $id, $this->userId]);
+      $result = $stmt->execute([$name, $storeUrl, $consumerKey, $consumerSecret, $appUsername, $appPassword, $isActive ? 1 : 0, $id, $this->userId]);
 
       if ($result && $stmt->rowCount() > 0) {
         return ['success' => true, 'message' => 'WooCommerce API updated successfully'];
@@ -230,7 +232,7 @@ class WooCommerceAPI
 
       // We'll test the connection using the WooCommerceService
       require_once __DIR__ . '/../Services/WooCommerceService.php';
-      $service = new \App\Services\WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret']);
+      $service = new \App\Services\WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], false, $api['app_username'] ?? null);
 
       return $service->testConnection();
     } catch (Exception $e) {

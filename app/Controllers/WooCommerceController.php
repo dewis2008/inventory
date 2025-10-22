@@ -40,10 +40,11 @@ class WooCommerceController extends BaseController
     try {
       $apis = $this->wooApiModel->getAll();
 
-      // Mask the consumer secret for security, but keep consumer_key for editing
+      // Mask the consumer secret and app password for security, but keep consumer_key for editing
       foreach ($apis as &$api) {
         $api['consumer_key_masked'] = $this->maskSecret($api['consumer_key']);
         $api['consumer_secret_masked'] = $this->maskSecret($api['consumer_secret']);
+        $api['app_password_masked'] = $api['app_password'] ? $this->maskSecret($api['app_password']) : 'Not set';
         // Keep the actual keys for internal use but don't expose secrets in list view
         // We'll need the full keys for editing
       }
@@ -88,6 +89,8 @@ class WooCommerceController extends BaseController
         $input['store_url'],
         $input['consumer_key'],
         $input['consumer_secret'],
+        $input['app_username'] ?? null,
+        $input['app_password'] ?? null,
         $input['is_active'] ?? true
       );
 
@@ -120,6 +123,8 @@ class WooCommerceController extends BaseController
         $input['store_url'],
         $input['consumer_key'],
         $input['consumer_secret'],
+        $input['app_username'] ?? null,
+        $input['app_password'] ?? null,
         $input['is_active'] ?? true
       );
 
@@ -245,7 +250,8 @@ class WooCommerceController extends BaseController
       }
 
       // Create WooCommerce service and sync
-      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret']);
+      $enableImageSync = !empty($api['app_password']);
+      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null);
       $result = $service->syncProduct($product, $category);
 
       // Update product with WooCommerce sync status if successful
@@ -305,7 +311,8 @@ class WooCommerceController extends BaseController
       }
 
       // Create WooCommerce service and sync
-      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret']);
+      $enableImageSync = !empty($api['app_password']);
+      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null);
 
       // Sync each product with its category
       $results = [];
@@ -377,7 +384,8 @@ class WooCommerceController extends BaseController
       }
 
       // Create WooCommerce service and sync
-      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret']);
+      $enableImageSync = !empty($api['app_password']);
+      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null);
 
       // Sync each product with its category
       $results = [];
@@ -489,7 +497,8 @@ class WooCommerceController extends BaseController
       }
 
       // Get product from WooCommerce
-      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret']);
+      $enableImageSync = !empty($api['app_password']);
+      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null);
       $wooResult = $service->importProduct($input['woo_product_id']);
 
       if (!$wooResult['success']) {
@@ -596,7 +605,7 @@ class WooCommerceController extends BaseController
       }
 
       // Get products from WooCommerce
-      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret']);
+      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], null, false, $api['app_username'] ?? null);
 
       $page = 1;
       $perPage = 100;
@@ -647,6 +656,15 @@ class WooCommerceController extends BaseController
             'status' => $wooProduct->status === 'publish' ? 'active' : 'inactive',
             'woo_product_id' => $wooProduct->id
           ];
+
+          // Handle images if available
+          if (!empty($wooProduct->images) && is_array($wooProduct->images) && count($wooProduct->images) > 0) {
+            $mainImage = $wooProduct->images[0];
+            if (!empty($mainImage->src)) {
+              error_log("Found main image for bulk import product '{$wooProduct->name}': {$mainImage->src}");
+              $productData['image'] = $this->downloadImageFromWooCommerce($mainImage->src, $wooProduct->name);
+            }
+          }
 
           // Handle category if product has one
           if (!empty($wooProduct->categories) && is_array($wooProduct->categories) && count($wooProduct->categories) > 0) {
@@ -794,7 +812,8 @@ class WooCommerceController extends BaseController
       }
 
       // Get product from WooCommerce
-      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret']);
+      $enableImageSync = !empty($api['app_password']);
+      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null);
       $wooResult = $service->importProduct($syncStatus['woo_id']);
 
       if (!$wooResult['success']) {
@@ -847,6 +866,79 @@ class WooCommerceController extends BaseController
     } catch (Exception $e) {
       error_log("Error updating product WooCommerce status: " . $e->getMessage());
     }
+  }
+
+  /**
+   * Download image from WooCommerce and save it locally
+   * Returns the local image path on success, null on failure
+   */
+  private function downloadImageFromWooCommerce($imageUrl, $productName = '')
+  {
+    try {
+      if (empty($imageUrl)) {
+        return null;
+      }
+
+      error_log("Downloading image from WooCommerce: {$imageUrl}");
+
+      // Create uploads directory if it doesn't exist
+      $uploadsDir = $_SERVER['DOCUMENT_ROOT'] . '/inventory/public/uploads/products/';
+      if (!is_dir($uploadsDir)) {
+        mkdir($uploadsDir, 0755, true);
+      }
+
+      // Get file extension from URL
+      $pathInfo = pathinfo(parse_url($imageUrl, PHP_URL_PATH));
+      $extension = $pathInfo['extension'] ?? 'jpg';
+
+      // Generate unique filename
+      $sanitizedName = $this->sanitizeFileName($productName);
+      $uniqueFileName = $sanitizedName . '-' . time() . '.' . $extension;
+      $localPath = $uploadsDir . $uniqueFileName;
+
+      // Download the image
+      $imageData = file_get_contents($imageUrl);
+      if ($imageData === false) {
+        error_log("Failed to download image from: {$imageUrl}");
+        return null;
+      }
+
+      // Save the image locally
+      if (file_put_contents($localPath, $imageData) === false) {
+        error_log("Failed to save image to: {$localPath}");
+        return null;
+      }
+
+      // Verify the image was saved correctly
+      if (!file_exists($localPath) || filesize($localPath) === 0) {
+        error_log("Image file not saved correctly: {$localPath}");
+        return null;
+      }
+
+      // Return relative path for database storage
+      $relativePath = 'uploads/products/' . $uniqueFileName;
+      error_log("Successfully downloaded and saved image: {$relativePath}");
+      return $relativePath;
+    } catch (Exception $e) {
+      error_log("Error downloading image from WooCommerce: " . $e->getMessage());
+      return null;
+    }
+  }
+
+  /**
+   * Sanitize a string to be used as a filename
+   */
+  private function sanitizeFileName($name)
+  {
+    // Convert to lowercase
+    $name = strtolower($name);
+    // Replace spaces and special characters with hyphens
+    $name = preg_replace('/[^a-z0-9]+/', '-', $name);
+    // Remove leading/trailing hyphens
+    $name = trim($name, '-');
+    // Limit length
+    $name = substr($name, 0, 50);
+    return $name;
   }
 
   /**

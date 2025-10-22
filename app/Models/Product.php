@@ -219,13 +219,13 @@ class Product
     return $stmt->fetch(\PDO::FETCH_ASSOC);
   }
 
-  public function addProduct($userId, $name, $sku, $description, $price, $stock, $category_id, $supplier_id, $image, $status = 'active')
+  public function addProduct($userId, $data)
   {
     try {
       // Verify that category belongs to the user (if user_id column exists in categories)
-      if ($category_id) {
+      if (!empty($data['category_id'])) {
         $categorySql = "SELECT id FROM categories WHERE id = ?";
-        $categoryParams = [$category_id];
+        $categoryParams = [$data['category_id']];
 
         $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'categories', $userId);
         if ($userWhere) {
@@ -241,9 +241,9 @@ class Product
       }
 
       // Verify that supplier exists (suppliers might not have user_id filtering)
-      if ($supplier_id) {
+      if (!empty($data['supplier_id'])) {
         $supplierSql = "SELECT id FROM suppliers WHERE id = ?";
-        $supplierParams = [$supplier_id];
+        $supplierParams = [$data['supplier_id']];
 
         $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'suppliers', $userId);
         if ($userWhere) {
@@ -260,17 +260,80 @@ class Product
 
       // Handle image upload
       $image_path = null;
-      if ($image && is_array($image) && $image['error'] === 0) {
-        $upload_result = $this->imageUploader->upload($image);
+      if (!empty($data['image']) && is_array($data['image']) && $data['image']['error'] === 0) {
+        $upload_result = $this->imageUploader->upload($data['image']);
         if ($upload_result) {
           $image_path = $upload_result;
         }
       }
 
-      // Build adaptive INSERT query
-      $baseColumns = ['name', 'sku', 'description', 'price', 'stock', 'category_id', 'supplier_id', 'image', 'status'];
+      // Build adaptive INSERT query with all WooCommerce fields
+      $baseColumns = [
+        'name',
+        'sku',
+        'description',
+        'short_description',
+        'price',
+        'sale_price',
+        'sale_date_from',
+        'sale_date_to',
+        'stock',
+        'low_stock_amount',
+        'category_id',
+        'supplier_id',
+        'image',
+        'status',
+        'product_type',
+        'catalog_visibility',
+        'featured',
+        'virtual',
+        'tax_status',
+        'tax_class',
+        'weight',
+        'length',
+        'width',
+        'height',
+        'shipping_class',
+        'purchase_note',
+        'tags',
+        'reviews_allowed',
+        'sold_individually'
+      ];
+
+      $values = [
+        $data['name'],
+        $data['sku'],
+        $data['description'] ?? '',
+        $data['short_description'] ?? '',
+        $data['price'],
+        $data['sale_price'] ?? null,
+        $data['sale_date_from'] ?? null,
+        $data['sale_date_to'] ?? null,
+        $data['stock'],
+        $data['low_stock_amount'] ?? null,
+        $data['category_id'] ?? null,
+        $data['supplier_id'] ?? null,
+        $image_path,
+        $data['status'] ?? 'active',
+        $data['product_type'] ?? 'simple',
+        $data['catalog_visibility'] ?? 'visible',
+        !empty($data['featured']) ? 1 : 0,
+        !empty($data['virtual']) ? 1 : 0,
+        $data['tax_status'] ?? 'taxable',
+        $data['tax_class'] ?? '',
+        $data['weight'] ?? null,
+        $data['length'] ?? null,
+        $data['width'] ?? null,
+        $data['height'] ?? null,
+        $data['shipping_class'] ?? null,
+        $data['purchase_note'] ?? '',
+        $data['tags'] ?? '',
+        isset($data['reviews_allowed']) ? 1 : 0,
+        !empty($data['sold_individually']) ? 1 : 0
+      ];
+
       $columns = DatabaseSchemaHelper::getInsertColumns($this->conn, 'products', $baseColumns, $userId);
-      $values = DatabaseSchemaHelper::getInsertValues($this->conn, 'products', [$name, $sku, $description, $price, $stock, $category_id, $supplier_id, $image_path, $status], $userId);
+      $values = DatabaseSchemaHelper::getInsertValues($this->conn, 'products', $values, $userId);
       $placeholders = DatabaseSchemaHelper::getInsertPlaceholders($this->conn, 'products', count($baseColumns), $userId);
 
       $sql = "INSERT INTO products (" . implode(', ', $columns) . ") VALUES ({$placeholders})";
@@ -291,7 +354,7 @@ class Product
     }
   }
 
-  public function updateProduct($userId, $id, $name, $sku, $category_id, $supplier_id, $price, $stock, $description, $new_image, $status)
+  public function updateProduct($userId, $id, $data)
   {
     try {
       $current_product = $this->getProductById($userId, $id);
@@ -300,9 +363,9 @@ class Product
       }
 
       // Verify that category belongs to the user (if user_id column exists)
-      if ($category_id) {
+      if (!empty($data['category_id'])) {
         $categorySql = "SELECT id FROM categories WHERE id = ?";
-        $categoryParams = [$category_id];
+        $categoryParams = [$data['category_id']];
 
         $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'categories', $userId);
         if ($userWhere) {
@@ -318,9 +381,9 @@ class Product
       }
 
       // Verify that supplier exists (suppliers might not have user_id filtering)
-      if ($supplier_id) {
+      if (!empty($data['supplier_id'])) {
         $supplierSql = "SELECT id FROM suppliers WHERE id = ?";
-        $supplierParams = [$supplier_id];
+        $supplierParams = [$data['supplier_id']];
 
         $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'suppliers', $userId);
         if ($userWhere) {
@@ -336,16 +399,16 @@ class Product
       }
 
       // Validate required fields
-      if (empty($name)) {
+      if (empty($data['name'])) {
         throw new Exception('Product name is required');
       }
-      if (empty($sku)) {
+      if (empty($data['sku'])) {
         throw new Exception('SKU is required');
       }
-      if ($price < 0) {
+      if ($data['price'] < 0) {
         throw new Exception('Price cannot be negative');
       }
-      if ($stock < 0) {
+      if ($data['stock'] < 0) {
         throw new Exception('Stock cannot be negative');
       }
 
@@ -357,14 +420,14 @@ class Product
           $this->imageUploader->delete($current_product['image']);
         }
         $image_path = '';
-      } elseif ($new_image && is_array($new_image) && $new_image['error'] === 0) {
+      } elseif (!empty($data['image']) && is_array($data['image']) && $data['image']['error'] === 0) {
         // Handle new image upload
         // Delete old image if exists
         if ($current_product['image']) {
           $this->imageUploader->delete($current_product['image']);
         }
         // Upload new image
-        $upload_result = $this->imageUploader->upload($new_image);
+        $upload_result = $this->imageUploader->upload($data['image']);
         if ($upload_result) {
           $image_path = $upload_result;
         }
@@ -372,10 +435,46 @@ class Product
 
       $sql = "UPDATE products 
               SET name = ?, sku = ?, category_id = ?, supplier_id = ?, 
-                  price = ?, stock = ?, description = ?, image = ?, status = ? 
+                  price = ?, sale_price = ?, sale_date_from = ?, sale_date_to = ?,
+                  stock = ?, low_stock_amount = ?, description = ?, short_description = ?,
+                  image = ?, status = ?, product_type = ?, catalog_visibility = ?,
+                  featured = ?, virtual = ?, tax_status = ?, tax_class = ?,
+                  weight = ?, length = ?, width = ?, height = ?, shipping_class = ?,
+                  purchase_note = ?, tags = ?, reviews_allowed = ?, sold_individually = ?
               WHERE id = ?";
 
-      $params = [$name, $sku, $category_id, $supplier_id, $price, $stock, $description, $image_path, $status, $id];
+      $params = [
+        $data['name'],
+        $data['sku'],
+        $data['category_id'] ?? null,
+        $data['supplier_id'] ?? null,
+        $data['price'],
+        $data['sale_price'] ?? null,
+        $data['sale_date_from'] ?? null,
+        $data['sale_date_to'] ?? null,
+        $data['stock'],
+        $data['low_stock_amount'] ?? null,
+        $data['description'] ?? '',
+        $data['short_description'] ?? '',
+        $image_path,
+        $data['status'] ?? 'active',
+        $data['product_type'] ?? 'simple',
+        $data['catalog_visibility'] ?? 'visible',
+        !empty($data['featured']) ? 1 : 0,
+        !empty($data['virtual']) ? 1 : 0,
+        $data['tax_status'] ?? 'taxable',
+        $data['tax_class'] ?? '',
+        $data['weight'] ?? null,
+        $data['length'] ?? null,
+        $data['width'] ?? null,
+        $data['height'] ?? null,
+        $data['shipping_class'] ?? null,
+        $data['purchase_note'] ?? '',
+        $data['tags'] ?? '',
+        isset($data['reviews_allowed']) ? 1 : 0,
+        !empty($data['sold_individually']) ? 1 : 0,
+        $id
+      ];
 
       // Add user filtering if column exists
       $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'products', $userId);
@@ -737,7 +836,7 @@ class Product
       // Use category_id from WooCommerce if provided, otherwise null
       $categoryId = $wooProduct['category_id'] ?? null;
       $supplierId = null;
-      $image = null;
+      $image = $wooProduct['image'] ?? null; // Image path from WooCommerce import
 
       // Build adaptive INSERT query
       $baseColumns = ['name', 'sku', 'description', 'price', 'stock', 'category_id', 'supplier_id', 'image', 'status'];
@@ -786,7 +885,8 @@ class Product
       // Update category if provided from WooCommerce, otherwise keep existing
       $categoryId = $wooProduct['category_id'] ?? $currentProduct['category_id'];
       $supplierId = $currentProduct['supplier_id'];
-      $image = $currentProduct['image'];
+      // Update image if provided from WooCommerce, otherwise keep existing
+      $image = $wooProduct['image'] ?? $currentProduct['image'];
 
       $sql = "UPDATE products 
               SET name = ?, sku = ?, category_id = ?, supplier_id = ?, 
