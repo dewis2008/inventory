@@ -87,6 +87,9 @@ class ProductController extends BaseController
     $categories = $this->categoryModel->getAllCategories($userId);
     $suppliers = $this->supplierModel->getAllSuppliers($userId);
 
+    // Get WooCommerce API configuration status
+    $wooApiStatus = $this->getWooApiStatus();
+
     // Render view
     $this->render('products/index.php', [
       'products' => $products,
@@ -99,7 +102,8 @@ class ProductController extends BaseController
       'filtered_products' => $filtered_products,
       'search' => $pagination['search'],
       'page' => $pagination['page'],
-      'per_page' => $pagination['per_page']
+      'per_page' => $pagination['per_page'],
+      'wooApiStatus' => $wooApiStatus
     ]);
   }
 
@@ -352,6 +356,53 @@ class ProductController extends BaseController
   }
 
   /**
+   * Get WooCommerce API configuration status
+   * 
+   * @return array Status information including 'configured', 'active', 'message'
+   */
+  private function getWooApiStatus(): array
+  {
+    try {
+      // Get all APIs
+      $allApis = $this->wooApiModel->getAll(false);
+
+      if (empty($allApis)) {
+        return [
+          'configured' => false,
+          'active' => false,
+          'message' => 'WooCommerce API not configured. Please configure it in Settings to enable synchronization.'
+        ];
+      }
+
+      // Check if any API is active
+      $activeApis = array_filter($allApis, function ($api) {
+        return !empty($api['is_active']);
+      });
+
+      if (empty($activeApis)) {
+        return [
+          'configured' => true,
+          'active' => false,
+          'message' => 'WooCommerce API is configured but inactive. Please activate it in Settings to enable synchronization.'
+        ];
+      }
+
+      return [
+        'configured' => true,
+        'active' => true,
+        'message' => 'WooCommerce API is active and ready for synchronization.'
+      ];
+    } catch (Exception $e) {
+      error_log("Error getting WooCommerce API status: " . $e->getMessage());
+      return [
+        'configured' => false,
+        'active' => false,
+        'message' => 'Unable to check WooCommerce API status.'
+      ];
+    }
+  }
+
+  /**
    * Validate and extract product input from POST data
    * 
    * @return array Validated product data
@@ -364,6 +415,7 @@ class ProductController extends BaseController
     $sku = trim($_POST['sku'] ?? '');
     $description = trim($_POST['description'] ?? '');
     $short_description = trim($_POST['short_description'] ?? '');
+    $brand = trim($_POST['brand'] ?? '');
     $price = floatval($_POST['price'] ?? 0);
     $stock = intval($_POST['stock'] ?? 0);
     $category = intval($_POST['category'] ?? 0);
@@ -448,6 +500,7 @@ class ProductController extends BaseController
       'sku' => $sku,
       'description' => $description,
       'short_description' => $short_description,
+      'brand' => $brand ?: null,
       'price' => $price,
       'sale_price' => $sale_price,
       'sale_date_from' => $sale_date_from,

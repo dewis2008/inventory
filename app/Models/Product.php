@@ -281,6 +281,7 @@ class Product
         'low_stock_amount',
         'category_id',
         'supplier_id',
+        'brand',
         'image',
         'status',
         'product_type',
@@ -313,6 +314,7 @@ class Product
         $data['low_stock_amount'] ?? null,
         $data['category_id'] ?? null,
         $data['supplier_id'] ?? null,
+        $data['brand'] ?? null,
         $image_path,
         $data['status'] ?? 'active',
         $data['product_type'] ?? 'simple',
@@ -434,7 +436,7 @@ class Product
       }
 
       $sql = "UPDATE products 
-              SET name = ?, sku = ?, category_id = ?, supplier_id = ?, 
+              SET name = ?, sku = ?, category_id = ?, supplier_id = ?, brand = ?,
                   price = ?, sale_price = ?, sale_date_from = ?, sale_date_to = ?,
                   stock = ?, low_stock_amount = ?, description = ?, short_description = ?,
                   image = ?, status = ?, product_type = ?, catalog_visibility = ?,
@@ -448,6 +450,7 @@ class Product
         $data['sku'],
         $data['category_id'] ?? null,
         $data['supplier_id'] ?? null,
+        $data['brand'] ?? null,
         $data['price'],
         $data['sale_price'] ?? null,
         $data['sale_date_from'] ?? null,
@@ -832,6 +835,7 @@ class Product
       $price = floatval($wooProduct['price'] ?? 0);
       $stock = intval($wooProduct['stock'] ?? 0);
       $status = $wooProduct['status'] ?? 'active';
+      $brand = $wooProduct['brand'] ?? null;
 
       // Use category_id from WooCommerce if provided, otherwise null
       $categoryId = $wooProduct['category_id'] ?? null;
@@ -839,9 +843,9 @@ class Product
       $image = $wooProduct['image'] ?? null; // Image path from WooCommerce import
 
       // Build adaptive INSERT query
-      $baseColumns = ['name', 'sku', 'description', 'price', 'stock', 'category_id', 'supplier_id', 'image', 'status'];
+      $baseColumns = ['name', 'sku', 'description', 'price', 'stock', 'category_id', 'supplier_id', 'brand', 'image', 'status'];
       $columns = DatabaseSchemaHelper::getInsertColumns($this->conn, 'products', $baseColumns, $userId);
-      $values = DatabaseSchemaHelper::getInsertValues($this->conn, 'products', [$name, $sku, $description, $price, $stock, $categoryId, $supplierId, $image, $status], $userId);
+      $values = DatabaseSchemaHelper::getInsertValues($this->conn, 'products', [$name, $sku, $description, $price, $stock, $categoryId, $supplierId, $brand, $image, $status], $userId);
       $placeholders = DatabaseSchemaHelper::getInsertPlaceholders($this->conn, 'products', count($baseColumns), $userId);
 
       $sql = "INSERT INTO products (" . implode(', ', $columns) . ") VALUES ({$placeholders})";
@@ -881,6 +885,7 @@ class Product
       $price = floatval($wooProduct['price'] ?? $currentProduct['price']);
       $stock = intval($wooProduct['stock'] ?? $currentProduct['stock']);
       $status = $wooProduct['status'] ?? $currentProduct['status'];
+      $brand = $wooProduct['brand'] ?? $currentProduct['brand'];
 
       // Update category if provided from WooCommerce, otherwise keep existing
       $categoryId = $wooProduct['category_id'] ?? $currentProduct['category_id'];
@@ -889,11 +894,11 @@ class Product
       $image = $wooProduct['image'] ?? $currentProduct['image'];
 
       $sql = "UPDATE products 
-              SET name = ?, sku = ?, category_id = ?, supplier_id = ?, 
+              SET name = ?, sku = ?, category_id = ?, supplier_id = ?, brand = ?,
                   price = ?, stock = ?, description = ?, image = ?, status = ? 
               WHERE id = ?";
 
-      $params = [$name, $sku, $categoryId, $supplierId, $price, $stock, $description, $image, $status, $productId];
+      $params = [$name, $sku, $categoryId, $supplierId, $brand, $price, $stock, $description, $image, $status, $productId];
 
       // Add user filtering if column exists
       $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'products', $userId);

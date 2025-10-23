@@ -172,6 +172,7 @@ class Settings
   private function castValue($value, $dataType)
   {
     switch ($dataType) {
+      case 'number':
       case 'integer':
       case 'int':
         return (int)$value;

@@ -45,6 +45,9 @@
   <form method="POST" action="/inventory/public/products/edit/<?php echo $product['id']; ?>" enctype="multipart/form-data" onsubmit="return handleFormSubmit(event)" novalidate>
     <input type="hidden" name="product_id" value="<?php echo htmlspecialchars($product['id']); ?>">
 
+    <!-- BASIC PRODUCT INFORMATION -->
+    <h3 style="margin-top: 20px; margin-bottom: 15px; color: #333; border-bottom: 2px solid #4a90e2; padding-bottom: 10px;">Basic Product Information</h3>
+
     <div class="form-group">
       <label>Product Name *</label>
       <input
@@ -78,6 +81,46 @@
 
     <div class="form-row">
       <div class="form-group">
+        <label for="category">Category *</label>
+        <select id="category" name="category" required>
+          <option value="">Select a category</option>
+          <?php foreach ($categories as $category): ?>
+            <option value="<?php echo htmlspecialchars($category['id']); ?>"
+              <?php echo ($category['id'] == $product['category_id']) ? 'selected' : ''; ?>>
+              <?php echo htmlspecialchars($category['name']); ?>
+            </option>
+          <?php endforeach; ?>
+        </select>
+        <small class="form-text">Please select a category</small>
+      </div>
+      <div class="form-group">
+        <label for="supplier">Supplier *</label>
+        <select id="supplier" name="supplier" required>
+          <option value="">Select a supplier</option>
+          <?php foreach ($suppliers as $supplier): ?>
+            <option value="<?php echo htmlspecialchars($supplier['id']); ?>"
+              <?php echo ($supplier['id'] == $product['supplier_id']) ? 'selected' : ''; ?>>
+              <?php echo htmlspecialchars($supplier['name']); ?>
+            </option>
+          <?php endforeach; ?>
+        </select>
+        <small class="form-text">Please select a supplier</small>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Brand</label>
+      <input
+        type="text"
+        name="brand"
+        value="<?php echo htmlspecialchars($product['brand'] ?? ''); ?>"
+        maxlength="100"
+        placeholder="Enter brand name (optional)">
+      <small class="form-text">Brand name (optional, maximum 100 characters)</small>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
         <label>Regular Price * <span class="currency-indicator">(<?php echo $currencySymbol; ?>)</span></label>
         <input
           type="number"
@@ -104,9 +147,63 @@
       </div>
     </div>
 
+    <div class="form-group">
+      <label>Short Description</label>
+      <textarea
+        name="short_description"
+        rows="2"
+        maxlength="500"
+        placeholder="Enter product short description (optional)"><?php echo htmlspecialchars($product['short_description'] ?? ''); ?></textarea>
+      <small class="form-text">Short description shown in product listings (maximum 500 characters)</small>
+    </div>
+
+    <div class="form-group">
+      <label>Full Description</label>
+      <textarea
+        name="description"
+        rows="4"
+        maxlength="1000"
+        placeholder="Enter product full description (optional)"><?php echo htmlspecialchars($product['description']); ?></textarea>
+      <small class="form-text">Full description shown on product page (maximum 1000 characters)</small>
+    </div>
+
+    <div class="form-group">
+      <label>Image</label>
+      <?php if ($product['image']): ?>
+        <div class="current-image">
+          <img src="<?php echo $baseUrl . '/' . htmlspecialchars($product['image']); ?>" alt="Current product image" style="max-width: 200px; height: auto;">
+          <div class="image-delete-option">
+            <label class="checkbox-wrapper">
+              <input type="checkbox" name="remove_image" value="1">
+              <span class="checkbox-label">Remove current image</span>
+            </label>
+          </div>
+        </div>
+      <?php endif; ?>
+      <input
+        type="file"
+        name="image"
+        accept="image/jpeg,image/jpg,image/png,image/gif"
+        title="Upload a product image (JPG, PNG, GIF - max 5MB)">
+      <small class="form-text">Supported formats: JPG, JPEG, PNG, GIF</small>
+      <small class="form-text">Max file size: 5MB, Min dimensions: 50x50px</small>
+    </div>
+
+    <div class="form-group">
+      <label>Status</label>
+      <select name="status" required>
+        <option value="active" <?php echo ($product['status'] == 'active') ? 'selected' : ''; ?>>Active (Published)</option>
+        <option value="inactive" <?php echo ($product['status'] == 'inactive') ? 'selected' : ''; ?>>Inactive (Draft)</option>
+      </select>
+      <small class="form-text">Set product status</small>
+    </div>
+
     <?php if (!empty($hasWooCommerce)): ?>
-      <!-- WooCommerce Fields - Only shown when API is configured -->
+      <!-- WOOCOMMERCE FIELDS -->
+      <h3 style="margin-top: 30px; margin-bottom: 15px; color: #7f54b3; border-bottom: 2px solid #7f54b3; padding-bottom: 10px;">🛒 WooCommerce Settings</h3>
+
       <div class="woo-fields">
+        <h4 style="margin-top: 0; color: #7f54b3; font-size: 16px;">Pricing & Stock</h4>
         <div class="form-row">
           <div class="form-group">
             <label>Sale Price <span class="currency-indicator">(<?php echo $currencySymbol; ?>)</span></label>
@@ -175,40 +272,9 @@
           </div>
         </div>
       </div>
-    <?php endif; ?>
 
-    <div class="form-row">
-      <div class="form-group">
-        <label for="category">Category *</label>
-        <select id="category" name="category" required>
-          <option value="">Select a category</option>
-          <?php foreach ($categories as $category): ?>
-            <option value="<?php echo htmlspecialchars($category['id']); ?>"
-              <?php echo ($category['id'] == $product['category_id']) ? 'selected' : ''; ?>>
-              <?php echo htmlspecialchars($category['name']); ?>
-            </option>
-          <?php endforeach; ?>
-        </select>
-        <small class="form-text">Please select a category</small>
-      </div>
-      <div class="form-group">
-        <label for="supplier">Supplier *</label>
-        <select id="supplier" name="supplier" required>
-          <option value="">Select a supplier</option>
-          <?php foreach ($suppliers as $supplier): ?>
-            <option value="<?php echo htmlspecialchars($supplier['id']); ?>"
-              <?php echo ($supplier['id'] == $product['supplier_id']) ? 'selected' : ''; ?>>
-              <?php echo htmlspecialchars($supplier['name']); ?>
-            </option>
-          <?php endforeach; ?>
-        </select>
-        <small class="form-text">Please select a supplier</small>
-      </div>
-    </div>
-
-    <?php if (!empty($hasWooCommerce)): ?>
-      <!-- WooCommerce Shipping & Dimensions -->
       <div class="woo-fields">
+        <h4 style="margin-top: 0; color: #7f54b3; font-size: 16px;">Shipping & Dimensions</h4>
         <div class="form-row">
           <div class="form-group">
             <label>Weight <span class="currency-indicator">(kg)</span></label>
@@ -310,40 +376,9 @@
           </div>
         </div>
       </div>
-    <?php endif; ?>
 
-    <div class="form-group">
-      <label>Status</label>
-      <select name="status" required>
-        <option value="active" <?php echo ($product['status'] == 'active') ? 'selected' : ''; ?>>Active (Published)</option>
-        <option value="inactive" <?php echo ($product['status'] == 'inactive') ? 'selected' : ''; ?>>Inactive (Draft)</option>
-      </select>
-      <small class="form-text">Set product status</small>
-    </div>
-
-    <div class="form-group">
-      <label>Short Description</label>
-      <textarea
-        name="short_description"
-        rows="2"
-        maxlength="500"
-        placeholder="Enter product short description (optional)"><?php echo htmlspecialchars($product['short_description'] ?? ''); ?></textarea>
-      <small class="form-text">Short description shown in product listings (maximum 500 characters)</small>
-    </div>
-
-    <div class="form-group">
-      <label>Full Description</label>
-      <textarea
-        name="description"
-        rows="4"
-        maxlength="1000"
-        placeholder="Enter product full description (optional)"><?php echo htmlspecialchars($product['description']); ?></textarea>
-      <small class="form-text">Full description shown on product page (maximum 1000 characters)</small>
-    </div>
-
-    <?php if (!empty($hasWooCommerce)): ?>
-      <!-- WooCommerce Advanced Fields -->
       <div class="woo-fields">
+        <h4 style="margin-top: 0; color: #7f54b3; font-size: 16px;">Product Options</h4>
         <div class="form-row">
           <div class="form-group">
             <label>Product Type</label>
@@ -385,28 +420,6 @@
         </div>
       </div>
     <?php endif; ?>
-
-    <div class="form-group">
-      <label>Image</label>
-      <?php if ($product['image']): ?>
-        <div class="current-image">
-          <img src="<?php echo $baseUrl . '/' . htmlspecialchars($product['image']); ?>" alt="Current product image" style="max-width: 200px; height: auto;">
-          <div class="image-delete-option">
-            <label class="checkbox-wrapper">
-              <input type="checkbox" name="remove_image" value="1">
-              <span class="checkbox-label">Remove current image</span>
-            </label>
-          </div>
-        </div>
-      <?php endif; ?>
-      <input
-        type="file"
-        name="image"
-        accept="image/jpeg,image/jpg,image/png,image/gif"
-        title="Upload a product image (JPG, PNG, GIF - max 5MB)">
-      <small class="form-text">Supported formats: JPG, JPEG, PNG, GIF</small>
-      <small class="form-text">Max file size: 5MB, Min dimensions: 50x50px</small>
-    </div>
 
     <div class="form-actions">
       <button type="button" class="btn btn-cancel" onclick="window.location.href='/inventory/public/products'">

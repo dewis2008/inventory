@@ -43,6 +43,9 @@
     </div>
   <?php endif; ?>
   <form action="/inventory/public/products/create" method="POST" enctype="multipart/form-data" onsubmit="return handleFormSubmit(event)" novalidate>
+    <!-- BASIC PRODUCT INFORMATION -->
+    <h3 style="margin-top: 20px; margin-bottom: 15px; color: #333; border-bottom: 2px solid #4a90e2; padding-bottom: 10px;">Basic Product Information</h3>
+
     <div class="form-row">
       <div class="form-group">
         <label>Name *</label>
@@ -100,6 +103,16 @@
       </div>
     </div>
 
+    <div class="form-group">
+      <label>Brand</label>
+      <input
+        type="text"
+        name="brand"
+        maxlength="100"
+        placeholder="Enter brand name (optional)">
+      <small class="form-text">Brand name (optional, maximum 100 characters)</small>
+    </div>
+
     <div class="form-row">
       <div class="form-group">
         <label>Regular Price * <span class="currency-indicator">(<?php echo $currencySymbol; ?>)</span></label>
@@ -126,9 +139,52 @@
       </div>
     </div>
 
+    <div class="form-group">
+      <label>Short Description</label>
+      <textarea
+        name="short_description"
+        rows="2"
+        maxlength="500"
+        placeholder="Enter product short description (optional)"></textarea>
+      <small class="form-text">Short description shown in product listings (maximum 500 characters)</small>
+    </div>
+
+    <div class="form-group">
+      <label>Full Description</label>
+      <textarea
+        name="description"
+        rows="4"
+        maxlength="1000"
+        placeholder="Enter product full description (optional)"></textarea>
+      <small class="form-text">Full description shown on product page (maximum 1000 characters)</small>
+    </div>
+
+    <div class="form-group">
+      <label>Image</label>
+      <input
+        type="file"
+        name="image"
+        accept="image/jpeg,image/jpg,image/png,image/gif"
+        title="Upload a product image (JPG, PNG, GIF - max 5MB)">
+      <small class="form-text">Supported formats: JPG, JPEG, PNG, GIF</small>
+      <small class="form-text">Max file size: 5MB, Min dimensions: 50x50px</small>
+    </div>
+
+    <div class="form-group">
+      <label>Status</label>
+      <select name="status" required>
+        <option value="active" selected>Active (Published)</option>
+        <option value="inactive">Inactive (Draft)</option>
+      </select>
+      <small class="form-text">Set product status</small>
+    </div>
+
     <?php if (!empty($hasWooCommerce)): ?>
-      <!-- WooCommerce Fields - Only shown when API is configured -->
+      <!-- WOOCOMMERCE FIELDS -->
+      <h3 style="margin-top: 30px; margin-bottom: 15px; color: #7f54b3; border-bottom: 2px solid #7f54b3; padding-bottom: 10px;">🛒 WooCommerce Settings</h3>
+
       <div class="woo-fields">
+        <h4 style="margin-top: 0; color: #7f54b3; font-size: 16px;">Pricing & Stock</h4>
         <div class="form-row">
           <div class="form-group">
             <label>Sale Price <span class="currency-indicator">(<?php echo $currencySymbol; ?>)</span></label>
@@ -193,31 +249,9 @@
           </div>
         </div>
       </div>
-    <?php endif; ?>
 
-    <div class="form-group">
-      <label>Short Description</label>
-      <textarea
-        name="short_description"
-        rows="2"
-        maxlength="500"
-        placeholder="Enter product short description (optional)"></textarea>
-      <small class="form-text">Short description shown in product listings (maximum 500 characters)</small>
-    </div>
-
-    <div class="form-group">
-      <label>Full Description</label>
-      <textarea
-        name="description"
-        rows="4"
-        maxlength="1000"
-        placeholder="Enter product full description (optional)"></textarea>
-      <small class="form-text">Full description shown on product page (maximum 1000 characters)</small>
-    </div>
-
-    <?php if (!empty($hasWooCommerce)): ?>
-      <!-- WooCommerce Advanced Fields -->
       <div class="woo-fields">
+        <h4 style="margin-top: 0; color: #7f54b3; font-size: 16px;">Product Options</h4>
         <div class="form-row">
           <div class="form-group">
             <label>Product Type</label>
@@ -258,22 +292,9 @@
           </div>
         </div>
       </div>
-    <?php endif; ?>
 
-    <div class="form-group">
-      <label>Image</label>
-      <input
-        type="file"
-        name="image"
-        accept="image/jpeg,image/jpg,image/png,image/gif"
-        title="Upload a product image (JPG, PNG, GIF - max 5MB)">
-      <small class="form-text">Supported formats: JPG, JPEG, PNG, GIF</small>
-      <small class="form-text">Max file size: 5MB, Min dimensions: 50x50px</small>
-    </div>
-
-    <?php if (!empty($hasWooCommerce)): ?>
-      <!-- WooCommerce Shipping & Dimensions -->
       <div class="woo-fields">
+        <h4 style="margin-top: 0; color: #7f54b3; font-size: 16px;">Shipping & Dimensions</h4>
         <div class="form-row">
           <div class="form-group">
             <label>Weight <span class="currency-indicator">(kg)</span></label>
@@ -371,15 +392,6 @@
         </div>
       </div>
     <?php endif; ?>
-
-    <div class="form-group">
-      <label>Status</label>
-      <select name="status" required>
-        <option value="active" selected>Active (Published)</option>
-        <option value="inactive">Inactive (Draft)</option>
-      </select>
-      <small class="form-text">Set product status</small>
-    </div>
 
     <div class="form-actions">
       <button type="button" class="btn btn-cancel" onclick="window.location.href='/inventory/public/products'">

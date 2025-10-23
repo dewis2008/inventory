@@ -90,7 +90,7 @@ class SettingsController extends BaseController
       $settingsToSave = [
         'low_stock_threshold' => [
           'value' => $input['lowStockThreshold'] ?? 25,
-          'type' => 'integer'
+          'type' => 'number'
         ],
         'default_currency' => [
           'value' => $input['defaultCurrency'] ?? 'USD',

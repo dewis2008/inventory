@@ -42,28 +42,39 @@ require_once __DIR__ . '/../layouts/header.php';
         </button>
 
         <!-- WooCommerce Sync Buttons -->
-        <div class="woo-sync-dropdown-wrapper">
-          <button class="btn btn-success woo-sync-toggle" id="woo-sync-toggle">
-            <i class="fas fa-sync-alt"></i> WooCommerce
-          </button>
+        <?php if ($wooApiStatus['configured']): ?>
+          <div class="woo-sync-dropdown-wrapper">
+            <button
+              class="btn woo-sync-toggle <?php echo $wooApiStatus['active'] ? 'btn-success' : 'btn-danger'; ?>"
+              id="woo-sync-toggle"
+              title="<?php echo htmlspecialchars($wooApiStatus['message']); ?>"
+              data-inactive="<?php echo !$wooApiStatus['active'] ? '1' : '0'; ?>">
+              <i class="fas fa-sync-alt"></i> WooCommerce
+              <?php if (!$wooApiStatus['active']): ?>
+                <i class="fas fa-exclamation-circle" style="margin-left: 4px;"></i>
+              <?php endif; ?>
+            </button>
 
-          <div class="woo-sync-dropdown" id="woo-sync-dropdown">
-            <div class="woo-sync-header">
-              <h4><i class="fas fa-shopping-cart"></i> WooCommerce Sync</h4>
-            </div>
-            <div class="woo-sync-options">
-              <button class="woo-sync-btn import-all" onclick="importAllFromWoo()">
-                <i class="fas fa-download"></i> Import All Products
-                <small>Get all products from shop</small>
-              </button>
+            <?php if ($wooApiStatus['active']): ?>
+              <div class="woo-sync-dropdown" id="woo-sync-dropdown">
+                <div class="woo-sync-header">
+                  <h4><i class="fas fa-shopping-cart"></i> WooCommerce Sync</h4>
+                </div>
+                <div class="woo-sync-options">
+                  <button class="woo-sync-btn import-all" onclick="importAllFromWoo()">
+                    <i class="fas fa-download"></i> Import All Products
+                    <small>Get all products from shop</small>
+                  </button>
 
-              <button class="woo-sync-btn sync-all" onclick="syncAllToWoo()">
-                <i class="fas fa-upload"></i> Push All Products
-                <small>Send all to shop</small>
-              </button>
-            </div>
+                  <button class="woo-sync-btn sync-all" onclick="syncAllToWoo()">
+                    <i class="fas fa-upload"></i> Push All Products
+                    <small>Send all to shop</small>
+                  </button>
+                </div>
+              </div>
+            <?php endif; ?>
           </div>
-        </div>
+        <?php endif; ?>
       </div>
 
       <div class="view-toggle">
@@ -228,9 +239,10 @@ require_once __DIR__ . '/../layouts/header.php';
                 <td>
                   <?php echo htmlspecialchars($product['name']); ?>
                   <?php if (!empty($product['woo_synced'])): ?>
-                    <span class="woo-badge" title="Synced with WooCommerce">
-                      <i class="fab fa-woocommerce"></i> WOO
-                    </span>
+                    <img src="<?php echo $baseUrl; ?>/images/WooCommerce_logo.svg.png"
+                      alt="WooCommerce"
+                      class="woo-logo-badge"
+                      title="Synced with WooCommerce">
                   <?php endif; ?>
                 </td>
                 <td><?php echo htmlspecialchars($product['category_name'] ?? 'No Category'); ?></td>
@@ -278,8 +290,8 @@ require_once __DIR__ . '/../layouts/header.php';
               <i class="fas fa-check"></i>
             </div>
             <?php if (!empty($product['woo_synced'])): ?>
-              <div class="product-woo-status" title="Synced with WooCommerce">
-                <i class="fab fa-woocommerce"></i>
+              <div class="product-woo-logo" title="Synced with WooCommerce">
+                <img src="<?php echo $baseUrl; ?>/images/WooCommerce_logo.svg.png" alt="WooCommerce">
               </div>
             <?php endif; ?>
             <div class="product-image">
@@ -1018,19 +1030,75 @@ require_once __DIR__ . '/../layouts/header.php';
     const wooSyncToggle = document.getElementById('woo-sync-toggle');
     const wooSyncDropdown = document.getElementById('woo-sync-dropdown');
 
-    if (wooSyncToggle && wooSyncDropdown) {
-      wooSyncToggle.addEventListener('click', function(e) {
-        e.stopPropagation();
-        wooSyncDropdown.classList.toggle('show');
-      });
+    if (wooSyncToggle) {
+      const isInactive = wooSyncToggle.getAttribute('data-inactive') === '1';
 
-      // Close dropdown when clicking outside
-      document.addEventListener('click', function(e) {
-        if (!wooSyncToggle.contains(e.target) && !wooSyncDropdown.contains(e.target)) {
-          wooSyncDropdown.classList.remove('show');
+      wooSyncToggle.addEventListener('click', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+
+        // Check if API is inactive
+        if (isInactive) {
+          // Show message when clicking inactive button
+          Swal.fire({
+            icon: 'warning',
+            title: 'WooCommerce API Inactive',
+            html: wooSyncToggle.getAttribute('title'),
+            confirmButtonText: 'Go to Settings',
+            confirmButtonColor: '#4caf50',
+            showCancelButton: true,
+            cancelButtonText: 'Close',
+            cancelButtonColor: '#757575'
+          }).then((result) => {
+            if (result.isConfirmed) {
+              window.location.href = '/inventory/public/settings';
+            }
+          });
+        } else if (wooSyncDropdown) {
+          // Normal dropdown functionality for active API
+          const isOpening = !wooSyncDropdown.classList.contains('show');
+          wooSyncDropdown.classList.toggle('show');
+
+          // Show brief notification when opening dropdown
+          if (isOpening) {
+            const Toast = Swal.mixin({
+              toast: true,
+              position: 'top-end',
+              showConfirmButton: false,
+              timer: 2000,
+              timerProgressBar: true,
+              didOpen: (toast) => {
+                toast.addEventListener('mouseenter', Swal.stopTimer);
+                toast.addEventListener('mouseleave', Swal.resumeTimer);
+              }
+            });
+
+            Toast.fire({
+              icon: 'success',
+              title: 'WooCommerce sync ready',
+              text: 'Choose an option below'
+            });
+          }
         }
       });
+
+      // Close dropdown when clicking outside (only for active API)
+      if (!isInactive && wooSyncDropdown) {
+        document.addEventListener('click', function(e) {
+          if (!wooSyncToggle.contains(e.target) && !wooSyncDropdown.contains(e.target)) {
+            wooSyncDropdown.classList.remove('show');
+          }
+        });
+      }
     }
+
+    <?php if (!$wooApiStatus['configured']): ?>
+      // If WooCommerce is not configured, show a subtle message on page load (optional)
+      console.info('WooCommerce API is not configured. Configure it in Settings to enable product synchronization.');
+    <?php elseif (!$wooApiStatus['active']): ?>
+      // If WooCommerce is configured but inactive
+      console.warn('WooCommerce API is configured but inactive. Activate it in Settings to enable product synchronization.');
+    <?php endif; ?>
 
     // Resolve active Woo API dynamically (fallback to 1 if none found)
     let WOO_API_ID = 1;

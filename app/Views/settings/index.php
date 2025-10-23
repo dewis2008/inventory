@@ -49,8 +49,8 @@ $currentUser = $currentUser ?? [];
         aria-controls="tab-woocommerce"
         id="tab-woocommerce-button"
         tabindex="-1">
-        <i class="fab fa-woocommerce"></i>
-        WooCommerce
+        <i class="fas fa-plug"></i>
+        Integration
       </button>
       <button
         type="button"
@@ -173,7 +173,7 @@ $currentUser = $currentUser ?? [];
         aria-labelledby="tab-woocommerce-button"
         aria-hidden="true"
         hidden>
-        <h2><i class="fab fa-woocommerce"></i> WooCommerce Integration</h2>
+        <h2><i class="fas fa-plug"></i> WooCommerce Integration</h2>
         <div class="woocommerce-settings">
           <div class="settings-group">
             <h3><i class="fas fa-plug"></i> API Connections</h3>
@@ -188,27 +188,6 @@ $currentUser = $currentUser ?? [];
             <button type="button" class="btn btn-primary" id="addWooApiBtn">
               <i class="fas fa-plus"></i> Add New API Connection
             </button>
-          </div>
-
-          <div class="settings-group">
-            <h3><i class="fas fa-sync"></i> Product Sync</h3>
-            <p class="help-text">Sync your inventory products with WooCommerce stores</p>
-
-            <div class="sync-controls">
-              <div class="form-group">
-                <label for="sync-api-select">Select Store:</label>
-                <select id="sync-api-select" class="form-control">
-                  <option value="">-- Select a store --</option>
-                </select>
-              </div>
-
-              <div class="sync-actions">
-                <button type="button" class="btn btn-success" id="syncAllProductsBtn" disabled>
-                  <i class="fas fa-cloud-upload-alt"></i> Sync All Products
-                </button>
-                <p class="help-text">This will sync all your inventory products to the selected WooCommerce store</p>
-              </div>
-            </div>
           </div>
         </div>
       </section>
@@ -595,8 +574,6 @@ $currentUser = $currentUser ?? [];
     const cancelWooApi = document.getElementById('cancelWooApi');
     const wooApiForm = document.getElementById('wooApiForm');
     const addWooApiBtn = document.getElementById('addWooApiBtn');
-    const syncAllProductsBtn = document.getElementById('syncAllProductsBtn');
-    const syncApiSelect = document.getElementById('sync-api-select');
 
     // Load WooCommerce APIs
     async function loadWooApis() {
@@ -606,7 +583,6 @@ $currentUser = $currentUser ?? [];
 
         if (result.success) {
           displayWooApis(result.apis);
-          populateSyncSelect(result.apis);
         }
       } catch (error) {
         console.error('Error loading WooCommerce APIs:', error);
@@ -661,26 +637,6 @@ $currentUser = $currentUser ?? [];
       html += '</div>';
       apiList.innerHTML = html;
     }
-
-    // Populate sync select dropdown
-    function populateSyncSelect(apis) {
-      const activeApis = apis.filter(api => api.is_active);
-
-      syncApiSelect.innerHTML = '<option value="">-- Select a store --</option>';
-      activeApis.forEach(api => {
-        const option = document.createElement('option');
-        option.value = api.id;
-        option.textContent = `${api.name} (${api.store_url})`;
-        syncApiSelect.appendChild(option);
-      });
-
-      syncAllProductsBtn.disabled = activeApis.length === 0;
-    }
-
-    // Enable/disable sync button based on selection
-    syncApiSelect.addEventListener('change', function() {
-      syncAllProductsBtn.disabled = !this.value;
-    });
 
     // Show add API modal
     addWooApiBtn.addEventListener('click', function() {
@@ -918,85 +874,6 @@ $currentUser = $currentUser ?? [];
         });
       }
     };
-
-    // Sync all products
-    syncAllProductsBtn.addEventListener('click', async function() {
-      const apiId = syncApiSelect.value;
-
-      if (!apiId) {
-        Swal.fire({
-          icon: 'warning',
-          title: 'No Store Selected',
-          text: 'Please select a store to sync with',
-          confirmButtonColor: '#3085d6'
-        });
-        return;
-      }
-
-      const result = await Swal.fire({
-        icon: 'question',
-        title: 'Sync All Products?',
-        text: 'This will sync all your inventory products to WooCommerce',
-        showCancelButton: true,
-        confirmButtonColor: '#4CAF50',
-        cancelButtonColor: '#d33',
-        confirmButtonText: 'Yes, sync!',
-        cancelButtonText: 'Cancel'
-      });
-
-      if (result.isConfirmed) {
-        Swal.fire({
-          title: 'Syncing Products...',
-          text: 'This may take a while. Please wait.',
-          allowOutsideClick: false,
-          didOpen: () => {
-            Swal.showLoading();
-          }
-        });
-
-        try {
-          const response = await fetch('/inventory/public/woocommerce/sync/all', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-              api_id: apiId
-            })
-          });
-
-          const result = await response.json();
-
-          if (result.success || result.success_count > 0) {
-            Swal.fire({
-              icon: 'success',
-              title: 'Sync Complete!',
-              html: `
-                <p>${result.message}</p>
-                <p><strong>Successful:</strong> ${result.success_count}</p>
-                <p><strong>Failed:</strong> ${result.fail_count}</p>
-              `,
-              confirmButtonColor: '#4CAF50'
-            });
-          } else {
-            Swal.fire({
-              icon: 'error',
-              title: 'Sync Failed',
-              text: result.message,
-              confirmButtonColor: '#d33'
-            });
-          }
-        } catch (error) {
-          console.error('Error syncing products:', error);
-          Swal.fire({
-            icon: 'error',
-            title: 'Error',
-            text: 'Failed to sync products',
-            confirmButtonColor: '#d33'
-          });
-        }
-      }
-    });
 
     // Load WooCommerce APIs on page load
     loadWooApis();

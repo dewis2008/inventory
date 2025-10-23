@@ -103,18 +103,50 @@
 }
 
 .api-card-actions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
   margin-top: 15px;
   padding-top: 15px;
   border-top: 1px solid #e0e0e0;
 }
 
-.api-card-actions .btn-sm {
-  padding: 6px 12px;
-  font-size: 13px;
+.api-card-actions .btn-sm,
+.api-card-actions button,
+.api-card-actions .btn,
+.api-card-actions .btn-secondary,
+.api-card-actions .btn-danger {
+  font-size: 13px !important;
   border-radius: 4px;
+  min-width: 80px;
+  height: 34px;
+  text-align: center;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: none;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.api-card-actions .btn-secondary {
+  background: #6c757d;
+  color: white;
+}
+
+.api-card-actions .btn-secondary:hover {
+  background: #5c636a;
+  transform: translateY(-1px);
+}
+
+.api-card-actions .btn-danger {
+  background: #dc3545;
+  color: white;
+}
+
+.api-card-actions .btn-danger:hover {
+  background: #c82333;
+  transform: translateY(-1px);
 }
 
 /* Empty State */
@@ -212,40 +244,36 @@
 }
 
 /* WooCommerce Sync Badge */
-.woo-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
-  background: #7f54b3;
-  color: white;
-  border-radius: 12px;
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.woo-badge i {
-  font-size: 12px;
+.woo-logo-badge {
+  display: inline-block;
+  height: 18px;
+  width: auto;
+  margin-left: 8px;
+  vertical-align: middle;
+  background: white;
+  padding: 2px 6px;
+  border-radius: 4px;
 }
 
 /* Product Grid/Table Woo Symbol */
-.product-woo-status {
+.product-woo-logo {
   position: absolute;
   top: 10px;
-  right: 10px;
-  background: #7f54b3;
-  color: white;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
+  left: 10px;
+  background: white;
+  padding: 4px 8px;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
   z-index: 1;
+}
+
+.product-woo-logo img {
+  height: 20px;
+  width: auto;
+  display: block;
 }
 
 .product-item {
@@ -328,10 +356,52 @@
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
-.woo-sync-toggle:hover {
+.woo-sync-toggle:hover:not(:disabled) {
   background: #45a049;
   box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
   transform: translateY(-1px);
+}
+
+/* Success state (active API) */
+.woo-sync-toggle.btn-success {
+  background: #4caf50;
+}
+
+.woo-sync-toggle.btn-success:hover:not(:disabled) {
+  background: #45a049;
+}
+
+/* Danger state (inactive API) */
+.woo-sync-toggle.btn-danger {
+  background: #f44336;
+  cursor: pointer;
+  animation: pulseRed 2s ease-in-out infinite;
+}
+
+.woo-sync-toggle.btn-danger:hover {
+  background: #d32f2f;
+  box-shadow: 0 4px 8px rgba(244, 67, 54, 0.3);
+  transform: translateY(-1px);
+  animation: none;
+}
+
+/* Pulse animation for inactive state */
+@keyframes pulseRed {
+  0%,
+  100% {
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  }
+  50% {
+    box-shadow: 0 4px 12px rgba(244, 67, 54, 0.4);
+  }
+}
+
+/* Disabled state */
+.woo-sync-toggle:disabled,
+.woo-sync-toggle[data-inactive="1"] {
+  opacity: 0.8;
+  cursor: pointer !important; /* Allow clicking to show message */
+  pointer-events: auto !important; /* Ensure clicks are registered */
 }
 
 .woo-sync-toggle i {

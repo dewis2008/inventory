@@ -13,6 +13,14 @@
  * - Provides warnings when duplicate limits are reached
  */
 
+// Start output buffering to prevent any accidental output before JSON response
+ob_start();
+
+// Suppress any error output that might interfere with JSON
+error_reporting(E_ALL);
+ini_set('display_errors', 0);
+ini_set('log_errors', 1);
+
 // Include the necessary files
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../vendor/autoload.php';
@@ -22,11 +30,12 @@ use App\Models\Category;
 use App\Models\Supplier;
 use App\Models\StockMovement;
 
-// Set content type
-header('Content-Type: text/html; charset=UTF-8');
-
-// Handle AJAX requests
+// Handle AJAX requests FIRST before any HTML output
 if (isset($_POST['action'])) {
+  // Clear any output buffer
+  ob_end_clean();
+
+  // Set content type for JSON
   header('Content-Type: application/json');
 
   try {
@@ -151,12 +160,14 @@ if (isset($_POST['action'])) {
     }
 
     echo json_encode($response);
+    flush();
     exit;
   } catch (Exception $e) {
     echo json_encode([
       'success' => false,
       'message' => $e->getMessage()
     ]);
+    flush();
     exit;
   }
 }
@@ -405,18 +416,18 @@ function generateProducts($conn, $count)
     $supplierId = $suppliers[array_rand($suppliers)]['id'];
     $status = rand(1, 10) > 2 ? 'active' : 'inactive';
 
-    $result = $productModel->addProduct(
-      $userId,
-      $name,
-      $sku,
-      $description,
-      $price,
-      $stock,
-      $categoryId,
-      $supplierId,
-      null,
-      $status
-    );
+    $productData = [
+      'name' => $name,
+      'sku' => $sku,
+      'description' => $description,
+      'price' => $price,
+      'stock' => $stock,
+      'category_id' => $categoryId,
+      'supplier_id' => $supplierId,
+      'status' => $status
+    ];
+
+    $result = $productModel->addProduct($userId, $productData);
 
     if ($result['success']) {
       $successCount++;
@@ -719,6 +730,11 @@ function deleteEverything($conn)
     ];
   }
 }
+
+// If we get here, it's not an AJAX request, so show the HTML page
+// Clear the output buffer and start fresh for HTML
+ob_end_clean();
+header('Content-Type: text/html; charset=UTF-8');
 ?>
 
 <!DOCTYPE html>
