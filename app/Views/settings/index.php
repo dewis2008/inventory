@@ -420,12 +420,6 @@ $currentUser = $currentUser ?? [];
     closeModal.addEventListener('click', closeModalFunction);
     cancelDelete.addEventListener('click', closeModalFunction);
 
-    window.addEventListener('click', function(event) {
-      if (event.target === deleteAccountModal) {
-        closeModalFunction();
-      }
-    });
-
     function validateForm() {
       const confirmationValue = confirmationInput.value.trim();
       const isChecked = understandCheckbox.checked;
@@ -654,12 +648,6 @@ $currentUser = $currentUser ?? [];
 
     closeWooApiModal.addEventListener('click', closeWooApiModalFunc);
     cancelWooApi.addEventListener('click', closeWooApiModalFunc);
-
-    window.addEventListener('click', function(event) {
-      if (event.target === wooApiModal) {
-        closeWooApiModalFunc();
-      }
-    });
 
     // Save WooCommerce API
     wooApiForm.addEventListener('submit', async function(e) {

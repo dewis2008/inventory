@@ -545,6 +545,11 @@
   font-weight: normal;
 }
 
+/* Push down the WooCommerce sync ready toast notification */
+.swal2-container.swal2-top-end {
+  top: 50px !important; /* Adjust this value to push it down more or less */
+}
+
 /* Animation */
 @keyframes syncSpin {
   from {
@@ -557,6 +562,29 @@
 
 .woo-sync-toggle.syncing i {
   animation: syncSpin 1s linear infinite;
+}
+
+/* WooCommerce Sync Loading Popup - No Scroll */
+.woo-sync-loading-popup {
+  overflow: hidden !important;
+}
+
+.woo-sync-loading-content {
+  overflow: hidden !important;
+  max-height: none !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+.woo-sync-loading-content div {
+  overflow: hidden !important;
+}
+
+/* Ensure SweetAlert content doesn't scroll during sync */
+.swal2-popup.woo-sync-loading-popup .swal2-html-container {
+  overflow: hidden !important;
+  margin: 0 !important;
 }
 
 /* Mobile Responsive */

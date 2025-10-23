@@ -1121,9 +1121,20 @@ require_once __DIR__ . '/../layouts/header.php';
     function showWooLoading(message = 'Syncing...') {
       Swal.fire({
         title: message,
-        html: '<i class="fas fa-spinner fa-spin fa-3x"></i>',
+        html: '<div style="padding: 20px;"><i class="fas fa-spinner fa-spin fa-3x"></i></div>',
         showConfirmButton: false,
-        allowOutsideClick: false
+        allowOutsideClick: false,
+        customClass: {
+          popup: 'woo-sync-loading-popup',
+          htmlContainer: 'woo-sync-loading-content'
+        },
+        didOpen: () => {
+          // Ensure no scrolling
+          const popup = Swal.getPopup();
+          if (popup) {
+            popup.style.overflow = 'hidden';
+          }
+        }
       });
     }
 
