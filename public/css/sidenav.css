@@ -4,18 +4,66 @@ body {
   font-family: "Open Sans", sans-serif !important;
 }
 
+/* Top Black Bar */
+.top-bar {
+  height: 40px;
+  background-color: #1a1a1a;
+  width: 100%;
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 20px;
+}
+
+.top-bar .user-profile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: none;
+  margin: 0;
+}
+
+.top-bar .user-profile img {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid #4caf50;
+  object-fit: cover;
+  object-position: center;
+  background-color: #2a2a2a;
+}
+
+.top-bar .user-profile img:hover {
+  border-color: #45a049;
+  transform: scale(1.05);
+  transition: all 0.3s ease;
+  box-shadow: 0 0 10px rgba(76, 175, 80, 0.3);
+}
+
+.top-bar .user-profile .user-name {
+  color: #fff;
+  font-size: 14px;
+  margin: 0;
+}
+
 .sidenav {
   height: 100%;
   width: 250px;
   position: fixed;
   z-index: 999;
-  top: 0;
+  top: 40px;
   left: 0;
-  background: linear-gradient(180deg, #1a1a1a 0%, #111111 100%);
-  padding-top: 20px;
+  background-color: #1a1a1a;
   overflow-x: hidden;
   transition: transform 0.3s ease;
   box-shadow: 2px 0 5px rgba(0, 0, 0, 0.2);
+  display: flex;
+  flex-direction: column;
 }
 
 .sidenav a {
@@ -67,12 +115,24 @@ body {
   color: #4caf50;
 }
 
+/* Main Navigation Group */
+.sidenav .main-nav {
+  flex: 0 0 auto;
+}
+
+/* Quick Actions Wrapper */
+.sidenav .quick-actions-wrapper {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding-bottom: 20px;
+}
+
 /* Quick Actions Styles */
 .sidenav .quick-actions {
-  position: absolute;
   width: 100%;
-  bottom: 20px;
-  right: 0;
+  padding-bottom: 20px;
 }
 
 .sidenav .divider {
@@ -112,10 +172,10 @@ body {
 /* Main content adjustment */
 .main {
   margin-left: 250px;
-  padding: 40px 20px;
   display: flex;
   flex-direction: column;
   align-items: center;
+  padding: 3rem 2rem 2rem 1.5rem;
 }
 
 .main h1 {
@@ -309,17 +369,24 @@ body {
   }
 }
 
-/* Add a subtle gradient background to sidenav */
-.sidenav {
-  background: linear-gradient(180deg, #1a1a1a 0%, #111111 100%);
-  box-shadow: 2px 0 5px rgba(0, 0, 0, 0.2);
-}
-
 /* Add active state for current page */
 .sidenav a.active {
   color: #4caf50;
   background-color: rgba(76, 175, 80, 0.1);
   border-left: 3px solid #4caf50;
+}
+
+/* Add logo section */
+.logo-section {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 40px;
+}
+
+.logo-section img {
+  max-width: 180px;
+  height: auto;
+  object-fit: contain;
 }
 
 /* Add user profile section */
@@ -334,7 +401,6 @@ body {
   width: 80px;
   height: 80px;
   border-radius: 50%;
-  margin-bottom: 10px;
   border: 2px solid #4caf50;
   object-fit: cover;
   object-position: center;
@@ -357,36 +423,6 @@ body {
 .user-profile .user-role {
   color: #818181;
   font-size: 14px;
-}
-
-/* Main content adjustments */
-.main {
-  margin-left: 250px;
-  padding: 20px;
-}
-
-/* Mobile adjustments */
-@media screen and (max-width: 768px) {
-  .main {
-    margin-left: 0;
-    padding: 80px 20px 20px 20px;
-    text-align: center;
-  }
-
-  .main h1 {
-    margin-top: 0;
-    font-size: 24px;
-  }
-
-  .main p {
-    margin: 0 auto;
-    max-width: 600px;
-  }
-}
-
-/* Optional: Add smooth transition for content shifting */
-.main {
-  transition: margin-left 0.3s ease, padding 0.3s ease;
 }
 
 .quick-actions-title {

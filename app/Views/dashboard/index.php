@@ -5,7 +5,7 @@ include __DIR__ . '/../layouts/header.php';
 
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/dashboard.css">
 
-<div class="main">
+<div class="main-dashboard">
   <div class="dashboard-container">
     <div class="dashboard-header">
       <h1>Welcome Back</h1>
