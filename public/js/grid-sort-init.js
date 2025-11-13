@@ -35,34 +35,17 @@
     const storagePrefix = config.storagePrefix || config.entityType;
     const baseUrl = config.baseUrl || "/inventory/public";
 
-    // Initialize table view sorter (if element exists)
-    const tableSortSelect = document.getElementById("sort-select");
-    if (tableSortSelect) {
+    // Initialize single sorter for both table and grid views
+    const sortSelect = document.getElementById("sort-select");
+    if (sortSelect) {
       new GridSorter({
         gridSortSelectId: "sort-select",
         filterFormId: "filter-form",
         searchInputId: null, // Don't handle search, let AjaxSearchHandler do it
         ajaxEndpoint: config.ajaxEndpoint,
         entityType: config.entityType,
-        storagePrefix: storagePrefix + "Table",
+        storagePrefix: storagePrefix,
       });
-    }
-
-    // Initialize grid view sorter (if element exists)
-    const gridSortSelect = document.getElementById("grid-sort-select");
-    if (gridSortSelect) {
-      new GridSorter({
-        gridSortSelectId: "grid-sort-select",
-        filterFormId: "filter-form",
-        searchInputId: null, // Don't handle search, let AjaxSearchHandler do it
-        ajaxEndpoint: config.ajaxEndpoint,
-        entityType: config.entityType,
-        storagePrefix: storagePrefix + "Grid",
-      });
-    }
-
-    // Log initialization
-    if (tableSortSelect || gridSortSelect) {
       console.log(`GridSorter initialized for ${config.entityType}`);
     }
   });

@@ -105,3 +105,93 @@
   color: #6c757d;
   font-size: 14px;
 }
+
+/* Mobile Responsive Styles */
+@media (max-width: 768px) {
+  .pagination-controls {
+    flex-direction: column;
+    gap: 1rem;
+    padding: 15px 10px;
+  }
+
+  .rows-per-page-select {
+    width: 100%;
+    max-width: 300px;
+    padding: 8px 12px;
+    font-size: 14px;
+  }
+
+  .pagination {
+    width: 100%;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .pagination a,
+  .pagination .pagination-button {
+    min-width: 38px;
+    height: 38px;
+    padding: 0 10px;
+    font-size: 14px;
+  }
+
+  .pagination-button {
+    padding: 0.6rem 1rem;
+    min-width: 38px;
+  }
+
+  .pagination-gap {
+    margin: 0 0.3rem;
+  }
+
+  .pagination-info {
+    font-size: 13px;
+    text-align: center;
+  }
+}
+
+/* Extra small screens */
+@media (max-width: 480px) {
+  .pagination-controls {
+    padding: 12px 8px;
+    gap: 0.85rem;
+  }
+
+  .rows-per-page-select {
+    padding: 6px 10px;
+    font-size: 13px;
+  }
+
+  .pagination {
+    gap: 4px;
+  }
+
+  .pagination a,
+  .pagination .pagination-button {
+    min-width: 34px;
+    height: 34px;
+    padding: 0 8px;
+    font-size: 13px;
+  }
+
+  .pagination-button {
+    padding: 0.5rem 0.8rem;
+    min-width: 34px;
+    font-size: 13px;
+  }
+
+  .pagination-gap {
+    margin: 0 0.2rem;
+    font-size: 12px;
+  }
+
+  .pagination-info {
+    font-size: 12px;
+  }
+
+  /* Hide some pagination numbers on very small screens */
+  .pagination a:not(.active):not(.prev-next):nth-child(n+6):nth-last-child(n+3) {
+    display: none;
+  }
+}

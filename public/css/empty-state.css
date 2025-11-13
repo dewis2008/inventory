@@ -1,6 +1,28 @@
 /* Shared Empty State Styles */
 /* This file contains standardized empty state styling for all sections */
 
+/* Global overflow control */
+html {
+  overflow-x: hidden;
+  background-color: #f8f9fa;
+}
+
+body {
+  font-family: "Open Sans", sans-serif !important;
+  overflow-x: hidden;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  background-color: #ffffff;
+  background: #f8f9fa;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
 /* No Results Message Container */
 .no-results-message {
   width: 100%;

@@ -4,59 +4,23 @@ body {
   font-family: "Open Sans", sans-serif !important;
 }
 
-/* Top Black Bar */
-.top-bar {
-  height: 40px;
-  background-color: #1a1a1a;
-  width: 100%;
+/* Prevent scrolling when modals/menus are open */
+body.no-scroll {
+  overflow: hidden !important;
   position: fixed;
-  top: 0;
-  left: 0;
-  z-index: 9999;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  padding-right: 20px;
+  width: 100%;
+  height: 100%;
 }
 
-.top-bar .user-profile {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0;
-  border: none;
-  margin: 0;
-}
-
-.top-bar .user-profile img {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  border: 2px solid #4caf50;
-  object-fit: cover;
-  object-position: center;
-  background-color: #2a2a2a;
-}
-
-.top-bar .user-profile img:hover {
-  border-color: #45a049;
-  transform: scale(1.05);
-  transition: all 0.3s ease;
-  box-shadow: 0 0 10px rgba(76, 175, 80, 0.3);
-}
-
-.top-bar .user-profile .user-name {
-  color: #fff;
-  font-size: 14px;
-  margin: 0;
+.logo-section img {
+  margin-top: 40px;
 }
 
 .sidenav {
-  height: 100%;
+  height: 100vh;
   width: 250px;
   position: fixed;
-  z-index: 999;
-  top: 40px;
+  z-index: 999350;
   left: 0;
   background-color: #1a1a1a;
   overflow-x: hidden;
@@ -132,7 +96,6 @@ body {
 /* Quick Actions Styles */
 .sidenav .quick-actions {
   width: 100%;
-  padding-bottom: 20px;
 }
 
 .sidenav .divider {
@@ -175,7 +138,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 3rem 2rem 2rem 1.5rem;
+  padding: 0rem 1rem 0rem 1rem;
 }
 
 .main h1 {
@@ -187,7 +150,7 @@ body {
 
 .main p {
   text-align: center;
-  margin: 0 auto;
+  /* margin: 0 auto; */
   width: 100%;
   max-width: 800px;
 }
@@ -196,20 +159,83 @@ body {
 .mobile-menu-btn {
   display: none;
   position: fixed;
-  top: 20px;
-  right: 20px;
-  background: rgba(17, 17, 17, 0.8);
-  color: #818181;
+  top: 5px;
+  right: 15px;
+  background: rgba(26, 26, 26, 0.95);
+  color: #f1f1f1;
   border: none;
-  padding: 10px 15px;
+  padding: 0;
   font-size: 20px;
   cursor: pointer;
-  z-index: 1000;
+  z-index: 999400;
   border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
   transition: all 0.3s ease;
   backdrop-filter: blur(10px);
   overflow: hidden;
+  width: 45px;
+  height: 45px;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Mobile Header Menu Button (for header actions) */
+.mobile-header-menu-btn {
+  display: none;
+  position: fixed;
+  top: 5px;
+  left: 15px;
+  background: rgba(26, 26, 26, 0.95);
+  color: #f1f1f1;
+  border: none;
+  padding: 0;
+  font-size: 20px;
+  cursor: pointer;
+  z-index: 999300;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  transition: all 0.3s ease;
+  backdrop-filter: blur(10px);
+  overflow: hidden;
+  width: 45px;
+  height: 45px;
+  align-items: center;
+  justify-content: center;
+}
+
+.mobile-header-menu-btn .menu-icon,
+.mobile-header-menu-btn .close-icon {
+  transition: all 0.3s ease;
+  position: relative;
+  display: inline-block;
+}
+
+.mobile-header-menu-btn .close-icon {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-180deg) scale(0);
+  opacity: 0;
+}
+
+.mobile-header-menu-btn.active .menu-icon {
+  transform: rotate(180deg) scale(0);
+  opacity: 0;
+}
+
+.mobile-header-menu-btn.active .close-icon {
+  transform: translate(-50%, -50%) rotate(0) scale(1);
+  opacity: 1;
+}
+
+.mobile-header-menu-btn:hover {
+  color: #4caf50;
+  background: rgba(17, 17, 17, 0.95);
+  box-shadow: 0 4px 15px rgba(76, 175, 80, 0.2);
+}
+
+.mobile-header-menu-btn:active {
+  transform: scale(0.95);
 }
 
 /* Icon animations */
@@ -274,17 +300,18 @@ body {
 
 @media screen and (max-width: 768px) {
   .mobile-menu-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 45px;
-    height: 45px;
-    padding: 0;
+    display: flex !important;
+  }
+
+  /* Hide mobile action button by default on mobile */
+  .mobile-header-menu-btn {
+    display: none !important;
   }
 }
 
 /* Overlay */
-.menu-overlay {
+.menu-overlay,
+.mobile-overlay {
   display: none;
   position: fixed;
   top: 0;
@@ -292,14 +319,15 @@ body {
   right: 0;
   bottom: 0;
   background-color: rgba(0, 0, 0, 0.5);
-  z-index: 998;
+  z-index: 999340;
   backdrop-filter: blur(4px);
   transition: all 0.3s ease;
   opacity: 0;
   visibility: hidden;
 }
 
-.menu-overlay.active {
+.menu-overlay.active,
+.mobile-overlay.active {
   opacity: 1;
   visibility: visible;
 }
@@ -308,6 +336,7 @@ body {
 @media screen and (max-width: 768px) {
   .mobile-menu-btn {
     display: block;
+    top: 7px;
   }
 
   .sidenav {
@@ -322,17 +351,18 @@ body {
     transform: translateX(0);
   }
 
-  .menu-overlay.active {
+  .menu-overlay.active,
+  .mobile-overlay.active {
     display: block;
   }
 
   .main {
     margin-left: 0;
-    padding-top: 100px; /* Space for menu button */
   }
 
   .main h1 {
     max-width: 600px;
+    margin-top: 50px;
   }
 
   .main p {
@@ -342,10 +372,11 @@ body {
 
   /* Fix quick actions positioning */
   .sidenav .quick-actions {
-    position: absolute;
+    position: relative;
     width: 100%;
-    bottom: 20px;
+    bottom: auto;
     left: 0;
+    padding-bottom: 10px;
   }
 
   .sidenav a .tooltip {
@@ -369,6 +400,45 @@ body {
   }
 }
 
+/* Additional mobile adjustments for smaller screens */
+@media screen and (max-width: 480px) {
+  .mobile-menu-btn {
+    right: 10px;
+    width: 45px;
+    height: 45px;
+    top: 5px;
+  }
+
+  .mobile-header-menu-btn {
+    left: 10px;
+    width: 45px;
+    height: 45px;
+    top: 5px;
+  }
+
+  .sidenav {
+    width: 260px;
+  }
+
+  .sidenav a {
+    padding: 12px 20px;
+    font-size: 13px;
+  }
+
+  .sidenav .quick-actions a {
+    padding: 10px 20px;
+    margin: 4px 12px;
+  }
+
+  .logo-section img {
+    max-width: 150px;
+  }
+
+  .sidenav .quick-actions-wrapper {
+    display: block;
+  }
+}
+
 /* Add active state for current page */
 .sidenav a.active {
   color: #4caf50;
@@ -387,42 +457,6 @@ body {
   max-width: 180px;
   height: auto;
   object-fit: contain;
-}
-
-/* Add user profile section */
-.user-profile {
-  padding: 20px;
-  text-align: center;
-  border-bottom: 1px solid #333;
-  margin-bottom: 20px;
-}
-
-.user-profile img {
-  width: 80px;
-  height: 80px;
-  border-radius: 50%;
-  border: 2px solid #4caf50;
-  object-fit: cover;
-  object-position: center;
-  background-color: #2a2a2a;
-}
-
-.user-profile img:hover {
-  border-color: #45a049;
-  transform: scale(1.05);
-  transition: all 0.3s ease;
-  box-shadow: 0 0 15px rgba(76, 175, 80, 0.3);
-}
-
-.user-profile .user-name {
-  color: #fff;
-  font-size: 14px;
-  margin-bottom: 5px;
-}
-
-.user-profile .user-role {
-  color: #818181;
-  font-size: 14px;
 }
 
 .quick-actions-title {

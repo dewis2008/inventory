@@ -885,6 +885,7 @@ include __DIR__ . '/../layouts/header.php';
     window.showTodaysActivity = function() {
       const modal = document.getElementById('todaysActivityModal');
       modal.style.display = 'flex';
+      document.body.classList.add('no-scroll');
       document.body.style.overflow = 'hidden';
 
       // Load today's activities
@@ -894,7 +895,8 @@ include __DIR__ . '/../layouts/header.php';
     window.closeTodaysActivity = function() {
       const modal = document.getElementById('todaysActivityModal');
       modal.style.display = 'none';
-      document.body.style.overflow = 'auto';
+      document.body.classList.remove('no-scroll');
+      document.body.style.overflow = '';
     };
 
     function loadTodaysActivities() {
@@ -1024,6 +1026,7 @@ include __DIR__ . '/../layouts/header.php';
     window.showCompleteHistory = function() {
       const modal = document.getElementById('completeHistoryModal');
       modal.style.display = 'flex';
+      document.body.classList.add('no-scroll');
       document.body.style.overflow = 'hidden';
 
       // Reset filters and load complete history
@@ -1038,7 +1041,8 @@ include __DIR__ . '/../layouts/header.php';
     window.closeCompleteHistory = function() {
       const modal = document.getElementById('completeHistoryModal');
       modal.style.display = 'none';
-      document.body.style.overflow = 'auto';
+      document.body.classList.remove('no-scroll');
+      document.body.style.overflow = '';
     };
 
     function loadCompleteHistory() {

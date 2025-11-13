@@ -8,10 +8,103 @@
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/products-sort.css">
 
 <div class="main">
-  <h1>Stock Movements</h1>
-  <p>Track your inventory changes</p>
+  <!-- Mobile Header Drawer -->
+  <div class="mobile-header-drawer">
+    <div class="mobile-header-drawer-content">
+      <div class="mobile-drawer-header">
+        <h3>Actions & Filters</h3>
+      </div>
 
-  <div class="header-actions">
+      <!-- Search in mobile drawer -->
+      <div class="mobile-drawer-section">
+        <h4><i class="fas fa-search"></i> Search</h4>
+        <form id="mobileSearchForm" method="GET" class="search-form">
+          <div class="search-wrapper">
+            <input type="text"
+              name="search"
+              id="mobileSearchMovements"
+              value="<?php echo htmlspecialchars($search ?? ''); ?>"
+              placeholder="Search movements..."
+              autocomplete="off"
+              class="search-input">
+            <i class="fas fa-search search-icon"></i>
+          </div>
+        </form>
+      </div>
+
+      <!-- Actions in mobile drawer -->
+      <div class="mobile-drawer-section">
+        <h4><i class="fas fa-bolt"></i> Quick Actions</h4>
+        <div class="mobile-drawer-buttons">
+          <a href="/inventory/public/stock-movements/new" class="btn btn-primary btn-block">
+            <i class="fas fa-plus"></i> Add Movement
+          </a>
+        </div>
+      </div>
+
+      <!-- View Toggle in mobile drawer -->
+      <div class="mobile-drawer-section">
+        <h4><i class="fas fa-eye"></i> View</h4>
+        <div class="mobile-view-toggle">
+          <button class="btn btn-secondary" id="mobile-table-view-btn">
+            <i class="fas fa-table"></i> Table View
+          </button>
+          <button class="btn btn-secondary" id="mobile-grid-view-btn">
+            <i class="fas fa-th"></i> Grid View
+          </button>
+        </div>
+      </div>
+
+      <!-- Filters in mobile drawer -->
+      <div class="mobile-drawer-section">
+        <h4><i class="fas fa-filter"></i> Filters</h4>
+        <div class="mobile-filter-options">
+          <label class="checkbox-wrapper">
+            <input type="checkbox" id="mobile-show-in" <?= $filter['show_in'] ? 'checked' : '' ?>>
+            <span class="checkbox-label">Show In</span>
+          </label>
+          <label class="checkbox-wrapper">
+            <input type="checkbox" id="mobile-show-out" <?= $filter['show_out'] ? 'checked' : '' ?>>
+            <span class="checkbox-label">Show Out</span>
+          </label>
+          <button id="mobile-apply-filters" class="btn btn-primary btn-block" disabled>
+            <i class="fas fa-check"></i> Apply Filters
+          </button>
+          <button id="mobile-clear-filters" class="btn btn-small btn-block">
+            <i class="fas fa-times"></i> Clear Filters
+          </button>
+        </div>
+      </div>
+
+      <!-- Sort in mobile drawer -->
+      <div class="mobile-drawer-section" id="mobile-sort-controls" style="<?php echo empty($movements) ? 'display: none;' : 'display: block;'; ?>">
+        <h4><i class="fas fa-sort"></i> Sort</h4>
+        <select id="mobile-sort-select" class="sort-select">
+          <option value="created_at-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'created_at' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Date (Newest First)</option>
+          <option value="created_at-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'created_at' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Date (Oldest First)</option>
+          <option value="product_name-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'product_name' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Product (A-Z)</option>
+          <option value="product_name-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'product_name' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Product (Z-A)</option>
+          <option value="type-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'type' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Type (In First)</option>
+          <option value="type-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'type' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Type (Out First)</option>
+          <option value="quantity-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'quantity' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Quantity (Low to High)</option>
+          <option value="quantity-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'quantity' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Quantity (High to Low)</option>
+          <option value="reference-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'reference' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Reference (A-Z)</option>
+          <option value="reference-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'reference' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Reference (Z-A)</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Header Drawer Overlay -->
+  <div class="mobile-header-overlay"></div>
+
+  <div class="header">
+    <div class="header-title">
+      <h1>Stock Movements</h1>
+      <p>Track your inventory changes</p>
+    </div>
+
+    <div class="header-actions">
     <div class="search-wrapper">
       <form id="searchForm" method="GET" class="search-form">
         <div class="search-wrapper">
@@ -252,6 +345,56 @@
   <script src="<?php echo $baseUrl; ?>/js/rows-per-page.js"></script>
   <script src="<?php echo $baseUrl; ?>/js/filter-manager.js"></script>
   <script src="<?php echo $baseUrl; ?>/js/ajax-search-handler.js"></script>
+  <script src="<?php echo $baseUrl; ?>/js/mobile-header-drawer.js"></script>
+
+  <script>
+    // Update mobile drawer JavaScript for stock movements
+    document.addEventListener('DOMContentLoaded', function() {
+      // Sync mobile search with desktop for stock movements
+      const mobileSearchInput = document.getElementById('mobileSearchMovements');
+      const desktopSearchInput = document.getElementById('searchMovements');
+
+      if (mobileSearchInput && desktopSearchInput) {
+        mobileSearchInput.addEventListener('input', function(e) {
+          desktopSearchInput.value = e.target.value;
+          desktopSearchInput.dispatchEvent(new Event('input'));
+        });
+
+        // Sync mobile search form submission
+        const mobileSearchForm = document.getElementById('mobileSearchForm');
+        if (mobileSearchForm) {
+          mobileSearchForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            desktopSearchInput.value = mobileSearchInput.value;
+            const searchForm = document.getElementById('searchForm');
+            if (searchForm) {
+              searchForm.submit();
+            }
+          });
+        }
+      }
+
+      // Sync mobile filters with desktop for stock movements (show-in, show-out)
+      const mobileShowIn = document.getElementById('mobile-show-in');
+      const mobileShowOut = document.getElementById('mobile-show-out');
+      const desktopShowIn = document.getElementById('show-in');
+      const desktopShowOut = document.getElementById('show-out');
+
+      if (mobileShowIn && desktopShowIn) {
+        mobileShowIn.addEventListener('change', function() {
+          desktopShowIn.checked = mobileShowIn.checked;
+          desktopShowIn.dispatchEvent(new Event('change'));
+        });
+      }
+
+      if (mobileShowOut && desktopShowOut) {
+        mobileShowOut.addEventListener('change', function() {
+          desktopShowOut.checked = mobileShowOut.checked;
+          desktopShowOut.dispatchEvent(new Event('change'));
+        });
+      }
+    });
+  </script>
 
   <script>
     document.addEventListener('DOMContentLoaded', function() {
@@ -261,6 +404,8 @@
         const gridContainer = document.querySelector('.movements-grid');
         const tableViewBtn = document.getElementById('table-view-btn');
         const gridViewBtn = document.getElementById('grid-view-btn');
+        const mobileTableViewBtn = document.getElementById('mobile-table-view-btn');
+        const mobileGridViewBtn = document.getElementById('mobile-grid-view-btn');
 
         // Store the current view preference
         localStorage.setItem('stockMovementsPreferredView', view);
@@ -271,6 +416,8 @@
           // Just update button states
           if (tableViewBtn) tableViewBtn.classList.toggle('active', view === 'table');
           if (gridViewBtn) gridViewBtn.classList.toggle('active', view === 'grid');
+          if (mobileTableViewBtn) mobileTableViewBtn.classList.toggle('active', view === 'table');
+          if (mobileGridViewBtn) mobileGridViewBtn.classList.toggle('active', view === 'grid');
           return;
         }
 
@@ -285,11 +432,28 @@
         // Update button states
         if (tableViewBtn) tableViewBtn.classList.toggle('active', view === 'table');
         if (gridViewBtn) gridViewBtn.classList.toggle('active', view === 'grid');
+        if (mobileTableViewBtn) mobileTableViewBtn.classList.toggle('active', view === 'table');
+        if (mobileGridViewBtn) mobileGridViewBtn.classList.toggle('active', view === 'grid');
+
+        // Dispatch viewChanged event to close mobile drawer (handled by mobile-header-drawer.js)
+        window.dispatchEvent(new CustomEvent('viewChanged', {
+          detail: { view: view }
+        }));
       };
 
       // Add click handlers for view toggle buttons
       document.getElementById('table-view-btn').addEventListener('click', () => toggleView('table'));
       document.getElementById('grid-view-btn').addEventListener('click', () => toggleView('grid'));
+
+      // Add click handlers for mobile view toggle buttons
+      const mobileTableViewBtn = document.getElementById('mobile-table-view-btn');
+      const mobileGridViewBtn = document.getElementById('mobile-grid-view-btn');
+      if (mobileTableViewBtn) {
+        mobileTableViewBtn.addEventListener('click', () => toggleView('table'));
+      }
+      if (mobileGridViewBtn) {
+        mobileGridViewBtn.addEventListener('click', () => toggleView('grid'));
+      }
 
       // Set initial view from localStorage or default to table
       const localPreference = localStorage.getItem('stockMovementsPreferredView');
@@ -575,8 +739,12 @@
 
             const tableViewBtn = document.getElementById('table-view-btn');
             const gridViewBtn = document.getElementById('grid-view-btn');
+            const mobileTableViewBtn = document.getElementById('mobile-table-view-btn');
+            const mobileGridViewBtn = document.getElementById('mobile-grid-view-btn');
             if (tableViewBtn) tableViewBtn.classList.toggle('active', currentView === 'table');
             if (gridViewBtn) gridViewBtn.classList.toggle('active', currentView === 'grid');
+            if (mobileTableViewBtn) mobileTableViewBtn.classList.toggle('active', currentView === 'table');
+            if (mobileGridViewBtn) mobileGridViewBtn.classList.toggle('active', currentView === 'grid');
 
             if (tableBody) {
               tableBody.innerHTML = data.movements.map(movement => `

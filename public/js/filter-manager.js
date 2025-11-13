@@ -550,7 +550,7 @@ class FilterManager {
       product.name
     }">
       </td>
-      <td>${product.name}</td>
+      <td>${product.name}${product.woo_synced ? `<img src="${this.options.baseUrl}/images/WooCommerce_logo.svg.png" alt="WooCommerce" class="woo-logo-badge" title="Synced with WooCommerce">` : ''}</td>
       <td>${product.category_name}</td>
       <td><span class="sku">${product.sku}</span></td>
       <td>${product.supplier_name || "No Supplier"}</td>
@@ -608,6 +608,9 @@ class FilterManager {
       <div class="selection-indicator">
         <i class="fas fa-check"></i>
       </div>
+      ${product.woo_synced ? `<div class="product-woo-logo" title="Synced with WooCommerce">
+        <img src="${this.options.baseUrl}/images/WooCommerce_logo.svg.png" alt="WooCommerce">
+      </div>` : ''}
       <div class="product-image">
         <img src="${product.image || "https://placehold.co/300x300"}" alt="${
       product.name

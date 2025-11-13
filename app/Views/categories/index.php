@@ -16,10 +16,100 @@ require_once __DIR__ . '/../layouts/header.php';
 
 
 <div class="main">
+  <!-- Mobile Header Drawer -->
+  <div class="mobile-header-drawer">
+    <div class="mobile-header-drawer-content">
+      <div class="mobile-drawer-header">
+        <h3>Actions & Filters</h3>
+      </div>
+
+      <!-- Search in mobile drawer -->
+      <div class="mobile-drawer-section">
+        <h4><i class="fas fa-search"></i> Search</h4>
+        <form id="mobileSearchForm" method="GET" class="search-form">
+          <div class="search-wrapper">
+            <input type="text"
+              name="q"
+              id="mobileSearchCategories"
+              value="<?php echo htmlspecialchars($search ?? ''); ?>"
+              placeholder="Search categories..."
+              autocomplete="off"
+              class="search-input">
+            <i class="fas fa-search search-icon"></i>
+          </div>
+        </form>
+      </div>
+
+      <!-- Actions in mobile drawer -->
+      <div class="mobile-drawer-section">
+        <h4><i class="fas fa-bolt"></i> Quick Actions</h4>
+        <div class="mobile-drawer-buttons">
+          <a href="<?php echo $baseUrl; ?>/categories/new" class="btn btn-primary btn-block">
+            <i class="fas fa-plus"></i> Add Category
+          </a>
+          <button id="mobile-toggle-selection" class="btn btn-primary btn-block">
+            <i class="fas fa-check-square"></i> Select Items
+          </button>
+        </div>
+      </div>
+
+      <!-- View Toggle in mobile drawer -->
+      <div class="mobile-drawer-section">
+        <h4><i class="fas fa-eye"></i> View</h4>
+        <div class="mobile-view-toggle">
+          <button class="btn btn-secondary" id="mobile-table-view-btn">
+            <i class="fas fa-table"></i> Table View
+          </button>
+          <button class="btn btn-secondary" id="mobile-grid-view-btn">
+            <i class="fas fa-th"></i> Grid View
+          </button>
+        </div>
+      </div>
+
+      <!-- Filters in mobile drawer -->
+      <div class="mobile-drawer-section">
+        <h4><i class="fas fa-filter"></i> Filters</h4>
+        <div class="mobile-filter-options">
+          <label class="checkbox-wrapper">
+            <input type="checkbox" id="mobile-show-active" <?php echo $filter['show_active'] ? 'checked' : ''; ?>>
+            Show Active Categories
+          </label>
+          <label class="checkbox-wrapper">
+            <input type="checkbox" id="mobile-show-inactive" <?php echo $filter['show_inactive'] ? 'checked' : ''; ?>>
+            Show Inactive Categories
+          </label>
+          <button id="mobile-apply-filters" class="btn btn-primary btn-block" disabled>
+            <i class="fas fa-check"></i> Apply Filters
+          </button>
+          <button id="mobile-clear-filters" class="btn btn-small btn-block">
+            <i class="fas fa-times"></i> Clear Filters
+          </button>
+        </div>
+      </div>
+
+      <!-- Sort in mobile drawer -->
+      <div class="mobile-drawer-section" id="mobile-sort-controls" style="<?php echo (empty($categories) || count($categories) === 0) ? 'display: none;' : 'display: block;'; ?>">
+        <h4><i class="fas fa-sort"></i> Sort</h4>
+        <select id="mobile-sort-select" class="sort-select">
+          <option value="name-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Name (A-Z)</option>
+          <option value="name-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Name (Z-A)</option>
+          <option value="product_count-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'product_count' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Products (Low to High)</option>
+          <option value="product_count-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'product_count' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Products (High to Low)</option>
+          <option value="status-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Status (A-Z)</option>
+          <option value="status-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Status (Z-A)</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Header Drawer Overlay -->
+  <div class="mobile-header-overlay"></div>
+
   <div class="header">
-    <h1>Categories</h1>
-    <p>Manage your product categories</p>
-    <!-- Header actions -->
+    <div class="header-title">
+      <h1>Categories</h1>
+      <p>Manage your product categories</p>
+    </div>
     <div class="header-actions">
       <!-- Search form -->
       <div class="search-wrapper">
@@ -344,6 +434,36 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 </script>
 <script src="<?php echo $baseUrl; ?>/js/grid-sort.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/grid-sort-init.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/mobile-header-drawer.js"></script>
+
+<script>
+  // Update mobile drawer JavaScript for categories
+  document.addEventListener('DOMContentLoaded', function() {
+    // Sync mobile search with desktop for categories
+    const mobileSearchInput = document.getElementById('mobileSearchCategories');
+    const desktopSearchInput = document.getElementById('searchCategories');
+
+    if (mobileSearchInput && desktopSearchInput) {
+      mobileSearchInput.addEventListener('input', function(e) {
+        desktopSearchInput.value = e.target.value;
+        desktopSearchInput.dispatchEvent(new Event('input'));
+      });
+
+      // Sync mobile search form submission
+      const mobileSearchForm = document.getElementById('mobileSearchForm');
+      if (mobileSearchForm) {
+        mobileSearchForm.addEventListener('submit', function(e) {
+          e.preventDefault();
+          desktopSearchInput.value = mobileSearchInput.value;
+          const searchForm = document.getElementById('searchForm');
+          if (searchForm) {
+            searchForm.submit();
+          }
+        });
+      }
+    }
+  });
+</script>
 
 <script>
   document.addEventListener('DOMContentLoaded', function() {
@@ -792,6 +912,7 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
     // Function to open modal and load category details
     function openCategoryDetails(categoryId) {
       modal.style.display = 'flex';
+      document.body.classList.add('no-scroll');
       document.body.style.overflow = 'hidden';
 
       // Show loading state
@@ -934,6 +1055,7 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
     // Function to close modal
     window.closeCategoryDetailsModal = function() {
       modal.style.display = 'none';
+      document.body.classList.remove('no-scroll');
       document.body.style.overflow = '';
     };
 

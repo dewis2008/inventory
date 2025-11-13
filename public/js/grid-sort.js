@@ -60,17 +60,8 @@ class GridSorter {
   setupViewChangeListener() {
     // Listen for view change events to restore sort dropdown values
     window.addEventListener("viewChanged", (e) => {
-      const newView = e.detail.view;
-
-      // Check if this sorter is for the current view
-      const isCurrentView =
-        (newView === "grid" &&
-          this.options.gridSortSelectId === "grid-sort-select") ||
-        (newView === "table" &&
-          this.options.gridSortSelectId === "sort-select");
-
-      if (isCurrentView && this.options.storagePrefix) {
-        // Restore the sort dropdown value for the current view
+      // Since we use one dropdown for both views, just restore the saved preference
+      if (this.options.storagePrefix) {
         setTimeout(() => {
           this.loadSavedSortPreference();
         }, 100);
@@ -80,44 +71,9 @@ class GridSorter {
 
   loadSavedSortPreference() {
     try {
-      let savedSortPreference = localStorage.getItem(
+      const savedSortPreference = localStorage.getItem(
         `${this.options.storagePrefix}SortPreference`
       );
-
-      // If no preference found for this view, try to use preference from other view
-      if (!savedSortPreference) {
-        if (this.options.storagePrefix.includes("Table")) {
-          // If this is table view, check if grid view has a preference
-          if (this.options.entityType === "categories") {
-            savedSortPreference = localStorage.getItem(
-              "categoryGridSortPreference"
-            );
-          } else if (this.options.entityType === "products") {
-            savedSortPreference = localStorage.getItem(
-              "productGridSortPreference"
-            );
-          } else if (this.options.entityType === "suppliers") {
-            savedSortPreference = localStorage.getItem(
-              "supplierGridSortPreference"
-            );
-          }
-        } else if (this.options.storagePrefix.includes("Grid")) {
-          // If this is grid view, check if table view has a preference
-          if (this.options.entityType === "categories") {
-            savedSortPreference = localStorage.getItem(
-              "categoryTableSortPreference"
-            );
-          } else if (this.options.entityType === "products") {
-            savedSortPreference = localStorage.getItem(
-              "productTableSortPreference"
-            );
-          } else if (this.options.entityType === "suppliers") {
-            savedSortPreference = localStorage.getItem(
-              "supplierTableSortPreference"
-            );
-          }
-        }
-      }
 
       if (savedSortPreference && this.gridSortSelect) {
         // Set the dropdown to the saved value
@@ -194,76 +150,7 @@ class GridSorter {
           selectedValue
         );
 
-        // Synchronize between table and grid views
-        if (this.options.storagePrefix.includes("Table")) {
-          // If this is the table sorter, also update the grid sorter preference
-          if (this.options.entityType === "categories") {
-            localStorage.setItem(`categoryGridSortPreference`, selectedValue);
-            // Update the grid sort dropdown if it exists
-            const gridSortSelect = document.getElementById("grid-sort-select");
-            if (gridSortSelect) {
-              gridSortSelect.value = selectedValue;
-            }
-          } else if (this.options.entityType === "products") {
-            localStorage.setItem(`productGridSortPreference`, selectedValue);
-            // Update the grid sort dropdown if it exists
-            const gridSortSelect = document.getElementById("grid-sort-select");
-            if (gridSortSelect) {
-              gridSortSelect.value = selectedValue;
-            }
-          } else if (this.options.entityType === "suppliers") {
-            localStorage.setItem(`supplierGridSortPreference`, selectedValue);
-            // Update the grid sort dropdown if it exists
-            const gridSortSelect = document.getElementById("grid-sort-select");
-            if (gridSortSelect) {
-              gridSortSelect.value = selectedValue;
-            }
-          } else if (this.options.entityType === "stockMovements") {
-            localStorage.setItem(
-              `stockMovementsGridSortPreference`,
-              selectedValue
-            );
-            // Update the grid sort dropdown if it exists
-            const gridSortSelect = document.getElementById("grid-sort-select");
-            if (gridSortSelect) {
-              gridSortSelect.value = selectedValue;
-            }
-          }
-        } else if (this.options.storagePrefix.includes("Grid")) {
-          // If this is the grid sorter, also update the table sorter preference
-          if (this.options.entityType === "categories") {
-            localStorage.setItem(`categoryTableSortPreference`, selectedValue);
-            // Update the table sort dropdown if it exists
-            const tableSortSelect = document.getElementById("sort-select");
-            if (tableSortSelect) {
-              tableSortSelect.value = selectedValue;
-            }
-          } else if (this.options.entityType === "products") {
-            localStorage.setItem(`productTableSortPreference`, selectedValue);
-            // Update the table sort dropdown if it exists
-            const tableSortSelect = document.getElementById("sort-select");
-            if (tableSortSelect) {
-              tableSortSelect.value = selectedValue;
-            }
-          } else if (this.options.entityType === "suppliers") {
-            localStorage.setItem(`supplierTableSortPreference`, selectedValue);
-            // Update the table sort dropdown if it exists
-            const tableSortSelect = document.getElementById("sort-select");
-            if (tableSortSelect) {
-              tableSortSelect.value = selectedValue;
-            }
-          } else if (this.options.entityType === "stockMovements") {
-            localStorage.setItem(
-              `stockMovementsTableSortPreference`,
-              selectedValue
-            );
-            // Update the table sort dropdown if it exists
-            const tableSortSelect = document.getElementById("sort-select");
-            if (tableSortSelect) {
-              tableSortSelect.value = selectedValue;
-            }
-          }
-        }
+        // No need to synchronize between views since we use one dropdown for both
       } catch (error) {
         console.error("Error saving sort preference to localStorage:", error);
       }
@@ -539,9 +426,7 @@ class GridSorter {
 
       // Hide sort controls when no results
       const sortControls = document.getElementById("sort-controls");
-      const gridSortControls = document.getElementById("grid-sort-controls");
       if (sortControls) sortControls.style.display = "none";
-      if (gridSortControls) gridSortControls.style.display = "none";
 
       // Show the appropriate no results message
       const searchInput = document.getElementById(this.options.searchInputId);
@@ -564,17 +449,9 @@ class GridSorter {
       gridContainer.style.display = currentView === "grid" ? "grid" : "none";
     }
 
-    // Show appropriate sort controls based on current view when we have results
+    // Show sort controls when we have results
     const sortControls = document.getElementById("sort-controls");
-    const gridSortControls = document.getElementById("grid-sort-controls");
-
-    if (currentView === "table") {
-      if (sortControls) sortControls.style.display = "flex";
-      if (gridSortControls) gridSortControls.style.display = "none";
-    } else if (currentView === "grid") {
-      if (sortControls) sortControls.style.display = "none";
-      if (gridSortControls) gridSortControls.style.display = "flex";
-    }
+    if (sortControls) sortControls.style.display = "flex";
 
     // Update table view with sorted data
     if (tableBody) {
@@ -778,9 +655,7 @@ class GridSorter {
 
       // Hide sort controls when no results
       const sortControls = document.getElementById("sort-controls");
-      const gridSortControls = document.getElementById("grid-sort-controls");
       if (sortControls) sortControls.style.display = "none";
-      if (gridSortControls) gridSortControls.style.display = "none";
 
       // Show the appropriate no results message
       const searchInput = document.getElementById(this.options.searchInputId);
@@ -803,17 +678,9 @@ class GridSorter {
       gridContainer.style.display = currentView === "grid" ? "grid" : "none";
     }
 
-    // Show appropriate sort controls based on current view when we have results
+    // Show sort controls when we have results
     const sortControls = document.getElementById("sort-controls");
-    const gridSortControls = document.getElementById("grid-sort-controls");
-
-    if (currentView === "table") {
-      if (sortControls) sortControls.style.display = "flex";
-      if (gridSortControls) gridSortControls.style.display = "none";
-    } else if (currentView === "grid") {
-      if (sortControls) sortControls.style.display = "none";
-      if (gridSortControls) gridSortControls.style.display = "flex";
-    }
+    if (sortControls) sortControls.style.display = "flex";
 
     // Update table view with sorted data
     if (tableBody) {
@@ -831,7 +698,7 @@ class GridSorter {
               product.image || "https://placehold.co/300x300"
             }" alt="${product.name}">
           </td>
-          <td>${product.name}</td>
+          <td>${product.name}${product.woo_synced ? `<img src="${(window.appConfig && window.appConfig.baseUrl) || '/inventory/public'}/images/WooCommerce_logo.svg.png" alt="WooCommerce" class="woo-logo-badge" title="Synced with WooCommerce">` : ''}</td>
           <td>${product.category_name || "No Category"}</td>
           <td><span class="sku">${product.sku}</span></td>
           <td>${product.supplier_name || "No Supplier"}</td>
@@ -896,6 +763,9 @@ class GridSorter {
           <div class="selection-indicator">
             <i class="fas fa-check"></i>
           </div>
+          ${product.woo_synced ? `<div class="product-woo-logo" title="Synced with WooCommerce">
+            <img src="${(window.appConfig && window.appConfig.baseUrl) || '/inventory/public'}/images/WooCommerce_logo.svg.png" alt="WooCommerce">
+          </div>` : ''}
           <div class="product-image">
             <img src="${
               product.image || "https://placehold.co/300x300"
@@ -1048,9 +918,7 @@ class GridSorter {
 
       // Hide sort controls when no results
       const sortControls = document.getElementById("sort-controls");
-      const gridSortControls = document.getElementById("grid-sort-controls");
       if (sortControls) sortControls.style.display = "none";
-      if (gridSortControls) gridSortControls.style.display = "none";
 
       // Show the appropriate no results message
       const searchInput = document.getElementById(this.options.searchInputId);
@@ -1073,17 +941,9 @@ class GridSorter {
       gridContainer.style.display = currentView === "grid" ? "grid" : "none";
     }
 
-    // Show appropriate sort controls based on current view when we have results
+    // Show sort controls when we have results
     const sortControls = document.getElementById("sort-controls");
-    const gridSortControls = document.getElementById("grid-sort-controls");
-
-    if (currentView === "table") {
-      if (sortControls) sortControls.style.display = "flex";
-      if (gridSortControls) gridSortControls.style.display = "none";
-    } else if (currentView === "grid") {
-      if (sortControls) sortControls.style.display = "none";
-      if (gridSortControls) gridSortControls.style.display = "flex";
-    }
+    if (sortControls) sortControls.style.display = "flex";
 
     // Update table view with sorted data
     if (tableBody) {
@@ -1249,9 +1109,7 @@ class GridSorter {
 
       // Hide sort controls when no results
       const sortControls = document.getElementById("sort-controls");
-      const gridSortControls = document.getElementById("grid-sort-controls");
       if (sortControls) sortControls.style.display = "none";
-      if (gridSortControls) gridSortControls.style.display = "none";
 
       // Show the appropriate no results message
       const searchInput = document.getElementById(this.options.searchInputId);
@@ -1274,17 +1132,9 @@ class GridSorter {
       gridContainer.style.display = currentView === "grid" ? "grid" : "none";
     }
 
-    // Show appropriate sort controls based on current view when we have results
+    // Show sort controls when we have results
     const sortControls = document.getElementById("sort-controls");
-    const gridSortControls = document.getElementById("grid-sort-controls");
-
-    if (currentView === "table") {
-      if (sortControls) sortControls.style.display = "flex";
-      if (gridSortControls) gridSortControls.style.display = "none";
-    } else if (currentView === "grid") {
-      if (sortControls) sortControls.style.display = "none";
-      if (gridSortControls) gridSortControls.style.display = "flex";
-    }
+    if (sortControls) sortControls.style.display = "flex";
 
     // Update table view with sorted data
     if (tableBody) {

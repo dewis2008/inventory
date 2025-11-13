@@ -28,6 +28,7 @@ if (isset($_SESSION['user_id'])) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light only">
   <title><?php echo $pageTitle ?? 'Inventory System'; ?></title>
   <!-- Styles -->
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -41,6 +42,7 @@ if (isset($_SESSION['user_id'])) {
   <!-- Global App Configuration -->
   <script>
     window.appConfig = {
+      baseUrl: '<?php echo $baseUrl; ?>',
       currency: {
         code: '<?php echo $currencyCode; ?>',
         symbol: '<?php echo $currencySymbol; ?>'

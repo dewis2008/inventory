@@ -16,9 +16,27 @@ document.addEventListener("DOMContentLoaded", function () {
     sidenav.classList.toggle("active");
     overlay.classList.toggle("active");
     mobileMenuBtn.classList.toggle("active");
-    document.body.style.overflow = sidenav.classList.contains("active")
-      ? "hidden"
-      : "";
+    
+    // Close mobile header drawer if open
+    const mobileHeaderDrawer = document.querySelector(".mobile-header-drawer");
+    const mobileHeaderOverlay = document.querySelector(".mobile-header-overlay");
+    const mobileHeaderMenuBtn = document.querySelector(".mobile-header-menu-btn");
+    
+    if (sidenav.classList.contains("active")) {
+      // Close action menu when opening mobile menu
+      if (mobileHeaderDrawer) mobileHeaderDrawer.classList.remove("active");
+      if (mobileHeaderOverlay) mobileHeaderOverlay.classList.remove("active");
+      if (mobileHeaderMenuBtn) mobileHeaderMenuBtn.classList.remove("active");
+    }
+    
+    // Prevent body scrolling when menu is open
+    if (sidenav.classList.contains("active")) {
+      document.body.classList.add("no-scroll");
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.classList.remove("no-scroll");
+      document.body.style.overflow = "";
+    }
   });
 
   // Close menu when clicking overlay
@@ -26,6 +44,7 @@ document.addEventListener("DOMContentLoaded", function () {
     sidenav.classList.remove("active");
     overlay.classList.remove("active");
     mobileMenuBtn.classList.remove("active");
+    document.body.classList.remove("no-scroll");
     document.body.style.overflow = "";
   });
 

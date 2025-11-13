@@ -1,3 +1,196 @@
+/* Mobile Header Drawer */
+.mobile-header-drawer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 320px;
+  height: 100vh;
+  background: #ffffff;
+  z-index: 999200;
+  transform: translateX(-100%);
+  transition: transform 0.3s ease;
+  box-shadow: 2px 0 15px rgba(0, 0, 0, 0.2);
+  overflow-y: auto;
+  display: none;
+}
+
+.mobile-header-drawer.active {
+  transform: translateX(0);
+}
+
+.mobile-header-drawer-content {
+  padding: 20px;
+  padding-top: 70px;
+}
+
+.mobile-drawer-header {
+  margin-bottom: 20px;
+  padding-bottom: 15px;
+  border-bottom: 2px solid #4caf50;
+}
+
+.mobile-drawer-header h3 {
+  margin: 0;
+  color: #1a1a1a;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.mobile-drawer-section {
+  margin-bottom: 25px;
+  padding: 15px;
+  background: #f8f9fa;
+  border-radius: 8px;
+}
+
+.mobile-drawer-section h4 {
+  margin: 0 0 15px 0;
+  color: #2d3436;
+  font-size: 16px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mobile-drawer-section h4 i {
+  color: #4caf50;
+}
+
+.mobile-drawer-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mobile-drawer-buttons .btn {
+  justify-content: center;
+}
+
+.mobile-view-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.mobile-view-toggle .btn {
+  width: 100%;
+  justify-content: center;
+  border: 2px solid #dee2e6;
+  background: #f8f9fa;
+  color: #6c757d;
+}
+
+.mobile-view-toggle .btn:hover {
+  background: #e9ecef;
+  color: #495057;
+  border-color: #adb5bd;
+}
+
+.mobile-view-toggle .btn.active {
+  background: white;
+  color: #6c757d;
+  border-color: #6c757d;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(108, 117, 125, 0.15);
+}
+
+.mobile-filter-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mobile-filter-options .checkbox-wrapper {
+  padding: 12px;
+  background: white;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.mobile-filter-options .checkbox-wrapper:hover {
+  background: #e9ecef;
+}
+
+.mobile-drawer-section .search-wrapper {
+  margin: 0;
+}
+
+.mobile-drawer-section .search-input {
+  width: 100%;
+}
+
+.mobile-drawer-section .sort-select {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  font-size: 14px;
+  background: white;
+}
+
+.btn-block {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Mobile Header Overlay */
+.mobile-header-overlay {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  z-index: 999150;
+  backdrop-filter: blur(4px);
+  transition: all 0.3s ease;
+  opacity: 0;
+  visibility: hidden;
+}
+
+.mobile-header-overlay.active {
+  opacity: 1;
+  visibility: visible;
+}
+
+@media screen and (max-width: 768px) {
+  .mobile-header-drawer {
+    display: block;
+  }
+
+  .mobile-header-overlay.active {
+    display: block;
+  }
+
+  /* Hide desktop header actions on mobile */
+  .header-actions {
+    display: none !important;
+  }
+
+  /* Hide desktop sort controls on mobile */
+  #sort-controls,
+  #grid-sort-controls {
+    display: none !important;
+  }
+
+  /* Show mobile action button on this page */
+  .mobile-header-menu-btn {
+    display: flex !important;
+  }
+}
+
+.header-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
 /* Grid Layout */
 .suppliers-grid {
   display: grid;
@@ -120,7 +313,49 @@
   width: 100%;
   min-width: 100%;
   border-collapse: collapse;
-  table-layout: fixed; /* Add this line */
+  table-layout: auto;
+}
+
+/* Set specific column widths for better layout */
+.suppliers-table th:nth-child(1),
+.suppliers-table td:nth-child(1) {
+  width: 80px;
+}
+
+.suppliers-table th:nth-child(2),
+.suppliers-table td:nth-child(2) {
+  width: 15%;
+  min-width: 120px;
+}
+
+.suppliers-table th:nth-child(3),
+.suppliers-table td:nth-child(3) {
+  width: 20%;
+  min-width: 150px;
+}
+
+.suppliers-table th:nth-child(4),
+.suppliers-table td:nth-child(4) {
+  width: 15%;
+  min-width: 120px;
+}
+
+.suppliers-table th:nth-child(5),
+.suppliers-table td:nth-child(5) {
+  width: 12%;
+  min-width: 100px;
+}
+
+.suppliers-table th:nth-child(6),
+.suppliers-table td:nth-child(6) {
+  width: 10%;
+  min-width: 90px;
+}
+
+.suppliers-table th:nth-child(7),
+.suppliers-table td:nth-child(7) {
+  width: 210px;
+  min-width: 210px;
 }
 
 .suppliers-table th,
@@ -128,6 +363,10 @@
   padding: 1rem;
   text-align: left;
   border-bottom: 1px solid #dee2e6;
+}
+
+/* Apply text overflow only to specific columns, not actions */
+.suppliers-table td:not(:last-child) {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -195,6 +434,14 @@
   text-align: center;
   padding: 8px 12px;
   min-width: 200px;
+  overflow: visible !important;
+  text-overflow: clip !important;
+}
+
+/* Ensure Actions header is properly styled */
+.suppliers-table th:last-child {
+  white-space: nowrap;
+  overflow: visible;
 }
 
 .suppliers-table td:last-child .product-actions {
@@ -205,6 +452,9 @@
 
 .suppliers-table td:last-child .btn-small {
   min-width: 85px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 /* Consistent button sizing across views */
@@ -222,15 +472,83 @@
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
-/* Responsive grid card actions */
+/* Responsive Styles */
 @media (max-width: 768px) {
+  /* Header adjustments */
+  .header {
+    padding: 1rem;
+    margin-bottom: 1rem;
+  }
+
+  .header-title {
+    text-align: center;
+    margin-bottom: 0;
+  }
+
+  .header-title h1 {
+    font-size: 1.5rem;
+    margin-bottom: 0.25rem;
+  }
+
+  .header-title p {
+    font-size: 0.875rem;
+    margin-bottom: 0;
+  }
+
+  /* Table wrapper - horizontal scroll */
+  .suppliers-table-wrapper {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    border-radius: 6px;
+    margin-bottom: 1rem;
+  }
+
+  .suppliers-table {
+    min-width: 800px; /* Minimum width to maintain table structure */
+    font-size: 0.875rem;
+  }
+
+  .suppliers-table th,
+  .suppliers-table td {
+    padding: 0.75rem 0.5rem;
+    font-size: 0.875rem;
+  }
+
+  .suppliers-table .supplier-logo img {
+    width: 40px;
+    height: 40px;
+  }
+
+  /* Grid view adjustments */
+  .suppliers-grid {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+    padding: 0.5rem;
+  }
+
+  .supplier-card {
+    min-width: unset;
+  }
+
+  .supplier-info {
+    padding: 1rem;
+  }
+
+  .supplier-info h3 {
+    font-size: 1rem;
+  }
+
   .product-actions {
     flex-direction: column;
     gap: 6px;
+    margin-top: 0.75rem;
   }
 
   .product-actions .btn-small {
     width: 100%;
+    font-size: 0.875rem;
+    padding: 8px 12px;
+    min-height: 36px;
   }
 
   .suppliers-table td:last-child {
@@ -241,6 +559,251 @@
     min-width: 70px;
     font-size: 0.75rem;
     padding: 4px 8px;
+    display: inline-flex;
+    margin-bottom: 4px;
+  }
+
+  .suppliers-table td:last-child .product-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  /* Table actions area */
+  .table-actions {
+    padding: 0.75rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .table-actions .btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  /* Content wrapper */
+  .content-wrapper {
+    padding: 0.5rem;
+  }
+
+  /* Pagination controls */
+  .pagination-controls {
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1rem 0.5rem;
+    align-items: stretch;
+  }
+
+  .rows-per-page-select {
+    width: 100%;
+    padding: 10px;
+    font-size: 0.875rem;
+  }
+
+  .pagination {
+    justify-content: center;
+    width: 100%;
+  }
+
+  .pagination .page-link {
+    padding: 8px 12px;
+    font-size: 0.875rem;
+    min-width: 36px;
+  }
+
+  /* Selection toolbar */
+  .selection-toolbar {
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 1rem 0.5rem;
+    align-items: stretch;
+  }
+
+  .selection-count {
+    text-align: center;
+    font-size: 0.9rem;
+    padding: 0.5rem;
+    background: #f8f9fa;
+    border-radius: 6px;
+  }
+
+  .selection-actions {
+    flex-direction: column;
+    gap: 0.5rem;
+    width: 100%;
+  }
+
+  .selection-actions .btn {
+    width: 100%;
+    justify-content: center;
+    padding: 10px;
+    font-size: 0.875rem;
+  }
+
+  /* Sort controls - hide on mobile, use drawer instead */
+  #sort-controls,
+  #grid-sort-controls {
+    display: none !important;
+  }
+
+  /* Empty state adjustments */
+  .empty-state-centered {
+    padding: 2rem 1rem;
+  }
+
+  .empty-state-centered i {
+    font-size: 3rem;
+  }
+
+  .empty-state-centered p {
+    font-size: 0.9rem;
+  }
+
+  /* Status badges mobile optimization */
+  .status-badge {
+    font-size: 0.7rem;
+    padding: 4px 10px;
+    min-width: 70px;
+  }
+
+  .suppliers-table .status-badge {
+    min-width: 60px;
+  }
+
+  /* Product count mobile optimization */
+  .product-count {
+    font-size: 0.8rem;
+    padding: 0.25rem 0.5rem;
+    min-width: 80px;
+  }
+
+  .suppliers-table .product-count-cell .product-count {
+    min-width: 70px;
+    font-size: 0.75rem;
+  }
+
+  /* Search wrapper in header */
+  .search-wrapper {
+    width: 100%;
+  }
+
+  .search-input {
+    width: 100%;
+    font-size: 0.875rem;
+    padding: 10px 14px 10px 38px;
+  }
+}
+
+/* Extra small devices */
+@media (max-width: 480px) {
+  .header {
+    padding: 0.75rem 0.5rem;
+  }
+
+  .header-title h1 {
+    font-size: 1.25rem;
+  }
+
+  .header-title p {
+    font-size: 0.8rem;
+  }
+
+  /* Make table even more compact */
+  .suppliers-table {
+    min-width: 750px;
+    font-size: 0.8rem;
+  }
+
+  .suppliers-table th,
+  .suppliers-table td {
+    padding: 0.5rem 0.375rem;
+  }
+
+  .suppliers-table th:nth-child(1),
+  .suppliers-table td:nth-child(1) {
+    width: 50px;
+  }
+
+  .suppliers-table .supplier-logo img {
+    width: 35px;
+    height: 35px;
+  }
+
+  /* Grid view extra small */
+  .suppliers-grid {
+    padding: 0.375rem;
+    gap: 0.75rem;
+  }
+
+  .supplier-info {
+    padding: 0.75rem;
+  }
+
+  .supplier-info h3 {
+    font-size: 0.95rem;
+  }
+
+  .supplier-details p {
+    font-size: 0.8rem;
+  }
+
+  /* Button sizing for very small screens */
+  .product-actions .btn-small {
+    font-size: 0.8rem;
+    padding: 6px 10px;
+    min-height: 32px;
+  }
+
+  .suppliers-table td:last-child .btn-small {
+    font-size: 0.7rem;
+    padding: 3px 6px;
+  }
+
+  /* Pagination extra small */
+  .pagination .page-link {
+    padding: 6px 10px;
+    font-size: 0.8rem;
+    min-width: 32px;
+  }
+
+  /* Selection toolbar extra small */
+  .selection-toolbar {
+    padding: 0.75rem 0.375rem;
+  }
+
+  .selection-actions .btn {
+    font-size: 0.8rem;
+    padding: 8px;
+  }
+
+  /* Status badges extra small */
+  .status-badge {
+    font-size: 0.65rem;
+    padding: 3px 8px;
+    min-width: 60px;
+  }
+
+  .suppliers-table .status-badge {
+    min-width: 55px;
+  }
+
+  /* Product count extra small */
+  .product-count {
+    font-size: 0.75rem;
+    padding: 0.2rem 0.4rem;
+    min-width: 70px;
+  }
+
+  .suppliers-table .product-count-cell .product-count {
+    min-width: 65px;
+    font-size: 0.7rem;
+  }
+
+  /* Content wrapper extra small */
+  .content-wrapper {
+    padding: 0.375rem;
+  }
+
+  .table-actions {
+    padding: 0.5rem;
   }
 }
 

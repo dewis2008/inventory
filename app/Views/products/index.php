@@ -13,9 +13,138 @@ require_once __DIR__ . '/../layouts/header.php';
 
 
 <div class="main">
+  <!-- Mobile Header Drawer -->
+  <div class="mobile-header-drawer">
+    <div class="mobile-header-drawer-content">
+      <div class="mobile-drawer-header">
+        <h3>Actions & Filters</h3>
+      </div>
+
+      <!-- Search in mobile drawer -->
+      <div class="mobile-drawer-section">
+        <h4><i class="fas fa-search"></i> Search</h4>
+        <form id="mobileSearchForm" method="GET" class="search-form">
+          <div class="search-wrapper">
+            <input type="text"
+              name="q"
+              id="mobileSearchProducts"
+              value="<?php echo htmlspecialchars($search ?? ''); ?>"
+              placeholder="Search products..."
+              autocomplete="off"
+              class="search-input">
+            <i class="fas fa-search search-icon"></i>
+          </div>
+        </form>
+      </div>
+
+      <!-- Actions in mobile drawer -->
+      <div class="mobile-drawer-section">
+        <h4><i class="fas fa-bolt"></i> Quick Actions</h4>
+        <div class="mobile-drawer-buttons">
+          <a href="/inventory/public/products/new" class="btn btn-primary btn-block">
+            <i class="fas fa-plus"></i> Add Product
+          </a>
+          <button id="mobile-toggle-selection" class="btn btn-primary btn-block">
+            <i class="fas fa-check-square"></i> Select Items
+          </button>
+
+          <?php if ($wooApiStatus['configured']): ?>
+            <button
+              class="btn woo-sync-toggle <?php echo $wooApiStatus['active'] ? 'btn-success' : 'btn-danger'; ?> btn-block"
+              id="mobile-woo-sync-toggle"
+              title="<?php echo htmlspecialchars($wooApiStatus['message']); ?>"
+              data-inactive="<?php echo !$wooApiStatus['active'] ? '1' : '0'; ?>">
+              <i class="fas fa-sync-alt"></i> WooCommerce
+              <?php if (!$wooApiStatus['active']): ?>
+                <i class="fas fa-exclamation-circle" style="margin-left: 4px;"></i>
+              <?php endif; ?>
+            </button>
+
+            <?php if ($wooApiStatus['active']): ?>
+              <div class="mobile-woo-sync-options" id="mobile-woo-sync-dropdown" style="display: none;">
+                <button class="woo-sync-btn import-all btn-block" onclick="importAllFromWoo()">
+                  <i class="fas fa-download"></i> Import All Products
+                  <small>Get all products from shop</small>
+                </button>
+                <button class="woo-sync-btn sync-all btn-block" onclick="syncAllToWoo()">
+                  <i class="fas fa-upload"></i> Push All Products
+                  <small>Send all to shop</small>
+                </button>
+              </div>
+            <?php endif; ?>
+          <?php endif; ?>
+        </div>
+      </div>
+
+      <!-- View Toggle in mobile drawer -->
+      <div class="mobile-drawer-section">
+        <h4><i class="fas fa-eye"></i> View</h4>
+        <div class="mobile-view-toggle">
+          <button class="btn btn-secondary" id="mobile-table-view-btn">
+            <i class="fas fa-table"></i> Table View
+          </button>
+          <button class="btn btn-secondary" id="mobile-grid-view-btn">
+            <i class="fas fa-th"></i> Grid View
+          </button>
+        </div>
+      </div>
+
+      <!-- Filters in mobile drawer -->
+      <div class="mobile-drawer-section">
+        <h4><i class="fas fa-filter"></i> Filters</h4>
+        <div class="mobile-filter-options">
+          <label class="checkbox-wrapper">
+            <input type="checkbox" id="mobile-show-active" <?php echo $filter['show_active'] ? 'checked' : ''; ?>>
+            Show Active Products
+          </label>
+          <label class="checkbox-wrapper">
+            <input type="checkbox" id="mobile-show-inactive" <?php echo $filter['show_inactive'] ? 'checked' : ''; ?>>
+            Show Inactive Products
+          </label>
+          <label class="checkbox-wrapper">
+            <input type="checkbox" id="mobile-show-low-stock" <?php echo ($filter['stock_status'] === 'low') ? 'checked' : ''; ?>>
+            Show Low Stock Only
+          </label>
+          <button id="mobile-apply-filters" class="btn btn-primary btn-block" disabled>
+            <i class="fas fa-check"></i> Apply Filters
+          </button>
+          <button id="mobile-clear-filters" class="btn btn-small btn-block">
+            <i class="fas fa-times"></i> Clear Filters
+          </button>
+        </div>
+      </div>
+
+      <!-- Sort in mobile drawer -->
+      <div class="mobile-drawer-section" id="mobile-sort-controls" style="<?php echo (empty($products) || count($products) === 0) ? 'display: none;' : 'display: block;'; ?>">
+        <h4><i class="fas fa-sort"></i> Sort</h4>
+        <select id="mobile-sort-select" class="sort-select">
+          <option value="name-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Name (A-Z)</option>
+          <option value="name-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Name (Z-A)</option>
+          <option value="price-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'price' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Price (Low to High)</option>
+          <option value="price-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'price' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Price (High to Low)</option>
+          <option value="stock-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'stock' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Stock (Low to High)</option>
+          <option value="stock-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'stock' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Stock (High to Low)</option>
+          <option value="category-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'category' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Category (A-Z)</option>
+          <option value="category-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'category' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Category (Z-A)</option>
+          <option value="sku-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'sku' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>SKU (A-Z)</option>
+          <option value="sku-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'sku' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>SKU (Z-A)</option>
+          <option value="supplier-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'supplier' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Supplier (A-Z)</option>
+          <option value="supplier-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'supplier' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Supplier (Z-A)</option>
+          <option value="status-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Status (A-Z)</option>
+          <option value="status-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Status (Z-A)</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Header Drawer Overlay -->
+  <div class="mobile-header-overlay"></div>
+
   <div class="header">
-    <h1>Products</h1>
-    <p>Manage your products here</p>
+    <div class="header-title">
+      <h1>Products</h1>
+      <p>Manage your products here</p>
+    </div>
     <div class="header-actions">
       <div class="search-wrapper">
         <form id="searchForm" method="GET" class="search-form">
@@ -130,15 +259,8 @@ require_once __DIR__ . '/../layouts/header.php';
           </button>
         </div>
       </div>
-    </div>
-
-  </div>
-
-  <!-- Add content-wrapper here -->
-  <div class="content-wrapper">
-    <!-- Sort control for table view - always present but conditionally hidden -->
-    <div id="sort-controls" class="grid-sorting" style="<?php echo (empty($products) || count($products) === 0) ? 'display: none;' : 'display: flex;'; ?>">
-      <div class="sort-dropdown">
+      <!-- Sort dropdown for both views -->
+      <div class="sort-dropdown" id="sort-controls" style="<?php echo (empty($products) || count($products) === 0) ? 'display: none;' : 'display: flex;'; ?>">
         <label for="sort-select">Sort by:</label>
         <select id="sort-select" class="sort-select">
           <option value="name-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Name (A-Z)</option>
@@ -159,39 +281,18 @@ require_once __DIR__ . '/../layouts/header.php';
       </div>
     </div>
 
+  </div>
+
+  <!-- Add content-wrapper here -->
+  <div class="content-wrapper">
     <!-- Immediate script to ensure sort controls are hidden when no products -->
     <script>
       <?php if (empty($products) || count($products) === 0): ?>
         // Immediately hide sort controls if no products
         const sortControls = document.getElementById('sort-controls');
-        const gridSortControls = document.getElementById('grid-sort-controls');
         if (sortControls) sortControls.style.display = 'none';
-        if (gridSortControls) gridSortControls.style.display = 'none';
       <?php endif; ?>
     </script>
-
-    <!-- Grid Sort control for grid view - always present but conditionally hidden -->
-    <div id="grid-sort-controls" class="grid-sorting" style="display: none;">
-      <div class="sort-dropdown">
-        <label for="grid-sort-select">Sort by:</label>
-        <select id="grid-sort-select" class="sort-select">
-          <option value="name-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Name (A-Z)</option>
-          <option value="name-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Name (Z-A)</option>
-          <option value="price-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'price' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Price (Low to High)</option>
-          <option value="price-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'price' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Price (High to Low)</option>
-          <option value="stock-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'stock' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Stock (Low to High)</option>
-          <option value="stock-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'stock' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Stock (High to Low)</option>
-          <option value="category-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'category' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Category (A-Z)</option>
-          <option value="category-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'category' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Category (Z-A)</option>
-          <option value="sku-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'sku' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>SKU (A-Z)</option>
-          <option value="sku-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'sku' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>SKU (Z-A)</option>
-          <option value="supplier-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'supplier' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Supplier (A-Z)</option>
-          <option value="supplier-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'supplier' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Supplier (Z-A)</option>
-          <option value="status-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Status (A-Z)</option>
-          <option value="status-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Status (Z-A)</option>
-        </select>
-      </div>
-    </div>
 
     <!-- Empty state message container -->
     <div class="no-results-message" style="display: <?php echo empty($products) && empty($search) ? 'block' : 'none'; ?>;">
@@ -408,6 +509,7 @@ require_once __DIR__ . '/../layouts/header.php';
 <script src="<?php echo $baseUrl; ?>/js/toggle-view.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/filter-manager.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/ajax-search-handler.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/mobile-header-drawer.js"></script>
 <script>
   window.gridSortConfig = {
     ajaxEndpoint: '/inventory/public/products/search-ajax',
@@ -514,7 +616,6 @@ require_once __DIR__ . '/../layouts/header.php';
           const contentWrapper = document.querySelector('.content-wrapper');
           const paginationContainer = document.querySelector('.pagination-controls');
           const sortControls = document.getElementById('sort-controls');
-          const gridSortControls = document.getElementById('grid-sort-controls');
           const selectionToolbar = document.querySelector('.selection-toolbar');
 
           // Get references to both no-results messages
@@ -534,7 +635,6 @@ require_once __DIR__ . '/../layouts/header.php';
             // Hide sort controls, pagination, and selection toolbar for no search results
             // NOTE: We keep header actions visible as requested
             if (sortControls) sortControls.style.display = 'none';
-            if (gridSortControls) gridSortControls.style.display = 'none';
             if (paginationContainer) paginationContainer.style.display = 'none';
             if (selectionToolbar) selectionToolbar.style.display = 'none';
 
@@ -583,7 +683,7 @@ require_once __DIR__ . '/../layouts/header.php';
                   </div>
                   <img src="${product.image || 'https://placehold.co/300x300'}" alt="${product.name}">
                 </td>
-                <td>${product.name}</td>
+                <td>${product.name}${product.woo_synced ? `<img src="<?php echo $baseUrl; ?>/images/WooCommerce_logo.svg.png" alt="WooCommerce" class="woo-logo-badge" title="Synced with WooCommerce">` : ''}</td>
                 <td>${product.category_name || 'No Category'}</td>
                 <td><span class="sku">${product.sku}</span></td>
                 <td>${product.supplier_name || 'No Supplier'}</td>
@@ -618,6 +718,9 @@ require_once __DIR__ . '/../layouts/header.php';
                 <div class="selection-indicator">
                   <i class="fas fa-check"></i>
                 </div>
+                ${product.woo_synced ? `<div class="product-woo-logo" title="Synced with WooCommerce">
+                  <img src="<?php echo $baseUrl; ?>/images/WooCommerce_logo.svg.png" alt="WooCommerce">
+                </div>` : ''}
                 <div class="product-image">
                   <img src="${product.image || 'https://placehold.co/300x300'}" alt="${product.name}">
                 </div>
@@ -770,7 +873,6 @@ require_once __DIR__ . '/../layouts/header.php';
     if (!hasProducts) {
       const noResultsMsg = document.querySelector('.no-results-message');
       const sortControls = document.getElementById('sort-controls');
-      const gridSortControls = document.getElementById('grid-sort-controls');
       const paginationContainer = document.querySelector('.pagination-controls');
       const selectionToolbar = document.querySelector('.selection-toolbar');
 
@@ -786,7 +888,6 @@ require_once __DIR__ . '/../layouts/header.php';
         // Hide sort controls, pagination, and selection toolbar when no products exist
         // NOTE: We keep header actions visible as requested
         if (sortControls) sortControls.style.display = 'none';
-        if (gridSortControls) gridSortControls.style.display = 'none';
         if (paginationContainer) paginationContainer.style.display = 'none';
         if (selectionToolbar) selectionToolbar.style.display = 'none';
       }
@@ -801,6 +902,7 @@ require_once __DIR__ . '/../layouts/header.php';
       // Function to open modal and load product details
       function openProductDetails(productId) {
         modal.style.display = 'flex';
+        document.body.classList.add('no-scroll');
         document.body.style.overflow = 'hidden';
 
         // Show loading state
@@ -973,6 +1075,7 @@ require_once __DIR__ . '/../layouts/header.php';
       // Function to close modal
       window.closeProductDetailsModal = function() {
         modal.style.display = 'none';
+        document.body.classList.remove('no-scroll');
         document.body.style.overflow = '';
       };
 

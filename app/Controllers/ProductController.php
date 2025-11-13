@@ -270,7 +270,15 @@ class ProductController extends BaseController
       'product',
       'getFilteredCount',
       'getAllProducts',
-      'products'
+      'products',
+      function($products, $model, $userId) {
+        // Add WooCommerce sync status to each product
+        foreach ($products as &$product) {
+          $product['woo_synced'] = $model->isWooSynced($userId, $product['id']);
+        }
+        unset($product); // Break the reference
+        return $products;
+      }
     );
   }
 

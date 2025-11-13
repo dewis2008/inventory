@@ -10,6 +10,8 @@ class ViewController {
       gridView: document.getElementById("grid-view"),
       tableBtn: document.getElementById("table-view-btn"),
       gridBtn: document.getElementById("grid-view-btn"),
+      mobileTableBtn: document.getElementById("mobile-table-view-btn"),
+      mobileGridBtn: document.getElementById("mobile-grid-view-btn"),
       toggleSelectionBtn: document.getElementById("toggle-selection"),
       mainContainer: document.querySelector(".main"),
       toolbar: document.querySelector(".selection-toolbar"),
@@ -75,6 +77,14 @@ class ViewController {
         );
         controller.elements.gridBtn.classList.toggle("active", view === "grid");
 
+        // Also update mobile toggle buttons if they exist
+        if (controller.elements.mobileTableBtn) {
+          controller.elements.mobileTableBtn.classList.toggle("active", view === "table");
+        }
+        if (controller.elements.mobileGridBtn) {
+          controller.elements.mobileGridBtn.classList.toggle("active", view === "grid");
+        }
+
         // Save preference
         localStorage.setItem(
           `${controller.options.storagePrefix}PreferredView`,
@@ -139,6 +149,21 @@ class ViewController {
       e.preventDefault();
       this.setView("grid");
     });
+
+    // Bind mobile toggle buttons if they exist
+    if (this.elements.mobileTableBtn) {
+      this.elements.mobileTableBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        this.setView("table");
+      });
+    }
+
+    if (this.elements.mobileGridBtn) {
+      this.elements.mobileGridBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        this.setView("grid");
+      });
+    }
   }
 
   cancelSelectionMode() {
@@ -211,6 +236,15 @@ class ViewController {
 
     if (this.elements.gridBtn) {
       this.elements.gridBtn.classList.toggle("active", view === "grid");
+    }
+
+    // Also update mobile toggle buttons if they exist
+    if (this.elements.mobileTableBtn) {
+      this.elements.mobileTableBtn.classList.toggle("active", view === "table");
+    }
+
+    if (this.elements.mobileGridBtn) {
+      this.elements.mobileGridBtn.classList.toggle("active", view === "grid");
     }
 
     // Save preference if requested

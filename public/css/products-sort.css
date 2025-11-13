@@ -10,6 +10,16 @@
   align-items: center;
 }
 
+/* Sort dropdown within header-actions (no box-shadow, seamless integration) */
+.header-actions .sort-dropdown {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: transparent;
+  padding: 0;
+}
+
+/* Sort dropdown in other contexts */
 .sort-dropdown {
   display: flex;
   align-items: center;
@@ -19,6 +29,8 @@
 .sort-dropdown label {
   font-weight: 500;
   color: #555;
+  font-size: 0.875rem;
+  white-space: nowrap;
 }
 
 .sort-select {
@@ -27,10 +39,30 @@
   border: 1px solid #ddd;
   min-width: 180px;
   background-color: #f9f9f9;
+  font-size: 0.875rem;
+  cursor: pointer;
 }
 
 .sort-select:focus {
   outline: none;
   border-color: #4a90e2;
   box-shadow: 0 0 0 2px rgba(74, 144, 226, 0.1);
+}
+
+/* Mobile responsiveness for sort dropdown in header */
+@media (max-width: 768px) {
+  .header-actions .sort-dropdown {
+    width: 100%;
+    margin-top: 0.5rem;
+  }
+  
+  .header-actions .sort-dropdown label {
+    font-size: 0.8rem;
+  }
+  
+  .header-actions .sort-select {
+    min-width: 150px;
+    font-size: 0.8rem;
+    padding: 0.4rem;
+  }
 }

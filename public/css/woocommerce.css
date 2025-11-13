@@ -310,28 +310,46 @@
 
 /* Button Styles */
 .btn-success {
-  background: #4caf50;
+  background: #28a745;
   color: white;
-  border: none;
-  padding: 10px 20px;
-  border-radius: 4px;
+  border: 2px solid #28a745;
+  padding: 12px 20px;
+  min-height: 44px;
+  border-radius: 8px;
   cursor: pointer;
-  font-size: 14px;
+  font-size: 0.95rem;
   font-weight: 600;
-  transition: background 0.3s ease;
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  letter-spacing: 0.3px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
 .btn-success:hover {
-  background: #45a049;
+  background: #218838;
+  border-color: #218838;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+}
+
+.btn-success:active {
+  transform: translateY(0);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
 }
 
 .btn-success:disabled {
   background: #cccccc;
+  border-color: #cccccc;
   cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
 }
 
 .btn-success i {
-  margin-right: 6px;
+  font-size: 1rem;
 }
 
 /* WooCommerce Sync Dropdown */
@@ -341,46 +359,59 @@
 }
 
 .woo-sync-toggle {
-  background: #4caf50;
+  background: #28a745;
   color: white;
-  border: none;
-  padding: 10px 18px;
-  border-radius: 5px;
+  border: 2px solid #28a745;
+  padding: 12px 20px;
+  min-height: 44px;
+  border-radius: 8px;
   cursor: pointer;
-  font-size: 14px;
+  font-size: 0.95rem;
   font-weight: 600;
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  transition: all 0.3s ease;
+  transition: all 0.2s ease;
+  letter-spacing: 0.3px;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
 .woo-sync-toggle:hover:not(:disabled) {
-  background: #45a049;
+  background: #218838;
+  border-color: #218838;
   box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
   transform: translateY(-1px);
 }
 
+.woo-sync-toggle:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
 /* Success state (active API) */
 .woo-sync-toggle.btn-success {
-  background: #4caf50;
+  background: #28a745;
+  border-color: #28a745;
 }
 
 .woo-sync-toggle.btn-success:hover:not(:disabled) {
-  background: #45a049;
+  background: #218838;
+  border-color: #218838;
 }
 
 /* Danger state (inactive API) */
 .woo-sync-toggle.btn-danger {
-  background: #f44336;
+  background: #dc3545;
+  border-color: #dc3545;
   cursor: pointer;
   animation: pulseRed 2s ease-in-out infinite;
 }
 
 .woo-sync-toggle.btn-danger:hover {
-  background: #d32f2f;
-  box-shadow: 0 4px 8px rgba(244, 67, 54, 0.3);
+  background: #c82333;
+  border-color: #c82333;
+  box-shadow: 0 4px 8px rgba(220, 53, 69, 0.3);
   transform: translateY(-1px);
   animation: none;
 }
@@ -462,22 +493,32 @@
 .woo-sync-btn {
   width: 100%;
   background: white;
-  border: 2px solid #e0e0e0;
-  border-radius: 6px;
-  padding: 12px 16px;
-  margin-bottom: 8px;
+  border: 2px solid #dee2e6;
+  border-radius: 8px;
+  padding: 14px 18px;
+  min-height: 56px;
+  margin-bottom: 10px;
   cursor: pointer;
   text-align: left;
   transition: all 0.2s ease;
   display: flex;
   flex-direction: column;
   gap: 4px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  letter-spacing: 0.3px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 
 .woo-sync-btn:hover {
-  border-color: #4caf50;
-  background: #f8fdf8;
+  background: #f8f9fa;
   transform: translateX(4px);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+
+.woo-sync-btn:active {
+  transform: translateX(2px);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 
 .woo-sync-btn i {
@@ -492,11 +533,11 @@
 
 .woo-sync-btn.sync-to-woo:hover {
   background: #e8f5e9;
-  border-color: #4caf50;
+  border-color: #28a745;
 }
 
 .woo-sync-btn.sync-to-woo i {
-  color: #4caf50;
+  color: #28a745;
 }
 
 .woo-sync-btn.sync-from-woo {
@@ -545,11 +586,6 @@
   font-weight: normal;
 }
 
-/* Push down the WooCommerce sync ready toast notification */
-.swal2-container.swal2-top-end {
-  top: 50px !important; /* Adjust this value to push it down more or less */
-}
-
 /* Animation */
 @keyframes syncSpin {
   from {
@@ -589,10 +625,59 @@
 
 /* Mobile Responsive */
 @media (max-width: 768px) {
+  /* API Cards */
+  .api-cards {
+    grid-template-columns: 1fr;
+    gap: 15px;
+    margin: 15px 0;
+  }
+
+  .api-card {
+    padding: 15px;
+  }
+
+  .api-card-header h4 {
+    font-size: 16px;
+  }
+
+  .api-card-body p {
+    font-size: 13px;
+  }
+
+  .api-card-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .api-card-actions .btn-sm,
+  .api-card-actions button,
+  .api-card-actions .btn,
+  .api-card-actions .btn-secondary,
+  .api-card-actions .btn-danger {
+    width: 100%;
+    flex: none;
+  }
+
+  /* WooCommerce Sync Dropdown */
   .woo-sync-dropdown {
     right: auto;
-    left: 0;
-    min-width: 280px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-10px);
+    min-width: calc(100vw - 40px);
+    max-width: 320px;
+  }
+
+  .woo-sync-dropdown.show {
+    transform: translateX(-50%) translateY(0);
+  }
+
+  .woo-sync-header {
+    padding: 12px 16px;
+  }
+
+  .woo-sync-header h4 {
+    font-size: 15px;
   }
 
   .woo-sync-options {
@@ -601,5 +686,143 @@
 
   .woo-sync-btn {
     padding: 10px 14px;
+    font-size: 14px;
+  }
+
+  .woo-sync-btn small {
+    font-size: 11px;
+    margin-left: 24px;
+  }
+
+  /* WooCommerce Toggle Button */
+  .woo-sync-toggle {
+    padding: 8px 14px;
+    font-size: 13px;
+  }
+
+  .woo-sync-toggle i {
+    font-size: 14px;
+  }
+
+  /* Sync Controls */
+  .sync-controls {
+    padding: 15px;
+  }
+
+  .sync-actions .help-text {
+    font-size: 13px;
+  }
+
+  /* Modal */
+  #wooApiModal .modal-content {
+    max-width: calc(100vw - 20px);
+    margin: 10px;
+  }
+
+  #wooApiModal .form-group {
+    margin-bottom: 15px;
+  }
+
+  #wooApiModal .form-control {
+    font-size: 16px; /* Prevents zoom on iOS */
+  }
+
+  /* Product WooCommerce Badge */
+  .product-woo-logo {
+    top: 8px;
+    left: 8px;
+    padding: 3px 6px;
+  }
+
+  .product-woo-logo img {
+    height: 16px;
+  }
+
+  .woo-logo-badge {
+    height: 16px;
+    padding: 1px 4px;
+    margin-left: 6px;
+  }
+
+  /* Empty State */
+  .empty-state {
+    padding: 30px 15px;
+    font-size: 14px;
+  }
+}
+
+/* Extra small screens */
+@media (max-width: 480px) {
+  /* API Cards */
+  .api-card {
+    padding: 12px;
+  }
+
+  .api-card-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .api-card-header h4 {
+    font-size: 15px;
+  }
+
+  .api-status {
+    font-size: 12px;
+    padding: 3px 10px;
+  }
+
+  /* WooCommerce Dropdown */
+  .woo-sync-dropdown {
+    min-width: calc(100vw - 30px);
+  }
+
+  .woo-sync-header {
+    padding: 10px 12px;
+  }
+
+  .woo-sync-header h4 {
+    font-size: 14px;
+  }
+
+  .woo-sync-btn {
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+
+  .woo-sync-btn i {
+    font-size: 14px;
+  }
+
+  .woo-sync-btn small {
+    font-size: 10px;
+    margin-left: 20px;
+  }
+
+  /* Toggle Button */
+  .woo-sync-toggle {
+    padding: 7px 12px;
+    font-size: 12px;
+  }
+
+  .woo-sync-toggle i {
+    font-size: 13px;
+  }
+
+  /* Sync Controls */
+  .sync-controls {
+    padding: 12px;
+  }
+
+  /* Modal adjustments */
+  #wooApiModal .modal-content {
+    max-width: calc(100vw - 10px);
+    margin: 5px;
+  }
+
+  .btn-success {
+    padding: 8px 16px;
+    font-size: 13px;
   }
 }

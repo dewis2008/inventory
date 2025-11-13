@@ -172,6 +172,9 @@
 .swal2-title {
   color: #2c3e50;
   font-weight: 600;
+  font-size: clamp(1.25rem, 2.8vw, 1.75rem);
+  line-height: 1.2;
+  white-space: normal;
 }
 
 .swal2-html-container {
@@ -221,6 +224,10 @@
 
   .step-text {
     font-size: 13px;
+  }
+
+  .swal2-title {
+    font-size: 1.15rem;
   }
 }
 

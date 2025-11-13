@@ -1,25 +1,12 @@
-<!-- Top Black Line -->
-<div class="top-bar">
-    <!-- User Profile Section -->
-    <div class="user-profile">
-
-        <?php
-
-        use App\Controllers\AuthController;
-
-        $currentUser = AuthController::getCurrentUser();
-        $fullName = isset($currentUser['first_name']) && isset($currentUser['last_name'])
-            ? $currentUser['first_name'] . ' ' . $currentUser['last_name']
-            : ($currentUser['username'] ?? 'Guest');
-        ?>
-        <div class="user-name"><?php echo htmlspecialchars($fullName); ?></div>
-        <img src="<?php echo $baseUrl; ?>/images/default-avatar.png" alt="User Avatar">
-    </div>
-</div>
-
-<!-- Mobile Menu Button -->
+<!-- Mobile Nav Menu Button (Right side) -->
 <button class="mobile-menu-btn">
     <i class="fas fa-bars menu-icon"></i>
+    <i class="fas fa-times close-icon"></i>
+</button>
+
+<!-- Mobile Header Menu Button (Left side) -->
+<button class="mobile-header-menu-btn">
+    <i class="fas fa-ellipsis-v menu-icon"></i>
     <i class="fas fa-times close-icon"></i>
 </button>
 
