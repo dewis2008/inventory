@@ -856,7 +856,11 @@
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
   margin: 0 auto 20px auto;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
+}
+
+.header {
+  width: 100%;
 }
 
 /* Center Add Button and Selection Toggle */
@@ -892,7 +896,6 @@
 .view-toggle {
   display: flex;
   gap: 12px;
-  margin-left: auto; /* Push to the right */
 }
 
 /* Search Section */

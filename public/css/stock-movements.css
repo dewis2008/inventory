@@ -187,6 +187,11 @@
   }
 }
 
+.header {
+  width: 100%;
+  align-self: stretch;
+}
+
 .header-title {
   display: flex;
   flex-direction: column;
@@ -330,6 +335,7 @@
   margin-bottom: 2rem;
   display: block;
   box-sizing: border-box;
+  align-self: stretch;
 }
 
 .movements-table {
@@ -405,6 +411,7 @@
 
 /* Header Actions */
 .header-actions {
+  width: 100%;
   box-sizing: border-box;
   display: flex;
   gap: 2rem;
@@ -414,7 +421,8 @@
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
   margin: 0 auto 20px auto;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
+  flex-wrap: wrap;
 }
 
 /* Search Section */

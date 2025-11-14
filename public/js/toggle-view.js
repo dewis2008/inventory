@@ -79,10 +79,16 @@ class ViewController {
 
         // Also update mobile toggle buttons if they exist
         if (controller.elements.mobileTableBtn) {
-          controller.elements.mobileTableBtn.classList.toggle("active", view === "table");
+          controller.elements.mobileTableBtn.classList.toggle(
+            "active",
+            view === "table"
+          );
         }
         if (controller.elements.mobileGridBtn) {
-          controller.elements.mobileGridBtn.classList.toggle("active", view === "grid");
+          controller.elements.mobileGridBtn.classList.toggle(
+            "active",
+            view === "grid"
+          );
         }
 
         // Save preference
@@ -112,14 +118,17 @@ class ViewController {
     // But hide them if we're showing no results
     const showingSortControls = !window.isShowingNoResults();
 
+    // Show sort controls for both views - use single control if gridSortControls doesn't exist
     if (this.elements.tableSortControls) {
-      this.elements.tableSortControls.style.display =
-        showingSortControls && preferredView === "table" ? "flex" : "none";
+      this.elements.tableSortControls.style.display = showingSortControls
+        ? "flex"
+        : "none";
     }
 
     if (this.elements.gridSortControls) {
-      this.elements.gridSortControls.style.display =
-        showingSortControls && preferredView === "grid" ? "flex" : "none";
+      this.elements.gridSortControls.style.display = showingSortControls
+        ? "flex"
+        : "none";
     }
 
     // Remove previous click handlers if there are any
@@ -208,19 +217,21 @@ class ViewController {
         if (view === "grid") this.elements.gridView.classList.add("active");
       }
 
-      // Show/hide grid sort controls based on the view
-      // But hide them if we're showing no results
+      // Show/hide sort controls based on whether we have results
+      // Use single control for both views if gridSortControls doesn't exist
       const showingSortControls = !window.isShowingNoResults();
 
       if (this.elements.gridSortControls) {
-        this.elements.gridSortControls.style.display =
-          showingSortControls && view === "grid" ? "flex" : "none";
+        this.elements.gridSortControls.style.display = showingSortControls
+          ? "flex"
+          : "none";
       }
 
-      // Show/hide table sort controls based on the view
+      // Show/hide table sort controls for both views
       if (this.elements.tableSortControls) {
-        this.elements.tableSortControls.style.display =
-          showingSortControls && view === "table" ? "flex" : "none";
+        this.elements.tableSortControls.style.display = showingSortControls
+          ? "flex"
+          : "none";
       }
     }
 

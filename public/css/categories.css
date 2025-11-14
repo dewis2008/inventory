@@ -288,7 +288,11 @@
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
   margin: 0 auto 20px auto;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
+}
+
+.header {
+  width: 100%;
 }
 
 /* Create a middle section for buttons */
@@ -366,7 +370,6 @@
 .view-toggle {
   display: flex;
   gap: 12px;
-  margin-left: auto; /* Push to the right */
 }
 
 /* Table View */
@@ -420,7 +423,7 @@
 
 .categories-table th:nth-child(6),
 .categories-table td:nth-child(6) {
-  width: 210px;
+  width: 0%;
   min-width: 210px;
 }
 

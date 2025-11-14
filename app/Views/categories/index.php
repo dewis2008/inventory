@@ -183,18 +183,8 @@ require_once __DIR__ . '/../layouts/header.php';
           </button>
         </div>
       </div>
-    </div>
-  </div>
-
-  <div class="table-actions" style="<?php echo empty($categories) ? 'display: none;' : ''; ?>">
-    <button id="bulk-delete" class="btn btn-secondary" style="display: none;">
-      <i class="fas fa-trash"></i> Delete Selected
-    </button>
-  </div>
-  <div class="content-wrapper">
-    <!-- Sort control for table view - always present but conditionally hidden -->
-    <div id="sort-controls" class="grid-sorting" style="<?php echo empty($categories) ? 'display: none;' : 'display: flex;'; ?>">
-      <div class="sort-dropdown">
+      <!-- Sort dropdown for both views -->
+      <div class="sort-dropdown" id="sort-controls" style="<?php echo (empty($categories) || count($categories) === 0) ? 'display: none;' : 'display: flex;'; ?>">
         <label for="sort-select">Sort by:</label>
         <select id="sort-select" class="sort-select">
           <option value="name-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Name (A-Z)</option>
@@ -206,22 +196,14 @@ require_once __DIR__ . '/../layouts/header.php';
         </select>
       </div>
     </div>
+  </div>
 
-    <!-- Sort control for grid view - always present but conditionally hidden -->
-    <div id="grid-sort-controls" class="grid-sorting" style="display: none;">
-      <div class="sort-dropdown">
-        <label for="grid-sort-select">Sort by:</label>
-        <select id="grid-sort-select" class="sort-select">
-          <option value="name-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Name (A-Z)</option>
-          <option value="name-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Name (Z-A)</option>
-          <option value="product_count-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'product_count' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Products (Low to High)</option>
-          <option value="product_count-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'product_count' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Products (High to Low)</option>
-          <option value="status-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Status (A-Z)</option>
-          <option value="status-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Status (Z-A)</option>
-        </select>
-      </div>
-    </div>
-
+  <div class="table-actions" style="<?php echo empty($categories) ? 'display: none;' : ''; ?>">
+    <button id="bulk-delete" class="btn btn-secondary" style="display: none;">
+      <i class="fas fa-trash"></i> Delete Selected
+    </button>
+  </div>
+  <div class="content-wrapper">
     <!-- Empty state message containers -->
     <div class="no-results-message" style="display: <?php echo empty($categories) && empty($search) ? 'block' : 'none'; ?>;">
       <div class="empty-state-centered">
