@@ -10,111 +10,235 @@ include __DIR__ . '/../layouts/sidenav.php';
 
 <?php
 $currentUser = $currentUser ?? [];
+$fullName = trim(($currentUser['first_name'] ?? '') . ' ' . ($currentUser['last_name'] ?? '')) ?: 'Your Name';
+$email = $currentUser['email'] ?? 'you@business.com';
+$phone = $currentUser['phone'] ?? '';
+$role = ucfirst($currentUser['role'] ?? 'Administrator');
+$memberSince = isset($currentUser['created_at']) ? date('F j, Y', strtotime($currentUser['created_at'])) : 'N/A';
+$lastLogin = isset($currentUser['last_login']) ? date('M j, Y - g:i A', strtotime($currentUser['last_login'])) : 'N/A';
+$avatarUrl = !empty($currentUser['avatar']) ? $currentUser['avatar'] : $baseUrl . '/images/default-avatar.png';
 ?>
 
 <div class="main">
-  <div class="settings-header">
-    <h1><i class="fas fa-cog"></i> Account Settings</h1>
-
-    <div class="settings-tabs" role="tablist" aria-label="Settings navigation">
-      <button
-        type="button"
-        class="tab-button active"
-        data-tab="tab-account"
-        role="tab"
-        aria-selected="true"
-        aria-controls="tab-account"
-        id="tab-account-button">
-        <i class="fas fa-user"></i>
-        Account Information
-      </button>
-      <button
-        type="button"
-        class="tab-button"
-        data-tab="tab-inventory"
-        role="tab"
-        aria-selected="false"
-        aria-controls="tab-inventory"
-        id="tab-inventory-button"
-        tabindex="-1">
-        <i class="fas fa-boxes"></i>
-        Inventory Settings
-      </button>
-      <button
-        type="button"
-        class="tab-button"
-        data-tab="tab-woocommerce"
-        role="tab"
-        aria-selected="false"
-        aria-controls="tab-woocommerce"
-        id="tab-woocommerce-button"
-        tabindex="-1">
-        <i class="fas fa-plug"></i>
-        Integration
-      </button>
-      <button
-        type="button"
-        class="tab-button"
-        data-tab="tab-data"
-        role="tab"
-        aria-selected="false"
-        aria-controls="tab-data"
-        id="tab-data-button"
-        tabindex="-1">
-        <i class="fas fa-database"></i>
-        Data Management
-      </button>
-      <button
-        type="button"
-        class="tab-button"
-        data-tab="tab-danger"
-        role="tab"
-        aria-selected="false"
-        aria-controls="tab-danger"
-        id="tab-danger-button"
-        tabindex="-1">
-        <i class="fas fa-exclamation-triangle"></i>
-        Danger Zone
-      </button>
-    </div>
-  </div>
-
   <div class="settings-container">
     <div class="tab-panels">
+      <!-- Profile Section -->
       <section
-        id="tab-account"
-        class="settings-section tab-panel active"
-        role="tabpanel"
-        aria-labelledby="tab-account-button"
-        aria-hidden="false">
-        <h2><i class="fas fa-user"></i> Account Information</h2>
-        <div class="account-info">
-          <div class="info-item">
-            <label>Username:</label>
-            <span><?php echo htmlspecialchars($currentUser['username'] ?? 'N/A'); ?></span>
+        id="tab-profile"
+        class="settings-section tab-panel active">
+        <h2><i class="fas fa-user-circle"></i> Profile Settings</h2>
+
+        <div class="profile-settings">
+          <!-- Personal Information -->
+          <div class="settings-group">
+            <h3><i class="fas fa-user"></i> Personal Information</h3>
+            <p class="help-text">Update your personal details and profile photo</p>
+
+            <div class="profile-photo-section">
+              <div class="profile-photo-wrapper">
+                <img src="<?php echo htmlspecialchars($avatarUrl); ?>" alt="Profile Photo" class="profile-photo" id="profilePhoto">
+                <button type="button" class="photo-upload-btn" id="uploadPhotoBtn">
+                  <i class="fas fa-camera"></i>
+                </button>
+                <input type="file" id="avatarInput" accept="image/*" style="display: none;">
+              </div>
+            </div>
+
+            <form id="personalInfoForm">
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="firstName">First Name <span class="required">*</span></label>
+                  <input type="text" id="firstName" name="first_name" class="form-control" value="<?php echo htmlspecialchars($currentUser['first_name'] ?? ''); ?>" required>
+                </div>
+                <div class="form-group">
+                  <label for="lastName">Last Name <span class="required">*</span></label>
+                  <input type="text" id="lastName" name="last_name" class="form-control" value="<?php echo htmlspecialchars($currentUser['last_name'] ?? ''); ?>" required>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="profileEmail">Email <span class="required">*</span></label>
+                <input type="email" id="profileEmail" name="email" class="form-control" value="<?php echo htmlspecialchars($email); ?>" required>
+                <small class="help-text">Your email address for account notifications</small>
+              </div>
+
+              <div class="form-group">
+                <label for="profilePhone">Phone Number</label>
+                <input type="tel" id="profilePhone" name="phone" class="form-control" value="<?php echo htmlspecialchars($phone); ?>" placeholder="+1 (555) 123-4567">
+                <small class="help-text">Optional - Used for account recovery</small>
+              </div>
+
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary">
+                  <i class="fas fa-save"></i> Save Changes
+                </button>
+              </div>
+            </form>
           </div>
-          <div class="info-item">
-            <label>Email:</label>
-            <span><?php echo htmlspecialchars($currentUser['email'] ?? 'N/A'); ?></span>
+
+          <!-- Account Settings -->
+          <div class="settings-group">
+            <h3><i class="fas fa-cog"></i> Account Settings</h3>
+            <p class="help-text">Manage your account security and authentication</p>
+
+            <div class="setting-item">
+              <div class="setting-info">
+                <h4><i class="fas fa-key"></i> Change Password</h4>
+                <p>Update your password to keep your account secure</p>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" id="changePasswordBtn">
+                <i class="fas fa-edit"></i> Change
+              </button>
+            </div>
+
+            <div class="setting-item">
+              <div class="setting-info">
+                <h4><i class="fas fa-shield-alt"></i> Two-Factor Authentication</h4>
+                <p>Add an extra layer of security to your account</p>
+                <?php
+                $twoFactorEnabled = !empty($currentUser['two_factor_secret']);
+                $statusClass = $twoFactorEnabled ? 'status-enabled' : 'status-disabled';
+                $statusText = $twoFactorEnabled ? 'Enabled' : 'Disabled';
+                ?>
+                <span class="status-badge <?php echo $statusClass; ?>">
+                  <i class="fas fa-circle"></i> <?php echo $statusText; ?>
+                </span>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" id="toggle2FABtn">
+                <i class="fas fa-<?php echo $twoFactorEnabled ? 'times' : 'check'; ?>"></i>
+                <?php echo $twoFactorEnabled ? 'Disable' : 'Enable'; ?>
+              </button>
+            </div>
           </div>
-          <div class="info-item">
-            <label>Full Name:</label>
-            <span><?php echo htmlspecialchars(($currentUser['first_name'] ?? '') . ' ' . ($currentUser['last_name'] ?? '')); ?></span>
+
+          <!-- Preferences -->
+          <div class="settings-group">
+            <h3><i class="fas fa-sliders-h"></i> Preferences</h3>
+            <p class="help-text">Customize your experience</p>
+
+            <form id="preferencesForm">
+              <div class="form-group">
+                <label for="language">Language</label>
+                <select id="language" name="language" class="form-control">
+                  <option value="en" <?php echo ($currentUser['language'] ?? 'en') === 'en' ? 'selected' : ''; ?>>English</option>
+                  <option value="es" <?php echo ($currentUser['language'] ?? '') === 'es' ? 'selected' : ''; ?>>Spanish</option>
+                  <option value="fr" <?php echo ($currentUser['language'] ?? '') === 'fr' ? 'selected' : ''; ?>>French</option>
+                  <option value="de" <?php echo ($currentUser['language'] ?? '') === 'de' ? 'selected' : ''; ?>>German</option>
+                  <option value="it" <?php echo ($currentUser['language'] ?? '') === 'it' ? 'selected' : ''; ?>>Italian</option>
+                  <option value="pt" <?php echo ($currentUser['language'] ?? '') === 'pt' ? 'selected' : ''; ?>>Portuguese</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="theme">Theme</label>
+                <select id="theme" name="theme" class="form-control">
+                  <option value="light" <?php echo ($currentUser['theme'] ?? 'light') === 'light' ? 'selected' : ''; ?>>Light</option>
+                  <option value="dark" <?php echo ($currentUser['theme'] ?? '') === 'dark' ? 'selected' : ''; ?>>Dark</option>
+                  <option value="auto" <?php echo ($currentUser['theme'] ?? '') === 'auto' ? 'selected' : ''; ?>>Auto (System)</option>
+                </select>
+                <small class="help-text">Choose your preferred color scheme</small>
+              </div>
+
+              <div class="form-group">
+                <label for="timezone">Timezone</label>
+                <select id="timezone" name="timezone" class="form-control">
+                  <?php
+                  $timezones = [
+                    'America/New_York' => 'Eastern Time (ET)',
+                    'America/Chicago' => 'Central Time (CT)',
+                    'America/Denver' => 'Mountain Time (MT)',
+                    'America/Los_Angeles' => 'Pacific Time (PT)',
+                    'America/Anchorage' => 'Alaska Time (AKT)',
+                    'Pacific/Honolulu' => 'Hawaii Time (HT)',
+                    'Europe/London' => 'London (GMT)',
+                    'Europe/Paris' => 'Paris (CET)',
+                    'Europe/Berlin' => 'Berlin (CET)',
+                    'Asia/Tokyo' => 'Tokyo (JST)',
+                    'Asia/Shanghai' => 'Shanghai (CST)',
+                    'Asia/Dubai' => 'Dubai (GST)',
+                    'Australia/Sydney' => 'Sydney (AEST)',
+                    'UTC' => 'UTC'
+                  ];
+                  $userTimezone = $currentUser['timezone'] ?? 'America/New_York';
+                  foreach ($timezones as $value => $label) {
+                    $selected = $userTimezone === $value ? 'selected' : '';
+                    echo "<option value=\"{$value}\" {$selected}>{$label}</option>";
+                  }
+                  ?>
+                </select>
+                <small class="help-text">Your timezone for dates and times</small>
+              </div>
+
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary">
+                  <i class="fas fa-save"></i> Save Preferences
+                </button>
+              </div>
+            </form>
           </div>
-          <div class="info-item">
-            <label>Account Created:</label>
-            <span><?php echo isset($currentUser['created_at']) ? date('F j, Y', strtotime($currentUser['created_at'])) : 'N/A'; ?></span>
+
+          <!-- Security -->
+          <div class="settings-group">
+            <h3><i class="fas fa-lock"></i> Security</h3>
+            <p class="help-text">Monitor your account activity</p>
+
+            <div class="security-info">
+              <div class="info-item">
+                <i class="fas fa-clock"></i>
+                <div>
+                  <strong>Last Login</strong>
+                  <p><?php echo $lastLogin; ?></p>
+                </div>
+              </div>
+              <div class="info-item">
+                <i class="fas fa-map-marker-alt"></i>
+                <div>
+                  <strong>Login Location</strong>
+                  <p>Not available</p>
+                </div>
+              </div>
+            </div>
+
+            <button type="button" class="btn btn-secondary btn-sm" id="viewLoginHistoryBtn">
+              <i class="fas fa-history"></i> View Login History
+            </button>
+          </div>
+
+          <!-- About -->
+          <div class="settings-group">
+            <h3><i class="fas fa-info-circle"></i> About</h3>
+            <p class="help-text">Account information and details</p>
+
+            <div class="about-info">
+              <div class="info-item">
+                <i class="fas fa-calendar-alt"></i>
+                <div>
+                  <strong>Member Since</strong>
+                  <p><?php echo $memberSince; ?></p>
+                </div>
+              </div>
+              <div class="info-item">
+                <i class="fas fa-user-tag"></i>
+                <div>
+                  <strong>Account Role</strong>
+                  <p><?php echo $role; ?></p>
+                </div>
+              </div>
+              <div class="info-item">
+                <i class="fas fa-envelope"></i>
+                <div>
+                  <strong>Email Status</strong>
+                  <p><?php echo !empty($currentUser['email_verified']) ? '<span class="status-badge status-enabled"><i class="fas fa-check-circle"></i> Verified</span>' : '<span class="status-badge status-disabled"><i class="fas fa-times-circle"></i> Not Verified</span>'; ?></p>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
       <section
         id="tab-inventory"
-        class="settings-section tab-panel"
-        role="tabpanel"
-        aria-labelledby="tab-inventory-button"
-        aria-hidden="true"
-        hidden>
+        class="settings-section tab-panel active">
         <h2><i class="fas fa-boxes"></i> Inventory Settings</h2>
         <div class="inventory-settings">
           <div class="settings-group">
@@ -168,11 +292,7 @@ $currentUser = $currentUser ?? [];
 
       <section
         id="tab-woocommerce"
-        class="settings-section tab-panel"
-        role="tabpanel"
-        aria-labelledby="tab-woocommerce-button"
-        aria-hidden="true"
-        hidden>
+        class="settings-section tab-panel active">
         <h2><i class="fas fa-plug"></i> WooCommerce Integration</h2>
         <div class="woocommerce-settings">
           <div class="settings-group">
@@ -194,11 +314,7 @@ $currentUser = $currentUser ?? [];
 
       <section
         id="tab-data"
-        class="settings-section tab-panel"
-        role="tabpanel"
-        aria-labelledby="tab-data-button"
-        aria-hidden="true"
-        hidden>
+        class="settings-section tab-panel active">
         <h2><i class="fas fa-database"></i> Data Management</h2>
         <div class="data-actions">
           <a href="/inventory/scripts/web_data_generator_menu.php" class="btn btn-secondary" target="_blank">
@@ -210,11 +326,7 @@ $currentUser = $currentUser ?? [];
 
       <section
         id="tab-danger"
-        class="settings-section danger-zone tab-panel"
-        role="tabpanel"
-        aria-labelledby="tab-danger-button"
-        aria-hidden="true"
-        hidden>
+        class="settings-section danger-zone tab-panel active">
         <h2><i class="fas fa-exclamation-triangle"></i> Danger Zone</h2>
         <div class="danger-content">
           <div class="warning-box">
@@ -357,8 +469,551 @@ $currentUser = $currentUser ?? [];
 
 <script>
   document.addEventListener('DOMContentLoaded', function() {
-    const tabButtons = document.querySelectorAll('.tab-button');
-    const tabPanels = document.querySelectorAll('.tab-panel');
+    // Profile Photo Upload
+    const uploadPhotoBtn = document.getElementById('uploadPhotoBtn');
+    const avatarInput = document.getElementById('avatarInput');
+    const profilePhoto = document.getElementById('profilePhoto');
+
+    if (uploadPhotoBtn && avatarInput && profilePhoto) {
+      uploadPhotoBtn.addEventListener('click', () => avatarInput.click());
+
+      avatarInput.addEventListener('change', async function(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        // Validate file size (max 5MB)
+        if (file.size > 5 * 1024 * 1024) {
+          Swal.fire({
+            icon: 'error',
+            title: 'File Too Large',
+            text: 'Please select an image smaller than 5MB',
+            confirmButtonColor: '#0d1b2a'
+          });
+          return;
+        }
+
+        // Validate file type
+        if (!file.type.startsWith('image/')) {
+          Swal.fire({
+            icon: 'error',
+            title: 'Invalid File Type',
+            text: 'Please select an image file',
+            confirmButtonColor: '#0d1b2a'
+          });
+          return;
+        }
+
+        // Preview image
+        const reader = new FileReader();
+        reader.onload = function(evt) {
+          profilePhoto.src = evt.target.result;
+        };
+        reader.readAsDataURL(file);
+
+        // Upload to server
+        const formData = new FormData();
+        formData.append('avatar', file);
+
+        try {
+          const response = await fetch('/inventory/public/settings/upload-avatar', {
+            method: 'POST',
+            body: formData
+          });
+
+          const result = await response.json();
+
+          if (result.success) {
+            Swal.fire({
+              icon: 'success',
+              title: 'Success!',
+              text: 'Profile photo updated successfully',
+              confirmButtonColor: '#4CAF50',
+              timer: 2000
+            });
+          } else {
+            throw new Error(result.message || 'Upload failed');
+          }
+        } catch (error) {
+          console.error('Error uploading avatar:', error);
+          Swal.fire({
+            icon: 'error',
+            title: 'Upload Failed',
+            text: error.message || 'Failed to upload profile photo',
+            confirmButtonColor: '#d33'
+          });
+        }
+      });
+    }
+
+    // Personal Information Form
+    const personalInfoForm = document.getElementById('personalInfoForm');
+    if (personalInfoForm) {
+      personalInfoForm.addEventListener('submit', async function(e) {
+        e.preventDefault();
+
+        const formData = new FormData(this);
+        const data = Object.fromEntries(formData.entries());
+
+        try {
+          const response = await fetch('/inventory/public/settings/update-profile', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(data)
+          });
+
+          const result = await response.json();
+
+          if (result.success) {
+            Swal.fire({
+              icon: 'success',
+              title: 'Success!',
+              text: 'Personal information updated successfully',
+              confirmButtonColor: '#4CAF50',
+              timer: 2000
+            });
+          } else {
+            throw new Error(result.message || 'Update failed');
+          }
+        } catch (error) {
+          console.error('Error updating profile:', error);
+          Swal.fire({
+            icon: 'error',
+            title: 'Update Failed',
+            text: error.message || 'Failed to update personal information',
+            confirmButtonColor: '#d33'
+          });
+        }
+      });
+    }
+
+    // Preferences Form
+    const preferencesForm = document.getElementById('preferencesForm');
+    if (preferencesForm) {
+      preferencesForm.addEventListener('submit', async function(e) {
+        e.preventDefault();
+
+        const formData = new FormData(this);
+        const data = Object.fromEntries(formData.entries());
+
+        try {
+          const response = await fetch('/inventory/public/settings/update-preferences', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(data)
+          });
+
+          const result = await response.json();
+
+          if (result.success) {
+            await Swal.fire({
+              icon: 'success',
+              title: 'Success!',
+              text: 'Preferences updated successfully',
+              confirmButtonColor: '#4CAF50',
+              timer: 2000
+            });
+
+            // Reload if theme changed
+            if (data.theme) {
+              window.location.reload();
+            }
+          } else {
+            throw new Error(result.message || 'Update failed');
+          }
+        } catch (error) {
+          console.error('Error updating preferences:', error);
+          Swal.fire({
+            icon: 'error',
+            title: 'Update Failed',
+            text: error.message || 'Failed to update preferences',
+            confirmButtonColor: '#d33'
+          });
+        }
+      });
+    }
+
+    // Profile Section interactions (legacy code - keeping for backward compatibility)
+    const profileForm = document.getElementById('profileForm');
+    const profileFullName = document.getElementById('profileFullName');
+    const profileEmail = document.getElementById('profileEmail');
+    const profilePhone = document.getElementById('profilePhone');
+    const profileRole = document.getElementById('profileRole');
+    const profileSummaryName = document.getElementById('profileSummaryName');
+    const profileSummaryEmail = document.getElementById('profileSummaryEmail');
+    const profileSummaryRole = document.getElementById('profileSummaryRole');
+    const nameMessage = document.getElementById('nameMessage');
+    const saveProfileBtn = document.getElementById('saveProfileBtn');
+    const changeAvatarBtn = document.getElementById('changeAvatarBtn');
+    const avatarUpload = document.getElementById('avatarUpload');
+    const profileAvatarImg = document.getElementById('profileAvatarImg');
+    const emailMessage = document.getElementById('emailMessage');
+    const phoneMessage = document.getElementById('phoneMessage');
+
+    const validators = {
+      email: (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()),
+      phone: (value) => {
+        if (!value.trim()) return true;
+        return /^[0-9()+\s-]{7,20}$/.test(value.trim());
+      }
+    };
+
+    function setFieldState(input, isValid) {
+      const field = input.closest('.form-field');
+      if (!field) return;
+      field.classList.toggle('invalid', !isValid);
+      field.classList.toggle('valid', isValid);
+    }
+
+    function validateName() {
+      const hasValue = profileFullName.value.trim().length > 0;
+      setFieldState(profileFullName, hasValue);
+      if (nameMessage) {
+        nameMessage.style.visibility = hasValue ? 'hidden' : 'visible';
+      }
+      return hasValue;
+    }
+
+    function validateEmail() {
+      const isValid = validators.email(profileEmail.value);
+      setFieldState(profileEmail, isValid);
+      emailMessage.style.visibility = isValid ? 'hidden' : 'visible';
+      return isValid;
+    }
+
+    function validatePhone() {
+      const isValid = validators.phone(profilePhone.value);
+      setFieldState(profilePhone, isValid);
+      phoneMessage.style.visibility = isValid ? 'hidden' : 'visible';
+      return isValid;
+    }
+
+    if (
+      profileForm &&
+      profileFullName &&
+      profileEmail &&
+      profilePhone &&
+      profileRole &&
+      profileSummaryName &&
+      profileSummaryEmail &&
+      profileSummaryRole &&
+      nameMessage &&
+      emailMessage &&
+      phoneMessage &&
+      saveProfileBtn
+    ) {
+      emailMessage.style.visibility = 'hidden';
+      phoneMessage.style.visibility = 'hidden';
+      nameMessage.style.visibility = 'hidden';
+
+      profileFullName.addEventListener('blur', validateName);
+      profileEmail.addEventListener('blur', validateEmail);
+      profilePhone.addEventListener('blur', validatePhone);
+
+      profileFullName.addEventListener('input', function() {
+        profileSummaryName.textContent = this.value.trim() || 'Your Name';
+      });
+
+      profileEmail.addEventListener('input', function() {
+        profileSummaryEmail.textContent = this.value.trim() || 'you@business.com';
+      });
+
+      profileRole.addEventListener('change', function() {
+        profileSummaryRole.textContent = this.value;
+      });
+
+      profileForm.addEventListener('submit', async function(event) {
+        event.preventDefault();
+        const nameValid = validateName();
+        const emailValid = validateEmail();
+        const phoneValid = validatePhone();
+
+        if (!nameValid || !emailValid || !phoneValid) {
+          return;
+        }
+
+        saveProfileBtn.disabled = true;
+        saveProfileBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving';
+
+        await new Promise(resolve => setTimeout(resolve, 800));
+
+        Swal.fire({
+          icon: 'success',
+          title: 'Profile Updated',
+          text: 'Your profile changes have been saved.',
+          confirmButtonColor: '#0d1b2a'
+        });
+
+        saveProfileBtn.disabled = false;
+        saveProfileBtn.innerHTML = '<i class="fas fa-save"></i> Save Changes';
+      });
+    }
+
+    if (changeAvatarBtn && avatarUpload && profileAvatarImg) {
+      const triggerUpload = () => avatarUpload.click();
+      changeAvatarBtn.addEventListener('click', triggerUpload);
+      profileAvatarImg.addEventListener('click', triggerUpload);
+
+      avatarUpload.addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (file) {
+          if (file.size > 5 * 1024 * 1024) {
+            Swal.fire({
+              icon: 'error',
+              title: 'File Too Large',
+              text: 'Please select an image smaller than 5MB',
+              confirmButtonColor: '#0d1b2a'
+            });
+            return;
+          }
+
+          const reader = new FileReader();
+          reader.onload = function(evt) {
+            profileAvatarImg.src = evt.target.result;
+          };
+          reader.readAsDataURL(file);
+        }
+      });
+    }
+
+    // View Login History
+    const viewLoginHistoryBtn = document.getElementById('viewLoginHistoryBtn');
+    if (viewLoginHistoryBtn) {
+      viewLoginHistoryBtn.addEventListener('click', function() {
+        Swal.fire({
+          title: '<i class="fas fa-history"></i> Login History',
+          html: `
+            <div style="text-align: left; padding: 1rem;">
+              <p style="margin-bottom: 1rem; color: #64748b;">Recent login activity for your account</p>
+              <div style="background: #f8fafc; padding: 1rem; border-radius: 8px; margin-bottom: 0.5rem;">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 0.25rem;">
+                  <strong>Current Session</strong>
+                  <span style="color: #10b981;">Active</span>
+                </div>
+                <div style="font-size: 0.875rem; color: #64748b;">
+                  <div>Date: <?php echo $lastLogin; ?></div>
+                  <div>Location: Not available</div>
+                </div>
+              </div>
+              <p style="margin-top: 1rem; font-size: 0.875rem; color: #64748b;">Login history tracking coming soon</p>
+            </div>
+          `,
+          confirmButtonText: 'Close',
+          confirmButtonColor: '#0d1b2a',
+          width: '600px'
+        });
+      });
+    }
+
+    // Toggle 2FA
+    const toggle2FABtn = document.getElementById('toggle2FABtn');
+    if (toggle2FABtn) {
+      toggle2FABtn.addEventListener('click', async function() {
+        const isEnabled = this.textContent.includes('Disable');
+
+        if (isEnabled) {
+          // Disable 2FA
+          const result = await Swal.fire({
+            title: 'Disable Two-Factor Authentication?',
+            text: 'Your account will be less secure without 2FA',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Yes, disable it',
+            cancelButtonText: 'Cancel',
+            confirmButtonColor: '#dc2626',
+            cancelButtonColor: '#64748b'
+          });
+
+          if (result.isConfirmed) {
+            try {
+              const response = await fetch('/inventory/public/settings/disable-2fa', {
+                method: 'POST'
+              });
+
+              const data = await response.json();
+
+              if (data.success) {
+                Swal.fire({
+                  icon: 'success',
+                  title: '2FA Disabled',
+                  text: 'Two-factor authentication has been disabled',
+                  confirmButtonColor: '#4CAF50'
+                }).then(() => window.location.reload());
+              } else {
+                throw new Error(data.message);
+              }
+            } catch (error) {
+              Swal.fire({
+                icon: 'error',
+                title: 'Error',
+                text: error.message || 'Failed to disable 2FA',
+                confirmButtonColor: '#d33'
+              });
+            }
+          }
+        } else {
+          // Enable 2FA
+          Swal.fire({
+            title: '<i class="fas fa-mobile-alt"></i> Enable Two-Factor Authentication',
+            html: `
+              <div style="text-align: center; padding: 1rem;">
+                <p style="margin-bottom: 1.5rem; color: #64748b;">Scan this QR code with your authenticator app</p>
+                <div style="background: #f8fafc; padding: 2rem; border-radius: 12px; display: inline-block;">
+                  <i class="fas fa-qrcode" style="font-size: 150px; color: #667eea;"></i>
+                </div>
+                <p style="margin-top: 1.5rem; color: #64748b; font-size: 0.875rem;">Or enter this code manually: <strong>ABCD-EFGH-IJKL-MNOP</strong></p>
+                <div style="margin-top: 1.5rem;">
+                  <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: #64748b;">Enter 6-digit code</label>
+                  <input id="swal-2faCode" type="text" class="swal2-input" style="width: 200px; margin: 0 auto; text-align: center; font-size: 1.5rem; letter-spacing: 0.5rem;" maxlength="6" placeholder="000000">
+                </div>
+              </div>
+            `,
+            showCancelButton: true,
+            confirmButtonText: '<i class="fas fa-check"></i> Verify & Enable',
+            cancelButtonText: 'Cancel',
+            confirmButtonColor: '#667eea',
+            cancelButtonColor: '#94a3b8',
+            preConfirm: () => {
+              const code = document.getElementById('swal-2faCode').value;
+              if (code.length !== 6) {
+                Swal.showValidationMessage('Please enter a 6-digit code');
+                return false;
+              }
+              return code;
+            }
+          }).then(async (result) => {
+            if (result.isConfirmed) {
+              try {
+                const response = await fetch('/inventory/public/settings/enable-2fa', {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json'
+                  },
+                  body: JSON.stringify({
+                    code: result.value
+                  })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                  Swal.fire({
+                    icon: 'success',
+                    title: '2FA Enabled!',
+                    text: 'Two-factor authentication has been enabled for your account',
+                    confirmButtonColor: '#667eea'
+                  }).then(() => window.location.reload());
+                } else {
+                  throw new Error(data.message);
+                }
+              } catch (error) {
+                Swal.fire({
+                  icon: 'error',
+                  title: 'Error',
+                  text: error.message || 'Failed to enable 2FA',
+                  confirmButtonColor: '#d33'
+                });
+              }
+            }
+          });
+        }
+      });
+    }
+
+    // Change Password
+    const changePasswordBtn = document.getElementById('changePasswordBtn');
+    if (changePasswordBtn) {
+      changePasswordBtn.addEventListener('click', async function() {
+        const {
+          value: passwordData
+        } = await Swal.fire({
+          title: '<i class="fas fa-key"></i> Change Password',
+          html: `
+            <div style="text-align: left; padding: 1rem;">
+              <div style="margin-bottom: 1rem;">
+                <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: #64748b;">Current Password</label>
+                <input id="swal-currentPassword" type="password" class="swal2-input" style="width: 100%; margin: 0;" placeholder="Enter current password">
+              </div>
+              <div style="margin-bottom: 1rem;">
+                <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: #64748b;">New Password</label>
+                <input id="swal-newPassword" type="password" class="swal2-input" style="width: 100%; margin: 0;" placeholder="Enter new password">
+              </div>
+              <div style="margin-bottom: 1rem;">
+                <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: #64748b;">Confirm New Password</label>
+                <input id="swal-confirmPassword" type="password" class="swal2-input" style="width: 100%; margin: 0;" placeholder="Confirm new password">
+              </div>
+            </div>
+          `,
+          focusConfirm: false,
+          showCancelButton: true,
+          confirmButtonText: '<i class="fas fa-check"></i> Change Password',
+          cancelButtonText: 'Cancel',
+          confirmButtonColor: '#667eea',
+          cancelButtonColor: '#94a3b8',
+          preConfirm: () => {
+            const currentPassword = document.getElementById('swal-currentPassword').value;
+            const newPassword = document.getElementById('swal-newPassword').value;
+            const confirmPassword = document.getElementById('swal-confirmPassword').value;
+
+            if (!currentPassword || !newPassword || !confirmPassword) {
+              Swal.showValidationMessage('Please fill in all fields');
+              return false;
+            }
+
+            if (newPassword !== confirmPassword) {
+              Swal.showValidationMessage('New passwords do not match');
+              return false;
+            }
+
+            if (newPassword.length < 8) {
+              Swal.showValidationMessage('Password must be at least 8 characters');
+              return false;
+            }
+
+            return {
+              currentPassword,
+              newPassword
+            };
+          }
+        });
+
+        if (passwordData) {
+          try {
+            const response = await fetch('/inventory/public/settings/change-password', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify(passwordData)
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+              Swal.fire({
+                icon: 'success',
+                title: 'Password Changed!',
+                text: 'Your password has been updated successfully',
+                confirmButtonColor: '#667eea'
+              });
+            } else {
+              throw new Error(result.message || 'Failed to change password');
+            }
+          } catch (error) {
+            Swal.fire({
+              icon: 'error',
+              title: 'Error',
+              text: error.message || 'Failed to change password',
+              confirmButtonColor: '#d33'
+            });
+          }
+        }
+      });
+    }
+
     const deleteAccountBtn = document.getElementById('deleteAccountBtn');
     const deleteAccountModal = document.getElementById('deleteAccountModal');
     const closeModal = document.getElementById('closeModal');
@@ -374,51 +1029,19 @@ $currentUser = $currentUser ?? [];
       confirmDeleteBtn.disabled = true;
     }
 
-    function activateTab(targetId, button) {
-      tabButtons.forEach(function(btn) {
-        const isActive = btn === button;
-        btn.classList.toggle('active', isActive);
-        btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
-        btn.setAttribute('tabindex', isActive ? '0' : '-1');
+    if (deleteAccountBtn) {
+      deleteAccountBtn.addEventListener('click', function() {
+        deleteAccountModal.style.display = 'block';
       });
-
-      tabPanels.forEach(function(panel) {
-        const isTarget = panel.id === targetId;
-        panel.classList.toggle('active', isTarget);
-        panel.toggleAttribute('hidden', !isTarget);
-        panel.setAttribute('aria-hidden', isTarget ? 'false' : 'true');
-      });
-
-      button.focus();
     }
 
-    tabButtons.forEach(function(button, index) {
-      button.addEventListener('click', function() {
-        const targetId = button.getAttribute('data-tab');
-        activateTab(targetId, button);
-      });
+    if (closeModal) {
+      closeModal.addEventListener('click', closeModalFunction);
+    }
 
-      button.addEventListener('keydown', function(event) {
-        const key = event.key;
-        if (key !== 'ArrowLeft' && key !== 'ArrowRight') {
-          return;
-        }
-
-        event.preventDefault();
-        const direction = key === 'ArrowRight' ? 1 : -1;
-        const nextIndex = (index + direction + tabButtons.length) % tabButtons.length;
-        const nextButton = tabButtons[nextIndex];
-        const targetId = nextButton.getAttribute('data-tab');
-        activateTab(targetId, nextButton);
-      });
-    });
-
-    deleteAccountBtn.addEventListener('click', function() {
-      deleteAccountModal.style.display = 'block';
-    });
-
-    closeModal.addEventListener('click', closeModalFunction);
-    cancelDelete.addEventListener('click', closeModalFunction);
+    if (cancelDelete) {
+      cancelDelete.addEventListener('click', closeModalFunction);
+    }
 
     function validateForm() {
       const confirmationValue = confirmationInput.value.trim();

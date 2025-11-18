@@ -470,3 +470,90 @@ body.no-scroll {
   margin: 1rem 0 0.5rem 0;
   letter-spacing: 0.5px;
 }
+
+/* Collapsible Settings Menu */
+.nav-item-with-submenu {
+  position: relative;
+}
+
+.submenu-arrow {
+  margin-left: auto;
+  font-size: 12px;
+  transition: transform 0.3s ease;
+}
+
+.nav-item-settings.active .submenu-arrow {
+  transform: rotate(180deg);
+}
+
+.submenu {
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height 0.3s ease;
+  background-color: #0f0f0f;
+}
+
+.submenu.active {
+  max-height: 400px;
+}
+
+.submenu a {
+  padding: 12px 20px 12px 50px !important;
+  font-size: 13px;
+  color: #999;
+  border-left: none !important;
+}
+
+.submenu a:hover {
+  color: #f1f1f1;
+  background-color: #1a1a1a;
+  padding-left: 55px !important;
+  border-left: none !important;
+}
+
+.submenu a i {
+  font-size: 12px;
+  margin-right: 8px;
+}
+
+/* Settings Navigation Switching */
+.main-nav.hidden {
+  display: none;
+}
+
+.settings-nav {
+  display: none;
+  flex-direction: column;
+}
+
+.settings-nav.active {
+  display: flex;
+}
+
+.back-button {
+  background-color: #2a2a2a !important;
+  border-left: 3px solid #4caf50 !important;
+  font-weight: 600 !important;
+  margin-bottom: 10px !important;
+}
+
+.back-button:hover {
+  background-color: #333 !important;
+}
+
+.back-button i {
+  margin-right: 10px;
+}
+
+/* Override collapsible styles */
+.nav-item-with-submenu {
+  display: block;
+}
+
+.submenu-arrow {
+  display: none;
+}
+
+.submenu {
+  display: none;
+}

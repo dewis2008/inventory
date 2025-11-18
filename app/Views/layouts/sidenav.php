@@ -106,8 +106,30 @@
         <a href="<?= $stockMovementsLink ?>" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/stock-movements') !== false) ? 'class="active"' : ''; ?>>
             <i class="fas fa-exchange-alt"></i> Stock Movements
         </a>
-        <a href="/inventory/public/settings" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/settings') !== false) ? 'class="active"' : ''; ?>>
+        <a href="#" class="nav-item-settings" id="settingsToggle" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/settings') !== false) ? 'class="active"' : ''; ?>>
             <i class="fas fa-cog"></i> Settings
+        </a>
+    </div>
+
+    <!-- Settings Navigation (Hidden by default) -->
+    <div class="settings-nav" id="settingsNav">
+        <a href="#" class="back-button" id="backToMain">
+            <i class="fas fa-arrow-left"></i> Settings
+        </a>
+        <a href="/inventory/public/settings?tab=account" <?php echo (strpos($_SERVER['REQUEST_URI'], '/settings') !== false && (!isset($_GET['tab']) || $_GET['tab'] === 'account')) ? 'class="active"' : ''; ?>>
+            <i class="fas fa-user-circle"></i> Profile
+        </a>
+        <a href="/inventory/public/settings?tab=inventory" <?php echo (isset($_GET['tab']) && $_GET['tab'] === 'inventory') ? 'class="active"' : ''; ?>>
+            <i class="fas fa-boxes"></i> Inventory
+        </a>
+        <a href="/inventory/public/settings?tab=woocommerce" <?php echo (isset($_GET['tab']) && $_GET['tab'] === 'woocommerce') ? 'class="active"' : ''; ?>>
+            <i class="fas fa-plug"></i> Integration
+        </a>
+        <a href="/inventory/public/settings?tab=data" <?php echo (isset($_GET['tab']) && $_GET['tab'] === 'data') ? 'class="active"' : ''; ?>>
+            <i class="fas fa-database"></i> Data
+        </a>
+        <a href="/inventory/public/settings?tab=danger" <?php echo (isset($_GET['tab']) && $_GET['tab'] === 'danger') ? 'class="active"' : ''; ?>>
+            <i class="fas fa-exclamation-triangle"></i> Danger Zone
         </a>
     </div>
 
@@ -137,3 +159,46 @@
 
 <!-- Mobile Overlay -->
 <div class="mobile-overlay"></div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Settings navigation switching
+        const settingsToggles = document.querySelectorAll('#settingsToggle');
+        const backToMainBtns = document.querySelectorAll('#backToMain');
+        const mainNavs = document.querySelectorAll('.main-nav');
+        const settingsNavs = document.querySelectorAll('.settings-nav');
+
+        // Auto-open settings menu if we're on a settings page
+        const currentPath = window.location.pathname;
+        const currentSearch = window.location.search;
+        if (currentPath.includes('/settings')) {
+            mainNavs.forEach(nav => nav.classList.add('hidden'));
+            settingsNavs.forEach(nav => nav.classList.add('active'));
+
+            // Also highlight the settings toggle button
+            settingsToggles.forEach(toggle => toggle.classList.add('active'));
+        }
+
+        settingsToggles.forEach(settingsToggle => {
+            if (settingsToggle) {
+                settingsToggle.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    mainNavs.forEach(nav => nav.classList.add('hidden'));
+                    settingsNavs.forEach(nav => nav.classList.add('active'));
+                    settingsToggles.forEach(toggle => toggle.classList.add('active'));
+                });
+            }
+        });
+
+        backToMainBtns.forEach(backToMain => {
+            if (backToMain) {
+                backToMain.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    settingsNavs.forEach(nav => nav.classList.remove('active'));
+                    mainNavs.forEach(nav => nav.classList.remove('hidden'));
+                    settingsToggles.forEach(toggle => toggle.classList.remove('active'));
+                });
+            }
+        });
+    });
+</script>

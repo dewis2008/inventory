@@ -1139,7 +1139,6 @@ tr:hover .status-badge.inactive {
 
 /* Grid view specific button styles for categories */
 .category-card .btn-small {
-  margin-top: auto;
   align-self: stretch;
 }
 

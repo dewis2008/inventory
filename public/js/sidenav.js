@@ -16,19 +16,23 @@ document.addEventListener("DOMContentLoaded", function () {
     sidenav.classList.toggle("active");
     overlay.classList.toggle("active");
     mobileMenuBtn.classList.toggle("active");
-    
+
     // Close mobile header drawer if open
     const mobileHeaderDrawer = document.querySelector(".mobile-header-drawer");
-    const mobileHeaderOverlay = document.querySelector(".mobile-header-overlay");
-    const mobileHeaderMenuBtn = document.querySelector(".mobile-header-menu-btn");
-    
+    const mobileHeaderOverlay = document.querySelector(
+      ".mobile-header-overlay"
+    );
+    const mobileHeaderMenuBtn = document.querySelector(
+      ".mobile-header-menu-btn"
+    );
+
     if (sidenav.classList.contains("active")) {
       // Close action menu when opening mobile menu
       if (mobileHeaderDrawer) mobileHeaderDrawer.classList.remove("active");
       if (mobileHeaderOverlay) mobileHeaderOverlay.classList.remove("active");
       if (mobileHeaderMenuBtn) mobileHeaderMenuBtn.classList.remove("active");
     }
-    
+
     // Prevent body scrolling when menu is open
     if (sidenav.classList.contains("active")) {
       document.body.classList.add("no-scroll");
@@ -48,8 +52,10 @@ document.addEventListener("DOMContentLoaded", function () {
     document.body.style.overflow = "";
   });
 
-  // Add ripple effect on click for nav links
-  const navLinks = document.querySelectorAll(".sidenav a");
+  // Add ripple effect on click for nav links (exclude settings nav links and back button)
+  const navLinks = document.querySelectorAll(
+    ".sidenav a:not(.settings-nav a):not(.back-button)"
+  );
   navLinks.forEach((link) => {
     link.addEventListener("click", createRipple);
     // Ensure per_page persists across sections to avoid flash of default size

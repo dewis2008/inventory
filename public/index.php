@@ -349,6 +349,32 @@ elseif ($uri === 'inventory/public/stock-movements') {
   $controller = new SettingsController($conn);
   $controller->getInventorySettings();
 }
+// Profile routes
+elseif ($uri === 'inventory/public/settings/update-profile' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new SettingsController($conn);
+  $controller->updateProfile();
+} elseif ($uri === 'inventory/public/settings/upload-avatar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new SettingsController($conn);
+  $controller->uploadAvatar();
+} elseif ($uri === 'inventory/public/settings/update-preferences' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new SettingsController($conn);
+  $controller->updatePreferences();
+} elseif ($uri === 'inventory/public/settings/change-password' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new SettingsController($conn);
+  $controller->changePassword();
+} elseif ($uri === 'inventory/public/settings/enable-2fa' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new SettingsController($conn);
+  $controller->enable2FA();
+} elseif ($uri === 'inventory/public/settings/disable-2fa' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new SettingsController($conn);
+  $controller->disable2FA();
+}
 // WooCommerce routes
 elseif ($uri === 'inventory/public/woocommerce/apis') {
   AuthController::requireLogin();

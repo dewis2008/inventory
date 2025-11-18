@@ -127,7 +127,7 @@ class UserDatabaseManager
       // For OAuth users, email is automatically verified
       $emailVerified = isset($userData['oauth_provider']) ? 1 : 0;
 
-      // Create user record in master database
+      // Create user record in master database (note: phone, avatar, timezone, language, theme, two_factor_secret will use default NULL values)
       $stmt = $masterConn->prepare("
         INSERT INTO users (username, email, password_hash, first_name, last_name, database_name, status, oauth_providers, oauth_google_id, oauth_facebook_id, email_verified, verification_token, verification_token_expires_at, created_at) 
         VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?, NOW())
