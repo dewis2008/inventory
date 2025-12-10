@@ -69,7 +69,7 @@ class FileHelper
   /**
    * Get user-friendly upload error message
    * This is the centralized method used by all file upload helpers
-   * 
+   *
    * @param int $errorCode PHP upload error code
    * @return string Error message
    */
@@ -91,30 +91,5 @@ class FileHelper
       default:
         return 'Unknown upload error occurred';
     }
-  }
-
-  /**
-   * Generate a unique filename
-   * 
-   * @param string $originalName Original filename
-   * @param bool $preserveExtension Whether to preserve original extension
-   * @return string Unique filename
-   */
-  public static function generateUniqueFilename(string $originalName, bool $preserveExtension = true): string
-  {
-    $timestamp = time();
-    $microseconds = microtime(true);
-    $randomString = bin2hex(random_bytes(16));
-
-    if ($preserveExtension) {
-      $pathInfo = pathinfo($originalName);
-      $extension = isset($pathInfo['extension']) ? '.' . strtolower($pathInfo['extension']) : '';
-      $cleanName = preg_replace('/[^a-zA-Z0-9\-_]/', '', $pathInfo['filename']);
-
-      return $timestamp . '_' . str_replace('.', '', $microseconds) . '_' .
-        $randomString . '_' . $cleanName . $extension;
-    }
-
-    return $timestamp . '_' . str_replace('.', '', $microseconds) . '_' . $randomString;
   }
 }

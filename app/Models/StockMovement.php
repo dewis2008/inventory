@@ -2,11 +2,8 @@
 
 namespace App\Models;
 
-use App\Helpers\DatabaseSchemaHelper;
 use PDO;
 use Exception;
-
-require_once __DIR__ . '/../Helpers/DatabaseSchemaHelper.php';
 
 class StockMovement
 {
@@ -26,12 +23,9 @@ class StockMovement
 
     $params = [];
 
-    // Add user filtering if column exists
-    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'stock_movements', $userId, 'sm');
-    if ($userWhere) {
-      $sql .= $userWhere;
-      $params[] = $userId;
-    }
+    // Add user filtering
+    $sql .= " AND sm.user_id = ?";
+    $params[] = $userId;
 
     // Apply filters if provided
     if (!empty($filter)) {
@@ -86,14 +80,8 @@ class StockMovement
       $this->conn->beginTransaction();
 
       // First check that product belongs to user and get current stock if type is 'out'
-      $sql = "SELECT stock FROM products WHERE id = ?";
-      $params = [$productId];
-
-      $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'products', $userId);
-      if ($userWhere) {
-        $sql .= $userWhere;
-        $params[] = $userId;
-      }
+      $sql = "SELECT stock FROM products WHERE id = ? AND user_id = ?";
+      $params = [$productId, $userId];
 
       $stmt = $this->conn->prepare($sql);
       foreach ($params as $i => $param) {
@@ -110,11 +98,11 @@ class StockMovement
         throw new Exception('Insufficient stock. Current stock: ' . $currentStock);
       }
 
-      // Insert movement with adaptive columns
+      // Insert movement with user_id
       $baseColumns = ['product_id', 'quantity', 'type', 'reference', 'notes'];
-      $columns = DatabaseSchemaHelper::getInsertColumns($this->conn, 'stock_movements', $baseColumns, $userId);
-      $values = DatabaseSchemaHelper::getInsertValues($this->conn, 'stock_movements', [$productId, $quantity, $type, $reference, $notes], $userId);
-      $placeholders = DatabaseSchemaHelper::getInsertPlaceholders($this->conn, 'stock_movements', count($baseColumns), $userId);
+      $columns = array_merge(['user_id'], $baseColumns);
+      $values = array_merge([$userId], [$productId, $quantity, $type, $reference, $notes]);
+      $placeholders = str_repeat('?,', count($columns) - 1) . '?';
 
       $sql = "INSERT INTO stock_movements (" . implode(', ', $columns) . ") VALUES ({$placeholders})";
       $stmt = $this->conn->prepare($sql);
@@ -128,17 +116,11 @@ class StockMovement
       }
 
       // Update product stock
-      $sql = "UPDATE products 
-                    SET stock = stock " . ($type === 'in' ? '+' : '-') . " ? 
-                    WHERE id = ?";
+      $sql = "UPDATE products
+                    SET stock = stock " . ($type === 'in' ? '+' : '-') . " ?
+                    WHERE id = ? AND user_id = ?";
 
-      $params = [$quantity, $productId];
-
-      $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'products', $userId);
-      if ($userWhere) {
-        $sql .= $userWhere;
-        $params[] = $userId;
-      }
+      $params = [$quantity, $productId, $userId];
 
       $stmt = $this->conn->prepare($sql);
       foreach ($params as $i => $param) {
@@ -161,7 +143,7 @@ class StockMovement
 
   public function searchMovements($userId, $search, $limit = null, $offset = null, $filter = [], $sort = null)
   {
-    $sql = "SELECT sm.*, p.name as product_name 
+    $sql = "SELECT sm.*, p.name as product_name
             FROM stock_movements sm
             JOIN products p ON sm.product_id = p.id
             WHERE (p.name LIKE ? OR sm.reference LIKE ? OR sm.notes LIKE ?)";
@@ -170,12 +152,9 @@ class StockMovement
     $searchTerm = "%{$search}%";
     $params = [$searchTerm, $searchTerm, $searchTerm];
 
-    // Add user filtering if column exists
-    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'stock_movements', $userId, 'sm');
-    if ($userWhere) {
-      $sql .= $userWhere;
-      $params[] = $userId;
-    }
+    // Add user filtering
+    $sql .= " AND sm.user_id = ?";
+    $params[] = $userId;
 
     // Apply filters if provided
     if (!empty($filter)) {
@@ -231,12 +210,9 @@ class StockMovement
 
     $params = [];
 
-    // Add user filtering if column exists
-    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'stock_movements', $userId, 'sm');
-    if ($userWhere) {
-      $sql .= $userWhere;
-      $params[] = $userId;
-    }
+    // Add user filtering
+    $sql .= " AND sm.user_id = ?";
+    $params[] = $userId;
 
     if (isset($filters['show_in']) && !$filters['show_in']) {
       $sql .= " AND sm.type != 'in'";
@@ -252,15 +228,8 @@ class StockMovement
 
   public function count($userId)
   {
-    $sql = "SELECT COUNT(*) FROM stock_movements WHERE 1=1";
-    $params = [];
-
-    // Add user filtering if column exists
-    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'stock_movements', $userId);
-    if ($userWhere) {
-      $sql .= $userWhere;
-      $params[] = $userId;
-    }
+    $sql = "SELECT COUNT(*) FROM stock_movements WHERE user_id = ?";
+    $params = [$userId];
 
     $stmt = $this->conn->prepare($sql);
     $stmt->execute($params);
@@ -272,21 +241,18 @@ class StockMovement
    */
   public function getSearchCount($userId, $search, $filters = [])
   {
-    $sql = "SELECT COUNT(*) as count 
+    $sql = "SELECT COUNT(*) as count
             FROM stock_movements sm
-            JOIN products p ON sm.product_id = p.id 
+            JOIN products p ON sm.product_id = p.id
             WHERE (p.name LIKE ? OR sm.reference LIKE ? OR sm.notes LIKE ?)";
 
     $params = [];
     $searchTerm = "%{$search}%";
     $params = [$searchTerm, $searchTerm, $searchTerm];
 
-    // Add user filtering if column exists
-    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'stock_movements', $userId, 'sm');
-    if ($userWhere) {
-      $sql .= $userWhere;
-      $params[] = $userId;
-    }
+    // Add user filtering
+    $sql .= " AND sm.user_id = ?";
+    $params[] = $userId;
 
     // Apply filters if provided
     if (!empty($filters)) {

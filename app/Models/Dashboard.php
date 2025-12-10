@@ -19,13 +19,13 @@ class Dashboard
 
   public function getSalesData($userId, $interval = '6')
   {
-    $query = "SELECT 
+    $query = "SELECT
             DATE_FORMAT(sm.created_at, '%Y-%m') as yearMonth,
             DATE_FORMAT(sm.created_at, '%b') as month,
-            SUM(CASE 
-                WHEN sm.type = 'in' THEN sm.quantity 
-                WHEN sm.type = 'out' THEN -sm.quantity 
-                ELSE 0 
+            SUM(CASE
+                WHEN sm.type = 'in' THEN sm.quantity
+                WHEN sm.type = 'out' THEN -sm.quantity
+                ELSE 0
             END) as total
             FROM stock_movements sm
             WHERE sm.created_at >= DATE_SUB(NOW(), INTERVAL ? MONTH)
@@ -71,42 +71,18 @@ class Dashboard
     return $salesData;
   }
 
-  public function getMonthlyProductCount($userId, $month, $year)
-  {
-    $query = "SELECT COUNT(*) as count 
-               FROM products 
-               WHERE MONTH(created_at) = ? 
-               AND YEAR(created_at) = ?";
-
-    $stmt = $this->conn->prepare($query);
-    $stmt->bindValue(1, $month, PDO::PARAM_INT);
-    $stmt->bindValue(2, $year, PDO::PARAM_INT);
-    $stmt->execute();
-
-    return $stmt->fetch(PDO::FETCH_ASSOC)['count'];
-  }
-
   public function getLowStockProducts($userId)
   {
-    $query = "SELECT COUNT(*) as count 
-             FROM products p
-             WHERE p.stock <= ?";
-
     // Get threshold from settings
     $threshold = $this->getLowStockThreshold($userId);
 
+    $query = "SELECT COUNT(*) as count
+             FROM products p
+             WHERE p.stock <= ? AND p.user_id = ?";
+
     $stmt = $this->conn->prepare($query);
     $stmt->bindValue(1, $threshold, PDO::PARAM_INT);
-
-    // Apply user filtering if schema supports it
-    $userWhere = \App\Helpers\DatabaseSchemaHelper::getUserWhereClause($this->conn, 'products', $userId, 'p');
-    if ($userWhere) {
-      // Rebuild query with user filter and re-prepare
-      $query .= $userWhere;
-      $stmt = $this->conn->prepare($query);
-      $stmt->bindValue(1, $threshold, PDO::PARAM_INT);
-      $stmt->bindValue(2, $userId, PDO::PARAM_INT);
-    }
+    $stmt->bindValue(2, $userId, PDO::PARAM_INT);
     $stmt->execute();
 
     return $stmt->fetch(PDO::FETCH_ASSOC)['count'];

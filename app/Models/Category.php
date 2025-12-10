@@ -3,11 +3,8 @@
 namespace App\Models;
 
 use App\Helpers\ImageUploader;
-use App\Helpers\DatabaseSchemaHelper;
 use Exception;
 use PDO;
-
-require_once __DIR__ . '/../Helpers/DatabaseSchemaHelper.php';
 
 class Category
 {
@@ -36,12 +33,9 @@ class Category
 
       $params = [];
 
-      // Add user filtering for products subquery if column exists
-      $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'products', $userId, 'p2');
-      if ($userWhere) {
-        $sql .= $userWhere;
-        $params[] = $userId;
-      }
+      // Add user filtering for products subquery
+      $sql .= " AND p2.user_id = ?";
+      $params[] = $userId;
 
       $sql .= " GROUP BY category_id
               ) pc ON c.id = pc.category_id
@@ -51,12 +45,9 @@ class Category
       $params = [];
     }
 
-    // Add user filtering for categories if column exists
-    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'categories', $userId, 'c');
-    if ($userWhere) {
-      $sql .= $userWhere;
-      $params[] = $userId;
-    }
+    // Add user filtering for categories
+    $sql .= " AND c.user_id = ?";
+    $params[] = $userId;
 
     // Apply search condition if provided
     if ($search) {
@@ -120,15 +111,8 @@ class Category
 
   public function getTotalCategories($userId, $filter = null, $search = '')
   {
-    $sql = "SELECT COUNT(*) as total FROM categories WHERE 1=1";
-    $params = [];
-
-    // Add user filtering if column exists
-    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'categories', $userId);
-    if ($userWhere) {
-      $sql .= $userWhere;
-      $params[] = $userId;
-    }
+    $sql = "SELECT COUNT(*) as total FROM categories WHERE user_id = ?";
+    $params = [$userId];
 
     // Apply search condition if provided
     if ($search) {
@@ -165,15 +149,8 @@ class Category
 
   public function getCategoryById($userId, $id)
   {
-    $sql = "SELECT * FROM categories WHERE id = ?";
-    $params = [$id];
-
-    // Add user filtering if column exists
-    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'categories', $userId);
-    if ($userWhere) {
-      $sql .= $userWhere;
-      $params[] = $userId;
-    }
+    $sql = "SELECT * FROM categories WHERE id = ? AND user_id = ?";
+    $params = [$id, $userId];
 
     $stmt = $this->conn->prepare($sql);
     foreach ($params as $i => $param) {
@@ -223,11 +200,11 @@ class Category
           error_log("CategoryModel: No image uploaded or upload error. Image data: " . json_encode($image));
         }
 
-        // Build adaptive INSERT query
+        // Build INSERT query with user_id
         $baseColumns = ['name', 'description', 'image', 'status'];
-        $columns = DatabaseSchemaHelper::getInsertColumns($this->conn, 'categories', $baseColumns, $userId);
-        $values = DatabaseSchemaHelper::getInsertValues($this->conn, 'categories', [$name, $description, $image_path, $status], $userId);
-        $placeholders = DatabaseSchemaHelper::getInsertPlaceholders($this->conn, 'categories', count($baseColumns), $userId);
+        $columns = array_merge(['user_id'], $baseColumns);
+        $values = array_merge([$userId], [$name, $description, $image_path, $status]);
+        $placeholders = str_repeat('?,', count($columns) - 1) . '?';
 
         $sql = "INSERT INTO categories (" . implode(', ', $columns) . ") VALUES ({$placeholders})";
         error_log("CategoryModel: SQL Query: " . $sql);
@@ -300,15 +277,8 @@ class Category
         }
       }
 
-      $sql = "UPDATE categories SET name = ?, description = ?, image = ?, status = ? WHERE id = ?";
-      $params = [$name, $description, $image_path, $status, $id];
-
-      // Add user filtering if column exists
-      $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'categories', $userId);
-      if ($userWhere) {
-        $sql .= $userWhere;
-        $params[] = $userId;
-      }
+      $sql = "UPDATE categories SET name = ?, description = ?, image = ?, status = ? WHERE id = ? AND user_id = ?";
+      $params = [$name, $description, $image_path, $status, $id, $userId];
 
       $stmt = $this->conn->prepare($sql);
 
@@ -335,15 +305,8 @@ class Category
         return ['success' => false, 'message' => 'Cannot delete category with associated products'];
       }
 
-      $sql = "DELETE FROM categories WHERE id = ?";
-      $params = [$id];
-
-      // Add user filtering if column exists
-      $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'categories', $userId);
-      if ($userWhere) {
-        $sql .= $userWhere;
-        $params[] = $userId;
-      }
+      $sql = "DELETE FROM categories WHERE id = ? AND user_id = ?";
+      $params = [$id, $userId];
 
       $stmt = $this->conn->prepare($sql);
       $stmt->execute($params);
@@ -367,15 +330,8 @@ class Category
 
       // Check if any categories have products
       $placeholders = str_repeat('?,', count($ids) - 1) . '?';
-      $sql = "SELECT COUNT(*) FROM products WHERE category_id IN ($placeholders)";
-      $params = $ids;
-
-      // Add user filtering if column exists in products table
-      $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'products', $userId);
-      if ($userWhere) {
-        $sql .= $userWhere;
-        $params[] = $userId;
-      }
+      $sql = "SELECT COUNT(*) FROM products WHERE category_id IN ($placeholders) AND user_id = ?";
+      $params = array_merge($ids, [$userId]);
 
       $stmt = $this->conn->prepare($sql);
       $stmt->execute($params);
@@ -386,15 +342,8 @@ class Category
       }
 
       // Delete categories
-      $sql = "DELETE FROM categories WHERE id IN ($placeholders)";
-      $params = $ids;
-
-      // Add user filtering if column exists
-      $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'categories', $userId);
-      if ($userWhere) {
-        $sql .= $userWhere;
-        $params[] = $userId;
-      }
+      $sql = "DELETE FROM categories WHERE id IN ($placeholders) AND user_id = ?";
+      $params = array_merge($ids, [$userId]);
 
       $stmt = $this->conn->prepare($sql);
       $stmt->execute($params);
@@ -413,15 +362,8 @@ class Category
 
   private function categoryNameExists($userId, $name, $excludeId = null)
   {
-    $sql = "SELECT id FROM categories WHERE LOWER(name) = LOWER(?)";
-    $params = [trim($name)];
-
-    // Add user filtering if column exists
-    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'categories', $userId);
-    if ($userWhere) {
-      $sql .= $userWhere;
-      $params[] = $userId;
-    }
+    $sql = "SELECT id FROM categories WHERE LOWER(name) = LOWER(?) AND user_id = ?";
+    $params = [trim($name), $userId];
 
     if ($excludeId) {
       $sql .= " AND id != ?";
@@ -436,15 +378,8 @@ class Category
 
   private function getProductCountForCategory($userId, $categoryId)
   {
-    $sql = "SELECT COUNT(*) FROM products WHERE category_id = ?";
-    $params = [$categoryId];
-
-    // Add user filtering if column exists in products table
-    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'products', $userId);
-    if ($userWhere) {
-      $sql .= $userWhere;
-      $params[] = $userId;
-    }
+    $sql = "SELECT COUNT(*) FROM products WHERE category_id = ? AND user_id = ?";
+    $params = [$categoryId, $userId];
 
     $stmt = $this->conn->prepare($sql);
     $stmt->execute($params);
@@ -457,15 +392,8 @@ class Category
    */
   public function count($userId)
   {
-    $sql = "SELECT COUNT(*) FROM categories WHERE 1=1";
-    $params = [];
-
-    // Add user filtering if column exists
-    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'categories', $userId);
-    if ($userWhere) {
-      $sql .= $userWhere;
-      $params[] = $userId;
-    }
+    $sql = "SELECT COUNT(*) FROM categories WHERE user_id = ?";
+    $params = [$userId];
 
     $stmt = $this->conn->prepare($sql);
     $stmt->execute($params);
@@ -493,15 +421,8 @@ class Category
    */
   public function getCategoryByName($userId, $name)
   {
-    $sql = "SELECT * FROM categories WHERE LOWER(name) = LOWER(?)";
-    $params = [trim($name)];
-
-    // Add user filtering if column exists
-    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'categories', $userId);
-    if ($userWhere) {
-      $sql .= $userWhere;
-      $params[] = $userId;
-    }
+    $sql = "SELECT * FROM categories WHERE LOWER(name) = LOWER(?) AND user_id = ?";
+    $params = [trim($name), $userId];
 
     $stmt = $this->conn->prepare($sql);
     $stmt->execute($params);
@@ -526,11 +447,11 @@ class Category
         return ['success' => false, 'message' => 'Category already exists'];
       }
 
-      // Build adaptive INSERT query
+      // Build INSERT query with user_id
       $baseColumns = ['name', 'description', 'status'];
-      $columns = DatabaseSchemaHelper::getInsertColumns($this->conn, 'categories', $baseColumns, $userId);
-      $values = DatabaseSchemaHelper::getInsertValues($this->conn, 'categories', [$name, $description, 'active'], $userId);
-      $placeholders = DatabaseSchemaHelper::getInsertPlaceholders($this->conn, 'categories', count($baseColumns), $userId);
+      $columns = array_merge(['user_id'], $baseColumns);
+      $values = array_merge([$userId], [$name, $description, 'active']);
+      $placeholders = str_repeat('?,', count($columns) - 1) . '?';
 
       $sql = "INSERT INTO categories (" . implode(', ', $columns) . ") VALUES ({$placeholders})";
       $stmt = $this->conn->prepare($sql);
@@ -572,15 +493,8 @@ class Category
         return ['success' => false, 'message' => 'Category name already exists'];
       }
 
-      $sql = "UPDATE categories SET name = ?, description = ? WHERE id = ?";
-      $params = [$name, $description, $categoryId];
-
-      // Add user filtering if column exists
-      $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'categories', $userId);
-      if ($userWhere) {
-        $sql .= $userWhere;
-        $params[] = $userId;
-      }
+      $sql = "UPDATE categories SET name = ?, description = ? WHERE id = ? AND user_id = ?";
+      $params = [$name, $description, $categoryId, $userId];
 
       $stmt = $this->conn->prepare($sql);
       $stmt->execute($params);

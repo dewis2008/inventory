@@ -3,11 +3,8 @@
 namespace App\Models;
 
 use App\Helpers\ImageUploader;
-use App\Helpers\DatabaseSchemaHelper;
 use Exception;
 use PDO;
-
-require_once __DIR__ . '/../Helpers/DatabaseSchemaHelper.php';
 
 class Supplier
 {
@@ -26,26 +23,18 @@ class Supplier
             FROM suppliers s 
             LEFT JOIN products p ON s.id = p.supplier_id";
 
-    // Add user filtering for products if column exists
-    $productUserWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'products', $userId, 'p');
-    if ($productUserWhere) {
-      $sql .= $productUserWhere;
-    }
+    // Add user filtering for products
+    $sql .= " AND p.user_id = ?";
 
     $sql .= " WHERE 1=1";
     $params = [];
 
-    // Bind user ID for the products join condition first to preserve placeholder order
-    if ($productUserWhere && $userId !== null) {
-      $params[] = $userId;
-    }
+    // Bind user ID for the products join condition first
+    $params[] = $userId;
 
-    // Add user filtering for suppliers if column exists
-    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'suppliers', $userId, 's');
-    if ($userWhere) {
-      $sql .= $userWhere;
-      $params[] = $userId;
-    }
+    // Add user filtering for suppliers
+    $sql .= " AND s.user_id = ?";
+    $params[] = $userId;
 
     // Apply filters
     if ($filter) {
@@ -106,39 +95,24 @@ class Supplier
             FROM suppliers s 
             LEFT JOIN products p ON s.id = p.supplier_id";
 
-    // Add user filtering for products if column exists
-    $productUserWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'products', $userId, 'p');
-    if ($productUserWhere) {
-      $sql .= $productUserWhere;
-    }
+    // Add user filtering for products
+    $sql .= " AND p.user_id = ?";
 
     // Prepare params in the same order as placeholders appear in the SQL
     $params = [];
 
-    // First placeholder comes from the JOIN condition if present
-    if ($productUserWhere && $userId !== null) {
-      $params[] = $userId;
-    }
+    // First placeholder comes from the JOIN condition
+    $params[] = $userId;
 
-    // Build search WHERE with columns that exist
-    $sql .= " WHERE (s.name LIKE ? OR s.email LIKE ? OR s.phone LIKE ?";
+    // Build search WHERE
+    $sql .= " WHERE (s.name LIKE ? OR s.email LIKE ? OR s.phone LIKE ?)";
     $params[] = "%$search%";
     $params[] = "%$search%";
     $params[] = "%$search%";
 
-    // Only include description if the column exists
-    if (\App\Helpers\DatabaseSchemaHelper::hasColumn($this->conn, 'suppliers', 'description')) {
-      $sql .= " OR s.description LIKE ?";
-      $params[] = "%$search%";
-    }
-    $sql .= ")";
-
-    // Add user filtering for suppliers if column exists
-    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'suppliers', $userId, 's');
-    if ($userWhere) {
-      $sql .= $userWhere;
-      $params[] = $userId;
-    }
+    // Add user filtering for suppliers
+    $sql .= " AND s.user_id = ?";
+    $params[] = $userId;
 
     // Add GROUP BY for the aggregation
     $sql .= " GROUP BY s.id";
@@ -176,15 +150,8 @@ class Supplier
 
   public function getTotalSuppliers($userId, $filter = null)
   {
-    $sql = "SELECT COUNT(*) as total FROM suppliers WHERE 1=1";
-    $params = [];
-
-    // Add user filtering if column exists
-    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'suppliers', $userId);
-    if ($userWhere) {
-      $sql .= $userWhere;
-      $params[] = $userId;
-    }
+    $sql = "SELECT COUNT(*) as total FROM suppliers WHERE user_id = ?";
+    $params = [$userId];
 
     $stmt = $this->conn->prepare($sql);
     $stmt->execute($params);
@@ -194,15 +161,8 @@ class Supplier
 
   public function getSupplierById($userId, $id)
   {
-    $sql = "SELECT * FROM suppliers WHERE id = ?";
-    $params = [$id];
-
-    // Add user filtering if column exists
-    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'suppliers', $userId);
-    if ($userWhere) {
-      $sql .= $userWhere;
-      $params[] = $userId;
-    }
+    $sql = "SELECT * FROM suppliers WHERE id = ? AND user_id = ?";
+    $params = [$id, $userId];
 
     $stmt = $this->conn->prepare($sql);
     $stmt->execute($params);
@@ -250,11 +210,11 @@ class Supplier
         }
       }
 
-      // Build adaptive INSERT query
+      // Build INSERT query with user_id
       $baseColumns = ['name', 'email', 'phone', 'image', 'status'];
-      $columns = DatabaseSchemaHelper::getInsertColumns($this->conn, 'suppliers', $baseColumns, $userId);
-      $values = DatabaseSchemaHelper::getInsertValues($this->conn, 'suppliers', [$data['name'], $data['email'], $data['phone'] ?? null, $image_path, $data['status']], $userId);
-      $placeholders = DatabaseSchemaHelper::getInsertPlaceholders($this->conn, 'suppliers', count($baseColumns), $userId);
+      $columns = array_merge(['user_id'], $baseColumns);
+      $values = array_merge([$userId], [$data['name'], $data['email'], $data['phone'] ?? null, $image_path, $data['status']]);
+      $placeholders = str_repeat('?,', count($columns) - 1) . '?';
 
       $sql = "INSERT INTO suppliers (" . implode(', ', $columns) . ") VALUES ({$placeholders})";
       $stmt = $this->conn->prepare($sql);
@@ -334,15 +294,8 @@ class Supplier
         }
       }
 
-      $sql = "UPDATE suppliers SET name = ?, email = ?, phone = ?, image = ?, status = ? WHERE id = ?";
-      $params = [$data['name'], $data['email'], $data['phone'] ?? null, $image_path, $data['status'], $id];
-
-      // Add user filtering if column exists
-      $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'suppliers', $userId);
-      if ($userWhere) {
-        $sql .= $userWhere;
-        $params[] = $userId;
-      }
+      $sql = "UPDATE suppliers SET name = ?, email = ?, phone = ?, image = ?, status = ? WHERE id = ? AND user_id = ?";
+      $params = [$data['name'], $data['email'], $data['phone'] ?? null, $image_path, $data['status'], $id, $userId];
 
       $stmt = $this->conn->prepare($sql);
 
@@ -369,15 +322,8 @@ class Supplier
         return ['success' => false, 'message' => 'Cannot delete supplier with associated products'];
       }
 
-      $sql = "DELETE FROM suppliers WHERE id = ?";
-      $params = [$id];
-
-      // Add user filtering if column exists
-      $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'suppliers', $userId);
-      if ($userWhere) {
-        $sql .= $userWhere;
-        $params[] = $userId;
-      }
+      $sql = "DELETE FROM suppliers WHERE id = ? AND user_id = ?";
+      $params = [$id, $userId];
 
       $stmt = $this->conn->prepare($sql);
       $stmt->execute($params);
@@ -394,15 +340,8 @@ class Supplier
 
   private function emailExists($userId, $email, $excludeId = null)
   {
-    $sql = "SELECT id FROM suppliers WHERE LOWER(email) = LOWER(?)";
-    $params = [trim($email)];
-
-    // Add user filtering if column exists
-    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'suppliers', $userId);
-    if ($userWhere) {
-      $sql .= $userWhere;
-      $params[] = $userId;
-    }
+    $sql = "SELECT id FROM suppliers WHERE LOWER(email) = LOWER(?) AND user_id = ?";
+    $params = [trim($email), $userId];
 
     if ($excludeId) {
       $sql .= " AND id != ?";
@@ -417,15 +356,8 @@ class Supplier
 
   private function getProductCountForSupplier($userId, $supplierId)
   {
-    $sql = "SELECT COUNT(*) FROM products WHERE supplier_id = ?";
-    $params = [$supplierId];
-
-    // Add user filtering if column exists in products table
-    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'products', $userId);
-    if ($userWhere) {
-      $sql .= $userWhere;
-      $params[] = $userId;
-    }
+    $sql = "SELECT COUNT(*) FROM products WHERE supplier_id = ? AND user_id = ?";
+    $params = [$supplierId, $userId];
 
     $stmt = $this->conn->prepare($sql);
     $stmt->execute($params);
@@ -438,15 +370,8 @@ class Supplier
    */
   public function count($userId)
   {
-    $sql = "SELECT COUNT(*) FROM suppliers WHERE 1=1";
-    $params = [];
-
-    // Add user filtering if column exists
-    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'suppliers', $userId);
-    if ($userWhere) {
-      $sql .= $userWhere;
-      $params[] = $userId;
-    }
+    $sql = "SELECT COUNT(*) FROM suppliers WHERE user_id = ?";
+    $params = [$userId];
 
     $stmt = $this->conn->prepare($sql);
     $stmt->execute($params);
@@ -458,15 +383,8 @@ class Supplier
    */
   public function getFilteredCount($userId, $filter = null)
   {
-    $sql = "SELECT COUNT(*) as total FROM suppliers WHERE 1=1";
-    $params = [];
-
-    // Add user filtering if column exists
-    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'suppliers', $userId);
-    if ($userWhere) {
-      $sql .= $userWhere;
-      $params[] = $userId;
-    }
+    $sql = "SELECT COUNT(*) as total FROM suppliers WHERE user_id = ?";
+    $params = [$userId];
 
     // Apply filters
     if ($filter) {
@@ -506,22 +424,8 @@ class Supplier
    */
   public function countSearchResults($userId, $search)
   {
-    $sql = "SELECT COUNT(*) FROM suppliers WHERE (name LIKE ? OR email LIKE ? OR phone LIKE ?";
-    $params = ["%$search%", "%$search%", "%$search%"];
-
-    // Only include description if the column exists
-    if (\App\Helpers\DatabaseSchemaHelper::hasColumn($this->conn, 'suppliers', 'description')) {
-      $sql .= " OR description LIKE ?";
-      $params[] = "%$search%";
-    }
-    $sql .= ")";
-
-    // Add user filtering if column exists
-    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'suppliers', $userId);
-    if ($userWhere) {
-      $sql .= $userWhere;
-      $params[] = $userId;
-    }
+    $sql = "SELECT COUNT(*) FROM suppliers WHERE (name LIKE ? OR email LIKE ? OR phone LIKE ?) AND user_id = ?";
+    $params = ["%$search%", "%$search%", "%$search%", $userId];
 
     $stmt = $this->conn->prepare($sql);
     $stmt->execute($params);
@@ -533,15 +437,8 @@ class Supplier
    */
   public function getSupplierByName($userId, $name)
   {
-    $sql = "SELECT * FROM suppliers WHERE name = ?";
-    $params = [$name];
-
-    // Add user filtering if column exists
-    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'suppliers', $userId);
-    if ($userWhere) {
-      $sql .= $userWhere;
-      $params[] = $userId;
-    }
+    $sql = "SELECT * FROM suppliers WHERE name = ? AND user_id = ?";
+    $params = [$name, $userId];
 
     $sql .= " LIMIT 1";
     $stmt = $this->conn->prepare($sql);
@@ -554,15 +451,8 @@ class Supplier
    */
   public function getSupplierByEmail($userId, $email)
   {
-    $sql = "SELECT * FROM suppliers WHERE email = ?";
-    $params = [$email];
-
-    // Add user filtering if column exists
-    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'suppliers', $userId);
-    if ($userWhere) {
-      $sql .= $userWhere;
-      $params[] = $userId;
-    }
+    $sql = "SELECT * FROM suppliers WHERE email = ? AND user_id = ?";
+    $params = [$email, $userId];
 
     $sql .= " LIMIT 1";
     $stmt = $this->conn->prepare($sql);
@@ -575,15 +465,8 @@ class Supplier
    */
   public function getSupplierByPhone($userId, $phone)
   {
-    $sql = "SELECT * FROM suppliers WHERE phone = ?";
-    $params = [$phone];
-
-    // Add user filtering if column exists
-    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'suppliers', $userId);
-    if ($userWhere) {
-      $sql .= $userWhere;
-      $params[] = $userId;
-    }
+    $sql = "SELECT * FROM suppliers WHERE phone = ? AND user_id = ?";
+    $params = [$phone, $userId];
 
     $sql .= " LIMIT 1";
     $stmt = $this->conn->prepare($sql);
@@ -596,15 +479,8 @@ class Supplier
    */
   public function checkDuplicateName($userId, $name, $excludeId = null)
   {
-    $sql = "SELECT id FROM suppliers WHERE LOWER(name) = LOWER(?)";
-    $params = [trim($name)];
-
-    // Add user filtering if column exists
-    $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'suppliers', $userId);
-    if ($userWhere) {
-      $sql .= $userWhere;
-      $params[] = $userId;
-    }
+    $sql = "SELECT id FROM suppliers WHERE LOWER(name) = LOWER(?) AND user_id = ?";
+    $params = [trim($name), $userId];
 
     if ($excludeId) {
       $sql .= " AND id != ?";
@@ -683,15 +559,8 @@ class Supplier
       // Create placeholders for the IN clause
       $placeholders = str_repeat('?,', count($ids) - 1) . '?';
 
-      $sql = "DELETE FROM suppliers WHERE id IN ({$placeholders})";
-      $params = $ids;
-
-      // Add user filtering if column exists
-      $userWhere = DatabaseSchemaHelper::getUserWhereClause($this->conn, 'suppliers', $userId);
-      if ($userWhere) {
-        $sql .= $userWhere;
-        $params[] = $userId;
-      }
+      $sql = "DELETE FROM suppliers WHERE id IN ({$placeholders}) AND user_id = ?";
+      $params = array_merge($ids, [$userId]);
 
       $stmt = $this->conn->prepare($sql);
 
