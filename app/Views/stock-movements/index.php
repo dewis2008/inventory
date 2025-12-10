@@ -100,7 +100,7 @@
 
   <div class="header">
     <div class="header-title">
-      <h1>Stock Movements</h1>
+      <h1><i class="fas fa-exchange-alt"></i> Stock Movements</h1>
       <p>Track your inventory changes</p>
     </div>
 

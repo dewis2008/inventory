@@ -104,7 +104,7 @@ require_once __DIR__ . '/../layouts/header.php';
 
   <div class="header">
     <div class="header-title">
-      <h1>Suppliers</h1>
+      <h1><i class="fas fa-truck"></i> Suppliers</h1>
       <p>Manage your suppliers here</p>
     </div>
     <div class="header-actions">

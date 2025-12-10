@@ -142,8 +142,8 @@ require_once __DIR__ . '/../layouts/header.php';
 
   <div class="header">
     <div class="header-title">
-      <h1>Products</h1>
-      <p>Manage your products here</p>
+      <h1><i class="fas fa-box"></i> Products</h1>
+      <p>Manage your inventory products</p>
     </div>
     <div class="header-actions">
       <div class="search-wrapper">
