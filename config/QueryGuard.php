@@ -11,7 +11,7 @@ class QueryGuard extends PDO
 {
     private $userId;
     private $realPdo;
-    private $exemptTables = ['users', 'password_reset_codes', 'remember_me_tokens'];
+    private $exemptTables = ['users', 'password_reset_codes', 'remember_me_tokens', 'currencies', 'login_attempts'];
 
     /**
      * @param PDO $pdo The real PDO connection
@@ -91,7 +91,7 @@ class QueryGuard extends PDO
             if (!$this->hasWhereClause($normalizedQuery)) {
                 throw new Exception(
                     "SECURITY: Query on user data must include WHERE clause. Query: " .
-                    substr($query, 0, 100) . "..."
+                        substr($query, 0, 100) . "..."
                 );
             }
 
@@ -99,7 +99,7 @@ class QueryGuard extends PDO
             if (!$this->hasUserIdInWhere($normalizedQuery)) {
                 throw new Exception(
                     "SECURITY: Query must filter by user_id in WHERE clause. Query: " .
-                    substr($query, 0, 100) . "..."
+                        substr($query, 0, 100) . "..."
                 );
             }
         }

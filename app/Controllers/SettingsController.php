@@ -47,6 +47,57 @@ class SettingsController extends BaseController
     // Get current user data
     $currentUser = \App\Controllers\AuthController::getCurrentUser();
 
+    // Enrich with security-related metadata for the profile tab
+    $lastLoginDisplay = 'N/A';
+    $loginLocationDisplay = 'Not available';
+
+    try {
+      $dbManager = \SingleDatabaseManager::getInstance();
+      $masterConn = $dbManager->getMasterConnection();
+
+      // Grab the freshest user fields (including last_login) from the master DB
+      $userStmt = $masterConn->prepare("SELECT email, last_login FROM users WHERE id = ?");
+      $userStmt->execute([$userId]);
+      $userRow = $userStmt->fetch();
+
+      if ($userRow) {
+        // Keep session-sourced fields but merge in DB values we need for the view
+        $currentUser['email'] = $currentUser['email'] ?? $userRow['email'] ?? null;
+        $currentUser['last_login'] = $userRow['last_login'] ?? null;
+
+        if (!empty($userRow['last_login'])) {
+          $lastLoginDisplay = date('M j, Y - g:i A', strtotime($userRow['last_login']));
+        }
+
+        // Pull the last successful login attempt to show the originating IP
+        $identifier = $userRow['email'];
+        if (!empty($identifier)) {
+          $attemptStmt = $masterConn->prepare("
+            SELECT ip_address 
+            FROM login_attempts 
+            WHERE identifier = ? AND success = 1 
+            ORDER BY attempt_time DESC 
+            LIMIT 1
+          ");
+          $attemptStmt->execute([$identifier]);
+          $lastAttempt = $attemptStmt->fetch();
+
+          if ($lastAttempt && !empty($lastAttempt['ip_address'])) {
+            $loginLocationDisplay = $lastAttempt['ip_address'];
+            $currentUser['last_login_ip'] = $lastAttempt['ip_address'];
+          }
+        }
+      }
+    } catch (\Exception $e) {
+      // If these lookups fail, fall back to the default placeholders without blocking the page
+      error_log('Failed to load login metadata: ' . $e->getMessage());
+    }
+
+    // Convert the raw IP into a human-friendly location if possible
+    if (!empty($loginLocationDisplay) && $loginLocationDisplay !== 'Not available') {
+      $loginLocationDisplay = $this->resolveLoginLocation($loginLocationDisplay);
+    }
+
     // Get current settings
     $currentSettings = $this->settingsModel->getAll();
     $defaults = Settings::getDefaults();
@@ -55,12 +106,17 @@ class SettingsController extends BaseController
     // Get all active currencies from database
     $currencies = $this->currencyModel->getAll(true);
 
+    $isOAuthUser = (($currentUser['auth_method'] ?? '') === 'oauth') || !empty($currentUser['oauth_provider']);
+
     // Render settings view
     $this->render('settings/index.php', [
       'currentUser' => $currentUser,
       'pageTitle' => 'Settings',
       'settings' => $settings,
-      'currencies' => $currencies
+      'currencies' => $currencies,
+      'lastLoginDisplay' => $lastLoginDisplay,
+      'loginLocationDisplay' => $loginLocationDisplay,
+      'isOAuthUser' => $isOAuthUser
     ]);
   }
 
@@ -197,6 +253,27 @@ class SettingsController extends BaseController
       $dbManager = \SingleDatabaseManager::getInstance();
       $masterConn = $dbManager->getMasterConnection();
 
+      // Basic required field validation
+      $firstName = isset($input['first_name']) ? trim($input['first_name']) : '';
+      $lastName = isset($input['last_name']) ? trim($input['last_name']) : '';
+
+      $fieldErrors = [];
+      if ($firstName === '') {
+        $fieldErrors['first_name'] = 'First name is required';
+      }
+      if ($lastName === '') {
+        $fieldErrors['last_name'] = 'Last name is required';
+      }
+
+      if (!empty($fieldErrors)) {
+        $this->jsonResponse([
+          'success' => false,
+          'message' => null,
+          'errors' => $fieldErrors
+        ], 400);
+        return;
+      }
+
       // Validate email format
       if (isset($input['email']) && !filter_var($input['email'], FILTER_VALIDATE_EMAIL)) {
         throw new \Exception('Invalid email format');
@@ -212,26 +289,13 @@ class SettingsController extends BaseController
       }
 
       // Update user profile
-      $updateFields = [];
-      $updateValues = [];
+      $updateFields = ['first_name = ?', 'last_name = ?'];
+      $updateValues = [$firstName, $lastName];
 
-      if (isset($input['first_name'])) {
-        $updateFields[] = 'first_name = ?';
-        $updateValues[] = $input['first_name'];
-      }
-      if (isset($input['last_name'])) {
-        $updateFields[] = 'last_name = ?';
-        $updateValues[] = $input['last_name'];
-      }
       if (isset($input['email'])) {
         $updateFields[] = 'email = ?';
         $updateValues[] = $input['email'];
       }
-      if (isset($input['phone'])) {
-        $updateFields[] = 'phone = ?';
-        $updateValues[] = $input['phone'] ?: null;
-      }
-
       if (empty($updateFields)) {
         throw new \Exception('No fields to update');
       }
@@ -250,11 +314,19 @@ class SettingsController extends BaseController
 
         if ($updatedUser) {
           $_SESSION['user'] = $updatedUser;
+          $_SESSION['first_name'] = $updatedUser['first_name'] ?? $_SESSION['first_name'] ?? null;
+          $_SESSION['last_name'] = $updatedUser['last_name'] ?? $_SESSION['last_name'] ?? null;
+          $_SESSION['email'] = $updatedUser['email'] ?? $_SESSION['email'] ?? null;
         }
 
         $this->jsonResponse([
           'success' => true,
-          'message' => 'Profile updated successfully'
+          'message' => 'Profile updated successfully',
+          'updated_user' => [
+            'first_name' => $updatedUser['first_name'] ?? $firstName,
+            'last_name' => $updatedUser['last_name'] ?? $lastName,
+            'email' => $updatedUser['email'] ?? ($input['email'] ?? null)
+          ]
         ]);
       } else {
         throw new \Exception('Failed to update profile');
@@ -381,15 +453,6 @@ class SettingsController extends BaseController
         $updateFields[] = 'language = ?';
         $updateValues[] = $input['language'];
       }
-      if (isset($input['theme'])) {
-        $updateFields[] = 'theme = ?';
-        $updateValues[] = $input['theme'];
-      }
-      if (isset($input['timezone'])) {
-        $updateFields[] = 'timezone = ?';
-        $updateValues[] = $input['timezone'];
-      }
-
       if (empty($updateFields)) {
         throw new \Exception('No preferences to update');
       }
@@ -433,6 +496,15 @@ class SettingsController extends BaseController
     $userId = $this->requireAuth();
 
     try {
+      $currentUser = \App\Controllers\AuthController::getCurrentUser();
+      if (($currentUser['auth_method'] ?? '') === 'oauth' || !empty($currentUser['oauth_provider'])) {
+        $this->jsonResponse([
+          'success' => false,
+          'message' => 'Password changes are disabled for OAuth accounts.'
+        ], 403);
+        return;
+      }
+
       $input = json_decode(file_get_contents('php://input'), true);
 
       if (!$input || !isset($input['currentPassword']) || !isset($input['newPassword'])) {
@@ -481,86 +553,6 @@ class SettingsController extends BaseController
   }
 
   /**
-   * Enable two-factor authentication
-   */
-  public function enable2FA()
-  {
-    $userId = $this->requireAuth();
-
-    try {
-      $input = json_decode(file_get_contents('php://input'), true);
-
-      // In a production environment, you would:
-      // 1. Generate a secret key
-      // 2. Generate a QR code
-      // 3. Verify the code entered by the user
-      // 4. Store the secret in the database
-
-      // For now, this is a placeholder implementation
-      $dbManager = \SingleDatabaseManager::getInstance();
-      $masterConn = $dbManager->getMasterConnection();
-
-      // Generate a simple secret (in production, use a proper TOTP library)
-      $secret = bin2hex(random_bytes(16));
-
-      $stmt = $masterConn->prepare("UPDATE users SET two_factor_secret = ?, two_factor_enabled = 1 WHERE id = ?");
-      $result = $stmt->execute([$secret, $userId]);
-
-      if ($result) {
-        // Update session
-        $_SESSION['user']['two_factor_enabled'] = 1;
-        $_SESSION['user']['two_factor_secret'] = $secret;
-
-        $this->jsonResponse([
-          'success' => true,
-          'message' => 'Two-factor authentication enabled successfully'
-        ]);
-      } else {
-        throw new \Exception('Failed to enable 2FA');
-      }
-    } catch (\Exception $e) {
-      $this->jsonResponse([
-        'success' => false,
-        'message' => $e->getMessage()
-      ], 400);
-    }
-  }
-
-  /**
-   * Disable two-factor authentication
-   */
-  public function disable2FA()
-  {
-    $userId = $this->requireAuth();
-
-    try {
-      $dbManager = \SingleDatabaseManager::getInstance();
-      $masterConn = $dbManager->getMasterConnection();
-
-      $stmt = $masterConn->prepare("UPDATE users SET two_factor_secret = NULL, two_factor_enabled = 0 WHERE id = ?");
-      $result = $stmt->execute([$userId]);
-
-      if ($result) {
-        // Update session
-        $_SESSION['user']['two_factor_enabled'] = 0;
-        $_SESSION['user']['two_factor_secret'] = null;
-
-        $this->jsonResponse([
-          'success' => true,
-          'message' => 'Two-factor authentication disabled successfully'
-        ]);
-      } else {
-        throw new \Exception('Failed to disable 2FA');
-      }
-    } catch (\Exception $e) {
-      $this->jsonResponse([
-        'success' => false,
-        'message' => $e->getMessage()
-      ], 400);
-    }
-  }
-
-  /**
    * Get base URL for the application
    */
   private function getBaseUrl()
@@ -568,5 +560,44 @@ class SettingsController extends BaseController
     $protocol = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http';
     $host = $_SERVER['HTTP_HOST'];
     return $protocol . '://' . $host . '/inventory/public';
+  }
+
+  /**
+   * Resolve an IP address to a human-friendly location string
+   */
+  private function resolveLoginLocation(?string $ip): string
+  {
+    if (!$ip || $ip === 'unknown' || $ip === 'Not available') {
+      return 'Not available';
+    }
+
+    // Handle localhost and private networks explicitly
+    if ($ip === '::1' || $ip === '127.0.0.1') {
+      return 'Localhost (development)';
+    }
+    $isPublic = filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE);
+    if ($isPublic === false) {
+      return 'Private network';
+    }
+
+    // Attempt to geolocate via ipapi.co (gracefully degrade on failure)
+    $context = stream_context_create(['http' => ['timeout' => 2]]);
+    $response = @file_get_contents("https://ipapi.co/{$ip}/json/", false, $context);
+    if (!$response) {
+      return $ip;
+    }
+
+    $data = json_decode($response, true);
+    if (!is_array($data)) {
+      return $ip;
+    }
+
+    $parts = array_filter([
+      $data['city'] ?? null,
+      $data['region'] ?? null,
+      $data['country_name'] ?? null,
+    ]);
+
+    return $parts ? implode(', ', $parts) : $ip;
   }
 }

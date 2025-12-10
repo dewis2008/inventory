@@ -113,18 +113,18 @@
 
         <form method="POST" action="/inventory/public/login" id="loginForm" autocomplete="off">
           <div class="form-group">
-            <label for="username">Username or Email</label>
+            <label for="email">Email</label>
             <div class="input-group">
               <span class="input-group-text">
-                <i class="fas fa-user"></i>
+                <i class="fas fa-envelope"></i>
               </span>
-              <input type="text" class="form-control <?php echo isset($errors['username']) ? 'is-invalid' : ''; ?>" id="username" name="username"
-                placeholder="Enter your username or email" autocomplete="off" autofocus value="<?php echo htmlspecialchars($formData['username'] ?? $_POST['username'] ?? ''); ?>">
+              <input type="email" class="form-control <?php echo isset($errors['email']) ? 'is-invalid' : ''; ?>" id="email" name="email"
+                placeholder="Enter your email" autocomplete="off" autofocus value="<?php echo htmlspecialchars($formData['email'] ?? $_POST['email'] ?? ''); ?>">
             </div>
-            <?php if (isset($errors['username'])): ?>
+            <?php if (isset($errors['email'])): ?>
               <div class="field-error">
                 <i class="fas fa-exclamation-circle"></i>
-                <?= htmlspecialchars($errors['username']) ?>
+                <?= htmlspecialchars($errors['email']) ?>
               </div>
             <?php endif; ?>
           </div>
@@ -161,7 +161,12 @@
             <div class="general-error">
               <i class="fas fa-exclamation-triangle"></i>
               <?= htmlspecialchars($errors['general']) ?>
-              <?php if (strpos($errors['general'], 'verify your email') !== false): ?>
+              <?php if (isset($emailNotVerified) && $emailNotVerified): ?>
+                <div class="resend-verification-prompt">
+                  <a href="/inventory/public/resend-verification<?= isset($unverifiedEmail) ? '?email=' . urlencode($unverifiedEmail) : '' ?>">
+                    <i class="fas fa-paper-plane"></i> Resend verification email
+                  </a>
+                </div>
               <?php endif; ?>
             </div>
           <?php endif; ?>
@@ -211,11 +216,12 @@
     function clearFormOnLoad() {
       // Only clear form if there are no validation errors and no preserved form data
       const hasErrors = document.querySelector('.field-error, .general-error');
-      const hasPreservedUsername = document.getElementById('username').value.trim() !== '';
+      const emailField = document.getElementById('email');
+      const hasPreservedEmail = emailField.value.trim() !== '';
 
-      if (!hasErrors && !hasPreservedUsername) {
+      if (!hasErrors && !hasPreservedEmail) {
         setTimeout(() => {
-          document.getElementById('username').value = '';
+          emailField.value = '';
           document.getElementById('password').value = '';
         }, 100);
       } else {
@@ -227,7 +233,7 @@
     }
 
     function setupEnterKeyNavigation() {
-      const formInputs = document.querySelectorAll('input[type="text"], input[type="password"]');
+      const formInputs = document.querySelectorAll('input[type="email"], input[type="password"]');
 
       formInputs.forEach((input, index) => {
         input.addEventListener('keydown', function(e) {

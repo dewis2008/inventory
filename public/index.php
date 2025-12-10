@@ -49,7 +49,6 @@ $publicRoutes = [
   'inventory/public/reset-password/verify',
   'inventory/public/verify-email',
   'inventory/public/resend-verification',
-  'inventory/public/auth/check-duplicate-username',
   'inventory/public/auth/check-duplicate-email',
   'inventory/public/auth/google',
   'inventory/public/auth/google/callback',
@@ -101,6 +100,9 @@ if ($isPublicRoute) {
 // Set the database connection for ActivityLogger
 ActivityLogger::setConnection($conn);
 
+// Set global connection for header.php currency/settings lookup
+$GLOBALS['conn'] = $conn;
+
 // Authentication routes (public - no login required)
 if ($uri === 'inventory/public/login') {
   $controller = new AuthController($conn);
@@ -119,9 +121,6 @@ if ($uri === 'inventory/public/login') {
 } elseif ($uri === 'inventory/public/logout') {
   $controller = new AuthController($conn);
   $controller->logout();
-} elseif ($uri === 'inventory/public/auth/check-duplicate-username') {
-  $controller = new AuthController($conn);
-  $controller->checkDuplicateUsername();
 } elseif ($uri === 'inventory/public/auth/check-duplicate-email') {
   $controller = new AuthController($conn);
   $controller->checkDuplicateEmail();
@@ -366,14 +365,6 @@ elseif ($uri === 'inventory/public/settings/update-profile' && $_SERVER['REQUEST
   AuthController::requireLogin();
   $controller = new SettingsController($conn);
   $controller->changePassword();
-} elseif ($uri === 'inventory/public/settings/enable-2fa' && $_SERVER['REQUEST_METHOD'] === 'POST') {
-  AuthController::requireLogin();
-  $controller = new SettingsController($conn);
-  $controller->enable2FA();
-} elseif ($uri === 'inventory/public/settings/disable-2fa' && $_SERVER['REQUEST_METHOD'] === 'POST') {
-  AuthController::requireLogin();
-  $controller = new SettingsController($conn);
-  $controller->disable2FA();
 }
 // WooCommerce routes
 elseif ($uri === 'inventory/public/woocommerce/apis') {

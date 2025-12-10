@@ -66,6 +66,24 @@ class AuthController
     return $errors;
   }
 
+  /**
+   * Determine client IP, honoring proxy headers when present
+   */
+  private function getClientIp(): string
+  {
+    $candidates = ['HTTP_X_FORWARDED_FOR', 'HTTP_CLIENT_IP', 'REMOTE_ADDR'];
+
+    foreach ($candidates as $key) {
+      if (!empty($_SERVER[$key])) {
+        // X-Forwarded-For may contain a comma-separated list; take the first
+        $parts = explode(',', $_SERVER[$key]);
+        return trim($parts[0]);
+      }
+    }
+
+    return 'unknown';
+  }
+
   /* 
   Display the login page. If user is already logged in, redirect to dashboard.
   */
@@ -83,6 +101,11 @@ class AuthController
 
     $success = $_SESSION['success'] ?? null;
     unset($_SESSION['success']);
+
+    // Handle email not verified flag
+    $emailNotVerified = $_SESSION['email_not_verified'] ?? false;
+    $unverifiedEmail = $_SESSION['unverified_email'] ?? null;
+    unset($_SESSION['email_not_verified'], $_SESSION['unverified_email']);
 
     // Handle SweetAlert messages from account deletion
     $swal_success = $_SESSION['swal_success'] ?? false;
@@ -103,15 +126,17 @@ class AuthController
       exit();
     }
 
-    // Get login credentials - identifier can be either username or email
-    $identifier = trim($_POST['username'] ?? '');
+    // Get login credentials - email only
+    $email = trim($_POST['email'] ?? '');
     $password = $_POST['password'] ?? '';
-    $ipAddress = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+    $ipAddress = $this->getClientIp();
 
     // Validate input - ensure both fields are provided
     $errors = [];
-    if (empty($identifier)) {
-      $errors['username'] = 'Please enter your username or email';
+    if (empty($email)) {
+      $errors['email'] = 'Please enter your email';
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+      $errors['email'] = 'Please enter a valid email address';
     }
     if (empty($password)) {
       $errors['password'] = 'Please enter your password';
@@ -119,7 +144,7 @@ class AuthController
 
     if (!empty($errors)) {
       $_SESSION['errors'] = $errors;
-      $_SESSION['form_data'] = ['username' => $identifier]; // Preserve username for form repopulation
+      $_SESSION['form_data'] = ['email' => $email]; // Preserve email for form repopulation
       header('Location: /inventory/public/login');
       exit();
     }
@@ -128,38 +153,39 @@ class AuthController
     RateLimiter::setConnection($this->conn);
 
     // Check rate limiting - block excessive login attempts
-    $rateLimitCheck = RateLimiter::isLoginAllowed($identifier, $ipAddress);
+    $rateLimitCheck = RateLimiter::isLoginAllowed($email, $ipAddress);
     if (!$rateLimitCheck['allowed']) {
       $_SESSION['errors'] = ['general' => $rateLimitCheck['message']];
-      $_SESSION['form_data'] = ['username' => $identifier]; // Preserve username for form repopulation
+      $_SESSION['form_data'] = ['email' => $email]; // Preserve email for form repopulation
       header('Location: /inventory/public/login');
       exit();
     }
 
     try {
       $manager = \SingleDatabaseManager::getInstance();
-      $result = $manager->loginUser($identifier, $password);
+      $result = $manager->loginUser($email, $password);
 
       if ($result['success']) {
         $user = $result['user'];
 
         // Record successful login attempt
-        RateLimiter::recordLoginAttempt($identifier, $ipAddress, true);
+        RateLimiter::recordLoginAttempt($email, $ipAddress, true);
 
         // Clear any existing lockouts for this account
-        RateLimiter::clearLockout($identifier);
+        RateLimiter::clearLockout($email);
 
         // Regenerate session ID for security
         session_regenerate_id(true);
 
         // Set session variables
         $_SESSION['user_id'] = $user['id'];
-        $_SESSION['username'] = $user['username'];
         $_SESSION['email'] = $user['email'];
         $_SESSION['first_name'] = $user['first_name'];
         $_SESSION['last_name'] = $user['last_name'];
-        $_SESSION['user_database'] = $user['database_name']; // Store user's database name
+        $_SESSION['user_database'] = $user['database_name'] ?? null; // Store user's database name if exists
         $_SESSION['created_at'] = $user['created_at'] ?? null;
+        $_SESSION['oauth_provider'] = $user['oauth_provider'] ?? null;
+        $_SESSION['auth_method'] = !empty($_SESSION['oauth_provider']) ? 'oauth' : 'password';
 
         // Handle Remember Me functionality
         if (isset($_POST['remember_me']) && $_POST['remember_me'] == '1') {
@@ -169,20 +195,29 @@ class AuthController
         header('Location: /inventory/public/dashboard');
         exit();
       } else {
-        // Record failed login attempt
-        RateLimiter::recordLoginAttempt($identifier, $ipAddress, false);
+        // Record failed login attempt (but not for unverified email - that's not a security issue)
+        if (!isset($result['email_not_verified']) || !$result['email_not_verified']) {
+          RateLimiter::recordLoginAttempt($email, $ipAddress, false);
+        }
 
         $_SESSION['errors'] = ['general' => $result['message']];
-        $_SESSION['form_data'] = ['username' => $identifier];
+        $_SESSION['form_data'] = ['email' => $email];
+
+        // Pass email_not_verified flag to show resend link
+        if (isset($result['email_not_verified']) && $result['email_not_verified']) {
+          $_SESSION['email_not_verified'] = true;
+          $_SESSION['unverified_email'] = $email;
+        }
+
         header('Location: /inventory/public/login');
         exit();
       }
     } catch (Exception $e) {
       // Record failed login attempt for exceptions too
-      RateLimiter::recordLoginAttempt($identifier, $ipAddress, false);
+      RateLimiter::recordLoginAttempt($email, $ipAddress, false);
 
       $_SESSION['errors'] = ['general' => 'Login failed: ' . $e->getMessage()];
-      $_SESSION['form_data'] = ['username' => $identifier];
+      $_SESSION['form_data'] = ['email' => $email];
       header('Location: /inventory/public/login');
       exit();
     }
@@ -226,7 +261,6 @@ class AuthController
     }
 
     // Sanitize and retrieve form inputs
-    $username = trim($_POST['username'] ?? '');
     $email = trim($_POST['email'] ?? '');
     $password = $_POST['password'] ?? '';
     $confirmPassword = $_POST['confirm_password'] ?? '';
@@ -253,12 +287,6 @@ class AuthController
         }
         error_log('reCAPTCHA verification failed: ' . implode(', ', $errorCodes));
       }
-    }
-
-    if (empty($username)) {
-      $errors['username'] = 'Username is required';
-    } elseif (strlen($username) < 3) {
-      $errors['username'] = 'Username must be at least 3 characters';
     }
 
     if (empty($email)) {
@@ -292,7 +320,6 @@ class AuthController
     if (!empty($errors)) {
       $_SESSION['errors'] = $errors;
       $_SESSION['form_data'] = [
-        'username' => $username,
         'email' => $email,
         'first_name' => $firstName,
         'last_name' => $lastName
@@ -307,7 +334,6 @@ class AuthController
 
       // Prepare user data for account creation
       $userData = [
-        'username' => $username,
         'email' => $email,
         'password' => $password,
         'first_name' => $firstName,
@@ -351,8 +377,6 @@ class AuthController
       if (strpos($errorMessage, 'Duplicate entry') !== false) {
         if (strpos($errorMessage, 'email') !== false) {
           $_SESSION['error'] = 'Email address is already registered. Please use a different email or try logging in.';
-        } elseif (strpos($errorMessage, 'username') !== false) {
-          $_SESSION['error'] = 'Username is already taken. Please choose a different username.';
         } else {
           $_SESSION['error'] = 'Registration failed due to duplicate information. Please check your details.';
         }
@@ -422,30 +446,50 @@ class AuthController
 
     // Prefer session value; fallback to master DB if missing
     $createdAt = $_SESSION['created_at'] ?? null;
-    if ($createdAt === null && isset($_SESSION['user_id'])) {
+    $oauthProvider = $_SESSION['oauth_provider'] ?? null;
+
+    if (($createdAt === null || $oauthProvider === null) && isset($_SESSION['user_id'])) {
       try {
         $masterConn = \getMasterConnection();
-        $stmt = $masterConn->prepare("SELECT created_at FROM users WHERE id = ?");
+        $stmt = $masterConn->prepare("SELECT created_at, oauth_providers FROM users WHERE id = ?");
         $stmt->execute([$_SESSION['user_id']]);
         $row = $stmt->fetch();
         if ($row && isset($row['created_at'])) {
           $createdAt = $row['created_at'];
           $_SESSION['created_at'] = $createdAt;
         }
+        if ($row && !empty($row['oauth_providers'])) {
+          $providers = json_decode($row['oauth_providers'], true);
+          if (is_array($providers) && !empty($providers)) {
+            $oauthProvider = $providers[0]['provider'] ?? null;
+            $_SESSION['oauth_provider'] = $oauthProvider;
+          }
+        }
       } catch (\Exception $e) {
         // ignore fallback errors
       }
     }
 
+    // Derive auth method if not already set
+    $authMethod = $_SESSION['auth_method'] ?? null;
+    if ($authMethod === null && $oauthProvider) {
+      $authMethod = 'oauth';
+      $_SESSION['auth_method'] = $authMethod;
+    } elseif ($authMethod === null) {
+      $authMethod = 'password';
+      $_SESSION['auth_method'] = $authMethod;
+    }
+
     // Return array of user information from session
     return [
       'user_id' => $_SESSION['user_id'] ?? null,
-      'username' => $_SESSION['username'] ?? null,
       'first_name' => $_SESSION['first_name'] ?? null,
       'last_name' => $_SESSION['last_name'] ?? null,
       'email' => $_SESSION['email'] ?? null,
       'user_database' => $_SESSION['user_database'] ?? null,
-      'created_at' => $createdAt
+      'created_at' => $createdAt,
+      'oauth_provider' => $oauthProvider,
+      'auth_method' => $authMethod
     ];
   }
 
@@ -480,11 +524,13 @@ class AuthController
 
     // Set session variables with user information
     $_SESSION['user_id'] = $user['id'];
-    $_SESSION['username'] = $user['username'];
     $_SESSION['first_name'] = $user['first_name'] ?? '';
     $_SESSION['last_name'] = $user['last_name'] ?? '';
     $_SESSION['email'] = $user['email'];
-    $_SESSION['user_database'] = $user['database_name'];
+    $_SESSION['user_database'] = $user['database_name'] ?? null;
+    $_SESSION['created_at'] = $user['created_at'] ?? $_SESSION['created_at'] ?? null;
+    $_SESSION['oauth_provider'] = $user['oauth_provider'] ?? null;
+    $_SESSION['auth_method'] = !empty($_SESSION['oauth_provider']) ? 'oauth' : 'password';
 
     return session_id();
   }
@@ -520,36 +566,6 @@ class AuthController
   }
 
   /**
-   * Check duplicate username via AJAX
-   * Usernames must be unique globally
-   */
-  public function checkDuplicateUsername()
-  {
-    header('Content-Type: application/json');
-
-    $username = $_POST['username'] ?? '';
-
-    if (empty($username)) {
-      echo json_encode(['exists' => false]);
-      return;
-    }
-
-    try {
-      // Check username uniqueness in users table (master database)
-      $masterConn = getMasterConnection();
-
-      $stmt = $masterConn->prepare("SELECT COUNT(*) FROM users WHERE username = ? AND status = 'active'");
-      $stmt->execute([$username]);
-      $exists = $stmt->fetchColumn() > 0;
-
-      echo json_encode(['exists' => $exists]);
-    } catch (Exception $e) {
-      error_log("Username check error: " . $e->getMessage());
-      echo json_encode(['exists' => false]);
-    }
-  }
-
-  /**
    * Check duplicate email via AJAX
    * Emails must be unique globally across all users
    * Used for real-time validation during registration
@@ -570,7 +586,7 @@ class AuthController
       // Email must be unique globally since it's used for login
       $masterConn = getMasterConnection();
 
-      $stmt = $masterConn->prepare("SELECT COUNT(*) FROM users WHERE email = ? AND status = 'active'");
+      $stmt = $masterConn->prepare("SELECT COUNT(*) FROM users WHERE email = ?");
       $stmt->execute([$email]);
       $exists = $stmt->fetchColumn() > 0;
 
@@ -924,6 +940,7 @@ class AuthController
 
       if ($user) {
         // User exists with OAuth ID, log them in
+        $user['oauth_provider'] = $user['oauth_provider'] ?? $provider;
         $this->createOAuthSession($user);
         header('Location: /inventory/public/dashboard');
         exit();
@@ -931,7 +948,7 @@ class AuthController
 
       // Check if user exists with this email
       $masterConn = getMasterConnection();
-      $stmt = $masterConn->prepare("SELECT id, username, email, first_name, last_name, database_name, created_at FROM users WHERE email = ? AND status = 'active'");
+      $stmt = $masterConn->prepare("SELECT id, email, first_name, last_name, created_at FROM users WHERE email = ?");
       $stmt->execute([$email]);
       $existingUser = $stmt->fetch();
 
@@ -940,21 +957,13 @@ class AuthController
         $manager->linkOAuthProvider($existingUser['id'], $provider, $providerId);
 
         // Log user in
+        $existingUser['oauth_provider'] = $provider;
         $this->createOAuthSession($existingUser);
         header('Location: /inventory/public/dashboard');
         exit();
       }
 
       // New user - create account
-      $username = $this->generateUsernameFromEmail($email);
-
-      // Ensure username is unique
-      $baseUsername = $username;
-      $counter = 1;
-      while ($this->usernameExists($username)) {
-        $username = $baseUsername . $counter;
-        $counter++;
-      }
 
       // Split full name if first/last names are empty
       if (empty($firstName) && empty($lastName) && !empty($fullName)) {
@@ -964,7 +973,6 @@ class AuthController
       }
 
       $userData = [
-        'username' => $username,
         'email' => $email,
         'first_name' => $firstName,
         'last_name' => $lastName,
@@ -976,11 +984,12 @@ class AuthController
 
       if ($result['success']) {
         // Get created user
-        $stmt = $masterConn->prepare("SELECT id, username, email, first_name, last_name, database_name, created_at FROM users WHERE id = ?");
+        $stmt = $masterConn->prepare("SELECT id, email, first_name, last_name, created_at FROM users WHERE id = ?");
         $stmt->execute([$result['user_id']]);
         $newUser = $stmt->fetch();
 
         // Log user in
+        $newUser['oauth_provider'] = $provider;
         $this->createOAuthSession($newUser);
         header('Location: /inventory/public/dashboard');
         exit();
@@ -1005,12 +1014,13 @@ class AuthController
 
     // Set session variables
     $_SESSION['user_id'] = $user['id'];
-    $_SESSION['username'] = $user['username'];
     $_SESSION['email'] = $user['email'];
     $_SESSION['first_name'] = $user['first_name'];
     $_SESSION['last_name'] = $user['last_name'];
-    $_SESSION['user_database'] = $user['database_name'];
+    $_SESSION['user_database'] = $user['database_name'] ?? null;
     $_SESSION['created_at'] = $user['created_at'] ?? null;
+    $_SESSION['oauth_provider'] = $user['oauth_provider'] ?? ($_SESSION['oauth_provider'] ?? null);
+    $_SESSION['auth_method'] = 'oauth';
 
     // Update last login
     try {
@@ -1019,43 +1029,6 @@ class AuthController
       $stmt->execute([$user['id']]);
     } catch (Exception $e) {
       error_log("Failed to update last login: " . $e->getMessage());
-    }
-  }
-
-  /**
-   * Generate username from email
-   * 
-   * @param string $email Email address
-   * @return string Generated username
-   */
-  private function generateUsernameFromEmail($email)
-  {
-    $username = explode('@', $email)[0];
-    // Remove special characters, keep only alphanumeric and underscore
-    $username = preg_replace('/[^a-zA-Z0-9_]/', '', $username);
-    // Ensure minimum length
-    if (strlen($username) < 3) {
-      $username = 'user_' . substr(md5($email), 0, 6);
-    }
-    return $username;
-  }
-
-  /**
-   * Check if username exists in database
-   * 
-   * @param string $username Username to check
-   * @return bool True if username exists
-   */
-  private function usernameExists($username)
-  {
-    try {
-      $masterConn = getMasterConnection();
-      $stmt = $masterConn->prepare("SELECT COUNT(*) FROM users WHERE username = ? AND status = 'active'");
-      $stmt->execute([$username]);
-      return $stmt->fetchColumn() > 0;
-    } catch (Exception $e) {
-      error_log("Username check error: " . $e->getMessage());
-      return false;
     }
   }
 
@@ -1116,7 +1089,7 @@ class AuthController
       $masterConn = getMasterConnection();
 
       // Check if user exists
-      $stmt = $masterConn->prepare("SELECT id, first_name, last_name FROM users WHERE email = ? AND status = 'active'");
+      $stmt = $masterConn->prepare("SELECT id, first_name, last_name FROM users WHERE email = ?");
       $stmt->execute([$email]);
       $user = $stmt->fetch();
 
@@ -1376,7 +1349,7 @@ class AuthController
         SELECT rt.user_id, rt.expires_at, u.* 
         FROM remember_me_tokens rt
         JOIN users u ON rt.user_id = u.id
-        WHERE rt.token = ? AND u.status = 'active'
+        WHERE rt.token = ?
       ");
       $stmt->execute([$token]);
       $result = $stmt->fetch();
@@ -1400,12 +1373,22 @@ class AuthController
       session_regenerate_id(true);
 
       $_SESSION['user_id'] = $result['id'];
-      $_SESSION['username'] = $result['username'];
       $_SESSION['email'] = $result['email'];
       $_SESSION['first_name'] = $result['first_name'];
       $_SESSION['last_name'] = $result['last_name'];
-      $_SESSION['user_database'] = $result['database_name'];
+      $_SESSION['user_database'] = $result['database_name'] ?? null;
       $_SESSION['created_at'] = $result['created_at'] ?? null;
+
+      // Parse oauth_providers JSON to get the provider
+      $oauthProvider = null;
+      if (!empty($result['oauth_providers'])) {
+        $providers = json_decode($result['oauth_providers'], true);
+        if (is_array($providers) && !empty($providers)) {
+          $oauthProvider = $providers[0]['provider'] ?? null;
+        }
+      }
+      $_SESSION['oauth_provider'] = $oauthProvider;
+      $_SESSION['auth_method'] = !empty($oauthProvider) ? 'oauth' : 'password';
       $_SESSION['auto_login'] = true; // Flag to indicate auto-login
 
       return true;

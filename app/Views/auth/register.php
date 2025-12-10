@@ -110,25 +110,6 @@
           </div>
 
           <div class="form-group">
-            <label for="username">Username</label>
-            <div class="input-group">
-              <span class="input-group-text">
-                <i class="fas fa-at"></i>
-              </span>
-              <input type="text" class="form-control <?php echo isset($errors['username']) ? 'is-invalid' : ''; ?>" id="username" name="username"
-                placeholder="Choose a username" autocomplete="new-username"
-                value="<?= isset($formData['username']) ? htmlspecialchars($formData['username']) : (isset($_POST['username']) ? htmlspecialchars($_POST['username']) : '') ?>">
-            </div>
-            <?php if (isset($errors['username'])): ?>
-              <div class="field-error">
-                <i class="fas fa-exclamation-circle"></i>
-                <?= htmlspecialchars($errors['username']) ?>
-              </div>
-            <?php endif; ?>
-            <div class="valid-feedback"></div>
-          </div>
-
-          <div class="form-group">
             <label for="email">Email Address</label>
             <div class="input-group">
               <span class="input-group-text">
@@ -226,7 +207,7 @@
   <script>
     // Form data preservation
     const STORAGE_KEY = 'register_form_data';
-    const fieldsToSave = ['first_name', 'last_name', 'username', 'email']; // Don't save passwords
+    const fieldsToSave = ['first_name', 'last_name', 'email']; // Don't save passwords
 
     // Load saved form data on page load
     document.addEventListener('DOMContentLoaded', function() {
@@ -403,63 +384,6 @@
         this.classList.remove('is-valid', 'is-invalid');
         validFeedback.textContent = '';
       }
-    });
-
-    // Username validation
-    let usernameTimeout;
-    document.getElementById('username').addEventListener('input', function() {
-      const username = this.value;
-      const existingError = this.parentElement.parentElement.querySelector('.field-error');
-      const validFeedback = this.parentElement.parentElement.querySelector('.valid-feedback');
-
-      clearTimeout(usernameTimeout);
-
-      // Don't override server-side errors initially
-      if (existingError && existingError.textContent.includes('Username is required')) {
-        return;
-      }
-
-      if (username.length < 3) {
-        this.classList.add('is-invalid');
-        this.classList.remove('is-valid');
-        validFeedback.textContent = '';
-        return;
-      }
-
-      if (!/^[a-zA-Z0-9_]+$/.test(username)) {
-        this.classList.add('is-invalid');
-        this.classList.remove('is-valid');
-        validFeedback.textContent = '';
-        return;
-      }
-
-      // Check for duplicate username
-      usernameTimeout = setTimeout(() => {
-        fetch('/inventory/public/auth/check-duplicate-username', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/x-www-form-urlencoded',
-            },
-            body: 'username=' + encodeURIComponent(username)
-          })
-          .then(response => response.json())
-          .then(data => {
-            if (data.exists) {
-              this.classList.add('is-invalid');
-              this.classList.remove('is-valid');
-              validFeedback.textContent = '';
-              showValidationNotification('username', false, 'This username is already taken. Please choose a different one.');
-            } else {
-              this.classList.add('is-valid');
-              this.classList.remove('is-invalid');
-              validFeedback.textContent = 'Username is available';
-            }
-          })
-          .catch(error => {
-            console.error('Username validation error:', error);
-            showNotification('error', 'Connection Error', 'Unable to verify username availability. Please try again.');
-          });
-      }, 500);
     });
 
     // Email validation

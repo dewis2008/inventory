@@ -197,6 +197,8 @@
                     settingsNavs.forEach(nav => nav.classList.remove('active'));
                     mainNavs.forEach(nav => nav.classList.remove('hidden'));
                     settingsToggles.forEach(toggle => toggle.classList.remove('active'));
+                    // Navigate to dashboard when going back from settings
+                    window.location.href = '/inventory/public/dashboard';
                 });
             }
         });

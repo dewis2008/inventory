@@ -1,16 +1,20 @@
+const targetHost = process.env.BS_TARGET_HOST || "127.0.0.1";
+const bindHost = process.env.BS_HOST || "0.0.0.0";
+
 const config = {
   proxy: {
-    target: "http://localhost:80/inventory/public/dashboard",
+    target: `http://${targetHost}:80/inventory/public/dashboard`,
     proxyReq: [
-      function (proxyReq) {
-        proxyReq.setHeader("Host", "localhost");
-        // Preserve origin for session handling
-        proxyReq.setHeader("X-Forwarded-Host", "localhost:3000");
+      function (proxyReq, req) {
+        // Preserve the original host so cookies and absolute URLs work externally
+        const incomingHost = req.headers.host || `${targetHost}:3000`;
+        proxyReq.setHeader("Host", incomingHost);
+        proxyReq.setHeader("X-Forwarded-Host", incomingHost);
         proxyReq.setHeader("X-Forwarded-Proto", "http");
       },
     ],
     proxyRes: [
-      function (proxyRes, req, res) {
+      function (proxyRes) {
         // Ensure cookies work correctly with proxy
         const setCookieHeader = proxyRes.headers["set-cookie"];
         if (setCookieHeader) {
@@ -23,6 +27,7 @@ const config = {
       },
     ],
   },
+  host: bindHost,
   port: 3000,
   files: ["**/*.php", "**/*.css", "**/*.js", "!node_modules/**/*"],
   notify: true,

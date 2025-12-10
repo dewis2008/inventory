@@ -11,12 +11,17 @@ if (!in_array($activeTab, $allowedTabs, true)) {
 }
 
 $currentUser = $currentUser ?? [];
+$isOAuthUser = $isOAuthUser ?? false;
 $fullName = trim(($currentUser['first_name'] ?? '') . ' ' . ($currentUser['last_name'] ?? '')) ?: 'Your Name';
 $email = $currentUser['email'] ?? 'you@business.com';
-$phone = $currentUser['phone'] ?? '';
 $role = ucfirst($currentUser['role'] ?? 'Administrator');
 $memberSince = isset($currentUser['created_at']) ? date('F j, Y', strtotime($currentUser['created_at'])) : 'N/A';
-$lastLogin = isset($currentUser['last_login']) ? date('M j, Y - g:i A', strtotime($currentUser['last_login'])) : 'N/A';
+$lastLogin = !empty($lastLoginDisplay ?? null)
+  ? $lastLoginDisplay
+  : (isset($currentUser['last_login']) && $currentUser['last_login']
+    ? date('M j, Y - g:i A', strtotime($currentUser['last_login']))
+    : 'N/A');
+$loginLocation = $loginLocationDisplay ?? ($currentUser['last_login_ip'] ?? 'Not available');
 $avatarUrl = !empty($currentUser['avatar']) ? $currentUser['avatar'] : $baseUrl . '/images/default-avatar.png';
 ?>
 
@@ -103,55 +108,84 @@ $avatarUrl = !empty($currentUser['avatar']) ? $currentUser['avatar'] : $baseUrl 
     </div>
   </div>
 
-  <div id="deleteAccountModal" class="modal">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h3><i class="fas fa-exclamation-triangle"></i> Confirm Account Deletion</h3>
+  <div id="deleteAccountModal" class="modal delete-modal">
+    <div class="modal-content delete-modal-content">
+      <div class="modal-header delete-modal-header">
+        <h3><i class="fas fa-user-times"></i> Confirm Account Deletion</h3>
         <span class="close" id="closeModal">&times;</span>
       </div>
-      <div class="modal-body">
-        <div class="warning-message">
-          <p><strong><i class="fas fa-exclamation-circle"></i> FINAL WARNING <i class="fas fa-exclamation-circle"></i></strong></p>
-          <p>You are about to permanently delete your entire account and all associated data. This action <strong>CANNOT BE UNDONE</strong>.</p>
-
-          <div class="deletion-details">
-            <h4>What will be deleted:</h4>
-            <ul>
-              <li><i class="fas fa-check"></i> Your entire personal inventory database</li>
-              <li><i class="fas fa-check"></i> All products, categories, and suppliers</li>
-              <li><i class="fas fa-check"></i> All stock movements and history</li>
-              <li><i class="fas fa-check"></i> All uploaded images and files</li>
-              <li><i class="fas fa-check"></i> All activity logs and notifications</li>
-              <li><i class="fas fa-check"></i> Your user account and login credentials</li>
-            </ul>
+      <div class="modal-body delete-modal-body">
+        <!-- Warning Banner -->
+        <div class="delete-warning-banner">
+          <div class="warning-icon-large">
+            <i class="fas fa-exclamation-triangle"></i>
           </div>
+          <div class="warning-banner-text">
+            <strong>Final Warning</strong>
+            <p>This action is permanent and cannot be undone</p>
+          </div>
+        </div>
 
-          <form id="deleteAccountForm" method="POST" action="/inventory/public/account/delete">
-            <div class="form-group">
-              <label for="password">Enter your password to confirm:</label>
-              <input type="password" id="password" name="password" required class="form-control">
+        <!-- What Will Be Deleted -->
+        <div class="delete-modal-section">
+          <h4><i class="fas fa-trash-alt"></i> What will be deleted</h4>
+          <div class="delete-items-grid">
+            <div class="delete-item">
+              <i class="fas fa-database"></i>
+              <span>Inventory Database</span>
             </div>
+            <div class="delete-item">
+              <i class="fas fa-boxes"></i>
+              <span>Products & Categories</span>
+            </div>
+            <div class="delete-item">
+              <i class="fas fa-exchange-alt"></i>
+              <span>Stock Movements</span>
+            </div>
+            <div class="delete-item">
+              <i class="fas fa-images"></i>
+              <span>Uploaded Files</span>
+            </div>
+            <div class="delete-item">
+              <i class="fas fa-history"></i>
+              <span>Activity Logs</span>
+            </div>
+            <div class="delete-item">
+              <i class="fas fa-user"></i>
+              <span>User Account</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Confirmation Form -->
+        <form id="deleteAccountForm" method="POST" action="/inventory/public/account/delete">
+          <div class="delete-modal-section">
+            <h4><i class="fas fa-shield-alt"></i> Confirm deletion</h4>
 
             <div class="form-group">
-              <label for="confirmation">Type "DELETE" to confirm:</label>
+              <label for="confirmation"><i class="fas fa-keyboard"></i> Type "DELETE" to confirm</label>
               <input type="text" id="confirmation" name="confirmation" required class="form-control" placeholder="DELETE">
             </div>
+          </div>
 
-            <div class="checkbox-group">
+          <div class="delete-modal-section checkbox-section">
+            <div class="checkbox-group delete-checkbox">
               <input type="checkbox" id="understand" required>
-              <label for="understand">I understand that this action cannot be undone and all my data will be permanently lost</label>
+              <label for="understand">
+                I understand this action is permanent and all my data will be lost forever
+              </label>
             </div>
+          </div>
 
-            <div class="modal-actions">
-              <button type="button" class="btn btn-secondary" id="cancelDelete">
-                <i class="fas fa-times"></i> Cancel
-              </button>
-              <button type="submit" class="btn btn-danger" id="confirmDelete" disabled>
-                <i class="fas fa-trash-alt"></i> Delete Account
-              </button>
-            </div>
-          </form>
-        </div>
+          <div class="modal-actions delete-modal-actions">
+            <button type="button" class="btn btn-secondary" id="cancelDelete">
+              <i class="fas fa-arrow-left"></i> Go Back
+            </button>
+            <button type="submit" class="btn btn-danger delete-confirm-btn" id="confirmDelete" disabled>
+              <i class="fas fa-trash-alt"></i> Delete My Account
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   </div>
@@ -237,9 +271,24 @@ $avatarUrl = !empty($currentUser['avatar']) ? $currentUser['avatar'] : $baseUrl 
 
     // Personal Information Form
     const personalInfoForm = document.getElementById('personalInfoForm');
+    const personalFormError = document.getElementById('personalFormError');
+    const firstNameError = document.getElementById('firstNameError');
+    const lastNameError = document.getElementById('lastNameError');
+    const aboutFirstName = document.getElementById('aboutFirstName');
+    const aboutLastName = document.getElementById('aboutLastName');
+    const aboutEmail = document.getElementById('aboutEmail');
+
+    const clearPersonalErrors = () => {
+      if (personalFormError) personalFormError.textContent = '';
+      if (firstNameError) firstNameError.textContent = '';
+      if (lastNameError) lastNameError.textContent = '';
+    };
+
     if (personalInfoForm) {
       personalInfoForm.addEventListener('submit', async function(e) {
         e.preventDefault();
+
+        clearPersonalErrors();
 
         const formData = new FormData(this);
         const data = Object.fromEntries(formData.entries());
@@ -263,17 +312,35 @@ $avatarUrl = !empty($currentUser['avatar']) ? $currentUser['avatar'] : $baseUrl 
               confirmButtonColor: '#4CAF50',
               timer: 2000
             });
+
+            const updated = result.updated_user || {};
+            if (updated.first_name && aboutFirstName) {
+              aboutFirstName.textContent = updated.first_name;
+            }
+            if (updated.last_name && aboutLastName) {
+              aboutLastName.textContent = updated.last_name;
+            }
+            if (updated.email && aboutEmail) {
+              aboutEmail.textContent = updated.email;
+            }
           } else {
-            throw new Error(result.message || 'Update failed');
+            if (result.errors) {
+              if (result.errors.first_name && firstNameError) {
+                firstNameError.textContent = result.errors.first_name;
+              }
+              if (result.errors.last_name && lastNameError) {
+                lastNameError.textContent = result.errors.last_name;
+              }
+            }
+            if (personalFormError && result.message) {
+              personalFormError.textContent = result.message;
+            }
           }
         } catch (error) {
-          console.error('Error updating profile:', error);
-          Swal.fire({
-            icon: 'error',
-            title: 'Update Failed',
-            text: error.message || 'Failed to update personal information',
-            confirmButtonColor: '#d33'
-          });
+          const message = error?.message || 'Failed to update personal information';
+          if (personalFormError) {
+            personalFormError.textContent = message;
+          }
         }
       });
     }
@@ -306,11 +373,6 @@ $avatarUrl = !empty($currentUser['avatar']) ? $currentUser['avatar'] : $baseUrl 
               confirmButtonColor: '#4CAF50',
               timer: 2000
             });
-
-            // Reload if theme changed
-            if (data.theme) {
-              window.location.reload();
-            }
           } else {
             throw new Error(result.message || 'Update failed');
           }
@@ -330,7 +392,6 @@ $avatarUrl = !empty($currentUser['avatar']) ? $currentUser['avatar'] : $baseUrl 
     const profileForm = document.getElementById('profileForm');
     const profileFullName = document.getElementById('profileFullName');
     const profileEmail = document.getElementById('profileEmail');
-    const profilePhone = document.getElementById('profilePhone');
     const profileRole = document.getElementById('profileRole');
     const profileSummaryName = document.getElementById('profileSummaryName');
     const profileSummaryEmail = document.getElementById('profileSummaryEmail');
@@ -341,14 +402,9 @@ $avatarUrl = !empty($currentUser['avatar']) ? $currentUser['avatar'] : $baseUrl 
     const avatarUpload = document.getElementById('avatarUpload');
     const profileAvatarImg = document.getElementById('profileAvatarImg');
     const emailMessage = document.getElementById('emailMessage');
-    const phoneMessage = document.getElementById('phoneMessage');
 
     const validators = {
-      email: (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()),
-      phone: (value) => {
-        if (!value.trim()) return true;
-        return /^[0-9()+\s-]{7,20}$/.test(value.trim());
-      }
+      email: (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
     };
 
     function setFieldState(input, isValid) {
@@ -374,34 +430,23 @@ $avatarUrl = !empty($currentUser['avatar']) ? $currentUser['avatar'] : $baseUrl 
       return isValid;
     }
 
-    function validatePhone() {
-      const isValid = validators.phone(profilePhone.value);
-      setFieldState(profilePhone, isValid);
-      phoneMessage.style.visibility = isValid ? 'hidden' : 'visible';
-      return isValid;
-    }
-
     if (
       profileForm &&
       profileFullName &&
       profileEmail &&
-      profilePhone &&
       profileRole &&
       profileSummaryName &&
       profileSummaryEmail &&
       profileSummaryRole &&
       nameMessage &&
       emailMessage &&
-      phoneMessage &&
       saveProfileBtn
     ) {
       emailMessage.style.visibility = 'hidden';
-      phoneMessage.style.visibility = 'hidden';
       nameMessage.style.visibility = 'hidden';
 
       profileFullName.addEventListener('blur', validateName);
       profileEmail.addEventListener('blur', validateEmail);
-      profilePhone.addEventListener('blur', validatePhone);
 
       profileFullName.addEventListener('input', function() {
         profileSummaryName.textContent = this.value.trim() || 'Your Name';
@@ -419,9 +464,7 @@ $avatarUrl = !empty($currentUser['avatar']) ? $currentUser['avatar'] : $baseUrl 
         event.preventDefault();
         const nameValid = validateName();
         const emailValid = validateEmail();
-        const phoneValid = validatePhone();
-
-        if (!nameValid || !emailValid || !phoneValid) {
+        if (!nameValid || !emailValid) {
           return;
         }
 
@@ -495,121 +538,6 @@ $avatarUrl = !empty($currentUser['avatar']) ? $currentUser['avatar'] : $baseUrl 
           confirmButtonColor: '#0d1b2a',
           width: '600px'
         });
-      });
-    }
-
-    // Toggle 2FA
-    const toggle2FABtn = document.getElementById('toggle2FABtn');
-    if (toggle2FABtn) {
-      toggle2FABtn.addEventListener('click', async function() {
-        const isEnabled = this.textContent.includes('Disable');
-
-        if (isEnabled) {
-          // Disable 2FA
-          const result = await Swal.fire({
-            title: 'Disable Two-Factor Authentication?',
-            text: 'Your account will be less secure without 2FA',
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonText: 'Yes, disable it',
-            cancelButtonText: 'Cancel',
-            confirmButtonColor: '#dc2626',
-            cancelButtonColor: '#64748b'
-          });
-
-          if (result.isConfirmed) {
-            try {
-              const response = await fetch('/inventory/public/settings/disable-2fa', {
-                method: 'POST'
-              });
-
-              const data = await response.json();
-
-              if (data.success) {
-                Swal.fire({
-                  icon: 'success',
-                  title: '2FA Disabled',
-                  text: 'Two-factor authentication has been disabled',
-                  confirmButtonColor: '#4CAF50'
-                }).then(() => window.location.reload());
-              } else {
-                throw new Error(data.message);
-              }
-            } catch (error) {
-              Swal.fire({
-                icon: 'error',
-                title: 'Error',
-                text: error.message || 'Failed to disable 2FA',
-                confirmButtonColor: '#d33'
-              });
-            }
-          }
-        } else {
-          // Enable 2FA
-          Swal.fire({
-            title: '<i class="fas fa-mobile-alt"></i> Enable Two-Factor Authentication',
-            html: `
-              <div style="text-align: center; padding: 1rem;">
-                <p style="margin-bottom: 1.5rem; color: #64748b;">Scan this QR code with your authenticator app</p>
-                <div style="background: #f8fafc; padding: 2rem; border-radius: 12px; display: inline-block;">
-                  <i class="fas fa-qrcode" style="font-size: 150px; color: #667eea;"></i>
-                </div>
-                <p style="margin-top: 1.5rem; color: #64748b; font-size: 0.875rem;">Or enter this code manually: <strong>ABCD-EFGH-IJKL-MNOP</strong></p>
-                <div style="margin-top: 1.5rem;">
-                  <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: #64748b;">Enter 6-digit code</label>
-                  <input id="swal-2faCode" type="text" class="swal2-input" style="width: 200px; margin: 0 auto; text-align: center; font-size: 1.5rem; letter-spacing: 0.5rem;" maxlength="6" placeholder="000000">
-                </div>
-              </div>
-            `,
-            showCancelButton: true,
-            confirmButtonText: '<i class="fas fa-check"></i> Verify & Enable',
-            cancelButtonText: 'Cancel',
-            confirmButtonColor: '#667eea',
-            cancelButtonColor: '#94a3b8',
-            preConfirm: () => {
-              const code = document.getElementById('swal-2faCode').value;
-              if (code.length !== 6) {
-                Swal.showValidationMessage('Please enter a 6-digit code');
-                return false;
-              }
-              return code;
-            }
-          }).then(async (result) => {
-            if (result.isConfirmed) {
-              try {
-                const response = await fetch('/inventory/public/settings/enable-2fa', {
-                  method: 'POST',
-                  headers: {
-                    'Content-Type': 'application/json'
-                  },
-                  body: JSON.stringify({
-                    code: result.value
-                  })
-                });
-
-                const data = await response.json();
-
-                if (data.success) {
-                  Swal.fire({
-                    icon: 'success',
-                    title: '2FA Enabled!',
-                    text: 'Two-factor authentication has been enabled for your account',
-                    confirmButtonColor: '#667eea'
-                  }).then(() => window.location.reload());
-                } else {
-                  throw new Error(data.message);
-                }
-              } catch (error) {
-                Swal.fire({
-                  icon: 'error',
-                  title: 'Error',
-                  text: error.message || 'Failed to enable 2FA',
-                  confirmButtonColor: '#d33'
-                });
-              }
-            }
-          });
-        }
       });
     }
 
@@ -736,22 +664,42 @@ $avatarUrl = !empty($currentUser['avatar']) ? $currentUser['avatar'] : $baseUrl 
     function validateForm() {
       const confirmationValue = confirmationInput.value.trim();
       const isChecked = understandCheckbox.checked;
-      const passwordValue = document.getElementById('password').value.trim();
 
       confirmDeleteBtn.disabled = !(
         confirmationValue === 'DELETE' &&
-        isChecked &&
-        passwordValue.length > 0
+        isChecked
       );
     }
 
     confirmationInput.addEventListener('input', validateForm);
     understandCheckbox.addEventListener('change', validateForm);
-    document.getElementById('password').addEventListener('input', validateForm);
 
     // Inventory Settings handlers
     const saveInventorySettingsBtn = document.getElementById('saveInventorySettings');
     const resetInventorySettingsBtn = document.getElementById('resetInventorySettings');
+    const lowStockThresholdInput = document.getElementById('low-stock-threshold');
+    const defaultCurrencySelect = document.getElementById('default-currency');
+
+    // Dynamic preview updates for inventory settings
+    if (lowStockThresholdInput) {
+      lowStockThresholdInput.addEventListener('input', function() {
+        const value = this.value || 25;
+        const thresholdPreview = document.getElementById('thresholdPreview');
+        const configThreshold = document.getElementById('configThreshold');
+        if (thresholdPreview) thresholdPreview.textContent = value;
+        if (configThreshold) configThreshold.textContent = value + ' units';
+      });
+    }
+
+    if (defaultCurrencySelect) {
+      defaultCurrencySelect.addEventListener('change', function() {
+        const value = this.value;
+        const currentCurrency = document.getElementById('currentCurrency');
+        const configCurrency = document.getElementById('configCurrency');
+        if (currentCurrency) currentCurrency.textContent = value;
+        if (configCurrency) configCurrency.textContent = value;
+      });
+    }
 
     // Save Inventory Settings (Currency and Threshold)
     if (saveInventorySettingsBtn) {

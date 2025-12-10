@@ -24,14 +24,22 @@ class SingleDatabaseManager
 
   private function __construct()
   {
+    // Allow runtime overrides via environment while keeping safe defaults for local dev
     $this->config = [
-      'host' => 'localhost',
-      'user' => 'root',
-      'pass' => '',
-      'charset' => 'utf8mb4',
-      'socket' => '/Applications/XAMPP/xamppfiles/var/mysql/mysql.sock',
-      'shared_db' => 'inventory_shared', // Single database for all users
+      'host' => $this->getEnv('DB_HOST', 'localhost'),
+      'user' => $this->getEnv('DB_USER', 'root'),
+      'pass' => $this->getEnv('DB_PASS', ''),
+      'charset' => $this->getEnv('DB_CHARSET', 'utf8mb4'),
+      'socket' => $this->getEnv('DB_SOCKET', '/Applications/XAMPP/xamppfiles/var/mysql/mysql.sock'),
+      'shared_db' => $this->getEnv('DB_NAME', 'inventory_shared'), // Single database for all users
     ];
+  }
+
+  // Read env values safely with defaults
+  private function getEnv($key, $default = null)
+  {
+    $value = getenv($key);
+    return ($value === false || $value === '') ? $default : $value;
   }
 
   public static function getInstance()
@@ -100,7 +108,7 @@ class SingleDatabaseManager
   /**
    * Create new user account
    *
-   * @param array $userData User data including username, email, password, first_name, last_name
+   * @param array $userData User data including email, password, first_name, last_name
    * @return array Result with success status and user info
    */
   public function createUser($userData)
@@ -147,12 +155,11 @@ class SingleDatabaseManager
 
       // Create user record (no database_name field needed anymore)
       $stmt = $conn->prepare("
-        INSERT INTO users (username, email, password_hash, first_name, last_name, status, oauth_providers, oauth_google_id, oauth_facebook_id, email_verified, verification_token, verification_token_expires_at, created_at)
-        VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?, NOW())
+        INSERT INTO users (email, password_hash, first_name, last_name, oauth_providers, oauth_google_id, oauth_facebook_id, email_verified, verification_token, verification_token_expires_at, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
       ");
 
       $stmt->execute([
-        $userData['username'],
         $userData['email'],
         $hashedPassword,
         $userData['first_name'],
@@ -194,15 +201,15 @@ class SingleDatabaseManager
       $conn = $this->getRawConnection();
 
       $stmt = $conn->prepare("
-        SELECT id, username, email, password_hash, first_name, last_name, created_at, email_verified
+        SELECT id, email, password_hash, first_name, last_name, created_at, email_verified
         FROM users
-        WHERE (email = ? OR username = ?) AND status = 'active'
+        WHERE email = ?
       ");
-      $stmt->execute([$identifier, $identifier]);
+      $stmt->execute([$identifier]);
       $user = $stmt->fetch();
 
       if (!$user) {
-        return ['success' => false, 'message' => 'Invalid username or email'];
+        return ['success' => false, 'message' => 'Invalid email or password'];
       }
 
       if (!password_verify($password, $user['password_hash'])) {
@@ -284,15 +291,15 @@ class SingleDatabaseManager
 
       if ($provider === 'google') {
         $stmt = $conn->prepare("
-          SELECT id, username, email, first_name, last_name, created_at
+          SELECT id, email, first_name, last_name, created_at
           FROM users
-          WHERE oauth_google_id = ? AND status = 'active'
+          WHERE oauth_google_id = ?
         ");
       } elseif ($provider === 'facebook') {
         $stmt = $conn->prepare("
-          SELECT id, username, email, first_name, last_name, created_at
+          SELECT id, email, first_name, last_name, created_at
           FROM users
-          WHERE oauth_facebook_id = ? AND status = 'active'
+          WHERE oauth_facebook_id = ?
         ");
       } else {
         return null;
@@ -319,7 +326,7 @@ class SingleDatabaseManager
       $conn->beginTransaction();
 
       // Get user information
-      $stmt = $conn->prepare("SELECT id FROM users WHERE email = ? AND status = 'active'");
+      $stmt = $conn->prepare("SELECT id FROM users WHERE email = ?");
       $stmt->execute([$email]);
       $user = $stmt->fetch();
 
@@ -333,8 +340,15 @@ class SingleDatabaseManager
       $this->cleanupUserFiles($userId);
 
       // Delete user data from all tables
-      $tables = ['stock_movements', 'products', 'categories', 'suppliers',
-                 'activity_log', 'woocommerce_apis', 'settings'];
+      $tables = [
+        'stock_movements',
+        'products',
+        'categories',
+        'suppliers',
+        'activity_log',
+        'woocommerce_apis',
+        'settings'
+      ];
 
       foreach ($tables as $table) {
         $stmt = $conn->prepare("DELETE FROM {$table} WHERE user_id = ?");
@@ -371,7 +385,7 @@ class SingleDatabaseManager
       $stmt = $conn->prepare("
         SELECT id, email, email_verified, verification_token_expires_at
         FROM users
-        WHERE verification_token = ? AND status = 'active'
+        WHERE verification_token = ?
       ");
       $stmt->execute([$token]);
       $user = $stmt->fetch();
@@ -419,7 +433,7 @@ class SingleDatabaseManager
       $stmt = $conn->prepare("
         SELECT id, email_verified, first_name, last_name
         FROM users
-        WHERE email = ? AND status = 'active'
+        WHERE email = ?
       ");
       $stmt->execute([$email]);
       $user = $stmt->fetch();
@@ -532,198 +546,6 @@ class SingleDatabaseManager
       error_log("Error cleaning up files: " . $e->getMessage());
     }
   }
-
-  /**
-   * Create initial shared database schema
-   * Run this once to set up the shared database
-   */
-  public function createSharedSchema()
-  {
-    $conn = $this->getRawConnection();
-
-    $schemas = [
-      // Users table (no database_name column)
-      "CREATE TABLE IF NOT EXISTS users (
-        id INT PRIMARY KEY AUTO_INCREMENT,
-        username VARCHAR(50) UNIQUE NOT NULL,
-        email VARCHAR(100) UNIQUE NOT NULL,
-        password_hash VARCHAR(255) NOT NULL,
-        first_name VARCHAR(50),
-        last_name VARCHAR(50),
-        phone VARCHAR(20),
-        avatar VARCHAR(255),
-        timezone VARCHAR(50) DEFAULT 'UTC',
-        language VARCHAR(10) DEFAULT 'en',
-        theme VARCHAR(20) DEFAULT 'light',
-        two_factor_secret VARCHAR(255),
-        status ENUM('active', 'inactive') DEFAULT 'active',
-        oauth_providers JSON,
-        oauth_google_id VARCHAR(255),
-        oauth_facebook_id VARCHAR(255),
-        email_verified TINYINT(1) DEFAULT 0,
-        verification_token VARCHAR(64),
-        verification_token_expires_at DATETIME,
-        last_login DATETIME,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        UNIQUE KEY unique_oauth_google (oauth_google_id),
-        UNIQUE KEY unique_oauth_facebook (oauth_facebook_id)
-      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
-
-      // Categories with user_id
-      "CREATE TABLE IF NOT EXISTS categories (
-        id INT PRIMARY KEY AUTO_INCREMENT,
-        user_id INT NOT NULL,
-        name VARCHAR(50) NOT NULL,
-        description TEXT,
-        image VARCHAR(255),
-        status ENUM('active', 'inactive') DEFAULT 'active',
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-        UNIQUE KEY unique_name_per_user (user_id, name),
-        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-        INDEX idx_user_id (user_id)
-      ) ENGINE=InnoDB",
-
-      // Suppliers with user_id
-      "CREATE TABLE IF NOT EXISTS suppliers (
-        id INT PRIMARY KEY AUTO_INCREMENT,
-        user_id INT NOT NULL,
-        name VARCHAR(50) NOT NULL,
-        email VARCHAR(100),
-        phone VARCHAR(20),
-        address TEXT,
-        image VARCHAR(255),
-        status ENUM('active', 'inactive') DEFAULT 'active',
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-        UNIQUE KEY unique_email_per_user (user_id, email),
-        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-        INDEX idx_user_id (user_id)
-      ) ENGINE=InnoDB",
-
-      // Products with user_id
-      "CREATE TABLE IF NOT EXISTS products (
-        id INT PRIMARY KEY AUTO_INCREMENT,
-        user_id INT NOT NULL,
-        name VARCHAR(50) NOT NULL,
-        sku VARCHAR(16) NOT NULL,
-        description TEXT,
-        short_description VARCHAR(500),
-        price DECIMAL(10,2) DEFAULT 0.00,
-        stock INT DEFAULT 0,
-        category_id INT,
-        supplier_id INT,
-        brand VARCHAR(100) DEFAULT NULL,
-        image VARCHAR(255),
-        status ENUM('active', 'inactive') DEFAULT 'active',
-        sale_price DECIMAL(10,2) DEFAULT NULL,
-        sale_date_from DATE DEFAULT NULL,
-        sale_date_to DATE DEFAULT NULL,
-        low_stock_amount INT DEFAULT NULL,
-        product_type VARCHAR(20) DEFAULT 'simple',
-        catalog_visibility VARCHAR(20) DEFAULT 'visible',
-        featured TINYINT(1) DEFAULT 0,
-        virtual TINYINT(1) DEFAULT 0,
-        tax_status VARCHAR(20) DEFAULT 'taxable',
-        tax_class VARCHAR(50) DEFAULT NULL,
-        weight DECIMAL(10,2) DEFAULT NULL,
-        length DECIMAL(10,2) DEFAULT NULL,
-        width DECIMAL(10,2) DEFAULT NULL,
-        height DECIMAL(10,2) DEFAULT NULL,
-        shipping_class VARCHAR(50) DEFAULT NULL,
-        purchase_note VARCHAR(500) DEFAULT NULL,
-        tags TEXT DEFAULT NULL,
-        reviews_allowed TINYINT(1) DEFAULT 1,
-        sold_individually TINYINT(1) DEFAULT 0,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-        UNIQUE KEY unique_sku_per_user (user_id, sku),
-        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-        FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE SET NULL,
-        FOREIGN KEY (supplier_id) REFERENCES suppliers(id) ON DELETE SET NULL,
-        INDEX idx_user_id (user_id),
-        INDEX idx_sku (sku),
-        INDEX idx_category (category_id),
-        INDEX idx_supplier (supplier_id),
-        INDEX idx_brand (brand),
-        INDEX idx_featured (featured),
-        INDEX idx_product_type (product_type)
-      ) ENGINE=InnoDB",
-
-      // Stock movements with user_id
-      "CREATE TABLE IF NOT EXISTS stock_movements (
-        id INT PRIMARY KEY AUTO_INCREMENT,
-        user_id INT NOT NULL,
-        product_id INT NOT NULL,
-        quantity INT NOT NULL,
-        type ENUM('in', 'out') NOT NULL,
-        reference VARCHAR(100),
-        notes TEXT,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-        FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
-        INDEX idx_user_id (user_id),
-        INDEX idx_product (product_id),
-        INDEX idx_type (type),
-        INDEX idx_created (created_at)
-      ) ENGINE=InnoDB",
-
-      // Activity log with user_id
-      "CREATE TABLE IF NOT EXISTS activity_log (
-        id INT PRIMARY KEY AUTO_INCREMENT,
-        user_id INT NOT NULL,
-        item_type VARCHAR(50) NOT NULL,
-        item_name VARCHAR(200) NOT NULL,
-        action VARCHAR(100) NOT NULL,
-        timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-        INDEX idx_user_id (user_id),
-        INDEX idx_item_type (item_type),
-        INDEX idx_timestamp (timestamp)
-      ) ENGINE=InnoDB",
-
-      // WooCommerce APIs with user_id
-      "CREATE TABLE IF NOT EXISTS woocommerce_apis (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        user_id INT NOT NULL,
-        name VARCHAR(100) NOT NULL,
-        store_url VARCHAR(255) NOT NULL,
-        consumer_key VARCHAR(255) NOT NULL,
-        consumer_secret VARCHAR(255) NOT NULL,
-        app_username VARCHAR(191) NULL,
-        app_password VARCHAR(255) NULL,
-        is_active BOOLEAN DEFAULT 1,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-        UNIQUE KEY unique_api (user_id, name),
-        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-        INDEX idx_user_id (user_id)
-      ) ENGINE=InnoDB",
-
-      // Settings with user_id
-      "CREATE TABLE IF NOT EXISTS settings (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        user_id INT NOT NULL,
-        setting_key VARCHAR(100) NOT NULL,
-        setting_value TEXT,
-        data_type ENUM('string', 'number', 'boolean', 'json') DEFAULT 'string',
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-        UNIQUE KEY unique_setting (user_id, setting_key),
-        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-        INDEX idx_user_id (user_id)
-      ) ENGINE=InnoDB"
-    ];
-
-    foreach ($schemas as $schema) {
-      $conn->exec($schema);
-    }
-
-    // Create auth tables
-    $this->ensureAuthTablesExist();
-
-    return true;
-  }
 }
 
 /**
@@ -770,12 +592,4 @@ function getMasterConnection()
 {
   $manager = SingleDatabaseManager::getInstance();
   return $manager->getMasterConnection();
-}
-
-/**
- * Get database manager instance
- */
-function getDatabaseManager()
-{
-  return SingleDatabaseManager::getInstance();
 }

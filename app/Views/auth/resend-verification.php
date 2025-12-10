@@ -80,7 +80,7 @@
               </span>
               <input type="email" class="form-control <?php echo isset($errors['email']) ? 'is-invalid' : ''; ?>" id="email" name="email"
                 placeholder="Enter your registered email address" autofocus required
-                value="<?php echo htmlspecialchars($formData['email'] ?? $_POST['email'] ?? ''); ?>">
+                value="<?php echo htmlspecialchars($formData['email'] ?? $_GET['email'] ?? $_POST['email'] ?? ''); ?>">
             </div>
             <?php if (isset($errors['email'])): ?>
               <div class="field-error">

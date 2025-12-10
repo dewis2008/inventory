@@ -411,23 +411,54 @@ body {
 }
 
 .general-error {
-  background: rgba(239, 68, 68, 0.1);
+  background: linear-gradient(
+    135deg,
+    rgba(239, 68, 68, 0.15) 0%,
+    rgba(239, 68, 68, 0.08) 100%
+  );
   color: #dc2626;
-  border: 1px solid rgba(239, 68, 68, 0.2);
-  border-radius: 8px;
-  padding: 0.75rem 1rem;
+  border: 1px solid rgba(239, 68, 68, 0.25);
+  border-radius: 10px;
+  padding: 0.875rem 1rem;
   margin-bottom: 1rem;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
   font-size: 0.875rem;
   font-weight: 500;
-  line-height: 1.4;
+  line-height: 1.5;
 }
 
-.general-error i {
+.general-error > i {
   font-size: 1rem;
-  flex-shrink: 0;
+  margin-right: 0.5rem;
+}
+
+/* Resend verification prompt inside error message */
+.resend-verification-prompt {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(220, 38, 38, 0.2);
+}
+
+.resend-verification-prompt a {
+  color: #1976d2;
+  text-decoration: none;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  transition: all 0.2s ease;
+  padding: 0.4rem 0.75rem;
+  background: rgba(25, 118, 210, 0.1);
+  border-radius: 6px;
+}
+
+.resend-verification-prompt a:hover {
+  background: rgba(25, 118, 210, 0.2);
+  color: #0d47a1;
+  text-decoration: none;
+}
+
+.resend-verification-prompt a i {
+  font-size: 0.8rem;
 }
 
 .form-control.is-invalid {
