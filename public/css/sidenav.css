@@ -1,12 +1,15 @@
-@import url("https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,300;1,400;1,500;1,600;1,700;1,800&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Open+Sans:wght@300;400;500;600;700;800&display=swap");
+
+* {
+  box-sizing: border-box;
+}
 
 body {
   margin: 0;
   padding: 0;
-  font-family: "Open Sans", sans-serif !important;
+  font-family: "Open Sans", sans-serif;
 }
 
-/* Prevent scrolling when modals/menus are open */
 body.no-scroll {
   overflow: hidden !important;
   position: fixed;
@@ -14,200 +17,353 @@ body.no-scroll {
   height: 100%;
 }
 
-.logo-section img {
-  margin-top: 40px;
-}
-
+/* Sidenav Container */
 .sidenav {
   height: 100vh;
   width: 250px;
   position: fixed;
   z-index: 999350;
   left: 0;
-  background-color: #1a1a1a;
+  top: 0;
+  background: linear-gradient(180deg, #0d1b2a 0%, #1b263b 50%, #0d1b2a 100%);
   overflow-x: hidden;
+  overflow-y: auto;
   transition: transform 0.3s ease;
-  box-shadow: 2px 0 5px rgba(0, 0, 0, 0.2);
+  box-shadow: 4px 0 25px rgba(0, 0, 0, 0.3);
   display: flex;
   flex-direction: column;
 }
 
-.sidenav a {
-  padding: 15px 25px;
-  text-decoration: none;
-  font-size: 14px;
-  color: #818181;
-  display: block;
-  transition: all 0.3s ease;
-  border-left: 3px solid transparent;
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  gap: 10px;
+/* Custom Scrollbar */
+.sidenav::-webkit-scrollbar {
+  width: 6px;
 }
 
-.sidenav a::after {
+.sidenav::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.sidenav::-webkit-scrollbar-thumb {
+  background: rgba(25, 118, 210, 0.3);
+  border-radius: 3px;
+}
+
+.sidenav::-webkit-scrollbar-thumb:hover {
+  background: rgba(25, 118, 210, 0.5);
+}
+
+/* Logo Section */
+.logo-section {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 1.75rem 1.5rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(
+    135deg,
+    rgba(25, 118, 210, 0.1) 0%,
+    transparent 100%
+  );
+}
+
+.logo-section img {
+  max-width: 160px;
+  height: auto;
+  filter: brightness(1.1);
+  transition: all 0.3s ease;
+}
+
+.logo-section img:hover {
+  filter: brightness(1.2);
+  transform: scale(1.02);
+}
+
+/* Navigation Links Base Style */
+.sidenav a {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 0.875rem 1.5rem;
+  text-decoration: none;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.7);
+  transition: all 0.3s ease;
+  position: relative;
+  border-left: 3px solid transparent;
+}
+
+.sidenav a::before {
   content: "";
   position: absolute;
   left: 0;
-  bottom: 0;
-  height: 1px;
+  top: 0;
+  height: 100%;
   width: 0;
-  background-color: #4caf50;
+  background: linear-gradient(
+    90deg,
+    rgba(25, 118, 210, 0.15) 0%,
+    transparent 100%
+  );
   transition: width 0.3s ease;
 }
 
-.sidenav a:hover::after {
+.sidenav a:hover::before {
   width: 100%;
 }
 
 .sidenav a:hover {
-  color: #f1f1f1;
-  background-color: #222;
-  border-left: 3px solid #4caf50;
-  padding-left: 30px;
+  color: #ffffff;
+  background: rgba(25, 118, 210, 0.1);
+  border-left-color: #1976d2;
+  padding-left: 1.75rem;
 }
 
 .sidenav a i {
-  margin-right: 10px;
-  transition: all 0.3s ease;
   width: 20px;
   text-align: center;
+  font-size: 1rem;
+  transition: all 0.3s ease;
+  color: rgba(255, 255, 255, 0.5);
 }
 
 .sidenav a:hover i {
-  transform: scale(1.2);
-  color: #4caf50;
+  color: #42a5f5;
+  transform: scale(1.15);
 }
 
-/* Main Navigation Group */
-.sidenav .main-nav {
+/* Active State */
+.sidenav a.active {
+  color: #ffffff;
+  background: linear-gradient(
+    90deg,
+    rgba(25, 118, 210, 0.2) 0%,
+    rgba(25, 118, 210, 0.05) 100%
+  );
+  border-left-color: #1976d2;
+}
+
+.sidenav a.active::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 60%;
+  background: linear-gradient(180deg, #1976d2, #42a5f5);
+  border-radius: 2px 0 0 2px;
+}
+
+.sidenav a.active i {
+  color: #42a5f5;
+}
+
+/* Main Navigation */
+.main-nav {
   flex: 0 0 auto;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-/* Quick Actions Wrapper */
-.sidenav .quick-actions-wrapper {
+.main-nav.hidden {
+  display: none;
+}
+
+/* Settings Navigation */
+.settings-nav {
+  display: none;
+  flex-direction: column;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.settings-nav.active {
+  display: flex;
+}
+
+/* Back Button */
+.back-button {
+  background: linear-gradient(
+    90deg,
+    rgba(25, 118, 210, 0.2) 0%,
+    rgba(25, 118, 210, 0.05) 100%
+  ) !important;
+  border-left-color: #1976d2 !important;
+  font-weight: 600 !important;
+  color: #ffffff !important;
+  margin-bottom: 0.5rem !important;
+}
+
+.back-button:hover {
+  background: linear-gradient(
+    90deg,
+    rgba(25, 118, 210, 0.3) 0%,
+    rgba(25, 118, 210, 0.1) 100%
+  ) !important;
+}
+
+.back-button i {
+  color: #42a5f5 !important;
+}
+
+/* Quick Actions */
+.quick-actions-wrapper {
   flex: 1;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  padding-bottom: 20px;
+  padding-bottom: 1rem;
 }
 
-/* Quick Actions Styles */
-.sidenav .quick-actions {
+.quick-actions {
   width: 100%;
 }
 
-.sidenav .divider {
-  margin: 15px 20px;
+.quick-actions-title {
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  padding: 0 1.5rem;
+  margin: 0 0 0.5rem 0;
+}
+
+.divider {
+  margin: 0.75rem 1.5rem;
   border: none;
-  border-top: 1px solid #404040;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-.sidenav .quick-actions a {
-  padding: 12px 25px;
-  background: linear-gradient(to right, transparent, rgba(76, 175, 80, 0.1));
-  background-size: 200% 100%;
-  background-position: left bottom;
-  transition: all 0.3s ease;
-  margin: 5px 15px;
-  border-radius: 6px;
+.quick-actions a {
+  margin: 0.25rem 0.75rem;
+  padding: 0.75rem 1rem !important;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-left: 3px solid transparent !important;
 }
 
-.sidenav .quick-actions a:hover {
-  background-position: right bottom;
-  padding-left: 30px;
+.quick-actions a:hover {
+  background: rgba(25, 118, 210, 0.15);
+  border-color: rgba(25, 118, 210, 0.3);
+  border-left-color: #1976d2 !important;
+  padding-left: 1.25rem !important;
 }
 
-.sidenav .quick-actions a:last-child {
-  margin-bottom: 20px;
+.quick-actions a.active {
+  background: rgba(25, 118, 210, 0.15);
+  border-color: rgba(25, 118, 210, 0.3);
+  border-left-color: #1976d2 !important;
 }
 
-.sidenav .quick-actions a:last-child:hover {
-  color: #ff4444;
-  border-left-color: #ff4444;
+/* Logout Button Special Style */
+.quick-actions a:last-child {
+  margin-top: 0.5rem;
+  margin-bottom: 0.5rem;
+  background: rgba(239, 68, 68, 0.05);
+  border-color: rgba(239, 68, 68, 0.1);
 }
 
-.sidenav .quick-actions a:last-child:hover i {
-  color: #ff4444;
+.quick-actions a:last-child i {
+  color: rgba(239, 68, 68, 0.7);
 }
 
-/* Main content adjustment */
-.main {
-  margin-left: 250px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 0rem 1rem 0rem 1rem;
+.quick-actions a:last-child:hover {
+  background: rgba(239, 68, 68, 0.15);
+  border-color: rgba(239, 68, 68, 0.3);
+  border-left-color: #ef4444 !important;
+  color: #fca5a5;
 }
 
-.main h1 {
-  text-align: center;
-  margin-bottom: 20px;
-  width: 100%;
-  max-width: 800px;
-}
-
-.main p {
-  width: 100%;
-  max-width: 800px;
+.quick-actions a:last-child:hover i {
+  color: #ef4444;
 }
 
 /* Mobile Menu Button */
 .mobile-menu-btn {
   display: none;
   position: fixed;
-  top: 5px;
-  right: 15px;
-  background: rgba(26, 26, 26, 0.95);
-  color: #f1f1f1;
-  border: none;
-  padding: 0;
-  font-size: 20px;
+  top: 8px;
+  right: 12px;
+  width: 44px;
+  height: 44px;
+  background: linear-gradient(135deg, #1b263b 0%, #0d1b2a 100%);
+  color: #ffffff;
+  border: 2px solid rgba(25, 118, 210, 0.3);
+  border-radius: 12px;
+  font-size: 1.125rem;
   cursor: pointer;
   z-index: 999400;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
   transition: all 0.3s ease;
-  backdrop-filter: blur(10px);
-  overflow: hidden;
-  width: 45px;
-  height: 45px;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
 }
 
-/* Mobile Header Menu Button (for header actions) */
+.mobile-menu-btn .menu-icon,
+.mobile-menu-btn .close-icon {
+  transition: all 0.3s ease;
+  position: relative;
+}
+
+.mobile-menu-btn .close-icon {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-180deg) scale(0);
+  opacity: 0;
+}
+
+.mobile-menu-btn.active .menu-icon {
+  transform: rotate(180deg) scale(0);
+  opacity: 0;
+}
+
+.mobile-menu-btn.active .close-icon {
+  transform: translate(-50%, -50%) rotate(0) scale(1);
+  opacity: 1;
+}
+
+.mobile-menu-btn:hover {
+  background: linear-gradient(135deg, #1976d2 0%, #1565c0 100%);
+  border-color: #1976d2;
+  box-shadow: 0 4px 20px rgba(25, 118, 210, 0.4);
+  transform: scale(1.05);
+}
+
+.mobile-menu-btn:active {
+  transform: scale(0.95);
+}
+
+/* Mobile Header Menu Button */
 .mobile-header-menu-btn {
   display: none;
   position: fixed;
-  top: 5px;
-  left: 15px;
-  background: rgba(26, 26, 26, 0.95);
-  color: #f1f1f1;
-  border: none;
-  padding: 0;
-  font-size: 20px;
+  top: 8px;
+  left: 12px;
+  width: 44px;
+  height: 44px;
+  background: linear-gradient(135deg, #1b263b 0%, #0d1b2a 100%);
+  color: #ffffff;
+  border: 2px solid rgba(25, 118, 210, 0.3);
+  border-radius: 12px;
+  font-size: 1.125rem;
   cursor: pointer;
   z-index: 999300;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
   transition: all 0.3s ease;
-  backdrop-filter: blur(10px);
-  overflow: hidden;
-  width: 45px;
-  height: 45px;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
 }
 
 .mobile-header-menu-btn .menu-icon,
 .mobile-header-menu-btn .close-icon {
   transition: all 0.3s ease;
   position: relative;
-  display: inline-block;
 }
 
 .mobile-header-menu-btn .close-icon {
@@ -229,321 +385,60 @@ body.no-scroll {
 }
 
 .mobile-header-menu-btn:hover {
-  color: #4caf50;
-  background: rgba(17, 17, 17, 0.95);
-  box-shadow: 0 4px 15px rgba(76, 175, 80, 0.2);
+  background: linear-gradient(135deg, #1976d2 0%, #1565c0 100%);
+  border-color: #1976d2;
+  box-shadow: 0 4px 20px rgba(25, 118, 210, 0.4);
 }
 
 .mobile-header-menu-btn:active {
   transform: scale(0.95);
 }
 
-/* Icon animations */
-.mobile-menu-btn .menu-icon,
-.mobile-menu-btn .close-icon {
-  transition: all 0.3s ease;
-  position: relative;
-  display: inline-block;
-}
-
-.mobile-menu-btn .close-icon {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%) rotate(-180deg) scale(0);
-  opacity: 0;
-}
-
-.mobile-menu-btn.active .menu-icon {
-  transform: rotate(180deg) scale(0);
-  opacity: 0;
-}
-
-.mobile-menu-btn.active .close-icon {
-  transform: translate(-50%, -50%) rotate(0) scale(1);
-  opacity: 1;
-}
-
-/* Hover effects */
-.mobile-menu-btn:hover {
-  color: #4caf50;
-  background: rgba(17, 17, 17, 0.95);
-  box-shadow: 0 4px 15px rgba(76, 175, 80, 0.2);
-}
-
-/* Click animation */
-.mobile-menu-btn:active {
-  transform: scale(0.95);
-}
-
-/* Button background animation */
-.mobile-menu-btn::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(
-    45deg,
-    rgba(76, 175, 80, 0.1),
-    rgba(76, 175, 80, 0),
-    rgba(76, 175, 80, 0.1)
-  );
-  transform: translateX(-100%);
-  transition: transform 0.6s ease;
-}
-
-.mobile-menu-btn:hover::before {
-  transform: translateX(100%);
-}
-
-@media screen and (max-width: 768px) {
-  .mobile-menu-btn {
-    display: flex !important;
-  }
-
-  /* Hide mobile action button by default on mobile */
-  .mobile-header-menu-btn {
-    display: none !important;
-  }
-}
-
-/* Overlay */
-.menu-overlay,
-.mobile-overlay {
+/* Mobile Overlay */
+.mobile-overlay,
+.menu-overlay {
   display: none;
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(0, 0, 0, 0.5);
+  background: rgba(13, 27, 42, 0.8);
   z-index: 999340;
-  backdrop-filter: blur(4px);
+  backdrop-filter: blur(8px);
   transition: all 0.3s ease;
   opacity: 0;
   visibility: hidden;
 }
 
-.menu-overlay.active,
-.mobile-overlay.active {
+.mobile-overlay.active,
+.menu-overlay.active {
   opacity: 1;
   visibility: visible;
 }
 
-/* Media query for mobile devices */
-@media screen and (max-width: 768px) {
-  .mobile-menu-btn {
-    display: block;
-    top: 7px;
-  }
-
-  .sidenav {
-    width: 280px;
-    transform: translateX(-100%);
-    left: 0;
-    right: auto;
-    transition: transform 0.3s ease;
-  }
-
-  .sidenav.active {
-    transform: translateX(0);
-  }
-
-  .menu-overlay.active,
-  .mobile-overlay.active {
-    display: block;
-  }
-
-  .main {
-    margin-left: 0;
-  }
-
-  .main h1 {
-    max-width: 600px;
-    margin-top: 50px;
-  }
-
-  .main p {
-    max-width: 600px;
-    padding: 0 15px;
-  }
-
-  /* Fix quick actions positioning */
-  .sidenav .quick-actions {
-    position: relative;
-    width: 100%;
-    bottom: auto;
-    left: 0;
-    padding-bottom: 10px;
-  }
-
-  .sidenav a .tooltip {
-    position: absolute;
-    left: 100%;
-    top: 50%;
-    transform: translateY(-50%);
-    background: rgba(0, 0, 0, 0.8);
-    padding: 5px 10px;
-    border-radius: 4px;
-    font-size: 14px;
-    opacity: 0;
-    visibility: hidden;
-    transition: all 0.3s ease;
-    display: block;
-  }
-
-  .sidenav a:hover .tooltip {
-    opacity: 1;
-    visibility: visible;
-  }
-}
-
-/* Additional mobile adjustments for smaller screens */
-@media screen and (max-width: 480px) {
-  .mobile-menu-btn {
-    right: 10px;
-    width: 45px;
-    height: 45px;
-    top: 5px;
-  }
-
-  .mobile-header-menu-btn {
-    left: 10px;
-    width: 45px;
-    height: 45px;
-    top: 5px;
-  }
-
-  .sidenav {
-    width: 260px;
-  }
-
-  .sidenav a {
-    padding: 12px 20px;
-    font-size: 13px;
-  }
-
-  .sidenav .quick-actions a {
-    padding: 10px 20px;
-    margin: 4px 12px;
-  }
-
-  .logo-section img {
-    max-width: 150px;
-  }
-
-  .sidenav .quick-actions-wrapper {
-    display: block;
-  }
-}
-
-/* Add active state for current page */
-.sidenav a.active {
-  color: #4caf50;
-  background-color: rgba(76, 175, 80, 0.1);
-  border-left: 3px solid #4caf50;
-}
-
-/* Add logo section */
-.logo-section {
+/* Main Content */
+.main {
+  margin-left: 250px;
   display: flex;
-  justify-content: center;
-  margin-bottom: 40px;
-}
-
-.logo-section img {
-  max-width: 180px;
-  height: auto;
-  object-fit: contain;
-}
-
-.quick-actions-title {
-  color: #6c757d;
-  font-size: 14px;
-  font-weight: 600;
-  text-transform: uppercase;
-  padding: 0 1rem;
-  margin: 1rem 0 0.5rem 0;
-  letter-spacing: 0.5px;
-}
-
-/* Collapsible Settings Menu */
-.nav-item-with-submenu {
-  position: relative;
-}
-
-.submenu-arrow {
-  margin-left: auto;
-  font-size: 12px;
-  transition: transform 0.3s ease;
-}
-
-.nav-item-settings.active .submenu-arrow {
-  transform: rotate(180deg);
-}
-
-.submenu {
-  max-height: 0;
-  overflow: hidden;
-  transition: max-height 0.3s ease;
-  background-color: #0f0f0f;
-}
-
-.submenu.active {
-  max-height: 400px;
-}
-
-.submenu a {
-  padding: 12px 20px 12px 50px !important;
-  font-size: 13px;
-  color: #999;
-  border-left: none !important;
-}
-
-.submenu a:hover {
-  color: #f1f1f1;
-  background-color: #1a1a1a;
-  padding-left: 55px !important;
-  border-left: none !important;
-}
-
-.submenu a i {
-  font-size: 12px;
-  margin-right: 8px;
-}
-
-/* Settings Navigation Switching */
-.main-nav.hidden {
-  display: none;
-}
-
-.settings-nav {
-  display: none;
   flex-direction: column;
+  align-items: center;
+  padding: 0 1rem;
 }
 
-.settings-nav.active {
-  display: flex;
+.main h1 {
+  text-align: center;
+  margin-bottom: 20px;
+  width: 100%;
+  max-width: 800px;
 }
 
-.back-button {
-  background-color: #2a2a2a !important;
-  border-left: 3px solid #4caf50 !important;
-  font-weight: 600 !important;
-  margin-bottom: 10px !important;
+.main p {
+  width: 100%;
+  max-width: 800px;
 }
 
-.back-button:hover {
-  background-color: #333 !important;
-}
-
-.back-button i {
-  margin-right: 10px;
-}
-
-/* Override collapsible styles */
+/* Submenu Styles (Hidden by Default) */
 .nav-item-with-submenu {
   display: block;
 }
@@ -554,4 +449,122 @@ body.no-scroll {
 
 .submenu {
   display: none;
+}
+
+/* ============================================
+   RESPONSIVE STYLES
+   ============================================ */
+
+@media screen and (max-width: 768px) {
+  .mobile-menu-btn {
+    display: flex !important;
+  }
+
+  .mobile-header-menu-btn {
+    display: none !important;
+  }
+
+  .sidenav {
+    width: 280px;
+    transform: translateX(-100%);
+    box-shadow: 8px 0 40px rgba(0, 0, 0, 0.5);
+  }
+
+  .sidenav.active {
+    transform: translateX(0);
+  }
+
+  .mobile-overlay.active,
+  .menu-overlay.active {
+    display: block;
+  }
+
+  .main {
+    margin-left: 0;
+  }
+
+  .main h1 {
+    max-width: 600px;
+    margin-top: 60px;
+  }
+
+  .main p {
+    max-width: 600px;
+    padding: 0 15px;
+  }
+
+  .quick-actions-wrapper {
+    display: block;
+    padding-bottom: 1.5rem;
+  }
+}
+
+@media screen and (max-width: 480px) {
+  .mobile-menu-btn {
+    right: 10px;
+    width: 42px;
+    height: 42px;
+    top: 6px;
+    border-radius: 10px;
+  }
+
+  .mobile-header-menu-btn {
+    left: 10px;
+    width: 42px;
+    height: 42px;
+    top: 6px;
+    border-radius: 10px;
+  }
+
+  .sidenav {
+    width: 260px;
+  }
+
+  .sidenav a {
+    padding: 0.75rem 1.25rem;
+    font-size: 0.8125rem;
+  }
+
+  .logo-section {
+    padding: 1.25rem 1rem;
+  }
+
+  .logo-section img {
+    max-width: 140px;
+  }
+
+  .quick-actions a {
+    padding: 0.625rem 0.875rem !important;
+    margin: 0.25rem 0.625rem;
+  }
+
+  .quick-actions-title {
+    padding: 0 1.25rem;
+    font-size: 0.625rem;
+  }
+
+  .divider {
+    margin: 0.625rem 1.25rem;
+  }
+}
+
+@media screen and (max-width: 360px) {
+  .sidenav {
+    width: 240px;
+  }
+
+  .sidenav a {
+    padding: 0.625rem 1rem;
+    font-size: 0.75rem;
+    gap: 0.625rem;
+  }
+
+  .sidenav a i {
+    font-size: 0.875rem;
+    width: 18px;
+  }
+
+  .logo-section img {
+    max-width: 120px;
+  }
 }

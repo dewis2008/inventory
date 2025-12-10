@@ -20,10 +20,11 @@
     <!-- Main Navigation -->
     <div class="main-nav">
         <a href="/inventory/public/dashboard" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/dashboard') !== false) ? 'class="active"' : ''; ?>>
-            <i class="fas fa-tachometer-alt"></i> Dashboard
+            <i class="fas fa-tachometer-alt"></i>
+            <span>Dashboard</span>
         </a>
         <?php
-        // Build products link that preserves current search/filter/sort/per_page (page intentionally reset via JS)
+        // Build products link that preserves current search/filter/sort/per_page
         $productsLink = "/inventory/public/products";
         if (strpos($_SERVER['REQUEST_URI'], '/inventory/public/products') !== false) {
             $currentQuery = $_SERVER['QUERY_STRING'] ?? '';
@@ -41,7 +42,8 @@
         }
         ?>
         <a href="<?= $productsLink ?>" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/products') !== false) ? 'class="active"' : ''; ?>>
-            <i class="fas fa-box"></i> Products
+            <i class="fas fa-box"></i>
+            <span>Products</span>
         </a>
         <?php
         // Build categories link preserving search/status/sort/per_page
@@ -62,7 +64,8 @@
         }
         ?>
         <a href="<?= $categoriesLink ?>" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/categories') !== false) ? 'class="active"' : ''; ?>>
-            <i class="fas fa-tags"></i> Categories
+            <i class="fas fa-tags"></i>
+            <span>Categories</span>
         </a>
         <?php
         // Build suppliers link preserving search/status/sort/per_page
@@ -83,7 +86,8 @@
         }
         ?>
         <a href="<?= $suppliersLink ?>" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/suppliers') !== false) ? 'class="active"' : ''; ?>>
-            <i class="fas fa-truck"></i> Suppliers
+            <i class="fas fa-truck"></i>
+            <span>Suppliers</span>
         </a>
         <?php
         // Build stock movements link preserving search/in-out/sort/per_page
@@ -104,32 +108,40 @@
         }
         ?>
         <a href="<?= $stockMovementsLink ?>" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/stock-movements') !== false) ? 'class="active"' : ''; ?>>
-            <i class="fas fa-exchange-alt"></i> Stock Movements
+            <i class="fas fa-exchange-alt"></i>
+            <span>Stock Movements</span>
         </a>
         <a href="#" class="nav-item-settings" id="settingsToggle" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/settings') !== false) ? 'class="active"' : ''; ?>>
-            <i class="fas fa-cog"></i> Settings
+            <i class="fas fa-cog"></i>
+            <span>Settings</span>
         </a>
     </div>
 
     <!-- Settings Navigation (Hidden by default) -->
     <div class="settings-nav" id="settingsNav">
         <a href="#" class="back-button" id="backToMain">
-            <i class="fas fa-arrow-left"></i> Settings
+            <i class="fas fa-arrow-left"></i>
+            <span>Settings</span>
         </a>
         <a href="/inventory/public/settings?tab=account" <?php echo (strpos($_SERVER['REQUEST_URI'], '/settings') !== false && (!isset($_GET['tab']) || $_GET['tab'] === 'account')) ? 'class="active"' : ''; ?>>
-            <i class="fas fa-user-circle"></i> Profile
+            <i class="fas fa-user-circle"></i>
+            <span>Profile</span>
         </a>
         <a href="/inventory/public/settings?tab=inventory" <?php echo (isset($_GET['tab']) && $_GET['tab'] === 'inventory') ? 'class="active"' : ''; ?>>
-            <i class="fas fa-boxes"></i> Inventory
+            <i class="fas fa-boxes"></i>
+            <span>Inventory</span>
         </a>
         <a href="/inventory/public/settings?tab=woocommerce" <?php echo (isset($_GET['tab']) && $_GET['tab'] === 'woocommerce') ? 'class="active"' : ''; ?>>
-            <i class="fas fa-plug"></i> Integration
+            <i class="fas fa-plug"></i>
+            <span>Integration</span>
         </a>
         <a href="/inventory/public/settings?tab=data" <?php echo (isset($_GET['tab']) && $_GET['tab'] === 'data') ? 'class="active"' : ''; ?>>
-            <i class="fas fa-database"></i> Data
+            <i class="fas fa-database"></i>
+            <span>Data</span>
         </a>
         <a href="/inventory/public/settings?tab=danger" <?php echo (isset($_GET['tab']) && $_GET['tab'] === 'danger') ? 'class="active"' : ''; ?>>
-            <i class="fas fa-exclamation-triangle"></i> Danger Zone
+            <i class="fas fa-exclamation-triangle"></i>
+            <span>Danger Zone</span>
         </a>
     </div>
 
@@ -139,19 +151,24 @@
             <h3 class="quick-actions-title">Quick Actions</h3>
             <hr class="divider">
             <a href="/inventory/public/products/new" <?php echo ($_SERVER['REQUEST_URI'] === '/inventory/public/products/new') ? 'class="active"' : ''; ?>>
-                <i class="fas fa-box-open"></i> Add Product
+                <i class="fas fa-plus-circle"></i>
+                <span>Add Product</span>
             </a>
             <a href="/inventory/public/categories/new" <?php echo ($_SERVER['REQUEST_URI'] === '/inventory/public/categories/new') ? 'class="active"' : ''; ?>>
-                <i class="fas fa-tag"></i> Add Category
+                <i class="fas fa-folder-plus"></i>
+                <span>Add Category</span>
             </a>
             <a href="/inventory/public/suppliers/new" <?php echo ($_SERVER['REQUEST_URI'] === '/inventory/public/suppliers/new') ? 'class="active"' : ''; ?>>
-                <i class="fas fa-truck-loading"></i> Add Supplier
+                <i class="fas fa-user-plus"></i>
+                <span>Add Supplier</span>
             </a>
             <a href="/inventory/public/stock-movements/new" <?php echo (strpos($_SERVER['REQUEST_URI'], '/inventory/public/stock-movements/new') !== false) ? 'class="active"' : ''; ?>>
-                <i class="fas fa-exchange-alt"></i> Add Movement
+                <i class="fas fa-arrow-right-arrow-left"></i>
+                <span>Add Movement</span>
             </a>
             <a href="/inventory/public/logout">
-                <i class="fas fa-sign-out-alt"></i> Logout
+                <i class="fas fa-sign-out-alt"></i>
+                <span>Logout</span>
             </a>
         </div>
     </div>
@@ -170,12 +187,9 @@
 
         // Auto-open settings menu if we're on a settings page
         const currentPath = window.location.pathname;
-        const currentSearch = window.location.search;
         if (currentPath.includes('/settings')) {
             mainNavs.forEach(nav => nav.classList.add('hidden'));
             settingsNavs.forEach(nav => nav.classList.add('active'));
-
-            // Also highlight the settings toggle button
             settingsToggles.forEach(toggle => toggle.classList.add('active'));
         }
 
