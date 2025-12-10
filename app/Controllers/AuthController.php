@@ -8,7 +8,7 @@ use Exception;
 use League\OAuth2\Client\Provider\Google;
 use League\OAuth2\Client\Provider\Facebook;
 
-require_once __DIR__ . '/../../config/user_database.php';
+require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../config/security.php';
 require_once __DIR__ . '/../../config/oauth.php';
 require_once __DIR__ . '/../../config/email.php';
@@ -137,7 +137,7 @@ class AuthController
     }
 
     try {
-      $manager = \UserDatabaseManager::getInstance();
+      $manager = \SingleDatabaseManager::getInstance();
       $result = $manager->loginUser($identifier, $password);
 
       if ($result['success']) {
@@ -303,7 +303,7 @@ class AuthController
 
     try {
       // Create user with their own database
-      $manager = \UserDatabaseManager::getInstance();
+      $manager = \SingleDatabaseManager::getInstance();
 
       // Prepare user data for account creation
       $userData = [
@@ -649,7 +649,7 @@ class AuthController
       session_destroy();
 
       // SECOND: Now delete the account and database
-      $manager = \UserDatabaseManager::getInstance();
+      $manager = \SingleDatabaseManager::getInstance();
       $result = $manager->deleteUser($email);
 
       if ($result['success']) {
@@ -917,7 +917,7 @@ class AuthController
   private function processOAuthLogin($provider, $providerId, $email, $firstName, $lastName, $fullName)
   {
     try {
-      $manager = \UserDatabaseManager::getInstance();
+      $manager = \SingleDatabaseManager::getInstance();
 
       // Check if user already exists with this OAuth ID
       $user = $manager->findUserByOAuthId($provider, $providerId);
@@ -1110,7 +1110,7 @@ class AuthController
 
     try {
       // Ensure auth tables exist
-      $manager = \UserDatabaseManager::getInstance();
+      $manager = \SingleDatabaseManager::getInstance();
       $manager->ensureAuthTablesExist();
 
       $masterConn = getMasterConnection();
@@ -1305,7 +1305,7 @@ class AuthController
   {
     try {
       // Ensure auth tables exist
-      $manager = \UserDatabaseManager::getInstance();
+      $manager = \SingleDatabaseManager::getInstance();
       $manager->ensureAuthTablesExist();
 
       $masterConn = getMasterConnection();
@@ -1366,7 +1366,7 @@ class AuthController
       $token = $_COOKIE['remember_me_token'];
 
       // Ensure auth tables exist
-      $manager = \UserDatabaseManager::getInstance();
+      $manager = \SingleDatabaseManager::getInstance();
       $manager->ensureAuthTablesExist();
 
       $masterConn = getMasterConnection();
@@ -1452,7 +1452,7 @@ class AuthController
     }
 
     try {
-      $manager = \UserDatabaseManager::getInstance();
+      $manager = \SingleDatabaseManager::getInstance();
       $result = $manager->verifyEmail($token);
 
       if ($result['success']) {
@@ -1535,7 +1535,7 @@ class AuthController
     }
 
     try {
-      $manager = \UserDatabaseManager::getInstance();
+      $manager = \SingleDatabaseManager::getInstance();
       $result = $manager->resendVerificationEmail($email);
 
       if ($result['success']) {

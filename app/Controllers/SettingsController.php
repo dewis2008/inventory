@@ -194,8 +194,7 @@ class SettingsController extends BaseController
       }
 
       // Get master database connection
-      require_once __DIR__ . '/../../config/user_database.php';
-      $dbManager = \UserDatabaseManager::getInstance();
+      $dbManager = \SingleDatabaseManager::getInstance();
       $masterConn = $dbManager->getMasterConnection();
 
       // Validate email format
@@ -312,8 +311,7 @@ class SettingsController extends BaseController
       $relativePath = 'avatars/' . $filename;
 
       // Delete old avatar if exists
-      require_once __DIR__ . '/../../config/user_database.php';
-      $dbManager = \UserDatabaseManager::getInstance();
+      $dbManager = \SingleDatabaseManager::getInstance();
       $masterConn = $dbManager->getMasterConnection();
 
       $stmt = $masterConn->prepare("SELECT avatar FROM users WHERE id = ?");
@@ -372,8 +370,7 @@ class SettingsController extends BaseController
       }
 
       // Get master database connection
-      require_once __DIR__ . '/../../config/user_database.php';
-      $dbManager = \UserDatabaseManager::getInstance();
+      $dbManager = \SingleDatabaseManager::getInstance();
       $masterConn = $dbManager->getMasterConnection();
 
       // Update preferences
@@ -443,8 +440,7 @@ class SettingsController extends BaseController
       }
 
       // Get master database connection
-      require_once __DIR__ . '/../../config/user_database.php';
-      $dbManager = \UserDatabaseManager::getInstance();
+      $dbManager = \SingleDatabaseManager::getInstance();
       $masterConn = $dbManager->getMasterConnection();
 
       // Verify current password
@@ -501,8 +497,7 @@ class SettingsController extends BaseController
       // 4. Store the secret in the database
 
       // For now, this is a placeholder implementation
-      require_once __DIR__ . '/../../config/user_database.php';
-      $dbManager = \UserDatabaseManager::getInstance();
+      $dbManager = \SingleDatabaseManager::getInstance();
       $masterConn = $dbManager->getMasterConnection();
 
       // Generate a simple secret (in production, use a proper TOTP library)
@@ -539,8 +534,7 @@ class SettingsController extends BaseController
     $userId = $this->requireAuth();
 
     try {
-      require_once __DIR__ . '/../../config/user_database.php';
-      $dbManager = \UserDatabaseManager::getInstance();
+      $dbManager = \SingleDatabaseManager::getInstance();
       $masterConn = $dbManager->getMasterConnection();
 
       $stmt = $masterConn->prepare("UPDATE users SET two_factor_secret = NULL, two_factor_enabled = 0 WHERE id = ?");

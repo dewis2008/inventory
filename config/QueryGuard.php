@@ -26,7 +26,8 @@ class QueryGuard extends PDO
     /**
      * Intercept prepare() calls to validate queries
      */
-    public function prepare($query, $options = [])
+    #[\ReturnTypeWillChange]
+    public function prepare(string $query, array $options = [])
     {
         $this->validateQuery($query);
         return new GuardedPDOStatement($this->realPdo->prepare($query, $options), $this->userId, $query);
@@ -35,7 +36,7 @@ class QueryGuard extends PDO
     /**
      * Intercept exec() calls to validate queries
      */
-    public function exec($query)
+    public function exec(string $query): int|false
     {
         $this->validateQuery($query);
         return $this->realPdo->exec($query);
@@ -44,7 +45,7 @@ class QueryGuard extends PDO
     /**
      * Intercept query() calls to validate queries
      */
-    public function query($query, $fetchMode = null, ...$fetchModeArgs)
+    public function query(string $query, ?int $fetchMode = null, mixed ...$fetchModeArgs): \PDOStatement|false
     {
         $this->validateQuery($query);
         return $this->realPdo->query($query, $fetchMode, ...$fetchModeArgs);
@@ -187,7 +188,7 @@ class QueryGuard extends PDO
     /**
      * Get PDO attribute
      */
-    public function getAttribute($attribute)
+    public function getAttribute(int $attribute): mixed
     {
         return $this->realPdo->getAttribute($attribute);
     }
@@ -195,7 +196,7 @@ class QueryGuard extends PDO
     /**
      * Set PDO attribute
      */
-    public function setAttribute($attribute, $value)
+    public function setAttribute(int $attribute, mixed $value): bool
     {
         return $this->realPdo->setAttribute($attribute, $value);
     }
@@ -203,7 +204,7 @@ class QueryGuard extends PDO
     /**
      * Begin transaction
      */
-    public function beginTransaction()
+    public function beginTransaction(): bool
     {
         return $this->realPdo->beginTransaction();
     }
@@ -211,7 +212,7 @@ class QueryGuard extends PDO
     /**
      * Commit transaction
      */
-    public function commit()
+    public function commit(): bool
     {
         return $this->realPdo->commit();
     }
@@ -219,7 +220,7 @@ class QueryGuard extends PDO
     /**
      * Rollback transaction
      */
-    public function rollBack()
+    public function rollBack(): bool
     {
         return $this->realPdo->rollBack();
     }
@@ -227,7 +228,7 @@ class QueryGuard extends PDO
     /**
      * Get last insert ID
      */
-    public function lastInsertId($name = null)
+    public function lastInsertId(?string $name = null): string|false
     {
         return $this->realPdo->lastInsertId($name);
     }
@@ -235,7 +236,7 @@ class QueryGuard extends PDO
     /**
      * Check if in transaction
      */
-    public function inTransaction()
+    public function inTransaction(): bool
     {
         return $this->realPdo->inTransaction();
     }

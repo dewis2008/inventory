@@ -28,12 +28,13 @@ class Dashboard
                 ELSE 0
             END) as total
             FROM stock_movements sm
-            WHERE sm.created_at >= DATE_SUB(NOW(), INTERVAL ? MONTH)
+            WHERE sm.user_id = ? AND sm.created_at >= DATE_SUB(NOW(), INTERVAL ? MONTH)
             GROUP BY yearMonth, month
             ORDER BY yearMonth ASC";
 
     $stmt = $this->conn->prepare($query);
-    $stmt->bindValue(1, $interval, PDO::PARAM_INT);
+    $stmt->bindValue(1, $userId, PDO::PARAM_INT);
+    $stmt->bindValue(2, $interval, PDO::PARAM_INT);
     $stmt->execute();
 
     $result = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -69,6 +70,27 @@ class Dashboard
     }
 
     return $salesData;
+  }
+
+  public function getMonthlyProductCount($userId, $month, $year)
+  {
+    $query = "SELECT COUNT(DISTINCT p.id) as count
+             FROM products p
+             LEFT JOIN stock_movements sm ON p.id = sm.product_id AND sm.user_id = ?
+             WHERE p.user_id = ?
+             AND (p.created_at < DATE_ADD(CONCAT(?, '-', ?, '-01'), INTERVAL 1 MONTH)
+                  OR sm.created_at < DATE_ADD(CONCAT(?, '-', ?, '-01'), INTERVAL 1 MONTH))";
+
+    $stmt = $this->conn->prepare($query);
+    $stmt->bindValue(1, $userId, PDO::PARAM_INT);
+    $stmt->bindValue(2, $userId, PDO::PARAM_INT);
+    $stmt->bindValue(3, $year, PDO::PARAM_STR);
+    $stmt->bindValue(4, $month, PDO::PARAM_STR);
+    $stmt->bindValue(5, $year, PDO::PARAM_STR);
+    $stmt->bindValue(6, $month, PDO::PARAM_STR);
+    $stmt->execute();
+
+    return $stmt->fetch(PDO::FETCH_ASSOC)['count'];
   }
 
   public function getLowStockProducts($userId)

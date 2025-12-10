@@ -65,7 +65,7 @@ if (isset($_POST['action'])) {
         }
 
         // Get user's database connection
-        $manager = UserDatabaseManager::getInstance();
+        $manager = SingleDatabaseManager::getInstance();
         $userConn = $manager->getUserConnection($databaseName);
 
         // Count records directly from database
@@ -90,7 +90,7 @@ if (isset($_POST['action'])) {
         }
 
         // Get user's database connection
-        $manager = UserDatabaseManager::getInstance();
+        $manager = SingleDatabaseManager::getInstance();
         $userConn = $manager->getUserConnection($databaseName);
 
         $type = $_POST['type'] ?? '';
@@ -129,7 +129,7 @@ if (isset($_POST['action'])) {
         }
 
         // Get user's database connection
-        $manager = UserDatabaseManager::getInstance();
+        $manager = SingleDatabaseManager::getInstance();
         $userConn = $manager->getUserConnection($databaseName);
 
         $type = $_POST['type'] ?? '';
