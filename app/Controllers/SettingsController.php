@@ -142,10 +142,23 @@ class SettingsController extends BaseController
         }
       }
 
+      // Validate and normalize low stock threshold (server-side guard against bypassing client checks)
+      $maxLowStockThreshold = 99999;
+      $rawThreshold = $input['lowStockThreshold'] ?? null;
+      $lowStockThreshold = filter_var($rawThreshold, FILTER_VALIDATE_INT);
+
+      if ($lowStockThreshold === false) {
+        throw new \Exception('Low stock threshold must be an integer');
+      }
+
+      if ($lowStockThreshold < 0 || $lowStockThreshold > $maxLowStockThreshold) {
+        throw new \Exception('Low stock threshold must be between 0 and 99,999');
+      }
+
       // Define settings with their data types
       $settingsToSave = [
         'low_stock_threshold' => [
-          'value' => $input['lowStockThreshold'] ?? 25,
+          'value' => $lowStockThreshold,
           'type' => 'number'
         ],
         'default_currency' => [

@@ -164,7 +164,7 @@
         </div>
 
         <div class="form-actions">
-          <button type="button" class="btn btn-secondary btn-sm" id="viewLoginHistoryBtn">
+          <button type="button" class="btn btn-primary" id="viewLoginHistoryBtn">
             <i class="fas fa-history"></i> View Login History
           </button>
         </div>

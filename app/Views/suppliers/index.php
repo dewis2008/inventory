@@ -201,10 +201,10 @@ require_once __DIR__ . '/../layouts/header.php';
       <button id="toolbar-select-all" class="btn btn-primary">
         <i class="fas fa-check-double"></i> Select All
       </button>
-      <button id="cancel-selection" class="btn btn-primary">
+      <button id="cancel-selection" class="btn btn-secondary">
         <i class="fas fa-times"></i> Cancel
       </button>
-      <button id="delete-selected" class="btn btn-secondary">
+      <button id="delete-selected" class="btn btn-danger">
         <i class="fas fa-trash"></i> Delete Selected
       </button>
     </div>
@@ -271,7 +271,7 @@ require_once __DIR__ . '/../layouts/header.php';
                   </span>
                 </td>
                 <td>
-                  <div class="product-actions">
+                  <div class="suppliers-actions">
                     <button class="btn btn-small btn-details" data-supplier-id="<?php echo $supplier['id']; ?>">
                       <i class="fas fa-info-circle"></i> Details
                     </button>
@@ -311,7 +311,7 @@ require_once __DIR__ . '/../layouts/header.php';
                   <?php echo ucfirst(htmlspecialchars($supplier['status'])); ?>
                 </span>
               </div>
-              <div class="product-actions">
+              <div class="suppliers-actions">
                 <button class="btn btn-small btn-details" data-supplier-id="<?php echo $supplier['id']; ?>">
                   <i class="fas fa-info-circle"></i> Details
                 </button>
@@ -674,7 +674,7 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
                   </span>
                 </td>
                 <td>
-                  <div class="product-actions">
+                  <div class="suppliers-actions">
                     <button class="btn btn-small btn-details" data-supplier-id="${supplier.id}">
                       <i class="fas fa-info-circle"></i> Details
                     </button>
@@ -708,7 +708,7 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
                       ${supplier.status.charAt(0).toUpperCase() + supplier.status.slice(1)}
                     </span>
                   </div>
-                  <div class="product-actions">
+                  <div class="suppliers-actions">
                     <button class="btn btn-small btn-details" data-supplier-id="${supplier.id}">
                       <i class="fas fa-info-circle"></i> Details
                     </button>

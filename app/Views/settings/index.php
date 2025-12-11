@@ -177,7 +177,7 @@ $avatarUrl = !empty($currentUser['avatar']) ? $currentUser['avatar'] : $baseUrl 
           </div>
 
           <div class="modal-actions delete-modal-actions">
-            <button type="button" class="btn btn-secondary" id="cancelDelete">
+            <button type="button" class="btn btn-cancel" id="cancelDelete">
               <i class="fas fa-arrow-left"></i> Go Back
             </button>
             <button type="submit" class="btn btn-danger delete-confirm-btn" id="confirmDelete" disabled>
@@ -520,7 +520,7 @@ $avatarUrl = !empty($currentUser['avatar']) ? $currentUser['avatar'] : $baseUrl 
           html: `
             <div style="text-align: left; padding: 1rem;">
               <p style="margin-bottom: 1rem; color: #64748b;">Recent login activity for your account</p>
-              <div style="background: #f8fafc; padding: 1rem; border-radius: 8px; margin-bottom: 0.5rem;">
+              <div style="padding: 1rem; border-radius: 8px; margin-bottom: 0.5rem;">
                 <div style="display: flex; justify-content: space-between; margin-bottom: 0.25rem;">
                   <strong>Current Session</strong>
                   <span style="color: #10b981;">Active</span>
@@ -678,11 +678,17 @@ $avatarUrl = !empty($currentUser['avatar']) ? $currentUser['avatar'] : $baseUrl 
     const resetInventorySettingsBtn = document.getElementById('resetInventorySettings');
     const lowStockThresholdInput = document.getElementById('low-stock-threshold');
     const defaultCurrencySelect = document.getElementById('default-currency');
+    const MAX_LOW_STOCK_THRESHOLD = 99999;
 
     // Dynamic preview updates for inventory settings
     if (lowStockThresholdInput) {
       lowStockThresholdInput.addEventListener('input', function() {
-        const value = this.value || 25;
+        let value = parseInt(this.value, 10);
+        if (Number.isNaN(value)) {
+          value = 25;
+        }
+        value = Math.min(Math.max(value, 0), MAX_LOW_STOCK_THRESHOLD);
+        this.value = value;
         const thresholdPreview = document.getElementById('thresholdPreview');
         const configThreshold = document.getElementById('configThreshold');
         if (thresholdPreview) thresholdPreview.textContent = value;
@@ -707,8 +713,14 @@ $avatarUrl = !empty($currentUser['avatar']) ? $currentUser['avatar'] : $baseUrl 
           saveInventorySettingsBtn.disabled = true;
           saveInventorySettingsBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
 
+          const thresholdInput = document.getElementById('low-stock-threshold');
+          const parsedThreshold = parseInt(thresholdInput.value, 10);
+          const lowStockThreshold = Number.isNaN(parsedThreshold) ?
+            25 :
+            Math.min(Math.max(parsedThreshold, 0), MAX_LOW_STOCK_THRESHOLD);
+
           const settings = {
-            lowStockThreshold: parseInt(document.getElementById('low-stock-threshold').value) || 25,
+            lowStockThreshold,
             defaultCurrency: document.getElementById('default-currency').value
           };
 

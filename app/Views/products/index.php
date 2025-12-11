@@ -41,7 +41,7 @@ require_once __DIR__ . '/../layouts/header.php';
       <div class="mobile-drawer-section">
         <h4><i class="fas fa-bolt"></i> Quick Actions</h4>
         <div class="mobile-drawer-buttons">
-          <a href="/inventory/public/products/new" class="btn btn-primary btn-block">
+          <a href="/inventory/public/products/new" class="btn btn-primary">
             <i class="fas fa-plus"></i> Add Product
           </a>
           <button id="mobile-toggle-selection" class="btn btn-primary btn-block">
@@ -368,12 +368,14 @@ require_once __DIR__ . '/../layouts/header.php';
                   </span>
                 </td>
                 <td>
-                  <button class="btn btn-small product-details-btn" data-product-id="<?php echo $product['id']; ?>">
-                    <i class="fas fa-info-circle"></i> Details
-                  </button>
-                  <a href="/inventory/public/products/edit/<?php echo $product['id']; ?>" class="btn btn-small">
-                    <i class="fas fa-edit"></i> Edit
-                  </a>
+                  <div class="product-actions">
+                    <button class="btn btn-small product-details-btn" data-product-id="<?php echo $product['id']; ?>">
+                      <i class="fas fa-info-circle"></i> Details
+                    </button>
+                    <a href="/inventory/public/products/edit/<?php echo $product['id']; ?>" class="btn btn-small">
+                      <i class="fas fa-edit"></i> Edit
+                    </a>
+                  </div>
                 </td>
               </tr>
             <?php endforeach; ?>
@@ -455,10 +457,10 @@ require_once __DIR__ . '/../layouts/header.php';
       <button id="toolbar-select-all" class="btn btn-primary">
         <i class="fas fa-check-double"></i> Select All
       </button>
-      <button id="cancel-selection" class="btn btn-primary">
+      <button id="cancel-selection" class="btn btn-secondary">
         <i class="fas fa-times"></i> Cancel
       </button>
-      <button id="delete-selected" class="btn btn-secondary">
+      <button id="delete-selected" class="btn btn-danger">
         <i class="fas fa-trash"></i> Delete Selected
       </button>
     </div>

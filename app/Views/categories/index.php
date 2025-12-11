@@ -270,12 +270,14 @@ require_once __DIR__ . '/../layouts/header.php';
                   </span>
                 </td>
                 <td>
-                  <button class="btn btn-small category-details-btn" data-category-id="<?php echo $category['id']; ?>">
-                    <i class="fas fa-info-circle"></i> Details
-                  </button>
-                  <a href="/inventory/public/categories/edit/<?php echo $category['id']; ?>" class="btn btn-small">
-                    <i class="fas fa-edit"></i> Edit
-                  </a>
+                  <div class="categories-actions">
+                    <button class="btn btn-small category-details-btn" data-category-id="<?php echo $category['id']; ?>">
+                      <i class="fas fa-info-circle"></i> Details
+                    </button>
+                    <a href="/inventory/public/categories/edit/<?php echo $category['id']; ?>" class="btn btn-small">
+                      <i class="fas fa-edit"></i> Edit
+                    </a>
+                  </div>
                 </td>
               </tr>
             <?php endforeach; ?>
@@ -309,7 +311,7 @@ require_once __DIR__ . '/../layouts/header.php';
                 </span>
               </div>
               <p class="product-count">Products: <?php echo htmlspecialchars($category['product_count']); ?></p>
-              <div class="product-actions">
+              <div class="categories-actions">
                 <button class="btn btn-small category-details-btn" data-category-id="<?php echo $category['id']; ?>">
                   <i class="fas fa-info-circle"></i> Details
                 </button>
@@ -330,10 +332,10 @@ require_once __DIR__ . '/../layouts/header.php';
         <button id="toolbar-select-all" class="btn btn-primary">
           <i class="fas fa-check-double"></i> Select All
         </button>
-        <button id="cancel-selection" class="btn btn-primary">
+        <button id="cancel-selection" class="btn btn-secondary">
           <i class="fas fa-times"></i> Cancel
         </button>
-        <button id="delete-selected" class="btn btn-secondary">
+        <button id="delete-selected" class="btn btn-danger">
           <i class="fas fa-trash"></i> Delete Selected
         </button>
       </div>
@@ -619,12 +621,14 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
                   </span>
                 </td>
                 <td>
-                  <button class="btn btn-small category-details-btn" data-category-id="${category.id}">
-                    <i class="fas fa-info-circle"></i> Details
-                  </button>
-                  <a href="/inventory/public/categories/edit/${category.id}" class="btn btn-small">
-                    <i class="fas fa-edit"></i> Edit
-                  </a>
+                  <div class="categories-actions">
+                    <button class="btn btn-small category-details-btn" data-category-id="${category.id}">
+                      <i class="fas fa-info-circle"></i> Details
+                    </button>
+                    <a href="/inventory/public/categories/edit/${category.id}" class="btn btn-small">
+                      <i class="fas fa-edit"></i> Edit
+                    </a>
+                  </div>
                 </td>
               </tr>
             `;
@@ -658,7 +662,7 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
               </span>
             </div>
             <p class="product-count"><i class="fas fa-box"></i> ${category.product_count || 0} products</p>
-            <div class="product-actions">
+            <div class="categories-actions">
               <button class="btn btn-small category-details-btn" data-category-id="${category.id}">
                 <i class="fas fa-info-circle"></i> Details
               </button>

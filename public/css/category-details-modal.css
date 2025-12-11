@@ -338,19 +338,6 @@
   color: #dc2626;
 }
 
-/* Product Actions (grid view) */
-.product-actions {
-  display: flex;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-  margin-top: 0.625rem;
-}
-
-.product-actions .btn {
-  flex: 1;
-  min-width: auto;
-}
-
 /* Responsive Design */
 @media (max-width: 768px) {
   .modal-overlay {

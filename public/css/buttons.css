@@ -1,80 +1,85 @@
 /* ============================================
-   COMPREHENSIVE BUTTON STYLES
-   Consolidated from all CSS files
+   BUTTONS
    ============================================ */
 
-/* ============================================
-   BASE BUTTON STYLES
-   ============================================ */
-
-/* Base Button Class */
 .btn {
-  padding: 12px 20px;
-  min-height: 44px;
-  border-radius: 8px;
-  cursor: pointer;
-  font-weight: 600;
-  transition: all 0.2s ease;
-  font-size: 0.95rem;
-  letter-spacing: 0.3px;
-  text-decoration: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-  font-family: "Open Sans", sans-serif;
+  gap: 0.5rem;
+  padding: 0.625rem 1rem;
+  border-radius: 10px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
   border: 2px solid transparent;
+  font-family: "Open Sans", sans-serif;
+  text-decoration: none;
 }
 
-/* ============================================
-   PRIMARY BUTTONS
-   ============================================ */
-
-/* Gray Primary Button (Default) */
 .btn-primary {
-  background-color: #6c757d;
-  color: white;
-  border-color: #6c757d;
-}
-
-.btn-primary:hover {
-  background-color: #5c636a;
-  border-color: #5c636a;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
-}
-
-.btn-primary:active {
-  transform: translateY(0);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
-}
-
-/* Blue Gradient Primary Button (Forms) */
-.btn-primary-blue,
-.form-actions .btn-primary,
-.button-container .btn-primary,
-button[type="submit"]:not(.btn-login):not(.btn-register):not(.btn-forgot-password) {
   background: linear-gradient(135deg, #1976d2, #1565c0);
   color: white;
   border-color: #1976d2;
-  box-shadow: 0 4px 12px rgba(25, 118, 210, 0.2);
 }
 
-.btn-primary-blue:hover,
-.form-actions .btn-primary:hover,
-.button-container .btn-primary:hover,
-button[type="submit"]:not(.btn-login):not(.btn-register):not(.btn-forgot-password):hover {
+.btn-primary:hover {
   background: linear-gradient(135deg, #1565c0, #0d47a1);
   transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(25, 118, 210, 0.35);
+  box-shadow: 0 4px 12px rgba(25, 118, 210, 0.3);
 }
 
-.btn-primary-blue:active,
-.form-actions .btn-primary:active,
-.button-container .btn-primary:active,
-button[type="submit"]:not(.btn-login):not(.btn-register):not(.btn-forgot-password):active {
-  transform: translateY(0);
+.btn-secondary {
+  background: white;
+  color: #64748b;
+  border-color: rgba(226, 232, 240, 0.8);
+}
+
+.btn-secondary:hover {
+  background: #f8fafc;
+  color: #1e293b;
+  transform: translateY(-2px);
+  border-color: #cbd5e1;
+}
+
+.btn-danger {
+  background: linear-gradient(135deg, #ef4444, #dc2626);
+  color: white;
+  border-color: #ef4444;
+}
+
+.btn-danger:hover {
+  background: linear-gradient(135deg, #dc2626, #b91c1c);
+  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
+}
+
+/* Products Details Button */
+.product-details-btn,
+.category-details-btn,
+.btn-details {
+  background: linear-gradient(135deg, #0891b2, #0e7490) !important;
+  color: white !important;
+  border-color: #0891b2 !important;
+}
+
+.product-details-btn:hover,
+.category-details-btn:hover,
+.btn-details:hover {
+  background: linear-gradient(135deg, #0e7490, #155e75) !important;
+  box-shadow: 0 4px 12px rgba(8, 145, 178, 0.3) !important;
+}
+
+/* Edit Button */
+.btn-small[href*="edit"] {
+  background: linear-gradient(135deg, #10b981, #059669) !important;
+  color: white !important;
+  border-color: #10b981 !important;
+}
+
+.btn-small[href*="edit"]:hover {
+  background: linear-gradient(135deg, #059669, #047857) !important;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3) !important;
 }
 
 /* ============================================
@@ -104,46 +109,23 @@ button[type="submit"]:not(.btn-login):not(.btn-register):not(.btn-forgot-passwor
 }
 
 /* ============================================
-   DANGER/DELETE BUTTONS
-   ============================================ */
-
-/* Red Danger/Delete Button */
-.btn-secondary,
-.btn-danger {
-  background-color: #dc3545;
-  color: white;
-  border-color: #dc3545;
-}
-
-.btn-secondary:hover,
-.btn-danger:hover {
-  background-color: #c82333;
-  border-color: #c82333;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
-}
-
-.btn-secondary:active,
-.btn-danger:active {
-  transform: translateY(0);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
-}
-
-/* ============================================
    CANCEL/NEUTRAL BUTTONS
    ============================================ */
 
 /* Cancel Button (Light Gray) */
 .btn-cancel,
-button[type="button"]:not(.btn-icon):not(.password-toggle):not(.notification-close) {
+button[type="button"]:not(.btn-primary):not(.btn-success):not(.btn-danger):not(
+    .btn-icon
+  ):not(.password-toggle):not(.notification-close) {
   background-color: #f8f9fa;
-  color: #495057;
   border-color: #dee2e6;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
 .btn-cancel:hover,
-button[type="button"]:not(.btn-icon):not(.password-toggle):not(.notification-close):hover {
+button[type="button"]:not(.btn-primary):not(.btn-success):not(.btn-danger):not(
+    .btn-icon
+  ):not(.password-toggle):not(.notification-close):hover {
   background-color: #e9ecef;
   border-color: #adb5bd;
   color: #212529;
@@ -152,7 +134,9 @@ button[type="button"]:not(.btn-icon):not(.password-toggle):not(.notification-clo
 }
 
 .btn-cancel:active,
-button[type="button"]:not(.btn-icon):not(.password-toggle):not(.notification-close):active {
+button[type="button"]:not(.btn-primary):not(.btn-success):not(.btn-danger):not(
+    .btn-icon
+  ):not(.password-toggle):not(.notification-close):active {
   transform: translateY(0);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
@@ -637,73 +621,12 @@ button[type="button"]:not(.btn-icon):not(.password-toggle):not(.notification-clo
   box-shadow: 0 4px 12px rgba(25, 118, 210, 0.3);
 }
 
-/* ============================================
-   SPECIAL PURPOSE BUTTONS
-   ============================================ */
-
-/* Details Button (Cyan) */
-.btn-details,
-.product-details-btn,
-.category-details-btn {
-  background-color: #17a2b8;
-  color: white;
-  border-color: #17a2b8;
-}
-
-.btn-details:hover,
-.product-details-btn:hover,
-.category-details-btn:hover {
-  background-color: #138496;
-  border-color: #138496;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
-}
-
-/* Edit Button (Green) - When using href link */
-.btn-small[href*="edit"] {
-  background-color: #28a745;
-  border-color: #28a745;
-}
-
-.btn-small[href*="edit"]:hover {
-  background-color: #218838;
-  border-color: #218838;
-}
-
 /* Block Button */
 .btn-block {
   width: 100%;
   display: flex;
   align-items: center;
   gap: 0.5rem;
-}
-
-/* ============================================
-   BUTTON CONTAINERS
-   ============================================ */
-
-.form-actions,
-.button-container {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
-  margin-top: 2.5rem;
-  padding-top: 2rem;
-  border-top: 2px solid #e2e8f0;
-}
-
-.form-actions button,
-.button-container button {
-  flex: 1;
-  min-width: 150px;
-  padding: 0.875rem 1.5rem;
-  font-size: 0.9375rem;
-  font-weight: 600;
-  border-radius: 10px;
-  transition: all 0.3s ease;
-  cursor: pointer;
-  border: 2px solid transparent;
 }
 
 /* ============================================

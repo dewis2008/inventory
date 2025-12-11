@@ -366,6 +366,7 @@
   font-size: 0.8125rem;
   border-radius: 8px;
   min-height: 32px;
+  min-width: 85px;
 }
 
 .btn-danger {
@@ -487,21 +488,25 @@
 }
 
 /* Table Actions */
+.suppliers-table th:last-child,
 .suppliers-table td:last-child {
+  width: 1%;
   white-space: nowrap;
-  text-align: left;
   padding: 0.75rem;
-  min-width: 180px;
 }
 
-.suppliers-table td:last-child .product-actions {
+.suppliers-table td:last-child .suppliers-actions {
   display: flex;
   gap: 0.5rem;
   justify-content: flex-start;
 }
 
 .suppliers-table td:last-child .btn-small {
-  min-width: 85px;
+  margin-right: 0.5rem;
+}
+
+.suppliers-table td:last-child .btn-small:last-child {
+  margin-right: 0;
 }
 
 .suppliers-table td:first-child {
@@ -655,7 +660,7 @@
 }
 
 /* Grid Product Actions */
-.product-actions {
+.supplier-card .suppliers-actions {
   display: flex;
   gap: 0.5rem;
   margin-top: 0.75rem;
@@ -663,7 +668,7 @@
   border-top: 1px solid rgba(226, 232, 240, 0.6);
 }
 
-.product-actions .btn-small {
+.supplier-card .suppliers-actions .btn-small {
   flex: 1;
   justify-content: center;
 }
@@ -915,11 +920,11 @@
     font-size: 0.9375rem;
   }
 
-  .product-actions {
+  .suppliers-actions {
     flex-direction: column;
   }
 
-  .product-actions .btn-small {
+  .suppliers-actions .btn-small {
     width: 100%;
   }
 

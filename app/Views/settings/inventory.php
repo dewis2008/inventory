@@ -35,7 +35,7 @@
           <form id="thresholdForm" class="threshold-form">
             <div class="form-group">
               <label for="low-stock-threshold">Low Stock Threshold</label>
-              <input type="number" id="low-stock-threshold" name="low_stock_threshold" class="form-control" placeholder="10" min="0" value="<?php echo htmlspecialchars($settings['low_stock_threshold'] ?? 25); ?>">
+              <input type="number" id="low-stock-threshold" name="low_stock_threshold" class="form-control" placeholder="10" min="0" max="99999" value="<?php echo htmlspecialchars($settings['low_stock_threshold'] ?? 25); ?>">
               <small class="form-hint">Products below this quantity will trigger alerts</small>
             </div>
           </form>

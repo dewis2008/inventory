@@ -819,18 +819,6 @@ body {
   line-height: 1.4;
 }
 
-/* Integration tab button styling */
-.integration-settings .btn-primary {
-  background: linear-gradient(135deg, #1976d2 0%, #1565c0 100%);
-  border-color: #1976d2;
-}
-
-.integration-settings .btn-primary:hover {
-  background: linear-gradient(135deg, #1565c0 0%, #0d47a1 100%);
-  border-color: #1565c0;
-  box-shadow: 0 8px 25px rgba(25, 118, 210, 0.35);
-}
-
 /* Responsive adjustments for integration */
 @media (max-width: 768px) {
   .integration-settings {
@@ -1153,8 +1141,8 @@ body {
 
 /* Danger tab button styling */
 .danger-settings .btn-danger {
-  background: linear-gradient(135deg, #1976d2 0%, #1565c0 100%);
-  border: 2px solid #1976d2;
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  border: 2px solid #ef4444;
   color: white;
   padding: 0.75rem 1.5rem;
   border-radius: 12px;
@@ -1172,7 +1160,7 @@ body {
   background: linear-gradient(135deg, #1565c0 0%, #0d47a1 100%);
   border-color: #1565c0;
   transform: translateY(-2px);
-  box-shadow: 0 8px 25px rgba(25, 118, 210, 0.35);
+  box-shadow: 0 8px 25px rgba(239, 68, 68, 0.35);
 }
 
 /* Responsive adjustments for danger */
@@ -1319,53 +1307,6 @@ body {
   border-top: 1px solid rgba(226, 232, 240, 0.6);
 }
 
-.btn {
-  border: none;
-  cursor: pointer;
-  font-weight: 600;
-  font-size: 0.95rem;
-  border-radius: 10px;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  transition: all 0.25s ease;
-}
-
-.btn-primary {
-  background: linear-gradient(135deg, #1976d2 0%, #1565c0 100%);
-  color: white;
-  border: 2px solid #1976d2;
-  padding: 0.75rem 1.5rem;
-  border-radius: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  font-size: 0.875rem;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  letter-spacing: 0.025em;
-}
-
-.btn-primary:hover {
-  background: linear-gradient(135deg, #1565c0 0%, #0d47a1 100%);
-  border-color: #1565c0;
-  transform: translateY(-2px);
-  box-shadow: 0 8px 25px rgba(25, 118, 210, 0.35);
-}
-
-.btn-primary.btn-sm {
-  padding: 0.5rem 1rem;
-  font-size: 0.8125rem;
-}
-
-.btn-primary:disabled,
-.btn-secondary:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-  transform: none !important;
-}
-
 .tab-panel.active .inventory-settings {
   text-align: left;
 }
@@ -1377,37 +1318,6 @@ body {
 /* Data Management */
 .data-actions {
   text-align: center;
-}
-
-.data-actions .btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.75rem 1.5rem;
-  text-decoration: none;
-  border-radius: 12px;
-  font-weight: 600;
-  font-size: 0.875rem;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  margin-bottom: 1rem;
-  border: 1px solid;
-  letter-spacing: 0.025em;
-}
-
-.btn-secondary {
-  background: linear-gradient(135deg, #64748b, #475569);
-  color: white;
-  border-color: #475569;
-  padding: 0.75rem 1.5rem;
-  border-radius: 12px;
-  letter-spacing: 0.025em;
-}
-
-.btn-secondary:hover {
-  background: linear-gradient(135deg, #475569, #334155);
-  border-color: #1976d2;
-  transform: translateY(-2px);
-  box-shadow: 0 8px 25px rgba(25, 118, 210, 0.25);
 }
 
 .help-text {
@@ -1963,16 +1873,16 @@ body {
 }
 
 .delete-confirm-btn {
-  background: linear-gradient(135deg, #1976d2, #1565c0) !important;
-  border: 2px solid #1976d2 !important;
+  background: linear-gradient(135deg, #ef4444, #dc2626) !important;
+  border: 2px solid #ef4444 !important;
   color: white !important;
 }
 
 .delete-confirm-btn:hover:not(:disabled) {
-  background: linear-gradient(135deg, #1565c0, #0d47a1) !important;
-  border-color: #1565c0 !important;
+  background: linear-gradient(135deg, #dc2626, #b91c1c) !important;
+  border-color: #dc2626 !important;
   transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(25, 118, 210, 0.35);
+  box-shadow: 0 6px 20px rgba(239, 68, 68, 0.35);
 }
 
 .delete-confirm-btn:disabled {
