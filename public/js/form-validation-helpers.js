@@ -42,7 +42,6 @@ function showValidationError(message, fieldName = null) {
     title: "Validation Error",
     text: message,
     showConfirmButton: true,
-    confirmButtonColor: "#d33",
   });
 }
 

@@ -8,9 +8,9 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
   <link rel="stylesheet" href="/inventory/public/css/login.css">
-  <link rel="stylesheet" href="/inventory/public/css/account-deletion-notifications.css">
   <link rel="stylesheet" href="/inventory/public/css/oauth-buttons.css">
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <link rel="stylesheet" href="/inventory/public/css/sweetalert-custom.css">
 </head>
 
 <body>
@@ -356,22 +356,15 @@
         $details = $messageParts[2] ?? '';
         ?>
         Swal.fire({
-          title: "✅ <?php echo htmlspecialchars($title); ?>",
+          title: "<?php echo htmlspecialchars($title); ?>",
           html: `<div class="account-deletion-success">
                   <p><strong><?php echo htmlspecialchars($message); ?></strong></p>
+
                   
-                  <div style="margin-top: 20px; padding: 15px; background-color: #f8f9fa; border-radius: 8px; border-left: 4px solid #1976d2;">
-                    <i class="fas fa-heart" style="color: #1976d2;"></i>
-                    <strong>Thank you for using our inventory management system.</strong><br>
-                    <small>We hope to serve you again in the future!</small>
-                  </div>
                  </div>`,
           icon: "success",
           confirmButtonText: "OK",
-          confirmButtonColor: "#1976d2",
           allowOutsideClick: false,
-          width: 650,
-          padding: "2.5em",
           customClass: {
             popup: "account-deletion-success-popup",
             title: "text-success",

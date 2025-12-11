@@ -1090,6 +1090,26 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
       if (tableActions) tableActions.style.display = 'none';
     }
   }
+
+  // Show loading indicator on page load
+  window.addEventListener('load', function() {
+    // Hide loading indicator when page is fully loaded
+    const loadingIndicator = document.querySelector('.loading-indicator');
+    if (loadingIndicator) {
+      loadingIndicator.style.display = 'none';
+    }
+  });
+
+  // Show loading indicator immediately
+  (function() {
+    if (!document.querySelector('.loading-indicator')) {
+      const loadingIndicator = document.createElement('div');
+      loadingIndicator.className = 'loading-indicator';
+      loadingIndicator.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Loading...';
+      document.body.appendChild(loadingIndicator);
+    }
+    document.querySelector('.loading-indicator').style.display = 'flex';
+  })();
 </script>
 
 <?php require_once __DIR__ . '/../layouts/footer.php'; ?>

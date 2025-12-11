@@ -207,6 +207,8 @@
   font-size: 0.9375rem;
   color: #1e293b;
   font-weight: 600;
+  word-break: break-word;
+  overflow-wrap: break-word;
 }
 
 /* Product Count Badge */
@@ -244,8 +246,8 @@
 }
 
 .modal-actions .btn {
-  flex: 1;
-  min-width: 120px;
+  flex: 0 0 auto;
+  min-width: 140px;
   padding: 0.625rem 1.25rem;
   border-radius: 10px;
   font-weight: 600;

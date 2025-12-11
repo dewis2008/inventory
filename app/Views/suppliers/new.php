@@ -1,11 +1,16 @@
 <?php include __DIR__ . '/../layouts/header.php'; ?>
 
-<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/new-product.css">
+<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/form-modern.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/validation.css">
 
 <div class="main">
-  <h1>Add New Supplier</h1>
+  <h1><i class="fas fa-truck"></i> Add New Supplier</h1>
+  <div class="page-subtitle">
+    <i class="fas fa-info-circle"></i>
+    <span>Create a new supplier for your products</span>
+  </div>
   <form action="/inventory/public/suppliers/create" method="POST" enctype="multipart/form-data" onsubmit="return handleFormSubmit(event)" novalidate>
+    <h3><i class="fas fa-info-circle"></i> Supplier Information</h3>
     <div class="form-group">
       <label>Name *</label>
       <input

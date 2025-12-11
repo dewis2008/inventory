@@ -1,0 +1,420 @@
+/* ============================================
+   MODERN FORM DESIGN - ADD/EDIT PAGES
+   Matching app design language from products page
+   ============================================ */
+
+/* Main Container */
+.main {
+  padding: 2rem;
+  min-height: 100vh;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+}
+
+/* Page Header */
+.main h1 {
+  font-size: 2rem;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 0.5rem;
+  background: linear-gradient(135deg, #0d47a1, #1565c0);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.page-subtitle {
+  color: #64748b;
+  font-size: 0.9375rem;
+  margin-bottom: 2rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.page-subtitle i {
+  color: #1976d2;
+}
+
+/* Form Card */
+.main form {
+  background: linear-gradient(135deg, #ffffff 0%, #f5f7fa 100%);
+  border: 2px solid rgba(226, 232, 240, 0.8);
+  border-radius: 20px;
+  padding: 2.5rem;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+  max-width: 1200px;
+  margin: 0 auto;
+  transition: all 0.3s ease;
+}
+
+/* Section Headers */
+h3 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 2rem 0 1.5rem 0;
+  padding-bottom: 0.75rem;
+  border-bottom: 2px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+h3:first-of-type {
+  margin-top: 0;
+}
+
+h3 i {
+  color: #1976d2;
+  font-size: 1.125rem;
+}
+
+/* Form Rows */
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+/* Form Groups */
+.form-group {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 1.5rem;
+}
+
+.form-group label {
+  font-weight: 600;
+  color: #334155;
+  margin-bottom: 0.5rem;
+  font-size: 0.9375rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.form-group label i {
+  color: #1976d2;
+  font-size: 0.875rem;
+}
+
+/* Required Indicator */
+.form-group label::after {
+  content: '*';
+  color: #ef4444;
+  margin-left: 0.25rem;
+  display: none;
+}
+
+.form-group:has([required]) label::after {
+  display: inline;
+}
+
+/* Currency Indicator */
+.currency-indicator {
+  font-weight: 400;
+  color: #10b981;
+  font-size: 0.875em;
+  margin-left: 0.25rem;
+}
+
+/* Input Fields */
+.form-group input,
+.form-group select,
+.form-group textarea {
+  width: 100%;
+  padding: 0.875rem 1rem;
+  border: 2px solid #e2e8f0;
+  border-radius: 10px;
+  font-size: 0.9375rem;
+  color: #1e293b;
+  background: white;
+  transition: all 0.3s ease;
+  font-family: inherit;
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus {
+  outline: none;
+  border-color: #1976d2;
+  box-shadow: 0 0 0 3px rgba(25, 118, 210, 0.1);
+  background: #ffffff;
+}
+
+.form-group input:hover,
+.form-group select:hover,
+.form-group textarea:hover {
+  border-color: #cbd5e1;
+}
+
+/* Textarea */
+.form-group textarea {
+  min-height: 120px;
+  resize: vertical;
+  line-height: 1.6;
+}
+
+/* Select Styling */
+.form-group select {
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%231976d2' d='M6 9L1 4h10z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 1rem center;
+  background-size: 12px;
+  padding-right: 2.5rem;
+  appearance: none;
+}
+
+/* Help Text */
+.form-text,
+small.form-text {
+  font-size: 0.8125rem;
+  color: #64748b;
+  margin-top: 0.375rem;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.form-text i {
+  color: #1976d2;
+  font-size: 0.75rem;
+}
+
+/* File Input */
+.form-group input[type="file"] {
+  padding: 0.625rem;
+  cursor: pointer;
+  border-style: dashed;
+}
+
+.form-group input[type="file"]:hover {
+  background: #f8fafc;
+  border-color: #1976d2;
+}
+
+/* Current Image Preview */
+.current-image {
+  margin-top: 1rem;
+  padding: 1rem;
+  background: #f8fafc;
+  border-radius: 10px;
+  border: 2px solid #e2e8f0;
+}
+
+.current-image img {
+  max-width: 200px;
+  height: auto;
+  border-radius: 10px;
+  border: 2px solid #e2e8f0;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+/* WooCommerce Notice */
+.woo-notice {
+  background: linear-gradient(135deg, #e8f4f8 0%, #d6ecf5 100%);
+  border-left: 4px solid #1976d2;
+  padding: 1rem 1.25rem;
+  margin: 1.5rem 0;
+  border-radius: 10px;
+  box-shadow: 0 4px 12px rgba(25, 118, 210, 0.08);
+}
+
+.woo-notice p {
+  margin: 0;
+  color: #0d47a1;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.woo-notice strong {
+  color: #0d47a1;
+  font-weight: 700;
+}
+
+.woo-notice a {
+  color: #1976d2;
+  font-weight: 600;
+  text-decoration: underline;
+  transition: color 0.2s ease;
+}
+
+.woo-notice a:hover {
+  color: #0d47a1;
+}
+
+/* WooCommerce Fields Section */
+.woo-fields {
+  border-left: 3px solid #1976d2;
+  padding-left: 1.5rem;
+  margin: 1.5rem 0;
+  background: linear-gradient(135deg, #f9f7fc 0%, #f1f5f9 100%);
+  padding: 1.25rem 1.5rem;
+  border-radius: 10px;
+}
+
+/* Form Actions */
+.form-actions,
+.button-container {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 2.5rem;
+  padding-top: 2rem;
+  border-top: 2px solid #e2e8f0;
+}
+
+.form-actions button,
+.button-container button {
+  flex: 1;
+  min-width: 150px;
+  padding: 0.875rem 1.5rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  border-radius: 10px;
+  transition: all 0.3s ease;
+  cursor: pointer;
+  border: 2px solid transparent;
+}
+
+/* Primary Button */
+.btn-primary,
+button[type="submit"] {
+  background: linear-gradient(135deg, #1976d2, #1565c0);
+  color: white;
+  border-color: #1976d2;
+  box-shadow: 0 4px 12px rgba(25, 118, 210, 0.2);
+}
+
+.btn-primary:hover,
+button[type="submit"]:hover {
+  background: linear-gradient(135deg, #1565c0, #0d47a1);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(25, 118, 210, 0.35);
+}
+
+.btn-primary:active,
+button[type="submit"]:active {
+  transform: translateY(0);
+}
+
+/* Secondary Button */
+.btn-secondary,
+button[type="button"] {
+  background: white;
+  color: #334155;
+  border-color: #e2e8f0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.btn-secondary:hover,
+button[type="button"]:hover {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+/* Validation States */
+.form-group input.invalid,
+.form-group select.invalid,
+.form-group textarea.invalid {
+  border-color: #ef4444;
+  background: #fef2f2;
+}
+
+.form-group input.valid,
+.form-group select.valid,
+.form-group textarea.valid {
+  border-color: #10b981;
+}
+
+.error-message {
+  color: #ef4444;
+  font-size: 0.8125rem;
+  margin-top: 0.375rem;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.error-message i {
+  font-size: 0.75rem;
+}
+
+/* Loading State */
+button[disabled] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+button[disabled]:hover {
+  transform: none;
+}
+
+/* Mobile Responsive */
+@media (max-width: 768px) {
+  .main {
+    padding: 1rem;
+  }
+
+  .main h1 {
+    font-size: 1.5rem;
+  }
+
+  .main form {
+    padding: 1.5rem;
+    border-radius: 16px;
+  }
+
+  .form-row {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .form-group {
+    margin-bottom: 1.25rem;
+  }
+
+  h3 {
+    font-size: 1.125rem;
+    margin: 1.5rem 0 1rem 0;
+  }
+
+  .form-actions,
+  .button-container {
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .form-actions button,
+  .button-container button {
+    width: 100%;
+    min-width: 100%;
+  }
+}
+
+/* Smooth Animations */
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.main form {
+  animation: slideIn 0.4s ease-out;
+}
+
+/* Focus Visible */
+*:focus-visible {
+  outline: 2px solid #1976d2;
+  outline-offset: 2px;
+}

@@ -536,7 +536,7 @@ class SelectionManager {
 
     // Show confirmation dialog
     const { isConfirmed } = await Swal.fire({
-      title: `🗑️ Delete ${selectedIds.length} ${itemName}?`,
+      title: `Delete ${selectedIds.length} ${itemName}?`,
       text: `Are you sure you want to delete ${
         selectedIds.length
       } ${itemName.toLowerCase()}? This action cannot be undone.`,
@@ -544,11 +544,8 @@ class SelectionManager {
       showCancelButton: true,
       confirmButtonText: "Yes, delete them!",
       cancelButtonText: "Cancel",
-      confirmButtonColor: "#dc3545",
-      cancelButtonColor: "#6c757d",
       reverseButtons: true,
       allowOutsideClick: false,
-      padding: "2em",
     });
 
     if (!isConfirmed) {

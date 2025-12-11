@@ -45,7 +45,7 @@ class ProcessingNotification {
    */
   showCreateNotification(itemType, itemName = null) {
     const displayName = itemName || this._getDisplayName(itemType);
-    const title = `🔄 Creating ${displayName}...`;
+    const title = `Creating ${displayName}...`;
 
     // Check for duplicate notification
     if (this._isDuplicateNotification(title, "create")) {
@@ -74,7 +74,7 @@ class ProcessingNotification {
    */
   showUpdateNotification(itemType, itemName = null) {
     const displayName = itemName || this._getDisplayName(itemType);
-    const title = `🔄 Updating ${displayName}...`;
+    const title = `Updating ${displayName}...`;
 
     // Check for duplicate notification
     if (this._isDuplicateNotification(title, "update")) {
@@ -110,7 +110,7 @@ class ProcessingNotification {
     const actionText = movementType === "in" ? "Stock In" : "Stock Out";
 
     return this._showNotification({
-      title: `🔄 Processing ${actionText}${quantityText}...`,
+      title: `Processing ${actionText}${quantityText}...`,
       steps: [
         { icon: "📋", text: "Validating movement data" },
         { icon: "📊", text: "Calculating stock levels" },
@@ -131,17 +131,21 @@ class ProcessingNotification {
     this.currentOperation = "delete";
     this.isProcessing = true;
 
-    return this._showNotification({
-      title: `🔄 Deleting ${displayName}...`,
-      steps: [
-        { icon: "⏳", text: "Validating request" },
-        { icon: "🗑️", text: "Removing from database" },
-        { icon: "🧹", text: "Cleaning up files" },
-        { icon: "📊", text: "Updating inventory" },
-        { icon: "✅", text: "Finalizing changes" },
-      ],
-      progressText: `Please wait while we delete the ${displayName.toLowerCase()}...`,
-      minDelay: 1500,
+    return new Promise((resolve) => {
+      Swal.fire({
+        title: `Deleting ${displayName}...`,
+        text: `Please wait while we delete the ${displayName.toLowerCase()}...`,
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        showConfirmButton: false,
+        didOpen: () => {
+          Swal.showLoading();
+        },
+      });
+
+      setTimeout(() => {
+        resolve();
+      }, 1500);
     });
   }
 
@@ -155,19 +159,23 @@ class ProcessingNotification {
 
     const countText = count > 0 ? ` (${count} items)` : "";
 
-    return this._showNotification({
-      title: `🔄 Deleting ${displayName}${countText}...`,
-      steps: [
-        { icon: "⏳", text: "Validating selection" },
-        { icon: "🗑️", text: "Removing from database" },
-        { icon: "🧹", text: "Cleaning up associated data" },
-        { icon: "📊", text: "Updating inventory" },
-        { icon: "✅", text: "Finalizing changes" },
-      ],
-      progressText: `Please wait while we delete ${
-        count > 0 ? count + " " : ""
-      }${displayName.toLowerCase()}...`,
-      minDelay: 1500,
+    return new Promise((resolve) => {
+      Swal.fire({
+        title: `Deleting ${displayName}${countText}...`,
+        text: `Please wait while we delete ${
+          count > 0 ? count + " " : ""
+        }${displayName.toLowerCase()}...`,
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        showConfirmButton: false,
+        didOpen: () => {
+          Swal.showLoading();
+        },
+      });
+
+      setTimeout(() => {
+        resolve();
+      }, 1500);
     });
   }
 
@@ -182,7 +190,7 @@ class ProcessingNotification {
     const additionalInfoText = additionalInfo ? ` (${additionalInfo})` : "";
 
     return this._showNotification({
-      title: `🔄 Deleting Account${emailText}...`,
+      title: `Deleting Account${emailText}...`,
       steps: [
         { icon: "🔐", text: "Clearing user sessions" },
         { icon: "🗑️", text: "Removing database and files" },
@@ -212,29 +220,14 @@ class ProcessingNotification {
       : "";
 
     return Swal.fire({
-      title: "✅ Account Successfully Deleted",
-      html: `<div class="account-deletion-success">
-              <p><strong>Your account${emailText} has been permanently deleted.</strong></p>
-              <p>All associated data, including your inventory database, products, categories, suppliers, and uploaded files have been completely removed from our system.</p>
-              <div class="alert alert-info" style="margin: 15px 0;">
-                <i class="fas fa-info-circle"></i> Thank you for using our inventory management system. We hope to serve you again in the future.
-              </div>
-              ${detailsHtml}
-              <p><small>You will be redirected to the login page...</small></p>
-             </div>`,
+      title: "Account Successfully Deleted",
+      text: `Your account${emailText} has been permanently deleted. All associated data has been completely removed from our system.`,
       icon: "success",
-      timer: 8000,
+      timer: 5000,
       timerProgressBar: true,
       showConfirmButton: true,
       confirmButtonText: "OK",
-      confirmButtonColor: "#1976d2",
       allowOutsideClick: false,
-      padding: "2em",
-      customClass: {
-        popup: "account-deletion-success-popup",
-        title: "text-success",
-        confirmButton: "btn btn-success",
-      },
     });
   }
 
@@ -255,26 +248,13 @@ class ProcessingNotification {
       : "";
 
     return Swal.fire({
-      title: `❌ Account Deletion Failed`,
-      html: `<div class="account-deletion-error">
-              <p>An error occurred while trying to delete your account${emailText}.</p>
-              <div class="alert alert-danger" style="margin: 15px 0;">
-                <strong>Error:</strong> ${
-                  error.message || error || "Unknown error occurred"
-                }
-              </div>
-              <p><small>Please try logging in again to retry the deletion process, or contact support if the problem persists.</small></p>
-              ${additionalInfoHtml}
-             </div>`,
+      title: `Account Deletion Failed`,
+      text: `An error occurred while trying to delete your account${emailText}. ${
+        error.message || error || "Unknown error occurred"
+      }`,
       icon: "error",
       showConfirmButton: true,
       confirmButtonText: "OK",
-      padding: "2em",
-      customClass: {
-        popup: "account-deletion-error-popup",
-        title: "text-danger",
-        confirmButton: "btn btn-danger",
-      },
     });
   }
 
@@ -303,31 +283,31 @@ class ProcessingNotification {
 
     switch (operation) {
       case "create":
-        successTitle = "✅ Created Successfully!";
+        successTitle = "Created Successfully!";
         successMessage = `<strong>${displayName}</strong> has been successfully created.`;
         break;
       case "update":
-        successTitle = "✅ Updated Successfully!";
+        successTitle = "Updated Successfully!";
         successMessage = `<strong>${displayName}</strong> has been successfully updated.`;
         break;
       case "delete":
-        successTitle = "✅ Deleted Successfully!";
+        successTitle = "Deleted Successfully!";
         successMessage = `<strong>${displayName}</strong> has been successfully deleted.`;
         break;
       case "bulk-delete":
-        successTitle = "✅ Bulk Delete Complete!";
+        successTitle = "Bulk Delete Complete!";
         successMessage = `<strong>${displayName}</strong> have been successfully deleted.`;
         break;
       case "account-deletion":
-        successTitle = "✅ Account Deleted Successfully!";
+        successTitle = "Account Deleted Successfully!";
         successMessage = `Your account and all associated data have been permanently deleted.`;
         break;
       case "stock-movement":
-        successTitle = "✅ Movement Complete!";
+        successTitle = "Movement Complete!";
         successMessage = `<strong>${displayName}</strong> has been successfully processed.`;
         break;
       default:
-        successTitle = "✅ Operation Complete!";
+        successTitle = "Operation Complete!";
         successMessage = `<strong>${displayName}</strong> has been successfully ${operationText}.`;
     }
 
@@ -342,9 +322,7 @@ class ProcessingNotification {
       timer: 3000,
       timerProgressBar: true,
       showConfirmButton: true,
-      confirmButtonColor: "#1976d2",
       allowOutsideClick: false,
-      padding: "2em",
     });
   }
 
@@ -369,7 +347,6 @@ class ProcessingNotification {
              </div>`,
       icon: "error",
       showConfirmButton: true,
-      padding: "2em",
     });
   }
 

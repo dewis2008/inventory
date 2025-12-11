@@ -1,13 +1,17 @@
 <?php include __DIR__ . '/../layouts/header.php'; ?>
 
-<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/new-product.css">
+<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/form-modern.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/validation.css">
 
 <div class="main">
-  <h1>New Stock Movement</h1>
-  <p>Record a new inventory movement</p>
+  <h1><i class="fas fa-exchange-alt"></i> New Stock Movement</h1>
+  <div class="page-subtitle">
+    <i class="fas fa-info-circle"></i>
+    <span>Record a new inventory movement (stock in/out)</span>
+  </div>
 
   <form method="POST" action="/inventory/public/stock-movements/create" class="standard-form" onsubmit="return handleFormSubmit(event)" novalidate>
+    <h3><i class="fas fa-info-circle"></i> Movement Details</h3>
     <div class="form-group">
       <label for="product_id">Product *</label>
       <select name="product_id" id="product_id" required>

@@ -1,50 +1,23 @@
 <?php include __DIR__ . '/../layouts/header.php'; ?>
 
-<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/new-product.css">
+<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/form-modern.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/validation.css">
 
-<style>
-  .woo-fields {
-    border-left: 3px solid #7f54b3;
-    padding-left: 20px;
-    margin: 20px 0;
-    background: #f9f7fc;
-    padding: 15px 20px;
-    border-radius: 4px;
-  }
-
-  .woo-notice {
-    background: #e8f4f8;
-    border-left: 4px solid #0073aa;
-    padding: 12px 15px;
-    margin: 20px 0;
-    border-radius: 4px;
-  }
-
-  .woo-notice p {
-    margin: 0;
-    color: #0073aa;
-    font-size: 14px;
-  }
-
-  .woo-notice a {
-    color: #0073aa;
-    font-weight: 600;
-    text-decoration: underline;
-  }
-</style>
-
 <div class="main">
-  <h1>Add New Product</h1>
+  <h1><i class="fas fa-box"></i> Add New Product</h1>
+  <div class="page-subtitle">
+    <i class="fas fa-info-circle"></i>
+    <span>Create a new product in your inventory system</span>
+  </div>
 
   <?php if (empty($hasWooCommerce)): ?>
     <div class="woo-notice">
-      <p><strong>📦 Basic Mode:</strong> WooCommerce integration is not configured or inactive. Only basic product fields are shown. <a href="/inventory/public/settings">Configure and activate WooCommerce API</a> to enable advanced e-commerce features.</p>
+      <p><strong>Basic Mode:</strong> WooCommerce integration is not configured or inactive. Only basic product fields are shown. <a href="/inventory/public/settings">Configure and activate WooCommerce API</a> to enable advanced e-commerce features.</p>
     </div>
   <?php endif; ?>
   <form action="/inventory/public/products/create" method="POST" enctype="multipart/form-data" onsubmit="return handleFormSubmit(event)" novalidate>
     <!-- BASIC PRODUCT INFORMATION -->
-    <h3 style="margin-top: 20px; margin-bottom: 15px; color: #333; border-bottom: 2px solid #4a90e2; padding-bottom: 10px;">Basic Product Information</h3>
+    <h3><i class="fas fa-info-circle"></i> Basic Product Information</h3>
 
     <div class="form-row">
       <div class="form-group">
@@ -181,7 +154,7 @@
 
     <?php if (!empty($hasWooCommerce)): ?>
       <!-- WOOCOMMERCE FIELDS -->
-      <h3 style="margin-top: 30px; margin-bottom: 15px; color: #7f54b3; border-bottom: 2px solid #7f54b3; padding-bottom: 10px;">🛒 WooCommerce Settings</h3>
+      <h3><i class="fab fa-woocommerce"></i> WooCommerce Settings</h3>
 
       <div class="woo-fields">
         <h4 style="margin-top: 0; color: #7f54b3; font-size: 16px;">Pricing & Stock</h4>

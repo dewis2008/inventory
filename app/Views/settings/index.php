@@ -26,7 +26,6 @@ $avatarUrl = !empty($currentUser['avatar']) ? $currentUser['avatar'] : $baseUrl 
 ?>
 
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/settings.css">
-<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/account-deletion-notifications.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/woocommerce.css">
 
 <div class="main">

@@ -6,17 +6,14 @@ function handleDelete({
   customErrorMessage,
 }) {
   Swal.fire({
-    title: `🗑️ Delete ${itemType}?`,
+    title: `Delete ${itemType}?`,
     text: `Are you sure you want to delete this ${itemType.toLowerCase()}? This action cannot be undone.`,
     icon: "warning",
     showCancelButton: true,
     confirmButtonText: "Yes, delete it!",
     cancelButtonText: "Cancel",
-    confirmButtonColor: "#dc3545",
-    cancelButtonColor: "#6c757d",
     reverseButtons: true,
     allowOutsideClick: false,
-    padding: "2em",
   }).then(async (result) => {
     if (result.isConfirmed) {
       try {

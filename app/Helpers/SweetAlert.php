@@ -45,23 +45,16 @@ class SweetAlert
           icon: 'success',
           title: '" . addslashes($title) . "',
           text: '" . addslashes($text) . "',
-          " . ($footer ? "footer: '" . addslashes($footer) . "'," : "") . "
-          confirmButtonColor: '#1976d2',
-          timer: 10000,
+          timer: 5000,
           timerProgressBar: true,
           showConfirmButton: true,
           confirmButtonText: 'OK',
-          allowOutsideClick: true,
-          customClass: {
-            popup: 'account-deletion-success',
-            title: 'text-success',
-            confirmButton: 'btn btn-success'
-          }
+          allowOutsideClick: false
         });
         ";
       } else {
         // Simple format
-        $alert .= self::createAlert('success', $message, '#1976d2');
+        $alert .= self::createAlert('success', $message);
       }
       unset($_SESSION['swal_success']);
       unset($_SESSION['swal_message']);
@@ -82,23 +75,16 @@ class SweetAlert
           icon: 'error',
           title: '" . addslashes($title) . "',
           text: '" . addslashes($text) . "',
-          " . ($footer ? "footer: '" . addslashes($footer) . "'," : "") . "
-          confirmButtonColor: '#d33',
-          timer: 12000,
+          timer: 8000,
           timerProgressBar: true,
           showConfirmButton: true,
           confirmButtonText: 'OK',
-          allowOutsideClick: true,
-          customClass: {
-            popup: 'account-deletion-error',
-            title: 'text-danger',
-            confirmButton: 'btn btn-danger'
-          }
+          allowOutsideClick: true
         });
         ";
       } else {
         // Simple format
-        $alert .= self::createAlert('error', $message, '#d33');
+        $alert .= self::createAlert('error', $message);
       }
       unset($_SESSION['swal_error']);
       unset($_SESSION['swal_message']);
@@ -107,14 +93,13 @@ class SweetAlert
     return $alert;
   }
 
-  private static function createAlert($icon, $message, $color)
+  private static function createAlert($icon, $message)
   {
     return "
             Swal.fire({
                 icon: '$icon',
                 title: '" . ucfirst($icon) . "',
                 text: '" . addslashes($message) . "',
-                confirmButtonColor: '$color',
                 timer: 8000,
                 timerProgressBar: true,
                 showConfirmButton: true,

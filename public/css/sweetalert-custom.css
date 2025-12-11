@@ -1,0 +1,491 @@
+/* ============================================
+   SWEETALERT CUSTOM STYLES - APP DESIGN
+   Matching sidebar and products page design
+   ============================================ */
+
+/* Base Popup Styling */
+.swal2-popup {
+  border-radius: 20px !important;
+  padding: 0 !important;
+  box-shadow: 0 25px 50px rgba(0, 0, 0, 0.25) !important;
+  border: 2px solid rgba(226, 232, 240, 0.8) !important;
+  background: linear-gradient(135deg, #ffffff 0%, #f5f7fa 100%) !important;
+  font-family: "Open Sans", sans-serif !important;
+  overflow: hidden !important;
+}
+
+/* Icon Container */
+.swal2-icon-container {
+  margin: 0 !important;
+}
+
+/* Success Icon Styling */
+.swal2-icon.swal2-success {
+  border-color: #10b981 !important;
+  color: #10b981 !important;
+  margin: 2rem auto 1rem !important;
+}
+
+.swal2-icon.swal2-success [class^='swal2-success-line'] {
+  background-color: #10b981 !important;
+}
+
+.swal2-icon.swal2-success .swal2-success-ring {
+  border-color: rgba(16, 185, 129, 0.3) !important;
+}
+
+/* Error Icon Styling */
+.swal2-icon.swal2-error {
+  border-color: #ef4444 !important;
+  color: #ef4444 !important;
+  margin: 2rem auto 1rem !important;
+}
+
+.swal2-icon.swal2-error [class^='swal2-x-mark-line'] {
+  background-color: #ef4444 !important;
+}
+
+/* Warning Icon Styling */
+.swal2-icon.swal2-warning {
+  border-color: #f59e0b !important;
+  color: #f59e0b !important;
+  margin: 2rem auto 1rem !important;
+}
+
+.swal2-icon.swal2-warning .swal2-icon-content {
+  color: #f59e0b !important;
+}
+
+/* Info Icon Styling */
+.swal2-icon.swal2-info {
+  border-color: #1976d2 !important;
+  color: #1976d2 !important;
+  margin: 2rem auto 1rem !important;
+}
+
+.swal2-icon.swal2-info .swal2-icon-content {
+  color: #1976d2 !important;
+}
+
+/* Question Icon Styling */
+.swal2-icon.swal2-question {
+  border-color: #1976d2 !important;
+  color: #1976d2 !important;
+  margin: 2rem auto 1rem !important;
+}
+
+.swal2-icon.swal2-question .swal2-icon-content {
+  color: #1976d2 !important;
+}
+
+/* Title Styling */
+.swal2-title {
+  color: #0f172a !important;
+  font-size: 1.5rem !important;
+  font-weight: 700 !important;
+  padding: 1rem 2rem 0.5rem !important;
+  margin: 0 !important;
+}
+
+/* HTML Container (Content) */
+.swal2-html-container {
+  color: #334155 !important;
+  font-size: 1rem !important;
+  line-height: 1.6 !important;
+  padding: 0 2rem 1.5rem !important;
+  margin: 0 !important;
+  text-align: center !important;
+}
+
+/* Footer Styling */
+.swal2-footer {
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%) !important;
+  border-top: 2px solid rgba(226, 232, 240, 0.8) !important;
+  padding: 1rem 2rem !important;
+  color: #475569 !important;
+  font-size: 0.875rem !important;
+  border-radius: 0 0 20px 20px !important;
+  margin-top: 0 !important;
+}
+
+/* Actions Container */
+.swal2-actions {
+  padding: 0 2rem 2rem !important;
+  margin: 0 !important;
+  gap: 0.75rem !important;
+}
+
+/* Confirm Button (Primary) */
+.swal2-confirm {
+  background: linear-gradient(135deg, #1976d2, #1565c0) !important;
+  color: white !important;
+  border: 2px solid #1976d2 !important;
+  border-radius: 10px !important;
+  padding: 0.75rem 1.5rem !important;
+  font-size: 0.9375rem !important;
+  font-weight: 600 !important;
+  transition: all 0.3s ease !important;
+  box-shadow: 0 4px 12px rgba(25, 118, 210, 0.2) !important;
+  min-width: 120px !important;
+}
+
+.swal2-confirm:hover {
+  background: linear-gradient(135deg, #1565c0, #0d47a1) !important;
+  transform: translateY(-2px) !important;
+  box-shadow: 0 6px 16px rgba(25, 118, 210, 0.35) !important;
+}
+
+.swal2-confirm:focus {
+  outline: none !important;
+  box-shadow: 0 0 0 3px rgba(25, 118, 210, 0.2) !important;
+}
+
+/* Deny Button */
+.swal2-deny {
+  background: linear-gradient(135deg, #ef4444, #dc2626) !important;
+  color: white !important;
+  border: 2px solid #ef4444 !important;
+  border-radius: 10px !important;
+  padding: 0.75rem 1.5rem !important;
+  font-size: 0.9375rem !important;
+  font-weight: 600 !important;
+  transition: all 0.3s ease !important;
+  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.2) !important;
+  min-width: 120px !important;
+}
+
+.swal2-deny:hover {
+  background: linear-gradient(135deg, #dc2626, #b91c1c) !important;
+  transform: translateY(-2px) !important;
+  box-shadow: 0 6px 16px rgba(239, 68, 68, 0.35) !important;
+}
+
+.swal2-deny:focus {
+  outline: none !important;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2) !important;
+}
+
+/* Cancel Button (Secondary) */
+.swal2-cancel {
+  background: white !important;
+  color: #334155 !important;
+  border: 2px solid rgba(226, 232, 240, 0.8) !important;
+  border-radius: 10px !important;
+  padding: 0.75rem 1.5rem !important;
+  font-size: 0.9375rem !important;
+  font-weight: 600 !important;
+  transition: all 0.3s ease !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05) !important;
+  min-width: 120px !important;
+}
+
+.swal2-cancel:hover {
+  background: #f8fafc !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+  transform: translateY(-2px) !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1) !important;
+}
+
+.swal2-cancel:focus {
+  outline: none !important;
+  box-shadow: 0 0 0 3px rgba(100, 116, 139, 0.2) !important;
+}
+
+/* Timer Progress Bar */
+.swal2-timer-progress-bar {
+  background: linear-gradient(90deg, #1976d2, #42a5f5) !important;
+  height: 4px !important;
+}
+
+/* Close Button */
+.swal2-close {
+  color: #475569 !important;
+  font-size: 1.5rem !important;
+  transition: all 0.3s ease !important;
+  border-radius: 10px !important;
+  width: 40px !important;
+  height: 40px !important;
+  top: 0.5rem !important;
+  right: 0.5rem !important;
+}
+
+.swal2-close:hover {
+  color: #0f172a !important;
+  background: rgba(100, 116, 139, 0.1) !important;
+  transform: rotate(90deg) !important;
+}
+
+.swal2-close:focus {
+  outline: none !important;
+  box-shadow: 0 0 0 3px rgba(100, 116, 139, 0.2) !important;
+}
+
+/* Input Styling */
+.swal2-input,
+.swal2-textarea {
+  border: 2px solid rgba(226, 232, 240, 0.8) !important;
+  border-radius: 10px !important;
+  padding: 0.75rem 1rem !important;
+  font-size: 0.9375rem !important;
+  color: #1e293b !important;
+  background: white !important;
+  transition: all 0.3s ease !important;
+  font-family: "Open Sans", sans-serif !important;
+}
+
+.swal2-input:focus,
+.swal2-textarea:focus {
+  outline: none !important;
+  border-color: #1976d2 !important;
+  box-shadow: 0 0 0 3px rgba(25, 118, 210, 0.1) !important;
+}
+
+/* Select Styling */
+.swal2-select {
+  border: 2px solid rgba(226, 232, 240, 0.8) !important;
+  border-radius: 10px !important;
+  padding: 0.75rem 1rem !important;
+  font-size: 0.9375rem !important;
+  color: #1e293b !important;
+  background: white !important;
+  transition: all 0.3s ease !important;
+  font-family: "Open Sans", sans-serif !important;
+}
+
+.swal2-select:focus {
+  outline: none !important;
+  border-color: #1976d2 !important;
+  box-shadow: 0 0 0 3px rgba(25, 118, 210, 0.1) !important;
+}
+
+/* Validation Message */
+.swal2-validation-message {
+  background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%) !important;
+  color: #dc2626 !important;
+  border: 2px solid rgba(239, 68, 68, 0.3) !important;
+  border-radius: 10px !important;
+  padding: 0.75rem 1rem !important;
+  font-size: 0.875rem !important;
+  font-weight: 600 !important;
+  margin-top: 0.5rem !important;
+}
+
+/* Loading State */
+.swal2-loader {
+  border-color: #1976d2 transparent #1976d2 transparent !important;
+}
+
+/* Backdrop/Overlay */
+.swal2-container {
+  background: rgba(13, 27, 42, 0.6) !important;
+  backdrop-filter: blur(8px) !important;
+}
+
+/* Toast Styling */
+.swal2-toast {
+  background: linear-gradient(135deg, #ffffff 0%, #f5f7fa 100%) !important;
+  border: 2px solid rgba(226, 232, 240, 0.8) !important;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15) !important;
+  border-radius: 12px !important;
+  padding: 1rem 1.5rem !important;
+}
+
+.swal2-toast .swal2-title {
+  color: #0f172a !important;
+  font-size: 1rem !important;
+  font-weight: 600 !important;
+}
+
+.swal2-toast .swal2-close {
+  color: #475569 !important;
+  font-size: 1.25rem !important;
+}
+
+/* Custom Class Overrides for Account Deletion */
+.account-deletion-success,
+.account-deletion-error {
+  max-width: 650px !important;
+}
+
+.account-deletion-success .swal2-confirm {
+  background: linear-gradient(135deg, #10b981, #059669) !important;
+  border-color: #10b981 !important;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3) !important;
+}
+
+.account-deletion-success .swal2-confirm:hover {
+  background: linear-gradient(135deg, #059669, #047857) !important;
+  box-shadow: 0 6px 16px rgba(16, 185, 129, 0.4) !important;
+}
+
+.account-deletion-error .swal2-confirm {
+  background: linear-gradient(135deg, #ef4444, #dc2626) !important;
+  border-color: #ef4444 !important;
+  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3) !important;
+}
+
+.account-deletion-error .swal2-confirm:hover {
+  background: linear-gradient(135deg, #dc2626, #b91c1c) !important;
+  box-shadow: 0 6px 16px rgba(239, 68, 68, 0.4) !important;
+}
+
+/* Processing/Loading Animation */
+@keyframes swal-processing {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.05);
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.swal2-popup.swal-processing {
+  animation: swal-processing 1.5s ease-in-out infinite;
+}
+
+/* Dark Mode Support (Optional) */
+@media (prefers-color-scheme: dark) {
+  .swal2-popup {
+    background: linear-gradient(135deg, #1b263b 0%, #0d1b2a 100%) !important;
+    border-color: rgba(25, 118, 210, 0.3) !important;
+  }
+
+  .swal2-title {
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+  }
+
+  .swal2-html-container {
+    color: rgba(255, 255, 255, 0.7) !important;
+  }
+
+  .swal2-footer {
+    background: rgba(255, 255, 255, 0.03) !important;
+    border-top-color: rgba(255, 255, 255, 0.08) !important;
+    color: rgba(255, 255, 255, 0.7) !important;
+  }
+
+  .swal2-close {
+    color: rgba(255, 255, 255, 0.7) !important;
+  }
+
+  .swal2-close:hover {
+    color: #ffffff !important;
+    background: rgba(255, 255, 255, 0.1) !important;
+  }
+
+  .swal2-input,
+  .swal2-textarea,
+  .swal2-select {
+    background: rgba(255, 255, 255, 0.05) !important;
+    border-color: rgba(255, 255, 255, 0.1) !important;
+    color: #ffffff !important;
+  }
+
+  .swal2-cancel {
+    background: rgba(255, 255, 255, 0.05) !important;
+    border-color: rgba(255, 255, 255, 0.1) !important;
+    color: rgba(255, 255, 255, 0.7) !important;
+  }
+
+  .swal2-cancel:hover {
+    background: rgba(255, 255, 255, 0.1) !important;
+    color: #ffffff !important;
+  }
+}
+
+/* Mobile Responsive */
+@media screen and (max-width: 768px) {
+  .swal2-popup {
+    width: 90% !important;
+    max-width: 400px !important;
+    border-radius: 16px !important;
+    margin: 1rem !important;
+  }
+
+  .swal2-title {
+    font-size: 1.25rem !important;
+    padding: 0.75rem 1.5rem 0.5rem !important;
+  }
+
+  .swal2-html-container {
+    font-size: 0.9375rem !important;
+    padding: 0 1.5rem 1.25rem !important;
+  }
+
+  .swal2-actions {
+    padding: 0 1.5rem 1.5rem !important;
+    flex-direction: column !important;
+    gap: 0.5rem !important;
+  }
+
+  .swal2-confirm,
+  .swal2-deny,
+  .swal2-cancel {
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0.625rem 1.25rem !important;
+    font-size: 0.875rem !important;
+  }
+
+  .swal2-footer {
+    padding: 0.75rem 1.5rem !important;
+    font-size: 0.8125rem !important;
+  }
+
+  .swal2-icon {
+    width: 4rem !important;
+    height: 4rem !important;
+    margin: 1.5rem auto 0.75rem !important;
+  }
+}
+
+@media screen and (max-width: 480px) {
+  .swal2-popup {
+    width: 95% !important;
+    max-width: 340px !important;
+    border-radius: 12px !important;
+  }
+
+  .swal2-title {
+    font-size: 1.125rem !important;
+    padding: 0.625rem 1.25rem 0.5rem !important;
+  }
+
+  .swal2-html-container {
+    font-size: 0.875rem !important;
+    padding: 0 1.25rem 1rem !important;
+  }
+
+  .swal2-actions {
+    padding: 0 1.25rem 1.25rem !important;
+  }
+
+  .swal2-footer {
+    padding: 0.625rem 1.25rem !important;
+    font-size: 0.75rem !important;
+  }
+}
+
+/* Animation for Popup Entrance */
+@keyframes swalSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-30px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.swal2-show {
+  animation: swalSlideIn 0.3s ease-out !important;
+}

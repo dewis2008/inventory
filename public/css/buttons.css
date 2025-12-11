@@ -1,14 +1,20 @@
-.btn-primary {
+/* ============================================
+   COMPREHENSIVE BUTTON STYLES
+   Consolidated from all CSS files
+   ============================================ */
+
+/* ============================================
+   BASE BUTTON STYLES
+   ============================================ */
+
+/* Base Button Class */
+.btn {
   padding: 12px 20px;
   min-height: 44px;
-  background-color: #6c757d;
-  color: white;
-  border: 2px solid #6c757d;
   border-radius: 8px;
   cursor: pointer;
   font-weight: 600;
   transition: all 0.2s ease;
-  margin-top: auto;
   font-size: 0.95rem;
   letter-spacing: 0.3px;
   text-decoration: none;
@@ -17,6 +23,19 @@
   justify-content: center;
   gap: 8px;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  font-family: "Open Sans", sans-serif;
+  border: 2px solid transparent;
+}
+
+/* ============================================
+   PRIMARY BUTTONS
+   ============================================ */
+
+/* Gray Primary Button (Default) */
+.btn-primary {
+  background-color: #6c757d;
+  color: white;
+  border-color: #6c757d;
 }
 
 .btn-primary:hover {
@@ -31,91 +50,72 @@
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
 }
 
-.update {
-  padding: 12px 20px;
-  min-height: 44px;
-  background-color: #28a745;
+/* Blue Gradient Primary Button (Forms) */
+.btn-primary-blue,
+.form-actions .btn-primary,
+.button-container .btn-primary,
+button[type="submit"]:not(.btn-login):not(.btn-register):not(.btn-forgot-password) {
+  background: linear-gradient(135deg, #1976d2, #1565c0);
   color: white;
-  border: 2px solid #28a745;
-  border-radius: 8px;
-  cursor: pointer;
-  font-weight: 600;
-  transition: all 0.2s ease;
-  margin-top: auto;
-  font-size: 0.95rem;
-  letter-spacing: 0.3px;
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  border-color: #1976d2;
+  box-shadow: 0 4px 12px rgba(25, 118, 210, 0.2);
 }
 
-.update:hover {
+.btn-primary-blue:hover,
+.form-actions .btn-primary:hover,
+.button-container .btn-primary:hover,
+button[type="submit"]:not(.btn-login):not(.btn-register):not(.btn-forgot-password):hover {
+  background: linear-gradient(135deg, #1565c0, #0d47a1);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(25, 118, 210, 0.35);
+}
+
+.btn-primary-blue:active,
+.form-actions .btn-primary:active,
+.button-container .btn-primary:active,
+button[type="submit"]:not(.btn-login):not(.btn-register):not(.btn-forgot-password):active {
+  transform: translateY(0);
+}
+
+/* ============================================
+   SUCCESS/UPDATE BUTTONS
+   ============================================ */
+
+/* Green Update/Save Button */
+.update,
+.btn-success {
+  background-color: #28a745;
+  color: white;
+  border-color: #28a745;
+}
+
+.update:hover,
+.btn-success:hover {
   background-color: #218838;
   border-color: #218838;
   transform: translateY(-1px);
   box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
 }
 
-.update:active {
+.update:active,
+.btn-success:active {
   transform: translateY(0);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
 }
 
-/* red button */
-.btn-secondary {
-  background-color: #dc3545;
-  color: white;
-  padding: 12px 20px;
-  min-height: 44px;
-  border: 2px solid #dc3545;
-  border-radius: 8px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  font-size: 0.95rem;
-  letter-spacing: 0.3px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-}
+/* ============================================
+   DANGER/DELETE BUTTONS
+   ============================================ */
 
-.btn-secondary:hover {
-  background-color: #c82333;
-  border-color: #c82333;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
-}
-
-.btn-secondary:active {
-  transform: translateY(0);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
-}
-
-/* danger button (red) - alias for btn-secondary */
+/* Red Danger/Delete Button */
+.btn-secondary,
 .btn-danger {
   background-color: #dc3545;
   color: white;
-  padding: 12px 20px;
-  min-height: 44px;
-  border: 2px solid #dc3545;
-  border-radius: 8px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  font-size: 0.95rem;
-  letter-spacing: 0.3px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  border-color: #dc3545;
 }
 
+.btn-secondary:hover,
 .btn-danger:hover {
   background-color: #c82333;
   border-color: #c82333;
@@ -123,32 +123,27 @@
   box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
 }
 
+.btn-secondary:active,
 .btn-danger:active {
   transform: translateY(0);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
 }
 
-/* cancel button for categories etc.... */
-.btn-cancel {
+/* ============================================
+   CANCEL/NEUTRAL BUTTONS
+   ============================================ */
+
+/* Cancel Button (Light Gray) */
+.btn-cancel,
+button[type="button"]:not(.btn-icon):not(.password-toggle):not(.notification-close) {
   background-color: #f8f9fa;
   color: #495057;
-  padding: 12px 20px;
-  min-height: 44px;
-  border: 2px solid #dee2e6;
-  border-radius: 8px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  font-size: 0.95rem;
-  letter-spacing: 0.3px;
+  border-color: #dee2e6;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
-.btn-cancel:hover {
+.btn-cancel:hover,
+button[type="button"]:not(.btn-icon):not(.password-toggle):not(.notification-close):hover {
   background-color: #e9ecef;
   border-color: #adb5bd;
   color: #212529;
@@ -156,30 +151,42 @@
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
-.btn-cancel:active {
+.btn-cancel:active,
+button[type="button"]:not(.btn-icon):not(.password-toggle):not(.notification-close):active {
   transform: translateY(0);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
-/* blue button for categories etc.... */
+/* White Secondary Button (Forms) */
+.form-actions .btn-secondary,
+.button-container .btn-secondary {
+  background: white;
+  color: #334155;
+  border-color: #e2e8f0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.form-actions .btn-secondary:hover,
+.button-container .btn-secondary:hover {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+/* ============================================
+   SMALL BUTTONS
+   ============================================ */
+
+/* Small Button Variant */
 .btn-small {
   padding: 10px 16px;
   min-height: 38px;
   font-size: 0.875rem;
   border-radius: 8px;
-  border: 2px solid #6c757d;
-  cursor: pointer;
-  font-weight: 600;
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  transition: all 0.2s ease;
   background-color: #6c757d;
   color: white;
-  text-align: center;
-  letter-spacing: 0.3px;
+  border-color: #6c757d;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
 }
 
@@ -195,22 +202,34 @@
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 
-/* blue button for toogle views */
+/* Table-specific Small Buttons */
+.suppliers-table .btn-small,
+.categories-table .btn-small,
+.products-table .btn-small {
+  padding: 8px 14px;
+  font-size: 0.8rem;
+  min-height: 34px;
+  min-width: 80px;
+  margin-right: 8px;
+}
 
+/* ============================================
+   ICON BUTTONS
+   ============================================ */
+
+/* Icon-Only Toggle Button */
 .btn-icon {
   padding: 12px 16px;
   min-width: 44px;
   min-height: 44px;
   border: 2px solid #dee2e6;
-  background: #f8f9fa;
+  background: #e5e5e5;
   border-radius: 8px;
   cursor: pointer;
   color: #6c757d;
   transition: all 0.2s ease;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   font-size: 1rem;
+  box-shadow: none;
 }
 
 .btn-icon:hover {
@@ -229,43 +248,582 @@
   box-shadow: 0 2px 8px rgba(108, 117, 125, 0.15);
 }
 
-/* Action buttons */
-.suppliers-table .btn-small,
-.categories-table .btn-small,
-.products-table .btn-small {
-  padding: 8px 14px;
-  font-size: 0.8rem;
-  border-radius: 8px;
-  min-height: 34px;
-  min-width: 80px;
-  background-color: #6c757d;
+/* ============================================
+   AUTHENTICATION BUTTONS
+   ============================================ */
+
+/* Login Button */
+.btn-login {
+  background: linear-gradient(135deg, #1976d2 0%, #1565c0 100%);
+  border: none;
+  border-radius: 12px;
+  padding: 0.875rem 1.5rem;
+  font-size: 1rem;
+  font-weight: 600;
   color: white;
-  border: 2px solid #6c757d;
+  width: 100%;
+  margin-bottom: 1rem;
+  transition: all 0.3s ease;
+  letter-spacing: 0.025em;
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-login::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.2),
+    transparent
+  );
+  transition: left 0.5s ease;
+}
+
+.btn-login:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(25, 118, 210, 0.35);
+  background: linear-gradient(135deg, #1565c0 0%, #0d47a1 100%);
+  color: white;
+}
+
+.btn-login:hover::before {
+  left: 100%;
+}
+
+.btn-login:active {
+  transform: translateY(0);
+}
+
+.btn-login:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.btn-login:disabled:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+/* Register Button */
+.btn-register {
+  background: linear-gradient(135deg, #1976d2 0%, #1565c0 100%);
+  border: none;
+  border-radius: 12px;
+  padding: 0.875rem 1.5rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: white;
+  width: 100%;
+  margin-bottom: 1rem;
+  transition: all 0.3s ease;
+  letter-spacing: 0.025em;
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-register::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.2),
+    transparent
+  );
+  transition: left 0.5s ease;
+}
+
+.btn-register:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(25, 118, 210, 0.3);
+  color: white;
+}
+
+.btn-register:hover::before {
+  left: 100%;
+}
+
+.btn-register:active {
+  transform: translateY(0);
+}
+
+.btn-register:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.btn-register:disabled:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+/* Forgot Password Button */
+.btn-forgot-password {
+  background: linear-gradient(135deg, #1976d2 0%, #1565c0 100%);
+  border: none;
+  border-radius: 12px;
+  padding: 0.875rem 1.5rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: white;
+  width: 100%;
+  margin-bottom: 1rem;
+  transition: all 0.3s ease;
+  letter-spacing: 0.025em;
+  position: relative;
+  overflow: hidden;
   cursor: pointer;
-  transition: all 0.2s ease;
+}
+
+.btn-forgot-password::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.2),
+    transparent
+  );
+  transition: left 0.5s ease;
+}
+
+.btn-forgot-password:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(25, 118, 210, 0.3);
+  color: white;
+}
+
+.btn-forgot-password:hover::before {
+  left: 100%;
+}
+
+.btn-forgot-password:active {
+  transform: translateY(0);
+}
+
+.btn-forgot-password:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.btn-forgot-password:disabled:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+/* ============================================
+   OAUTH BUTTONS
+   ============================================ */
+
+/* Base OAuth Button */
+.oauth-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 20px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  font-size: 15px;
+  font-weight: 500;
   text-decoration: none;
+  transition: all 0.3s ease;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+}
+
+.oauth-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.oauth-btn:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.oauth-btn i {
+  margin-right: 12px;
+  font-size: 18px;
+}
+
+/* Google Button */
+.oauth-btn-google {
+  background-color: #fff;
+  border-color: #dadce0;
+  color: #202124;
+  font-weight: 600;
+}
+
+.oauth-btn-google:hover {
+  background-color: #f8f9fa;
+  border-color: #d2d4d8;
+  color: #202124;
+}
+
+.oauth-btn-google i {
+  background: linear-gradient(
+    to bottom,
+    #ea4335 0%,
+    #ea4335 25%,
+    #fbbc05 25%,
+    #fbbc05 50%,
+    #34a853 50%,
+    #34a853 75%,
+    #4285f4 75%,
+    #4285f4 100%
+  );
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  font-weight: 900;
+}
+
+.oauth-btn-google .google-icon-svg {
+  width: 18px;
+  height: 18px;
+  margin-right: 12px;
+  flex-shrink: 0;
+}
+
+/* Facebook Button */
+.oauth-btn-facebook {
+  background-color: #1877f2;
+  border-color: #1877f2;
+  color: #fff;
+}
+
+.oauth-btn-facebook:hover {
+  background-color: #166fe5;
+  border-color: #166fe5;
+  color: #fff;
+}
+
+.oauth-btn-facebook i {
+  color: #fff;
+}
+
+/* OAuth Loading State */
+.oauth-btn.loading {
+  pointer-events: none;
+  opacity: 0.7;
+}
+
+.oauth-btn.loading::after {
+  content: "";
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  top: 50%;
+  right: 20px;
+  margin-top: -8px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  border-top-color: transparent;
+  animation: oauth-spinner 0.8s linear infinite;
+}
+
+.oauth-btn-google.loading::after {
+  border-color: #3c4043;
+  border-top-color: transparent;
+}
+
+@keyframes oauth-spinner {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* OAuth Success/Error States */
+.oauth-btn.success {
+  animation: oauth-success-pulse 0.6s ease-out;
+}
+
+.oauth-btn.error {
+  animation: oauth-error-shake 0.4s ease-out;
+  border-color: #dc3545;
+}
+
+@keyframes oauth-success-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(40, 167, 69, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 10px rgba(40, 167, 69, 0);
+  }
+}
+
+@keyframes oauth-error-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-10px);
+  }
+  75% {
+    transform: translateX(10px);
+  }
+}
+
+/* ============================================
+   PAGINATION BUTTONS
+   ============================================ */
+
+.pagination a,
+.pagination .pagination-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
-  margin-right: 8px;
-  font-weight: 600;
-  letter-spacing: 0.3px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  min-width: 36px;
+  height: 36px;
+  padding: 0 0.625rem;
+  background: white;
+  border: 2px solid rgba(226, 232, 240, 0.8);
+  border-radius: 8px;
+  color: #475569;
+  text-decoration: none;
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: all 0.2s ease;
+  cursor: pointer;
+  font-family: "Open Sans", sans-serif;
 }
 
-.suppliers-table .btn-small:hover,
-.categories-table .btn-small:hover,
-.products-table .btn-small:hover {
-  background-color: #5c636a;
-  border-color: #5c636a;
+.pagination a:hover,
+.pagination .pagination-button:hover {
+  background: rgba(25, 118, 210, 0.05);
+  border-color: rgba(25, 118, 210, 0.3);
+  color: #1976d2;
+}
+
+.pagination a.active,
+.pagination .pagination-button.active {
+  background: linear-gradient(135deg, #1976d2, #1565c0);
+  color: white;
+  border-color: #1976d2;
+  box-shadow: 0 4px 12px rgba(25, 118, 210, 0.3);
+}
+
+.pagination-button.prev-next {
+  background: linear-gradient(135deg, #1976d2, #1565c0);
+  color: white;
+  border-color: #1976d2;
+  min-width: auto;
+  padding: 0 0.875rem;
+}
+
+.pagination-button.prev-next:hover {
+  background: linear-gradient(135deg, #1565c0, #0d47a1);
   transform: translateY(-1px);
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 4px 12px rgba(25, 118, 210, 0.3);
 }
 
-.suppliers-table .btn-small:active,
-.categories-table .btn-small:active,
-.products-table .btn-small:active {
-  transform: translateY(0);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+/* ============================================
+   SPECIAL PURPOSE BUTTONS
+   ============================================ */
+
+/* Details Button (Cyan) */
+.btn-details,
+.product-details-btn,
+.category-details-btn {
+  background-color: #17a2b8;
+  color: white;
+  border-color: #17a2b8;
+}
+
+.btn-details:hover,
+.product-details-btn:hover,
+.category-details-btn:hover {
+  background-color: #138496;
+  border-color: #138496;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+}
+
+/* Edit Button (Green) - When using href link */
+.btn-small[href*="edit"] {
+  background-color: #28a745;
+  border-color: #28a745;
+}
+
+.btn-small[href*="edit"]:hover {
+  background-color: #218838;
+  border-color: #218838;
+}
+
+/* Block Button */
+.btn-block {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* ============================================
+   BUTTON CONTAINERS
+   ============================================ */
+
+.form-actions,
+.button-container {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 2.5rem;
+  padding-top: 2rem;
+  border-top: 2px solid #e2e8f0;
+}
+
+.form-actions button,
+.button-container button {
+  flex: 1;
+  min-width: 150px;
+  padding: 0.875rem 1.5rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  border-radius: 10px;
+  transition: all 0.3s ease;
+  cursor: pointer;
+  border: 2px solid transparent;
+}
+
+/* ============================================
+   BUTTON STATES
+   ============================================ */
+
+/* Disabled State */
+button:disabled,
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+button:disabled:hover,
+.btn:disabled:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+/* ============================================
+   MOBILE RESPONSIVENESS
+   ============================================ */
+
+@media (max-width: 768px) {
+  .form-actions,
+  .button-container {
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .form-actions button,
+  .button-container button {
+    width: 100%;
+    min-width: 100%;
+  }
+
+  .btn-small {
+    font-size: 0.8rem;
+    padding: 8px 12px;
+  }
+
+  .pagination a,
+  .pagination .pagination-button {
+    min-width: 38px;
+    height: 38px;
+    padding: 0 0.625rem;
+    font-size: 0.875rem;
+  }
+
+  .pagination-button.prev-next {
+    padding: 0 0.75rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .btn {
+    font-size: 0.875rem;
+    padding: 10px 16px;
+  }
+
+  .btn-login,
+  .btn-register,
+  .btn-forgot-password {
+    padding: 0.75rem 1.25rem;
+    font-size: 0.95rem;
+  }
+
+  .oauth-btn {
+    padding: 10px 16px;
+    font-size: 14px;
+  }
+
+  .oauth-btn i {
+    font-size: 16px;
+    margin-right: 10px;
+  }
+
+  .pagination a,
+  .pagination .pagination-button {
+    min-width: 34px;
+    height: 34px;
+    padding: 0 0.5rem;
+    font-size: 0.8125rem;
+    border-radius: 6px;
+  }
+
+  .pagination-button.prev-next {
+    padding: 0 0.625rem;
+    font-size: 0.75rem;
+  }
+}
+
+@media (max-width: 576px) {
+  .oauth-btn {
+    padding: 10px 16px;
+    font-size: 14px;
+  }
+
+  .oauth-btn i {
+    font-size: 16px;
+    margin-right: 10px;
+  }
+}
+
+/* ============================================
+   DARK MODE SUPPORT (OPTIONAL)
+   ============================================ */
+
+@media (prefers-color-scheme: dark) {
+  .oauth-btn-google {
+    background-color: #2d2d2d;
+    border-color: #4a4a4a;
+    color: #e8eaed;
+    font-weight: 600;
+  }
+
+  .oauth-btn-google:hover {
+    background-color: #3a3a3a;
+    border-color: #5a5a5a;
+    color: #ffffff;
+  }
 }
