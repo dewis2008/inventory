@@ -240,6 +240,7 @@
   justify-content: center;
   flex-wrap: wrap;
   box-sizing: border-box;
+  margin-bottom: 1.5rem;
 }
 
 /* Search Section */
