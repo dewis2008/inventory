@@ -16,149 +16,233 @@
     </div>
   <?php endif; ?>
   <form action="/inventory/public/products/create" method="POST" enctype="multipart/form-data" onsubmit="return handleFormSubmit(event)" novalidate>
-    <!-- BASIC PRODUCT INFORMATION -->
-    <h3><i class="fas fa-info-circle"></i> Basic Product Information</h3>
+    <?php if (empty($hasWooCommerce)): ?>
+      <!-- BASIC PRODUCT INFORMATION -->
+      <h3><i class="fas fa-info-circle"></i> Basic Product Information</h3>
 
-    <div class="form-row">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Name *</label>
+          <input
+            type="text"
+            name="name"
+            required
+            maxlength="50"
+            minlength="2"
+            pattern="[a-zA-Z0-9\s\-'\.&]+"
+            title="Only letters, numbers, spaces, hyphens, apostrophes, periods, and & are allowed"
+            placeholder="Enter product name">
+          <small class="form-text">Product name is required (2-50 characters)</small>
+        </div>
+        <div class="form-group">
+          <label>SKU *</label>
+          <input
+            type="text"
+            name="sku"
+            required
+            maxlength="16"
+            minlength="2"
+            pattern="[A-Z0-9\-_]+"
+            title="Only uppercase letters, numbers, hyphens, and underscores are allowed"
+            placeholder="Enter SKU (e.g., PROD-001)"
+            style="text-transform: uppercase;">
+          <small class="form-text">SKU is required (2-16 characters, uppercase letters, numbers, hyphens, underscores)</small>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>Category *</label>
+          <select name="category" required>
+            <option value="">Select Category</option>
+            <?php foreach ($categories as $category): ?>
+              <option value="<?php echo htmlspecialchars($category['id']); ?>">
+                <?php echo htmlspecialchars($category['name']); ?>
+              </option>
+            <?php endforeach; ?>
+          </select>
+          <small class="form-text">Please select a category</small>
+        </div>
+        <div class="form-group">
+          <label>Supplier *</label>
+          <select name="supplier" required>
+            <option value="">Select Supplier</option>
+            <?php foreach ($suppliers as $supplier): ?>
+              <option value="<?php echo htmlspecialchars($supplier['id']); ?>">
+                <?php echo htmlspecialchars($supplier['name']); ?>
+              </option>
+            <?php endforeach; ?>
+          </select>
+          <small class="form-text">Please select a supplier</small>
+        </div>
+      </div>
+
       <div class="form-group">
-        <label>Name *</label>
+        <label>Brand</label>
         <input
           type="text"
-          name="name"
-          required
-          maxlength="50"
-          minlength="2"
-          pattern="[a-zA-Z0-9\s\-'\.&]+"
-          title="Only letters, numbers, spaces, hyphens, apostrophes, periods, and & are allowed"
-          placeholder="Enter product name">
-        <small class="form-text">Product name is required (2-50 characters)</small>
+          name="brand"
+          maxlength="100"
+          placeholder="Enter brand name (optional)">
+        <small class="form-text">Brand name (optional, maximum 100 characters)</small>
       </div>
-      <div class="form-group">
-        <label>SKU *</label>
-        <input
-          type="text"
-          name="sku"
-          required
-          maxlength="16"
-          minlength="2"
-          pattern="[A-Z0-9\-_]+"
-          title="Only uppercase letters, numbers, hyphens, and underscores are allowed"
-          placeholder="Enter SKU (e.g., PROD-001)"
-          style="text-transform: uppercase;">
-        <small class="form-text">SKU is required (2-16 characters, uppercase letters, numbers, hyphens, underscores)</small>
-      </div>
-    </div>
 
-    <div class="form-row">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Regular Price * <span class="currency-indicator">(<?php echo $currencySymbol; ?>)</span></label>
+          <input
+            type="number"
+            step="0.01"
+            name="price"
+            required
+            min="0.01"
+            max="999999.99"
+            placeholder="0.00">
+          <small class="form-text">Regular price (minimum <?php echo $currencySymbol; ?>0.01, maximum <?php echo $currencySymbol; ?>999,999.99)</small>
+        </div>
+        <div class="form-group">
+          <label>Stock *</label>
+          <input
+            type="number"
+            name="stock"
+            required
+            min="0"
+            max="999999"
+            placeholder="0">
+          <small class="form-text">Stock quantity is required (0-999,999)</small>
+        </div>
+      </div>
+
       <div class="form-group">
-        <label>Category *</label>
-        <select name="category" required>
-          <option value="">Select Category</option>
-          <?php foreach ($categories as $category): ?>
-            <option value="<?php echo htmlspecialchars($category['id']); ?>">
-              <?php echo htmlspecialchars($category['name']); ?>
-            </option>
-          <?php endforeach; ?>
+        <label>Short Description</label>
+        <textarea
+          name="short_description"
+          rows="2"
+          maxlength="500"
+          placeholder="Enter product short description (optional)"></textarea>
+        <small class="form-text">Short description shown in product listings (maximum 500 characters)</small>
+      </div>
+
+      <div class="form-group">
+        <label>Full Description</label>
+        <textarea
+          name="description"
+          rows="4"
+          maxlength="1000"
+          placeholder="Enter product full description (optional)"></textarea>
+        <small class="form-text">Full description shown on product page (maximum 1000 characters)</small>
+      </div>
+
+      <div class="form-group">
+        <label>Image</label>
+        <input
+          type="file"
+          name="image"
+          accept="image/jpeg,image/jpg,image/png,image/gif"
+          title="Upload a product image (JPG, PNG, GIF - max 5MB)">
+        <small class="form-text">Supported formats: JPG, JPEG, PNG, GIF</small>
+        <small class="form-text">Max file size: 5MB, Min dimensions: 50x50px</small>
+      </div>
+
+      <div class="form-group">
+        <label>Status</label>
+        <select name="status" required>
+          <option value="active" selected>Active (Published)</option>
+          <option value="inactive">Inactive (Draft)</option>
         </select>
-        <small class="form-text">Please select a category</small>
+        <small class="form-text">Set product status</small>
       </div>
-      <div class="form-group">
-        <label>Supplier *</label>
-        <select name="supplier" required>
-          <option value="">Select Supplier</option>
-          <?php foreach ($suppliers as $supplier): ?>
-            <option value="<?php echo htmlspecialchars($supplier['id']); ?>">
-              <?php echo htmlspecialchars($supplier['name']); ?>
-            </option>
-          <?php endforeach; ?>
-        </select>
-        <small class="form-text">Please select a supplier</small>
-      </div>
-    </div>
-
-    <div class="form-group">
-      <label>Brand</label>
-      <input
-        type="text"
-        name="brand"
-        maxlength="100"
-        placeholder="Enter brand name (optional)">
-      <small class="form-text">Brand name (optional, maximum 100 characters)</small>
-    </div>
-
-    <div class="form-row">
-      <div class="form-group">
-        <label>Regular Price * <span class="currency-indicator">(<?php echo $currencySymbol; ?>)</span></label>
-        <input
-          type="number"
-          step="0.01"
-          name="price"
-          required
-          min="0.01"
-          max="999999.99"
-          placeholder="0.00">
-        <small class="form-text">Regular price (minimum <?php echo $currencySymbol; ?>0.01, maximum <?php echo $currencySymbol; ?>999,999.99)</small>
-      </div>
-      <div class="form-group">
-        <label>Stock *</label>
-        <input
-          type="number"
-          name="stock"
-          required
-          min="0"
-          max="999999"
-          placeholder="0">
-        <small class="form-text">Stock quantity is required (0-999,999)</small>
-      </div>
-    </div>
-
-    <div class="form-group">
-      <label>Short Description</label>
-      <textarea
-        name="short_description"
-        rows="2"
-        maxlength="500"
-        placeholder="Enter product short description (optional)"></textarea>
-      <small class="form-text">Short description shown in product listings (maximum 500 characters)</small>
-    </div>
-
-    <div class="form-group">
-      <label>Full Description</label>
-      <textarea
-        name="description"
-        rows="4"
-        maxlength="1000"
-        placeholder="Enter product full description (optional)"></textarea>
-      <small class="form-text">Full description shown on product page (maximum 1000 characters)</small>
-    </div>
-
-    <div class="form-group">
-      <label>Image</label>
-      <input
-        type="file"
-        name="image"
-        accept="image/jpeg,image/jpg,image/png,image/gif"
-        title="Upload a product image (JPG, PNG, GIF - max 5MB)">
-      <small class="form-text">Supported formats: JPG, JPEG, PNG, GIF</small>
-      <small class="form-text">Max file size: 5MB, Min dimensions: 50x50px</small>
-    </div>
-
-    <div class="form-group">
-      <label>Status</label>
-      <select name="status" required>
-        <option value="active" selected>Active (Published)</option>
-        <option value="inactive">Inactive (Draft)</option>
-      </select>
-      <small class="form-text">Set product status</small>
-    </div>
+    <?php endif; ?>
 
     <?php if (!empty($hasWooCommerce)): ?>
+      <!-- Hidden fields for basic data when using WooCommerce -->
+      <input type="hidden" name="category" value="1">
+      <input type="hidden" name="supplier" value="1">
+      <input type="hidden" name="brand" value="">
+      <input type="hidden" name="status" value="active">
+
       <!-- WOOCOMMERCE FIELDS -->
-      <h3><i class="fab fa-woocommerce"></i> WooCommerce Settings</h3>
+      <h3><i class="fab fa-woocommerce"></i> WooCommerce Product</h3>
+
+      <div class="woo-fields">
+        <h4 style="margin-top: 0; color: #7f54b3; font-size: 16px;">Basic Information</h4>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Product Name *</label>
+            <input
+              type="text"
+              name="name"
+              required
+              maxlength="50"
+              minlength="2"
+              pattern="[a-zA-Z0-9\s\-'\.&]+"
+              title="Only letters, numbers, spaces, hyphens, apostrophes, periods, and & are allowed"
+              placeholder="Enter product name">
+            <small class="form-text">Product name is required (2-50 characters)</small>
+          </div>
+          <div class="form-group">
+            <label>SKU *</label>
+            <input
+              type="text"
+              name="sku"
+              required
+              maxlength="16"
+              minlength="2"
+              pattern="[A-Z0-9\-_]+"
+              title="Only uppercase letters, numbers, hyphens, and underscores are allowed"
+              placeholder="Enter SKU (e.g., PROD-001)"
+              style="text-transform: uppercase;">
+            <small class="form-text">SKU is required (2-16 characters, uppercase letters, numbers, hyphens, underscores)</small>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Short Description</label>
+          <textarea
+            name="short_description"
+            rows="2"
+            maxlength="500"
+            placeholder="Enter product short description (optional)"></textarea>
+          <small class="form-text">Short description shown in product listings (maximum 500 characters)</small>
+        </div>
+
+        <div class="form-group">
+          <label>Full Description</label>
+          <textarea
+            name="description"
+            rows="4"
+            maxlength="1000"
+            placeholder="Enter product full description (optional)"></textarea>
+          <small class="form-text">Full description shown on product page (maximum 1000 characters)</small>
+        </div>
+
+        <div class="form-group">
+          <label>Image</label>
+          <input
+            type="file"
+            name="image"
+            accept="image/jpeg,image/jpg,image/png,image/gif"
+            title="Upload a product image (JPG, PNG, GIF - max 5MB)">
+          <small class="form-text">Supported formats: JPG, JPEG, PNG, GIF</small>
+          <small class="form-text">Max file size: 5MB, Min dimensions: 50x50px</small>
+        </div>
+      </div>
 
       <div class="woo-fields">
         <h4 style="margin-top: 0; color: #7f54b3; font-size: 16px;">Pricing & Stock</h4>
         <div class="form-row">
+          <div class="form-group">
+            <label>Regular Price * <span class="currency-indicator">(<?php echo $currencySymbol; ?>)</span></label>
+            <input
+              type="number"
+              step="0.01"
+              name="price"
+              required
+              min="0.01"
+              max="999999.99"
+              placeholder="0.00">
+            <small class="form-text">Regular price (minimum <?php echo $currencySymbol; ?>0.01, maximum <?php echo $currencySymbol; ?>999,999.99)</small>
+          </div>
           <div class="form-group">
             <label>Sale Price <span class="currency-indicator">(<?php echo $currencySymbol; ?>)</span></label>
             <input
@@ -170,6 +254,20 @@
               placeholder="0.00">
             <small class="form-text">Sale price (optional)</small>
           </div>
+          <div class="form-group">
+            <label>Stock Quantity *</label>
+            <input
+              type="number"
+              name="stock_qty"
+              required
+              min="0"
+              max="999999"
+              placeholder="0">
+            <small class="form-text">Current stock quantity</small>
+          </div>
+        </div>
+
+        <div class="form-row">
           <div class="form-group">
             <label>Low Stock Threshold</label>
             <input
@@ -392,173 +490,291 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
     // Clear all previous error states
     clearAllErrors();
 
-    // Client-side validation
-    const name = formData.get('name')?.trim();
-    const sku = formData.get('sku')?.trim();
-    const category = formData.get('category');
-    const supplier = formData.get('supplier');
-    const price = formData.get('price');
-    const stock = formData.get('stock');
-    const description = formData.get('description')?.trim();
-    const image = formData.get('image');
+    <?php if (empty($hasWooCommerce)): ?>
+      // Client-side validation (only when WooCommerce is not active)
+      const name = formData.get('name')?.trim();
+      const sku = formData.get('sku')?.trim();
+      const category = formData.get('category');
+      const supplier = formData.get('supplier');
+      const price = formData.get('price');
+      const stock = formData.get('stock');
+      const description = formData.get('description')?.trim();
+      const image = formData.get('image');
 
-    // Validate product name
-    if (!name) {
-      showValidationError('Product name is required', 'name');
-      return false;
-    }
-
-    if (name.length < 2) {
-      showValidationError('Product name must be at least 2 characters long', 'name');
-      return false;
-    }
-
-    if (name.length > 50) {
-      showValidationError('Product name must not exceed 50 characters', 'name');
-      return false;
-    }
-
-    // Check for valid name characters
-    const nameRegex = /^[a-zA-Z0-9\s\-'\.&]+$/;
-    if (!nameRegex.test(name)) {
-      showValidationError('Product name contains invalid characters. Only letters, numbers, spaces, hyphens, apostrophes, periods, and & are allowed', 'name');
-      return false;
-    }
-
-    // Validate SKU
-    if (!sku) {
-      showValidationError('SKU is required', 'sku');
-      return false;
-    }
-
-    if (sku.length < 2) {
-      showValidationError('SKU must be at least 2 characters long', 'sku');
-      return false;
-    }
-
-    if (sku.length > 16) {
-      showValidationError('SKU must not exceed 16 characters', 'sku');
-      return false;
-    }
-
-    // SKU validation - only uppercase letters, numbers, hyphens, underscores
-    const skuRegex = /^[A-Z0-9\-_]+$/;
-    if (!skuRegex.test(sku)) {
-      showValidationError('SKU must contain only uppercase letters, numbers, hyphens, and underscores', 'sku');
-      return false;
-    }
-
-    // Validate category
-    if (!category) {
-      showValidationError('Please select a category', 'category');
-      return false;
-    }
-
-    // Validate supplier
-    if (!supplier) {
-      showValidationError('Please select a supplier', 'supplier');
-      return false;
-    }
-
-    // Validate price
-    if (!price || price === '') {
-      showValidationError('Price is required', 'price');
-      return false;
-    }
-
-    const priceNum = parseFloat(price);
-    if (isNaN(priceNum) || priceNum < 0.01) {
-      showValidationError('Price must be at least $0.01', 'price');
-      return false;
-    }
-
-    if (priceNum > 999999.99) {
-      showValidationError('Price must not exceed $999,999.99', 'price');
-      return false;
-    }
-
-    // Validate stock
-    if (stock === '' || stock === null) {
-      showValidationError('Stock quantity is required', 'stock');
-      return false;
-    }
-
-    const stockNum = parseInt(stock);
-    if (isNaN(stockNum) || stockNum < 0) {
-      showValidationError('Stock must be a non-negative number', 'stock');
-      return false;
-    }
-
-    if (stockNum > 999999) {
-      showValidationError('Stock must not exceed 999,999', 'stock');
-      return false;
-    }
-
-    // Validate description length
-    if (description && description.length > 1000) {
-      showValidationError('Description must not exceed 1000 characters', 'description');
-      return false;
-    }
-
-    // Validate image file (if provided)
-    if (image && image.size > 0) {
-      const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif'];
-      const maxSize = 5 * 1024 * 1024; // 5MB
-
-      if (!allowedTypes.includes(image.type)) {
-        showValidationError('Image must be a valid image file (JPG, JPEG, PNG, or GIF)', 'image');
+      // Validate product name
+      if (!name) {
+        showValidationError('Product name is required', 'name');
         return false;
       }
 
-      if (image.size > maxSize) {
-        showValidationError('Image file size must not exceed 5MB', 'image');
+      if (name.length < 2) {
+        showValidationError('Product name must be at least 2 characters long', 'name');
         return false;
       }
 
-      // Check minimum dimensions (optional)
-      const img = new Image();
-      img.onload = function() {
-        if (this.width < 50 || this.height < 50) {
-          showValidationError('Image must be at least 50x50 pixels', 'image');
+      if (name.length > 50) {
+        showValidationError('Product name must not exceed 50 characters', 'name');
+        return false;
+      }
+
+      // Check for valid name characters
+      const nameRegex = /^[a-zA-Z0-9\s\-'\.&]+$/;
+      if (!nameRegex.test(name)) {
+        showValidationError('Product name contains invalid characters. Only letters, numbers, spaces, hyphens, apostrophes, periods, and & are allowed', 'name');
+        return false;
+      }
+
+      // Validate SKU
+      if (!sku) {
+        showValidationError('SKU is required', 'sku');
+        return false;
+      }
+
+      if (sku.length < 2) {
+        showValidationError('SKU must be at least 2 characters long', 'sku');
+        return false;
+      }
+
+      if (sku.length > 16) {
+        showValidationError('SKU must not exceed 16 characters', 'sku');
+        return false;
+      }
+
+      // SKU validation - only uppercase letters, numbers, hyphens, underscores
+      const skuRegex = /^[A-Z0-9\-_]+$/;
+      if (!skuRegex.test(sku)) {
+        showValidationError('SKU must contain only uppercase letters, numbers, hyphens, and underscores', 'sku');
+        return false;
+      }
+
+      // Validate category
+      if (!category) {
+        showValidationError('Please select a category', 'category');
+        return false;
+      }
+
+      // Validate supplier
+      if (!supplier) {
+        showValidationError('Please select a supplier', 'supplier');
+        return false;
+      }
+
+      // Validate price
+      if (!price || price === '') {
+        showValidationError('Price is required', 'price');
+        return false;
+      }
+
+      const priceNum = parseFloat(price);
+      if (isNaN(priceNum) || priceNum < 0.01) {
+        showValidationError('Price must be at least $0.01', 'price');
+        return false;
+      }
+
+      if (priceNum > 999999.99) {
+        showValidationError('Price must not exceed $999,999.99', 'price');
+        return false;
+      }
+
+      // Validate stock
+      if (stock === '' || stock === null) {
+        showValidationError('Stock quantity is required', 'stock');
+        return false;
+      }
+
+      const stockNum = parseInt(stock);
+      if (isNaN(stockNum) || stockNum < 0) {
+        showValidationError('Stock must be a non-negative number', 'stock');
+        return false;
+      }
+
+      if (stockNum > 999999) {
+        showValidationError('Stock must not exceed 999,999', 'stock');
+        return false;
+      }
+
+      // Validate description length
+      if (description && description.length > 1000) {
+        showValidationError('Description must not exceed 1000 characters', 'description');
+        return false;
+      }
+
+      // Validate image file (if provided)
+      if (image && image.size > 0) {
+        const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif'];
+        const maxSize = 5 * 1024 * 1024; // 5MB
+
+        if (!allowedTypes.includes(image.type)) {
+          showValidationError('Image must be a valid image file (JPG, JPEG, PNG, or GIF)', 'image');
           return false;
         }
-      };
-      img.src = URL.createObjectURL(image);
-    }
 
-    // Check for duplicate product information
-    checkDuplicateProduct(name, sku)
-      .then(duplicates => {
-        if (Object.keys(duplicates).length > 0) {
-          // Highlight duplicate fields in red
-          if (duplicates.name) {
-            const nameField = document.querySelector('input[name="name"]');
-            if (nameField) {
-              nameField.classList.add('error', 'has-error');
-              showFieldError(nameField, duplicates.name);
-            }
-          }
-
-          if (duplicates.sku) {
-            const skuField = document.querySelector('input[name="sku"]');
-            if (skuField) {
-              skuField.classList.add('error', 'has-error');
-              showFieldError(skuField, duplicates.sku);
-            }
-          }
-
-          showValidationError('A product with this information already exists. Please check the highlighted fields above.');
+        if (image.size > maxSize) {
+          showValidationError('Image file size must not exceed 5MB', 'image');
           return false;
         }
 
-        // All validations passed, proceed with submission
-        submitForm(form, formData);
-      })
-      .catch(error => {
-        console.error('Duplicate check error:', error);
-        // If duplicate check fails, proceed anyway (server will validate)
-        submitForm(form, formData);
-      });
+        // Check minimum dimensions (optional)
+        const img = new Image();
+        img.onload = function() {
+          if (this.width < 50 || this.height < 50) {
+            showValidationError('Image must be at least 50x50 pixels', 'image');
+            return false;
+          }
+        };
+        img.src = URL.createObjectURL(image);
+      }
+
+      // Check for duplicate product information
+      checkDuplicateProduct(name, sku)
+        .then(duplicates => {
+          if (Object.keys(duplicates).length > 0) {
+            // Highlight duplicate fields in red
+            if (duplicates.name) {
+              const nameField = document.querySelector('input[name="name"]');
+              if (nameField) {
+                nameField.classList.add('error', 'has-error');
+                showFieldError(nameField, duplicates.name);
+              }
+            }
+
+            if (duplicates.sku) {
+              const skuField = document.querySelector('input[name="sku"]');
+              if (skuField) {
+                skuField.classList.add('error', 'has-error');
+                showFieldError(skuField, duplicates.sku);
+              }
+            }
+
+            showValidationError('A product with this information already exists. Please check the highlighted fields above.');
+            return false;
+          }
+
+          // All validations passed, proceed with submission
+          submitForm(form, formData);
+        })
+        .catch(error => {
+          console.error('Duplicate check error:', error);
+          // If duplicate check fails, proceed anyway (server will validate)
+          submitForm(form, formData);
+        });
+    <?php else: ?>
+      // WooCommerce mode - validate WooCommerce-specific fields
+      const name = formData.get('name')?.trim();
+      const sku = formData.get('sku')?.trim();
+      const price = formData.get('price');
+      const stock_qty = formData.get('stock_qty');
+
+      // Validate product name
+      if (!name) {
+        showValidationError('Product name is required', 'name');
+        return false;
+      }
+
+      if (name.length < 2) {
+        showValidationError('Product name must be at least 2 characters long', 'name');
+        return false;
+      }
+
+      if (name.length > 50) {
+        showValidationError('Product name must not exceed 50 characters', 'name');
+        return false;
+      }
+
+      const nameRegex = /^[a-zA-Z0-9\s\-'\.&]+$/;
+      if (!nameRegex.test(name)) {
+        showValidationError('Product name contains invalid characters. Only letters, numbers, spaces, hyphens, apostrophes, periods, and & are allowed', 'name');
+        return false;
+      }
+
+      // Validate SKU
+      if (!sku) {
+        showValidationError('SKU is required', 'sku');
+        return false;
+      }
+
+      if (sku.length < 2) {
+        showValidationError('SKU must be at least 2 characters long', 'sku');
+        return false;
+      }
+
+      if (sku.length > 16) {
+        showValidationError('SKU must not exceed 16 characters', 'sku');
+        return false;
+      }
+
+      const skuRegex = /^[A-Z0-9\-_]+$/;
+      if (!skuRegex.test(sku)) {
+        showValidationError('SKU must contain only uppercase letters, numbers, hyphens, and underscores', 'sku');
+        return false;
+      }
+
+      // Validate price
+      if (!price || price === '') {
+        showValidationError('Price is required', 'price');
+        return false;
+      }
+
+      const priceNum = parseFloat(price);
+      if (isNaN(priceNum) || priceNum < 0.01) {
+        showValidationError('Price must be at least $0.01', 'price');
+        return false;
+      }
+
+      if (priceNum > 999999.99) {
+        showValidationError('Price must not exceed $999,999.99', 'price');
+        return false;
+      }
+
+      // Validate stock
+      if (stock_qty === '' || stock_qty === null) {
+        showValidationError('Stock quantity is required', 'stock_qty');
+        return false;
+      }
+
+      const stockNum = parseInt(stock_qty);
+      if (isNaN(stockNum) || stockNum < 0) {
+        showValidationError('Stock must be a non-negative number', 'stock_qty');
+        return false;
+      }
+
+      if (stockNum > 999999) {
+        showValidationError('Stock must not exceed 999,999', 'stock_qty');
+        return false;
+      }
+
+      // Check for duplicate product information
+      checkDuplicateProduct(name, sku)
+        .then(duplicates => {
+          if (Object.keys(duplicates).length > 0) {
+            if (duplicates.name) {
+              const nameField = document.querySelector('input[name="name"]');
+              if (nameField) {
+                nameField.classList.add('error', 'has-error');
+                showFieldError(nameField, duplicates.name);
+              }
+            }
+
+            if (duplicates.sku) {
+              const skuField = document.querySelector('input[name="sku"]');
+              if (skuField) {
+                skuField.classList.add('error', 'has-error');
+                showFieldError(skuField, duplicates.sku);
+              }
+            }
+
+            showValidationError('A product with this information already exists. Please check the highlighted fields above.');
+            return false;
+          }
+
+          // All validations passed, proceed with submission
+          submitForm(form, formData);
+        })
+        .catch(error => {
+          console.error('Duplicate check error:', error);
+          submitForm(form, formData);
+        });
+    <?php endif; ?>
 
     return false; // Prevent default form submission
   }

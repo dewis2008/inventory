@@ -276,10 +276,16 @@
   border-color: #1976d2 transparent #1976d2 transparent !important;
 }
 
-/* Backdrop/Overlay */
-.swal2-container {
+/* Backdrop/Overlay - Only for centered modals */
+.swal2-container.swal2-center {
   background: rgba(13, 27, 42, 0.6) !important;
   backdrop-filter: blur(8px) !important;
+}
+
+/* No backdrop for toast notifications and other positions */
+.swal2-container {
+  background: transparent !important;
+  backdrop-filter: none !important;
 }
 
 /* Toast Styling */

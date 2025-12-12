@@ -1253,8 +1253,17 @@ require_once __DIR__ . '/../layouts/header.php';
       });
     }
 
+    // Helper: Close WooCommerce dropdown
+    function closeWooDropdown() {
+      const dropdown = document.getElementById('woo-sync-dropdown');
+      if (dropdown) {
+        dropdown.classList.remove('show');
+      }
+    }
+
     // 1. Import ALL products from WooCommerce
     window.importAllFromWoo = async function() {
+      closeWooDropdown();
       const result = await Swal.fire({
         icon: 'question',
         title: 'Import All Products?',
@@ -1296,6 +1305,7 @@ require_once __DIR__ . '/../layouts/header.php';
 
     // 2. Sync ALL products TO WooCommerce
     window.syncAllToWoo = async function() {
+      closeWooDropdown();
       const result = await Swal.fire({
         icon: 'warning',
         title: 'Sync All Products?',
