@@ -1,0 +1,1 @@
+ALTER TABLE products ADD COLUMN backorders VARCHAR(20) DEFAULT 'no';

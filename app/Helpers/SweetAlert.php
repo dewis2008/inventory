@@ -13,14 +13,9 @@ class SweetAlert
     self::$rendered = true;
     $alert = '';
 
-    // Add JavaScript to check for suppression flag and prevent duplicates
+    // Add JavaScript to prevent duplicate renders
     $alert .= "
     (function() {
-      if (sessionStorage.getItem('suppressNextAlert')) {
-        sessionStorage.removeItem('suppressNextAlert');
-        return;
-      }
-      
       // Prevent duplicate SweetAlert renders on same page
       if (window.sweetAlertRendered) {
         console.warn('SweetAlert already rendered on this page');

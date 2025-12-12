@@ -3,11 +3,14 @@
 namespace App\Models;
 
 use App\Helpers\ImageUploader;
+use App\Traits\ImageHandler;
 use Exception;
 use PDO;
 
 class Product
 {
+  use ImageHandler;
+
   private $conn;
   private $imageUploader;
 
@@ -54,13 +57,25 @@ class Product
       // Special case: if no filters are enabled, show no results
       if (isset($filter['show_no_filters']) && $filter['show_no_filters']) {
         $sql .= " AND 1=0";  // This will always return no results
-      } elseif (isset($filter['show_active']) || isset($filter['show_inactive'])) {
+      } elseif (
+        isset($filter['show_active']) || isset($filter['show_inactive']) ||
+        isset($filter['show_published']) || isset($filter['show_draft']) || isset($filter['show_pending'])
+      ) {
         $conditions = [];
         if (!empty($filter['show_active'])) {
           $conditions[] = "p.status = 'active'";
         }
         if (!empty($filter['show_inactive'])) {
           $conditions[] = "p.status = 'inactive'";
+        }
+        if (!empty($filter['show_published'])) {
+          $conditions[] = "p.status = 'published'";
+        }
+        if (!empty($filter['show_draft'])) {
+          $conditions[] = "p.status = 'draft'";
+        }
+        if (!empty($filter['show_pending'])) {
+          $conditions[] = "p.status = 'pending'";
         }
         if ($conditions) {
           $sql .= " AND (" . implode(" OR ", $conditions) . ")";
@@ -236,6 +251,20 @@ class Product
         }
       }
 
+      // Handle gallery images upload
+      $gallery_paths = [];
+      if (!empty($data['gallery_images'])) {
+        $gallery_paths = $this->handleGalleryUpload(
+          $data['gallery_images'],
+          $this->imageUploader,
+          $data['existing_gallery'] ?? null
+        );
+      } elseif (!empty($data['existing_gallery'])) {
+        // Keep existing gallery if no new images uploaded
+        $gallery_paths = $data['existing_gallery'];
+      }
+      $gallery_json = !empty($gallery_paths) ? json_encode(array_values($gallery_paths)) : null;
+
       // Build adaptive INSERT query with all WooCommerce fields
       $baseColumns = [
         'name',
@@ -252,9 +281,9 @@ class Product
         'supplier_id',
         'brand',
         'image',
+        'gallery_images',
         'status',
         'product_type',
-        'catalog_visibility',
         'featured',
         'virtual',
         'tax_status',
@@ -267,7 +296,8 @@ class Product
         'purchase_note',
         'tags',
         'reviews_allowed',
-        'sold_individually'
+        'sold_individually',
+        'backorders'
       ];
 
       $values = [
@@ -285,9 +315,9 @@ class Product
         $data['supplier_id'] ?? null,
         $data['brand'] ?? null,
         $image_path,
+        $gallery_json,
         $data['status'] ?? 'active',
         $data['product_type'] ?? 'simple',
-        $data['catalog_visibility'] ?? 'visible',
         !empty($data['featured']) ? 1 : 0,
         !empty($data['virtual']) ? 1 : 0,
         $data['tax_status'] ?? 'taxable',
@@ -300,7 +330,8 @@ class Product
         $data['purchase_note'] ?? '',
         $data['tags'] ?? '',
         isset($data['reviews_allowed']) ? 1 : 0,
-        !empty($data['sold_individually']) ? 1 : 0
+        !empty($data['sold_individually']) ? 1 : 0,
+        $data['backorders'] ?? 'no'
       ];
 
       $columns = array_merge(['user_id'], $baseColumns);
@@ -320,6 +351,33 @@ class Product
       }
 
       return ['success' => false, 'message' => $stmt->errorInfo()[2]];
+    } catch (Exception $e) {
+      return ['success' => false, 'message' => $e->getMessage()];
+    }
+  }
+
+  /**
+   * Update product status only
+   * Used after WooCommerce sync to update local status to match WooCommerce
+   */
+  public function updateProductStatus($userId, $id, $status)
+  {
+    try {
+      // Validate status
+      $validStatuses = ['active', 'inactive', 'published', 'draft', 'pending'];
+      if (!in_array($status, $validStatuses)) {
+        throw new Exception('Invalid status value');
+      }
+
+      $sql = "UPDATE products SET status = ? WHERE id = ? AND user_id = ?";
+      $stmt = $this->conn->prepare($sql);
+      $stmt->execute([$status, $id, $userId]);
+
+      if ($stmt->rowCount() > 0) {
+        return ['success' => true, 'message' => 'Product status updated successfully'];
+      } else {
+        return ['success' => false, 'message' => 'Product not found or no changes made'];
+      }
     } catch (Exception $e) {
       return ['success' => false, 'message' => $e->getMessage()];
     }
@@ -392,14 +450,28 @@ class Product
         }
       }
 
+      // Handle gallery images update
+      $gallery_paths = [];
+      if (!empty($data['gallery_images'])) {
+        $gallery_paths = $this->handleGalleryUpload(
+          $data['gallery_images'],
+          $this->imageUploader,
+          $data['existing_gallery'] ?? null
+        );
+      } elseif (!empty($data['existing_gallery'])) {
+        // Keep existing gallery if no new images uploaded
+        $gallery_paths = is_array($data['existing_gallery']) ? $data['existing_gallery'] : [];
+      }
+      $gallery_json = !empty($gallery_paths) ? json_encode(array_values($gallery_paths)) : null;
+
       $sql = "UPDATE products 
               SET name = ?, sku = ?, category_id = ?, supplier_id = ?, brand = ?,
                   price = ?, sale_price = ?, sale_date_from = ?, sale_date_to = ?,
                   stock = ?, low_stock_amount = ?, description = ?, short_description = ?,
-                  image = ?, status = ?, product_type = ?, catalog_visibility = ?,
+                  image = ?, gallery_images = ?, status = ?, product_type = ?,
                   featured = ?, virtual = ?, tax_status = ?, tax_class = ?,
                   weight = ?, length = ?, width = ?, height = ?, shipping_class = ?,
-                  purchase_note = ?, tags = ?, reviews_allowed = ?, sold_individually = ?
+                  purchase_note = ?, tags = ?, reviews_allowed = ?, sold_individually = ?, backorders = ?
               WHERE id = ?";
 
       $params = [
@@ -417,9 +489,9 @@ class Product
         $data['description'] ?? '',
         $data['short_description'] ?? '',
         $image_path,
+        $gallery_json,
         $data['status'] ?? 'active',
         $data['product_type'] ?? 'simple',
-        $data['catalog_visibility'] ?? 'visible',
         !empty($data['featured']) ? 1 : 0,
         !empty($data['virtual']) ? 1 : 0,
         $data['tax_status'] ?? 'taxable',
@@ -433,6 +505,7 @@ class Product
         $data['tags'] ?? '',
         isset($data['reviews_allowed']) ? 1 : 0,
         !empty($data['sold_individually']) ? 1 : 0,
+        $data['backorders'] ?? 'no',
         $id
       ];
 
@@ -725,20 +798,105 @@ class Product
       $name = $wooProduct['name'] ?? 'Unnamed Product';
       $sku = $wooProduct['sku'] ?? 'WOO-' . time();
       $description = $wooProduct['description'] ?? '';
+      $shortDescription = $wooProduct['short_description'] ?? '';
       $price = floatval($wooProduct['price'] ?? 0);
+      $salePrice = !empty($wooProduct['sale_price']) ? floatval($wooProduct['sale_price']) : null;
+      $saleDateFrom = $wooProduct['sale_date_from'] ?? null;
+      $saleDateTo = $wooProduct['sale_date_to'] ?? null;
       $stock = intval($wooProduct['stock'] ?? 0);
+      $lowStockAmount = !empty($wooProduct['low_stock_amount']) ? intval($wooProduct['low_stock_amount']) : null;
       $status = $wooProduct['status'] ?? 'active';
       $brand = $wooProduct['brand'] ?? null;
+      $shippingClass = $wooProduct['shipping_class'] ?? '';
+      $backorders = $wooProduct['backorders'] ?? 'no';
+      $productType = $wooProduct['product_type'] ?? 'simple';
+      $featured = !empty($wooProduct['featured']) ? 1 : 0;
+      $virtual = !empty($wooProduct['virtual']) ? 1 : 0;
+      $taxStatus = $wooProduct['tax_status'] ?? 'taxable';
+      $taxClass = $wooProduct['tax_class'] ?? '';
+      $reviewsAllowed = !empty($wooProduct['reviews_allowed']) ? 1 : 0;
+      $soldIndividually = !empty($wooProduct['sold_individually']) ? 1 : 0;
+      $weight = $wooProduct['weight'] ?? null;
+      $length = $wooProduct['length'] ?? null;
+      $width = $wooProduct['width'] ?? null;
+      $height = $wooProduct['height'] ?? null;
+      $purchaseNote = $wooProduct['purchase_note'] ?? '';
+      $tags = $wooProduct['tags'] ?? '';
 
       // Use category_id from WooCommerce if provided, otherwise null
       $categoryId = $wooProduct['category_id'] ?? null;
       $supplierId = null;
       $image = $wooProduct['image'] ?? null; // Image path from WooCommerce import
+      $galleryImages = $wooProduct['gallery_images'] ?? null;
 
       // Build INSERT query with user_id
-      $baseColumns = ['name', 'sku', 'description', 'price', 'stock', 'category_id', 'supplier_id', 'brand', 'image', 'status'];
+      $baseColumns = [
+        'name',
+        'sku',
+        'description',
+        'short_description',
+        'price',
+        'sale_price',
+        'sale_date_from',
+        'sale_date_to',
+        'stock',
+        'low_stock_amount',
+        'category_id',
+        'supplier_id',
+        'brand',
+        'image',
+        'gallery_images',
+        'status',
+        'shipping_class',
+        'backorders',
+        'product_type',
+        'featured',
+        'virtual',
+        'tax_status',
+        'tax_class',
+        'reviews_allowed',
+        'sold_individually',
+        'weight',
+        'length',
+        'width',
+        'height',
+        'purchase_note',
+        'tags'
+      ];
       $columns = array_merge(['user_id'], $baseColumns);
-      $values = array_merge([$userId], [$name, $sku, $description, $price, $stock, $categoryId, $supplierId, $brand, $image, $status]);
+      $values = array_merge([$userId], [
+        $name,
+        $sku,
+        $description,
+        $shortDescription,
+        $price,
+        $salePrice,
+        $saleDateFrom,
+        $saleDateTo,
+        $stock,
+        $lowStockAmount,
+        $categoryId,
+        $supplierId,
+        $brand,
+        $image,
+        $galleryImages,
+        $status,
+        $shippingClass,
+        $backorders,
+        $productType,
+        $featured,
+        $virtual,
+        $taxStatus,
+        $taxClass,
+        $reviewsAllowed,
+        $soldIndividually,
+        $weight,
+        $length,
+        $width,
+        $height,
+        $purchaseNote,
+        $tags
+      ]);
       $placeholders = str_repeat('?,', count($columns) - 1) . '?';
 
       $sql = "INSERT INTO products (" . implode(', ', $columns) . ") VALUES ({$placeholders})";
@@ -775,23 +933,83 @@ class Product
       $name = $wooProduct['name'] ?? $currentProduct['name'];
       $sku = $wooProduct['sku'] ?? $currentProduct['sku'];
       $description = $wooProduct['description'] ?? $currentProduct['description'];
+      $shortDescription = $wooProduct['short_description'] ?? $currentProduct['short_description'];
       $price = floatval($wooProduct['price'] ?? $currentProduct['price']);
+      $salePrice = isset($wooProduct['sale_price']) ? (float)$wooProduct['sale_price'] : $currentProduct['sale_price'];
+      $saleDateFrom = $wooProduct['sale_date_from'] ?? $currentProduct['sale_date_from'];
+      $saleDateTo = $wooProduct['sale_date_to'] ?? $currentProduct['sale_date_to'];
       $stock = intval($wooProduct['stock'] ?? $currentProduct['stock']);
+      $lowStockAmount = isset($wooProduct['low_stock_amount']) ? (int)$wooProduct['low_stock_amount'] : $currentProduct['low_stock_amount'];
       $status = $wooProduct['status'] ?? $currentProduct['status'];
       $brand = $wooProduct['brand'] ?? $currentProduct['brand'];
+      $shippingClass = $wooProduct['shipping_class'] ?? $currentProduct['shipping_class'];
+      $backorders = $wooProduct['backorders'] ?? $currentProduct['backorders'];
+      $productType = $wooProduct['product_type'] ?? $currentProduct['product_type'];
+      $featured = isset($wooProduct['featured']) ? (int)$wooProduct['featured'] : $currentProduct['featured'];
+      $virtual = isset($wooProduct['virtual']) ? (int)$wooProduct['virtual'] : $currentProduct['virtual'];
+      $taxStatus = $wooProduct['tax_status'] ?? $currentProduct['tax_status'];
+      $taxClass = $wooProduct['tax_class'] ?? $currentProduct['tax_class'];
+      $reviewsAllowed = isset($wooProduct['reviews_allowed']) ? (int)$wooProduct['reviews_allowed'] : $currentProduct['reviews_allowed'];
+      $soldIndividually = isset($wooProduct['sold_individually']) ? (int)$wooProduct['sold_individually'] : $currentProduct['sold_individually'];
+      $weight = $wooProduct['weight'] ?? $currentProduct['weight'];
+      $length = $wooProduct['length'] ?? $currentProduct['length'];
+      $width = $wooProduct['width'] ?? $currentProduct['width'];
+      $height = $wooProduct['height'] ?? $currentProduct['height'];
+      $purchaseNote = $wooProduct['purchase_note'] ?? $currentProduct['purchase_note'];
+      $tags = $wooProduct['tags'] ?? $currentProduct['tags'];
 
       // Update category if provided from WooCommerce, otherwise keep existing
       $categoryId = $wooProduct['category_id'] ?? $currentProduct['category_id'];
       $supplierId = $currentProduct['supplier_id'];
       // Update image if provided from WooCommerce, otherwise keep existing
       $image = $wooProduct['image'] ?? $currentProduct['image'];
+      $galleryImages = $wooProduct['gallery_images'] ?? $currentProduct['gallery_images'] ?? null;
 
       $sql = "UPDATE products
               SET name = ?, sku = ?, category_id = ?, supplier_id = ?, brand = ?,
-                  price = ?, stock = ?, description = ?, image = ?, status = ?
+                  price = ?, stock = ?, description = ?, image = ?, gallery_images = ?, status = ?,
+                  shipping_class = ?, backorders = ?,
+                  short_description = ?, sale_price = ?, sale_date_from = ?, sale_date_to = ?,
+                  low_stock_amount = ?, product_type = ?, featured = ?, virtual = ?,
+                  tax_status = ?, tax_class = ?, reviews_allowed = ?, sold_individually = ?,
+                  weight = ?, length = ?, width = ?, height = ?, purchase_note = ?, tags = ?
               WHERE id = ? AND user_id = ?";
 
-      $params = [$name, $sku, $categoryId, $supplierId, $brand, $price, $stock, $description, $image, $status, $productId, $userId];
+      $params = [
+        $name,
+        $sku,
+        $categoryId,
+        $supplierId,
+        $brand,
+        $price,
+        $stock,
+        $description,
+        $image,
+        $galleryImages,
+        $status,
+        $shippingClass,
+        $backorders,
+        $shortDescription,
+        $salePrice,
+        $saleDateFrom,
+        $saleDateTo,
+        $lowStockAmount,
+        $productType,
+        $featured,
+        $virtual,
+        $taxStatus,
+        $taxClass,
+        $reviewsAllowed,
+        $soldIndividually,
+        $weight,
+        $length,
+        $width,
+        $height,
+        $purchaseNote,
+        $tags,
+        $productId,
+        $userId
+      ];
 
       $stmt = $this->conn->prepare($sql);
 

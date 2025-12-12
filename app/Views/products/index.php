@@ -95,11 +95,23 @@ require_once __DIR__ . '/../layouts/header.php';
         <div class="mobile-filter-options">
           <label class="checkbox-wrapper">
             <input type="checkbox" id="mobile-show-active" <?php echo $filter['show_active'] ? 'checked' : ''; ?>>
-            Show Active Products
+            Show Active
           </label>
           <label class="checkbox-wrapper">
             <input type="checkbox" id="mobile-show-inactive" <?php echo $filter['show_inactive'] ? 'checked' : ''; ?>>
-            Show Inactive Products
+            Show Inactive
+          </label>
+          <label class="checkbox-wrapper">
+            <input type="checkbox" id="mobile-show-published" <?php echo (!empty($filter['show_published'])) ? 'checked' : ''; ?>>
+            Show Published
+          </label>
+          <label class="checkbox-wrapper">
+            <input type="checkbox" id="mobile-show-draft" <?php echo (!empty($filter['show_draft'])) ? 'checked' : ''; ?>>
+            Show Draft
+          </label>
+          <label class="checkbox-wrapper">
+            <input type="checkbox" id="mobile-show-pending" <?php echo (!empty($filter['show_pending'])) ? 'checked' : ''; ?>>
+            Show Pending Review
           </label>
           <label class="checkbox-wrapper">
             <input type="checkbox" id="mobile-show-low-stock" <?php echo ($filter['stock_status'] === 'low') ? 'checked' : ''; ?>>
@@ -225,13 +237,29 @@ require_once __DIR__ . '/../layouts/header.php';
               <!-- Active checkbox -->
               <label class="checkbox-wrapper">
                 <input type="checkbox" id="show-active" <?php echo $filter['show_active'] ? 'checked' : ''; ?>>
-                Show Active Products
+                Show Active
               </label>
 
               <!-- Inactive checkbox -->
               <label class="checkbox-wrapper">
                 <input type="checkbox" id="show-inactive" <?php echo $filter['show_inactive'] ? 'checked' : ''; ?>>
-                Show Inactive Products
+                Show Inactive
+              </label>
+
+              <!-- WooCommerce statuses -->
+              <label class="checkbox-wrapper">
+                <input type="checkbox" id="show-published" <?php echo (!empty($filter['show_published'])) ? 'checked' : ''; ?>>
+                Show Published
+              </label>
+
+              <label class="checkbox-wrapper">
+                <input type="checkbox" id="show-draft" <?php echo (!empty($filter['show_draft'])) ? 'checked' : ''; ?>>
+                Show Draft
+              </label>
+
+              <label class="checkbox-wrapper">
+                <input type="checkbox" id="show-pending" <?php echo (!empty($filter['show_pending'])) ? 'checked' : ''; ?>>
+                Show Pending Review
               </label>
 
               <!-- Low stock checkbox -->
@@ -364,7 +392,23 @@ require_once __DIR__ . '/../layouts/header.php';
                 </td>
                 <td>
                   <span class="status-badge <?php echo htmlspecialchars($product['status']); ?>">
-                    <?php echo ucfirst(htmlspecialchars($product['status'])); ?>
+                    <?php
+                    // Display appropriate status label
+                    $status = strtolower($product['status']);
+                    if ($status === 'published') {
+                      echo 'Published';
+                    } elseif ($status === 'pending') {
+                      echo 'Pending';
+                    } elseif ($status === 'draft') {
+                      echo 'Draft';
+                    } elseif ($status === 'active') {
+                      echo 'Active';
+                    } elseif ($status === 'inactive') {
+                      echo 'Inactive';
+                    } else {
+                      echo ucfirst(htmlspecialchars($product['status']));
+                    }
+                    ?>
                   </span>
                 </td>
                 <td>
@@ -488,6 +532,9 @@ require_once __DIR__ . '/../layouts/header.php';
 <form action="/inventory/public/products" method="GET" id="filter-form">
   <input type="hidden" name="show_active" id="show_active_input" value="<?= $filter['show_active'] ? '1' : '0' ?>">
   <input type="hidden" name="show_inactive" id="show_inactive_input" value="<?= $filter['show_inactive'] ? '1' : '0' ?>">
+  <input type="hidden" name="show_published" id="show_published_input" value="<?= (!empty($filter['show_published'])) ? '1' : '0' ?>">
+  <input type="hidden" name="show_draft" id="show_draft_input" value="<?= (!empty($filter['show_draft'])) ? '1' : '0' ?>">
+  <input type="hidden" name="show_pending" id="show_pending_input" value="<?= (!empty($filter['show_pending'])) ? '1' : '0' ?>">
 
   <!-- Add this if you're using the low stock filter -->
   <input type="hidden" name="stock_status" id="stock_status_input" value="<?= $filter['stock_status'] ?? '' ?>">
@@ -677,7 +724,23 @@ require_once __DIR__ . '/../layouts/header.php';
           if (tableBody) {
             const lowThreshold = (window.appConfig && window.appConfig.inventory && window.appConfig.inventory.lowStockThreshold) || 25;
             const mediumThreshold = lowThreshold * 2;
-            tableBody.innerHTML = data.products.map(product => `
+            tableBody.innerHTML = data.products.map(product => {
+              // Display appropriate status label
+              const statusLower = product.status.toLowerCase();
+              let statusDisplay = product.status.charAt(0).toUpperCase() + product.status.slice(1);
+              if (statusLower === 'published') {
+                statusDisplay = 'Published';
+              } else if (statusLower === 'pending') {
+                statusDisplay = 'Pending';
+              } else if (statusLower === 'draft') {
+                statusDisplay = 'Draft';
+              } else if (statusLower === 'active') {
+                statusDisplay = 'Active';
+              } else if (statusLower === 'inactive') {
+                statusDisplay = 'Inactive';
+              }
+
+              return `
               <tr data-product-id="${product.id}" class="${(product.status || 'active') === 'inactive' ? 'inactive' : ''} ${selectedItems.has(product.id.toString()) ? 'selected' : ''}">
                 <td class="product-image">
                   <div class="selection-indicator">
@@ -698,7 +761,7 @@ require_once __DIR__ . '/../layouts/header.php';
                 </td>
                 <td>
                   <span class="status-badge ${product.status}">
-                    ${product.status.charAt(0).toUpperCase() + product.status.slice(1)}
+                    ${statusDisplay}
                   </span>
                 </td>
                 <td>
@@ -710,7 +773,8 @@ require_once __DIR__ . '/../layouts/header.php';
                   </a>
                 </td>
               </tr>
-            `).join('');
+            `;
+            }).join('');
           }
 
           // Update grid view
@@ -847,11 +911,17 @@ require_once __DIR__ . '/../layouts/header.php';
         // Get current checkbox states
         const showActive = document.getElementById('show-active').checked;
         const showInactive = document.getElementById('show-inactive').checked;
+        const showPublished = document.getElementById('show-published').checked;
+        const showDraft = document.getElementById('show-draft').checked;
+        const showPending = document.getElementById('show-pending').checked;
         const showLowStock = document.getElementById('show-low-stock').checked;
 
         // Update form values
         document.getElementById('show_active_input').value = showActive ? '1' : '0';
         document.getElementById('show_inactive_input').value = showInactive ? '1' : '0';
+        document.getElementById('show_published_input').value = showPublished ? '1' : '0';
+        document.getElementById('show_draft_input').value = showDraft ? '1' : '0';
+        document.getElementById('show_pending_input').value = showPending ? '1' : '0';
 
         const stockStatusInput = document.getElementById('stock_status_input');
         if (stockStatusInput) {
@@ -998,6 +1068,21 @@ require_once __DIR__ . '/../layouts/header.php';
         const stockText = product.stock <= lowThreshold ? 'Low Stock' :
           product.stock <= mediumThreshold ? 'Medium Stock' : 'In Stock';
 
+        // Display appropriate status label
+        const statusLower = product.status.toLowerCase();
+        let statusDisplay = product.status.charAt(0).toUpperCase() + product.status.slice(1);
+        if (statusLower === 'published') {
+          statusDisplay = 'Published';
+        } else if (statusLower === 'pending') {
+          statusDisplay = 'Pending';
+        } else if (statusLower === 'draft') {
+          statusDisplay = 'Draft';
+        } else if (statusLower === 'active') {
+          statusDisplay = 'Active';
+        } else if (statusLower === 'inactive') {
+          statusDisplay = 'Inactive';
+        }
+
         modalContent.innerHTML = `
           <div class="product-details-grid">
             <div class="product-image-section">
@@ -1008,7 +1093,7 @@ require_once __DIR__ . '/../layouts/header.php';
             <div class="product-info-section">
               <div class="product-header">
                 <h3>${product.name}</h3>
-                <span class="status-badge ${product.status}">${product.status.charAt(0).toUpperCase() + product.status.slice(1)}</span>
+                <span class="status-badge ${product.status}">${statusDisplay}</span>
               </div>
               
               <div class="product-meta-grid">
@@ -1351,6 +1436,11 @@ require_once __DIR__ . '/../layouts/header.php';
 require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 ?>
 <script>
+  // Debug: Check if session variables exist
+  console.log('Session swal_success:', <?php echo isset($_SESSION['swal_success']) ? 'true' : 'false'; ?>);
+  console.log('Session swal_message:', <?php echo isset($_SESSION['swal_message']) ? '"' . addslashes($_SESSION['swal_message'] ?? '') . '"' : 'null'; ?>);
+  console.log('Session suppress flag:', sessionStorage.getItem('suppressNextAlert'));
+
   <?php echo SweetAlert::render(); ?>
 </script>
 

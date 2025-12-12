@@ -27,7 +27,7 @@ class RowsPerPage {
     const urlParams = new URLSearchParams(window.location.search);
     const currentPerPage = urlParams.get("per_page");
     if (currentPerPage !== this.element.value) {
-      this.updateURL();
+      this.updateURL(true);
     }
   }
 
@@ -38,10 +38,10 @@ class RowsPerPage {
   handleChange() {
     const value = this.element.value;
     localStorage.setItem(`${this.options.storagePrefix}RowsPerPage`, value);
-    this.updateURL();
+    this.updateURL(false);
   }
 
-  updateURL() {
+  updateURL(replace = false) {
     const value = this.element.value;
     const url = new URL(window.location.href);
 
@@ -67,6 +67,15 @@ class RowsPerPage {
       }
     }
 
-    window.location.href = url.toString();
+    if (typeof this.options.onChange === "function") {
+      if (replace) {
+        window.history.replaceState({}, "", url.toString());
+      } else {
+        window.history.pushState({}, "", url.toString());
+      }
+      this.options.onChange();
+    } else {
+      window.location.href = url.toString();
+    }
   }
 }

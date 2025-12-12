@@ -36,6 +36,14 @@ class WooCommerceService
     error_log("  - App Password: " . ($this->appPassword ? 'Set (' . strlen($this->appPassword) . ' chars)' : 'Not set'));
     error_log("  - Image Sync Enabled: " . ($this->enableImageSync ? 'Yes' : 'No'));
 
+    if (!$this->enableImageSync) {
+      error_log("⚠️  WARNING: Image sync is DISABLED. Images will NOT be uploaded to WooCommerce.");
+      error_log("   → To enable image sync: Configure Application Password in Settings → WooCommerce");
+    } elseif (empty($this->appUsername)) {
+      error_log("⚠️  WARNING: App Username is required for image uploads but not set.");
+      error_log("   → Add your WordPress username in Settings → WooCommerce → Application Username");
+    }
+
     try {
       $this->client = new Client(
         $this->storeUrl,
@@ -116,7 +124,7 @@ class WooCommerceService
   /**
    * Sync a product to WooCommerce
    */
-  public function syncProduct($product, $category = null)
+  public function syncProduct($product, $category = null, $wooId = null)
   {
     try {
       // Validate required product data before syncing
@@ -138,9 +146,12 @@ class WooCommerceService
         'regular_price' => (string)$product['price'],
         'manage_stock' => true,
         'stock_quantity' => (int)$product['stock'],
-        'status' => $product['status'] === 'active' ? 'publish' : 'draft',
+        'backorders' => $product['backorders'] ?? 'no',
+        'status' => $product['status'] === 'published' ? 'publish'
+          : (in_array($product['status'], ['draft', 'pending']) ? $product['status']
+            : ($product['status'] === 'active' ? 'publish' : 'draft')),
         'type' => $product['product_type'] ?? 'simple',
-        'catalog_visibility' => $product['catalog_visibility'] ?? 'visible',
+
         'featured' => !empty($product['featured']),
         'virtual' => !empty($product['virtual']),
         'tax_status' => $product['tax_status'] ?? 'taxable',
@@ -155,10 +166,12 @@ class WooCommerceService
 
       // Add sale dates if set
       if (!empty($product['sale_date_from'])) {
-        $productData['date_on_sale_from'] = $product['sale_date_from'];
+        // WooCommerce expects YYYY-MM-DD format for sale dates
+        $productData['date_on_sale_from'] = date('Y-m-d', strtotime($product['sale_date_from']));
       }
       if (!empty($product['sale_date_to'])) {
-        $productData['date_on_sale_to'] = $product['sale_date_to'];
+        // WooCommerce expects YYYY-MM-DD format for sale dates
+        $productData['date_on_sale_to'] = date('Y-m-d', strtotime($product['sale_date_to']));
       }
 
       // Add low stock amount if set
@@ -166,9 +179,9 @@ class WooCommerceService
         $productData['low_stock_amount'] = (int)$product['low_stock_amount'];
       }
 
-      // Add tax class if set
-      if (!empty($product['tax_class'])) {
-        $productData['tax_class'] = $product['tax_class'];
+      // Add tax class if present (use array_key_exists to allow sending empty string/null to clear)
+      if (array_key_exists('tax_class', $product)) {
+        $productData['tax_class'] = (string)$product['tax_class'];
       }
 
       // Add dimensions if set
@@ -181,9 +194,13 @@ class WooCommerceService
         ];
       }
 
-      // Add shipping class if set
-      if (!empty($product['shipping_class'])) {
-        $productData['shipping_class'] = $product['shipping_class'];
+      // Add shipping class if present (use array_key_exists to allow sending empty string/null to clear)
+      if (array_key_exists('shipping_class', $product)) {
+        $slug = (string)$product['shipping_class'];
+        $productData['shipping_class'] = $slug;
+        error_log("WooCommerceService: Adding shipping_class to payload: '{$slug}' for product ID: " . $product['id']);
+      } else {
+        error_log("WooCommerceService: shipping_class key missing in product array for product ID: " . ($product['id'] ?? 'unknown'));
       }
 
       // Add purchase note if set
@@ -227,29 +244,85 @@ class WooCommerceService
         error_log("ℹ️  No image found for product '{$product['name']}' - syncing without image");
       }
 
-      // Check if product already exists in WooCommerce (by SKU)
-      $existingProduct = $this->findProductBySku($product['sku']);
+      // Add gallery images if available and enabled
+      if (!empty($product['gallery_images']) && $this->enableImageSync) {
+        $galleryImages = is_string($product['gallery_images'])
+          ? json_decode($product['gallery_images'], true)
+          : $product['gallery_images'];
 
-      if ($existingProduct) {
+        if (is_array($galleryImages) && count($galleryImages) > 0) {
+          error_log("Processing " . count($galleryImages) . " gallery images for product '{$product['name']}'");
+          $imageArray = isset($productData['images']) ? $productData['images'] : [];
+
+          foreach ($galleryImages as $index => $galleryImagePath) {
+            $galleryImageData = $this->prepareProductImage($galleryImagePath, $product['name'] . ' Gallery ' . ($index + 1));
+            if ($galleryImageData) {
+              $imageArray[] = $galleryImageData;
+              error_log("✓ Gallery image #" . ($index + 1) . " prepared successfully (Media ID: " . $galleryImageData['id'] . ")");
+            } else {
+              error_log("⚠️  Failed to prepare gallery image #" . ($index + 1));
+            }
+          }
+
+          if (!empty($imageArray)) {
+            $productData['images'] = $imageArray;
+            error_log("✓ Total images prepared for product: " . count($imageArray));
+          }
+        }
+      }
+
+      // Determine if we should update or create
+      $targetWooId = null;
+
+      // 1. Try to use the provided WooCommerce ID
+      if ($wooId) {
+        try {
+          // Verify it exists
+          $this->client->get('products/' . $wooId);
+          $targetWooId = $wooId;
+        } catch (\Exception $e) {
+          error_log("Provided WooCommerce ID {$wooId} not found, falling back to SKU search.");
+        }
+      }
+
+      // 2. If no valid ID, try to find by SKU
+      if (!$targetWooId) {
+        $existingProduct = $this->findProductBySku($product['sku']);
+        if ($existingProduct) {
+          $targetWooId = $existingProduct['id'];
+        }
+      }
+
+      if ($targetWooId) {
         // Update existing product
-        $result = $this->client->put('products/' . $existingProduct['id'], $productData);
+        $result = $this->client->put('products/' . $targetWooId, $productData);
+
+        // Log shipping class result
+        if (isset($productData['shipping_class'])) {
+          error_log("WooCommerceService: Update response shipping_class: '" . ($result->shipping_class ?? 'not set') . "' (Expected: '" . $productData['shipping_class'] . "')");
+        }
 
         // Log image upload result
         if (isset($productData['images']) && !empty($result->images)) {
-          error_log("Product image updated successfully for: " . $product['name'] . " (WooCommerce ID: " . $existingProduct['id'] . ")");
+          error_log("Product image updated successfully for: " . $product['name'] . " (WooCommerce ID: " . $targetWooId . ")");
         } elseif (isset($productData['images']) && empty($result->images)) {
-          error_log("WARNING: Product image may have failed to upload for: " . $product['name'] . " (WooCommerce ID: " . $existingProduct['id'] . ")");
+          error_log("WARNING: Product image may have failed to upload for: " . $product['name'] . " (WooCommerce ID: " . $targetWooId . ")");
         }
 
         return [
           'success' => true,
           'message' => 'Product updated in WooCommerce',
-          'woo_id' => $existingProduct['id'],
+          'woo_id' => $targetWooId,
           'action' => 'updated'
         ];
       } else {
         // Create new product
         $result = $this->client->post('products', $productData);
+
+        // Log shipping class result
+        if (isset($productData['shipping_class'])) {
+          error_log("WooCommerceService: Create response shipping_class: '" . ($result->shipping_class ?? 'not set') . "' (Expected: '" . $productData['shipping_class'] . "')");
+        }
 
         // Log image upload result
         if (isset($productData['images']) && !empty($result->images)) {
@@ -455,11 +528,39 @@ class WooCommerceService
         'name' => $wooProduct->name,
         'sku' => $wooProduct->sku ?? '',
         'description' => $wooProduct->description ?? '',
+        'short_description' => $wooProduct->short_description ?? '',
         'price' => $wooProduct->regular_price ?? 0,
+        'sale_price' => !empty($wooProduct->sale_price) ? $wooProduct->sale_price : null,
         'stock' => $wooProduct->stock_quantity ?? 0,
-        'status' => $wooProduct->status === 'publish' ? 'active' : 'inactive',
+        'low_stock_amount' => !empty($wooProduct->low_stock_amount) ? $wooProduct->low_stock_amount : null,
+        'status' => $this->mapWooStatusToLocal($wooProduct->status ?? 'draft'),
+        'product_type' => $wooProduct->type ?? 'simple',
+        'featured' => !empty($wooProduct->featured) ? 1 : 0,
+        'virtual' => !empty($wooProduct->virtual) ? 1 : 0,
+        'tax_status' => $wooProduct->tax_status ?? 'taxable',
+        'tax_class' => $wooProduct->tax_class ?? '',
+        'reviews_allowed' => !empty($wooProduct->reviews_allowed) ? 1 : 0,
+        'sold_individually' => !empty($wooProduct->sold_individually) ? 1 : 0,
+        'weight' => !empty($wooProduct->weight) ? $wooProduct->weight : null,
+        'length' => !empty($wooProduct->dimensions->length) ? $wooProduct->dimensions->length : null,
+        'width' => !empty($wooProduct->dimensions->width) ? $wooProduct->dimensions->width : null,
+        'height' => !empty($wooProduct->dimensions->height) ? $wooProduct->dimensions->height : null,
+        'shipping_class' => $wooProduct->shipping_class ?? '',
+        'backorders' => $wooProduct->backorders ?? 'no',
+        'purchase_note' => $wooProduct->purchase_note ?? '',
+        'tags' => !empty($wooProduct->tags) ? implode(', ', array_map(function ($tag) {
+          return $tag->name;
+        }, $wooProduct->tags)) : '',
         'woo_product_id' => $wooProduct->id
       ];
+
+      // Add sale dates if set
+      if (!empty($wooProduct->date_on_sale_from)) {
+        $productData['sale_date_from'] = date('Y-m-d', strtotime($wooProduct->date_on_sale_from));
+      }
+      if (!empty($wooProduct->date_on_sale_to)) {
+        $productData['sale_date_to'] = date('Y-m-d', strtotime($wooProduct->date_on_sale_to));
+      }
 
       // Include category information if available
       if (!empty($wooProduct->categories) && is_array($wooProduct->categories) && count($wooProduct->categories) > 0) {
@@ -473,6 +574,24 @@ class WooCommerceService
         if (!empty($mainImage->src)) {
           error_log("Found main image for product '{$wooProduct->name}': {$mainImage->src}");
           $productData['image'] = $this->downloadImageFromWooCommerce($mainImage->src, $wooProduct->name);
+        }
+
+        // Handle gallery images
+        $galleryImages = [];
+        // Skip the first image as it's the main image
+        for ($i = 1; $i < count($wooProduct->images); $i++) {
+          $galleryImage = $wooProduct->images[$i];
+          if (!empty($galleryImage->src)) {
+            // Append index to product name to ensure unique filename if time() is same
+            $galleryPath = $this->downloadImageFromWooCommerce($galleryImage->src, $wooProduct->name . '-gallery-' . $i);
+            if ($galleryPath) {
+              $galleryImages[] = $galleryPath;
+            }
+          }
+        }
+
+        if (!empty($galleryImages)) {
+          $productData['gallery_images'] = json_encode($galleryImages);
         }
       } else {
         error_log("No images found for product '{$wooProduct->name}'");
@@ -602,26 +721,34 @@ class WooCommerceService
     }
 
     // Construct the full file path
-    $uploadsDir = $_SERVER['DOCUMENT_ROOT'] . '/inventory/public/uploads/products/';
+    // The image path from the database is stored as 'uploads/products/filename.jpg'
+    $publicDir = $_SERVER['DOCUMENT_ROOT'] . '/inventory/public/';
 
-    // Handle both relative and absolute paths
+    // Handle different path formats
     if (strpos($imagePath, '/') === 0) {
       // Absolute path
       $filePath = $imagePath;
-    } elseif (strpos($imagePath, 'uploads/products/') !== false) {
-      // Path already includes uploads/products/
-      $filePath = $_SERVER['DOCUMENT_ROOT'] . '/inventory/public/' . $imagePath;
+    } elseif (strpos($imagePath, 'uploads/') === 0) {
+      // Path starts with 'uploads/' (typical format from ImageUploader)
+      $filePath = $publicDir . $imagePath;
+    } elseif (strpos($imagePath, 'http://') === 0 || strpos($imagePath, 'https://') === 0) {
+      // Full URL - extract filename and construct local path
+      $fileName = basename($imagePath);
+      $filePath = $publicDir . 'uploads/products/' . $fileName;
     } else {
       // Just filename
-      $filePath = $uploadsDir . basename($imagePath);
+      $filePath = $publicDir . 'uploads/products/' . basename($imagePath);
     }
 
     // Check if file exists
-    error_log("Checking image file: " . $filePath);
+    error_log("Preparing image for WooCommerce upload:");
+    error_log("  - Original path from DB: " . $imagePath);
+    error_log("  - Constructed file path: " . $filePath);
+    error_log("  - File exists: " . (file_exists($filePath) ? 'Yes' : 'No'));
+
     if (!file_exists($filePath)) {
-      error_log("Product image file not found: " . $filePath);
-      error_log("Original image path: " . $imagePath);
-      error_log("Uploads directory: " . $uploadsDir);
+      error_log("ERROR: Product image file not found at: " . $filePath);
+      error_log("  - Please verify the image file exists in the uploads directory");
       return null;
     }
 
@@ -983,6 +1110,51 @@ class WooCommerceService
     } catch (Exception $e) {
       error_log("Exception uploading image to WooCommerce: " . $e->getMessage());
       return null;
+    }
+  }
+
+  /**
+   * Get all shipping classes from WooCommerce
+   */
+  public function getShippingClasses()
+  {
+    try {
+      $classes = $this->client->get('products/shipping_classes');
+
+      // Log available classes for debugging
+      error_log("WooCommerceService: Fetched " . count($classes) . " shipping classes.");
+      foreach ($classes as $c) {
+        error_log(" - Class: " . ($c->name ?? 'unknown') . ", Slug: " . ($c->slug ?? 'unknown') . ", ID: " . ($c->id ?? 'unknown'));
+      }
+
+      // Convert objects to arrays for consistent usage in views
+      return array_map(function ($item) {
+        return (array) $item;
+      }, $classes);
+    } catch (Exception $e) {
+      error_log("Error fetching shipping classes: " . $e->getMessage());
+      return [];
+    }
+  }
+
+  /**
+   * Map WooCommerce status to local status
+   */
+  public function mapWooStatusToLocal($wooStatus)
+  {
+    switch ($wooStatus) {
+      case 'publish':
+        return 'published';
+      case 'pending':
+        return 'pending';
+      case 'draft':
+        return 'draft';
+      case 'private':
+        return 'inactive';
+      case 'future':
+        return 'pending';
+      default:
+        return 'draft';
     }
   }
 }

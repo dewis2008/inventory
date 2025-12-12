@@ -24,21 +24,39 @@ class FilterBuilder
       ? ($get['show_inactive'] === '1' || strtolower($get['show_inactive']) === 'true')
       : true;
 
-    // Special case: if both filters are explicitly unchecked, show no results
+    // WooCommerce status filters
+    $showPublished = isset($get['show_published'])
+      ? ($get['show_published'] === '1' || strtolower($get['show_published']) === 'true')
+      : true;
+    $showDraft = isset($get['show_draft'])
+      ? ($get['show_draft'] === '1' || strtolower($get['show_draft']) === 'true')
+      : true;
+    $showPending = isset($get['show_pending'])
+      ? ($get['show_pending'] === '1' || strtolower($get['show_pending']) === 'true')
+      : true;
+
+    // Special case: if all filters are explicitly unchecked, show no results
     if (
-      !$showActive && !$showInactive &&
-      isset($get['show_active']) && isset($get['show_inactive'])
+      !$showActive && !$showInactive && !$showPublished && !$showDraft && !$showPending &&
+      (isset($get['show_active']) || isset($get['show_inactive']) ||
+        isset($get['show_published']) || isset($get['show_draft']) || isset($get['show_pending']))
     ) {
       return [
         'show_active' => false,
         'show_inactive' => false,
+        'show_published' => false,
+        'show_draft' => false,
+        'show_pending' => false,
         'show_no_filters' => true  // Flag to indicate no filters are enabled
       ];
     }
 
     return [
       'show_active' => $showActive,
-      'show_inactive' => $showInactive
+      'show_inactive' => $showInactive,
+      'show_published' => $showPublished,
+      'show_draft' => $showDraft,
+      'show_pending' => $showPending
     ];
   }
 

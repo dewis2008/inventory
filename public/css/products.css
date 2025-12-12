@@ -526,6 +526,23 @@
   color: #dc2626;
 }
 
+/* WooCommerce Status Badges */
+.status-badge.publish,
+.status-badge.published {
+  background: rgba(16, 185, 129, 0.1);
+  color: #059669;
+}
+
+.status-badge.draft {
+  background: rgba(156, 163, 175, 0.15);
+  color: #6b7280;
+}
+
+.status-badge.pending {
+  background: rgba(251, 191, 36, 0.15);
+  color: #f59e0b;
+}
+
 /* WooCommerce Badge */
 .woo-logo-badge {
   height: 16px;

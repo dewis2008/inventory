@@ -147,10 +147,19 @@ class ProductController extends BaseController
     $suppliers = $this->supplierModel->getAllSuppliers($userId);
     $hasWooCommerce = $this->hasWooCommerceAPI();
 
+    $shippingClasses = [];
+    if ($hasWooCommerce) {
+      $wooService = $this->getWooService();
+      if ($wooService) {
+        $shippingClasses = $wooService->getShippingClasses();
+      }
+    }
+
     $this->render('products/new.php', [
       'categories' => $categories,
       'suppliers' => $suppliers,
-      'hasWooCommerce' => $hasWooCommerce
+      'hasWooCommerce' => $hasWooCommerce,
+      'shippingClasses' => $shippingClasses
     ]);
   }
 
@@ -203,11 +212,20 @@ class ProductController extends BaseController
     $suppliers = $this->supplierModel->getAllSuppliers($userId);
     $hasWooCommerce = $this->hasWooCommerceAPI();
 
+    $shippingClasses = [];
+    if ($hasWooCommerce) {
+      $wooService = $this->getWooService();
+      if ($wooService) {
+        $shippingClasses = $wooService->getShippingClasses();
+      }
+    }
+
     $this->render('products/edit.php', [
       'product' => $product,
       'categories' => $categories,
       'suppliers' => $suppliers,
-      'hasWooCommerce' => $hasWooCommerce
+      'hasWooCommerce' => $hasWooCommerce,
+      'shippingClasses' => $shippingClasses
     ]);
   }
 
@@ -271,7 +289,7 @@ class ProductController extends BaseController
       'getFilteredCount',
       'getAllProducts',
       'products',
-      function($products, $model, $userId) {
+      function ($products, $model, $userId) {
         // Add WooCommerce sync status to each product
         foreach ($products as &$product) {
           $product['woo_synced'] = $model->isWooSynced($userId, $product['id']);
@@ -418,53 +436,105 @@ class ProductController extends BaseController
    */
   private function validateProductInput(): array
   {
-    // Sanitize basic input
-    $name = trim($_POST['name'] ?? '');
-    $sku = trim($_POST['sku'] ?? '');
-    $description = trim($_POST['description'] ?? '');
-    $short_description = trim($_POST['short_description'] ?? '');
-    $brand = trim($_POST['brand'] ?? '');
-    $price = floatval($_POST['price'] ?? 0);
-    $stock = intval($_POST['stock'] ?? 0);
-    $category = intval($_POST['category'] ?? 0);
-    $supplier = intval($_POST['supplier'] ?? 0);
-    $status = $_POST['status'] ?? 'active';
-    $image = $_FILES['image'] ?? null;
+    // Detect form mode (WooCommerce vs Regular)
+    $isWooMode = !empty($_POST['woo_name']) || !empty($_POST['woo_sku']);
+    $isRegMode = !empty($_POST['reg_name']) || !empty($_POST['reg_sku']);
 
-    // Sanitize WooCommerce fields
-    $sale_price = !empty($_POST['sale_price']) ? floatval($_POST['sale_price']) : null;
-    $sale_date_from = !empty($_POST['sale_date_from']) ? $_POST['sale_date_from'] : null;
-    $sale_date_to = !empty($_POST['sale_date_to']) ? $_POST['sale_date_to'] : null;
-    $low_stock_amount = !empty($_POST['low_stock_amount']) ? intval($_POST['low_stock_amount']) : null;
-    $product_type = $_POST['product_type'] ?? 'simple';
-    $catalog_visibility = $_POST['catalog_visibility'] ?? 'visible';
-    $featured = isset($_POST['featured']) ? 1 : 0;
-    $virtual = isset($_POST['virtual']) ? 1 : 0;
-    $tax_status = $_POST['tax_status'] ?? 'taxable';
-    $tax_class = trim($_POST['tax_class'] ?? '');
-    $weight = !empty($_POST['weight']) ? floatval($_POST['weight']) : null;
-    $length = !empty($_POST['length']) ? floatval($_POST['length']) : null;
-    $width = !empty($_POST['width']) ? floatval($_POST['width']) : null;
-    $height = !empty($_POST['height']) ? floatval($_POST['height']) : null;
-    $shipping_class = trim($_POST['shipping_class'] ?? '');
-    $purchase_note = trim($_POST['purchase_note'] ?? '');
-    $tags = trim($_POST['tags'] ?? '');
-    $reviews_allowed = isset($_POST['reviews_allowed']) ? 1 : 0;
-    $sold_individually = isset($_POST['sold_individually']) ? 1 : 0;
+    // Determine field prefix
+    $prefix = $isWooMode ? 'woo_' : ($isRegMode ? 'reg_' : '');
+
+    // Sanitize basic input - check with and without prefix
+    $name = trim($_POST[$prefix . 'name'] ?? $_POST['name'] ?? '');
+    $sku = trim($_POST[$prefix . 'sku'] ?? $_POST['sku'] ?? '');
+    $description = trim($_POST[$prefix . 'description'] ?? $_POST['description'] ?? '');
+    $short_description = trim($_POST[$prefix . 'short_description'] ?? $_POST['short_description'] ?? '');
+    $brand = trim($_POST[$prefix . 'brand'] ?? $_POST['brand'] ?? '');
+    $status = $_POST[$prefix . 'status'] ?? $_POST['status'] ?? 'active';
+
+    // For WooCommerce mode, use WooCommerce statuses
+    if ($isWooMode) {
+      // WooCommerce uses: published, draft, pending
+      if (!in_array($status, ['published', 'draft', 'pending'])) {
+        $status = 'published'; // Default for WooCommerce
+      }
+    } else {
+      // Regular mode uses: active, inactive
+      if (!in_array($status, ['active', 'inactive'])) {
+        $status = 'active';
+      }
+    }
+
+    // Handle price field (woo uses 'regular_price', reg uses 'price')
+    $price = floatval($_POST[$prefix . 'regular_price'] ?? $_POST[$prefix . 'price'] ?? $_POST['price'] ?? 0);
+
+    // Handle stock field (woo uses 'stock_quantity', reg uses 'stock')
+    $stock = intval($_POST[$prefix . 'stock_quantity'] ?? $_POST[$prefix . 'stock'] ?? $_POST['stock'] ?? 0);
+
+    // Category and supplier - use NULL if not provided or 0
+    $categoryValue = 0;
+
+    if ($isWooMode) {
+      // Explicitly check woo_category
+      if (isset($_POST['woo_category']) && $_POST['woo_category'] !== '') {
+        $categoryValue = intval($_POST['woo_category']);
+      }
+    } else {
+      // Regular mode
+      if (isset($_POST['reg_category']) && $_POST['reg_category'] !== '') {
+        $categoryValue = intval($_POST['reg_category']);
+      } elseif (isset($_POST['category']) && $_POST['category'] !== '') {
+        $categoryValue = intval($_POST['category']);
+      }
+    }
+
+    $category = $categoryValue > 0 ? $categoryValue : null;
+
+    $supplierValue = intval($_POST[$prefix . 'supplier'] ?? $_POST['supplier'] ?? 0);
+    $supplier = $supplierValue > 0 ? $supplierValue : null;
+
+    // Image upload
+    $image = $_FILES[$prefix . 'image'] ?? $_FILES['image'] ?? null;
+
+    // Gallery images upload
+    $galleryImages = $_FILES[$prefix . 'gallery'] ?? $_FILES['woo_gallery'] ?? null;
+
+    // Existing gallery images (for edit mode)
+    $existingGallery = $_POST['existing_gallery'] ?? null;
+
+    // Sanitize WooCommerce-specific fields
+    $sale_price = !empty($_POST[$prefix . 'sale_price']) ? floatval($_POST[$prefix . 'sale_price']) : null;
+    $sale_date_from = !empty($_POST[$prefix . 'date_on_sale_from']) ? $_POST[$prefix . 'date_on_sale_from'] : null;
+    $sale_date_to = !empty($_POST[$prefix . 'date_on_sale_to']) ? $_POST[$prefix . 'date_on_sale_to'] : null;
+    $low_stock_amount = !empty($_POST[$prefix . 'low_stock_amount']) ? intval($_POST[$prefix . 'low_stock_amount']) : null;
+    $product_type = $_POST[$prefix . 'type'] ?? $_POST['product_type'] ?? 'simple';
+    $featured = isset($_POST[$prefix . 'featured']) ? 1 : 0;
+    $virtual = isset($_POST[$prefix . 'virtual']) ? 1 : 0;
+    $tax_status = $_POST[$prefix . 'tax_status'] ?? $_POST['tax_status'] ?? 'taxable';
+    $tax_class = trim($_POST[$prefix . 'tax_class'] ?? $_POST['tax_class'] ?? '');
+    $weight = !empty($_POST[$prefix . 'weight']) ? floatval($_POST[$prefix . 'weight']) : null;
+    $length = !empty($_POST[$prefix . 'length']) ? floatval($_POST[$prefix . 'length']) : null;
+    $width = !empty($_POST[$prefix . 'width']) ? floatval($_POST[$prefix . 'width']) : null;
+    $height = !empty($_POST[$prefix . 'height']) ? floatval($_POST[$prefix . 'height']) : null;
+    $shipping_class = trim($_POST[$prefix . 'shipping_class'] ?? $_POST['shipping_class'] ?? '');
+    $purchase_note = trim($_POST[$prefix . 'purchase_note'] ?? $_POST['purchase_note'] ?? '');
+    $tags = trim($_POST[$prefix . 'tags'] ?? $_POST['tags'] ?? '');
+    $reviews_allowed = isset($_POST[$prefix . 'reviews_allowed']) ? 1 : 0;
+    $sold_individually = isset($_POST[$prefix . 'sold_individually']) ? 1 : 0;
+    $backorders = $_POST['woo_backorders'] ?? 'no';
 
     // Validate required fields
     if ($error = ValidationHelper::validateRequired($name, 'Product name')) {
       throw new Exception($error);
     }
     // Validate name length
-    if ($error = ValidationHelper::validateName($name, 2, 50, 'Product name')) {
+    if ($error = ValidationHelper::validateName($name, 2, 200, 'Product name')) {
       throw new Exception($error);
     }
     if ($error = ValidationHelper::validateRequired($sku, 'SKU')) {
       throw new Exception($error);
     }
     // Validate SKU length
-    if ($error = ValidationHelper::validateName($sku, 2, 16, 'SKU')) {
+    if ($error = ValidationHelper::validateName($sku, 2, 100, 'SKU')) {
       throw new Exception($error);
     }
 
@@ -499,8 +569,17 @@ class ProductController extends BaseController
     }
 
     // Validate status
-    if ($error = ValidationHelper::validateStatus($status)) {
-      throw new Exception($error);
+    if ($isWooMode) {
+      // WooCommerce status values
+      $validStatuses = ['published', 'draft', 'pending'];
+      if (!in_array($status, $validStatuses)) {
+        throw new Exception('Invalid status. Must be one of: published, draft, pending');
+      }
+    } else {
+      // Regular mode status values
+      if ($error = ValidationHelper::validateStatus($status)) {
+        throw new Exception($error);
+      }
     }
 
     return [
@@ -519,7 +598,6 @@ class ProductController extends BaseController
       'supplier_id' => $supplier,
       'status' => $status,
       'product_type' => $product_type,
-      'catalog_visibility' => $catalog_visibility,
       'featured' => $featured,
       'virtual' => $virtual,
       'tax_status' => $tax_status,
@@ -533,7 +611,10 @@ class ProductController extends BaseController
       'tags' => $tags,
       'reviews_allowed' => $reviews_allowed,
       'sold_individually' => $sold_individually,
-      'image' => $image
+      'backorders' => $backorders,
+      'image' => $image,
+      'gallery_images' => $galleryImages,
+      'existing_gallery' => $existingGallery
     ];
   }
 
@@ -560,6 +641,7 @@ class ProductController extends BaseController
         // Product was previously synced, so keep it in sync
         $shouldSync = true;
         $apiId = $syncStatus['api_id'];
+        $wooId = $syncStatus['woo_id'] ?? null;
       } elseif ($isNewProduct) {
         // Check if auto-sync for new products is enabled
         $autoSyncEnabled = $this->getAutoSyncSetting($userId);
@@ -569,6 +651,7 @@ class ProductController extends BaseController
           if ($activeApi) {
             $shouldSync = true;
             $apiId = $activeApi['id'];
+            $wooId = null;
           }
         }
       }
@@ -601,7 +684,7 @@ class ProductController extends BaseController
       $enableImageSync = !empty($api['app_password']);
       error_log("Auto-sync: Image sync " . ($enableImageSync ? "enabled" : "disabled") . " for product '{$product['name']}' (Image: " . ($product['image'] ?: 'none') . ")");
       $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null);
-      $result = $service->syncProduct($product, $category);
+      $result = $service->syncProduct($product, $category, $wooId);
 
       // Update product with WooCommerce sync status if successful
       if ($result['success']) {
@@ -614,6 +697,27 @@ class ProductController extends BaseController
       error_log("Auto-sync error: " . $e->getMessage());
       // Don't throw exception - we don't want to break the product update if sync fails
     }
+  }
+
+  /**
+   * Get WooCommerce Service instance
+   * 
+   * @return WooCommerceService|null
+   */
+  private function getWooService()
+  {
+    $api = $this->getActiveWooApi();
+    if ($api) {
+      return new WooCommerceService(
+        $api['store_url'],
+        $api['consumer_key'],
+        $api['consumer_secret'],
+        $api['app_password'],
+        !empty($api['app_password']),
+        $api['app_username'] ?? null
+      );
+    }
+    return null;
   }
 
   /**

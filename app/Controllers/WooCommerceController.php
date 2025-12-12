@@ -256,7 +256,7 @@ class WooCommerceController extends BaseController
 
       // Update product with WooCommerce sync status if successful
       if ($result['success']) {
-        $this->updateProductWooStatus($input['product_id'], $input['api_id'], $result['woo_id'] ?? null);
+        $this->updateProductWooStatus($input['product_id'], $input['api_id'], $result['woo_id'] ?? null, $product);
       }
 
       $this->jsonResponse($result);
@@ -330,7 +330,7 @@ class WooCommerceController extends BaseController
 
         if ($result['success']) {
           $successCount++;
-          $this->updateProductWooStatus($product['id'], $input['api_id'], $result['woo_id'] ?? null);
+          $this->updateProductWooStatus($product['id'], $input['api_id'], $result['woo_id'] ?? null, $product);
         } else {
           $failCount++;
         }
@@ -408,7 +408,7 @@ class WooCommerceController extends BaseController
 
         if ($result['success']) {
           $successCount++;
-          $this->updateProductWooStatus($product['id'], $input['api_id'], $result['woo_id'] ?? null);
+          $this->updateProductWooStatus($product['id'], $input['api_id'], $result['woo_id'] ?? null, $product);
         } else {
           $failCount++;
         }
@@ -651,11 +651,39 @@ class WooCommerceController extends BaseController
             'name' => $wooProduct->name ?? '',
             'sku' => $wooProduct->sku ?? '',
             'description' => $wooProduct->description ?? '',
+            'short_description' => $wooProduct->short_description ?? '',
             'price' => $wooProduct->regular_price ?? 0,
+            'sale_price' => !empty($wooProduct->sale_price) ? $wooProduct->sale_price : null,
             'stock' => $wooProduct->stock_quantity ?? 0,
-            'status' => $wooProduct->status === 'publish' ? 'active' : 'inactive',
-            'woo_product_id' => $wooProduct->id
+            'low_stock_amount' => !empty($wooProduct->low_stock_amount) ? $wooProduct->low_stock_amount : null,
+            'status' => $service->mapWooStatusToLocal($wooProduct->status ?? 'draft'),
+            'product_type' => $wooProduct->type ?? 'simple',
+            'featured' => !empty($wooProduct->featured) ? 1 : 0,
+            'virtual' => !empty($wooProduct->virtual) ? 1 : 0,
+            'tax_status' => $wooProduct->tax_status ?? 'taxable',
+            'tax_class' => $wooProduct->tax_class ?? '',
+            'reviews_allowed' => !empty($wooProduct->reviews_allowed) ? 1 : 0,
+            'sold_individually' => !empty($wooProduct->sold_individually) ? 1 : 0,
+            'weight' => !empty($wooProduct->weight) ? $wooProduct->weight : null,
+            'length' => !empty($wooProduct->dimensions->length) ? $wooProduct->dimensions->length : null,
+            'width' => !empty($wooProduct->dimensions->width) ? $wooProduct->dimensions->width : null,
+            'height' => !empty($wooProduct->dimensions->height) ? $wooProduct->dimensions->height : null,
+            'purchase_note' => $wooProduct->purchase_note ?? '',
+            'tags' => !empty($wooProduct->tags) ? implode(', ', array_map(function ($tag) {
+              return $tag->name;
+            }, $wooProduct->tags)) : '',
+            'woo_product_id' => $wooProduct->id,
+            'shipping_class' => $wooProduct->shipping_class ?? '',
+            'backorders' => $wooProduct->backorders ?? 'no'
           ];
+
+          // Add sale dates if set
+          if (!empty($wooProduct->date_on_sale_from)) {
+            $productData['sale_date_from'] = date('Y-m-d', strtotime($wooProduct->date_on_sale_from));
+          }
+          if (!empty($wooProduct->date_on_sale_to)) {
+            $productData['sale_date_to'] = date('Y-m-d', strtotime($wooProduct->date_on_sale_to));
+          }
 
           // Handle images if available
           if (!empty($wooProduct->images) && is_array($wooProduct->images) && count($wooProduct->images) > 0) {
@@ -663,6 +691,24 @@ class WooCommerceController extends BaseController
             if (!empty($mainImage->src)) {
               error_log("Found main image for bulk import product '{$wooProduct->name}': {$mainImage->src}");
               $productData['image'] = $this->downloadImageFromWooCommerce($mainImage->src, $wooProduct->name);
+            }
+
+            // Handle gallery images
+            $galleryImages = [];
+            // Skip the first image as it's the main image
+            for ($i = 1; $i < count($wooProduct->images); $i++) {
+              $galleryImage = $wooProduct->images[$i];
+              if (!empty($galleryImage->src)) {
+                // Append index to product name to ensure unique filename
+                $galleryPath = $this->downloadImageFromWooCommerce($galleryImage->src, $wooProduct->name . '-gallery-' . $i);
+                if ($galleryPath) {
+                  $galleryImages[] = $galleryPath;
+                }
+              }
+            }
+
+            if (!empty($galleryImages)) {
+              $productData['gallery_images'] = json_encode($galleryImages);
             }
           }
 
@@ -844,7 +890,7 @@ class WooCommerceController extends BaseController
   /**
    * Update product WooCommerce sync status
    */
-  private function updateProductWooStatus($productId, $apiId, $wooId = null)
+  private function updateProductWooStatus($productId, $apiId, $wooId = null, $product = null)
   {
     try {
       // Store WooCommerce sync info in settings
@@ -863,6 +909,19 @@ class WooCommerceController extends BaseController
 
       $stmt = $this->conn->prepare($sql);
       $stmt->execute([$settingKey, $settingValue, $_SESSION['user_id']]);
+
+      // If product had status 'active', update it to 'published' after successful WooCommerce sync
+      if ($product && isset($product['status']) && $product['status'] === 'active') {
+        $userId = $_SESSION['user_id'] ?? null;
+        if ($userId) {
+          $updateResult = $this->productModel->updateProductStatus($userId, $productId, 'published');
+          if ($updateResult['success']) {
+            error_log("Product #{$productId} status updated from 'active' to 'published' after WooCommerce sync");
+          } else {
+            error_log("Failed to update product #{$productId} status after sync: " . $updateResult['message']);
+          }
+        }
+      }
     } catch (Exception $e) {
       error_log("Error updating product WooCommerce status: " . $e->getMessage());
     }
