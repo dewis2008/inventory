@@ -39,12 +39,19 @@ class WooCommerceController extends BaseController
 
     try {
       $apis = $this->wooApiModel->getAll();
+      $webhookModel = new \App\Models\WooCommerceWebhook($userId);
 
       // Mask the consumer secret and app password for security, but keep consumer_key for editing
       foreach ($apis as &$api) {
         $api['consumer_key_masked'] = $this->maskSecret($api['consumer_key']);
         $api['consumer_secret_masked'] = $this->maskSecret($api['consumer_secret']);
         $api['app_password_masked'] = $api['app_password'] ? $this->maskSecret($api['app_password']) : 'Not set';
+
+        // Get webhook count for this API
+        $webhooks = $webhookModel->getByApiId($api['id']);
+        $api['webhook_count'] = count($webhooks);
+        $api['webhooks_registered'] = count($webhooks) > 0;
+
         // Keep the actual keys for internal use but don't expose secrets in list view
         // We'll need the full keys for editing
       }
@@ -93,6 +100,18 @@ class WooCommerceController extends BaseController
         $input['app_password'] ?? null,
         $input['is_active'] ?? true
       );
+
+      // If API was added successfully, automatically register webhooks
+      if ($result['success'] && isset($result['id'])) {
+        $webhookResult = $this->autoRegisterWebhooks($result['id'], $userId);
+        $result['webhooks'] = $webhookResult;
+
+        if ($webhookResult['success']) {
+          $result['message'] .= ' Webhooks registered automatically.';
+        } else {
+          $result['message'] .= ' Warning: Failed to register webhooks - ' . $webhookResult['message'];
+        }
+      }
 
       $this->jsonResponse($result, $result['success'] ? 200 : 400);
     } catch (Exception $e) {
@@ -145,6 +164,15 @@ class WooCommerceController extends BaseController
     $userId = $this->requireAuth();
 
     try {
+      // Get API details before deletion
+      $api = $this->wooApiModel->getById($id);
+
+      if ($api) {
+        // Delete webhooks from WooCommerce and local database
+        $this->deleteWebhooksForApi($id, $userId, $api);
+      }
+
+      // Delete the API configuration
       $result = $this->wooApiModel->delete($id);
       $this->jsonResponse($result, $result['success'] ? 200 : 404);
     } catch (Exception $e) {
@@ -1011,5 +1039,186 @@ class WooCommerceController extends BaseController
     }
 
     return substr($secret, 0, 4) . str_repeat('*', $length - 8) . substr($secret, -4);
+  }
+
+  /**
+   * Register webhooks for a WooCommerce API connection (public endpoint)
+   */
+  public function registerWebhooks()
+  {
+    try {
+      $data = json_decode(file_get_contents('php://input'), true);
+
+      if (!isset($data['api_id'])) {
+        $this->jsonResponse([
+          'success' => false,
+          'message' => 'API ID is required'
+        ], 400);
+        return;
+      }
+
+      $apiId = (int)$data['api_id'];
+      $userId = $_SESSION['user_id'];
+
+      $result = $this->autoRegisterWebhooks($apiId, $userId);
+      $this->jsonResponse($result, $result['success'] ? 200 : 500);
+
+    } catch (\Exception $e) {
+      error_log("Error registering webhooks: " . $e->getMessage());
+      $this->jsonResponse([
+        'success' => false,
+        'message' => 'Failed to register webhooks: ' . $e->getMessage()
+      ], 500);
+    }
+  }
+
+  /**
+   * Automatically register webhooks for an API connection
+   * This is called internally when API is added or manually via endpoint
+   *
+   * @param int $apiId WooCommerce API ID
+   * @param int $userId User ID
+   * @return array Result with success status and details
+   */
+  private function autoRegisterWebhooks($apiId, $userId)
+  {
+    try {
+      // Get API configuration
+      $apiModel = new \App\Models\WooCommerceAPI($this->conn, $userId);
+      $api = $apiModel->getById($apiId);
+
+      if (!$api) {
+        return [
+          'success' => false,
+          'message' => 'API configuration not found'
+        ];
+      }
+
+      // Initialize WooCommerce service
+      $service = new \App\Services\WooCommerceService(
+        $api['store_url'],
+        $api['consumer_key'],
+        $api['consumer_secret'],
+        $api['app_password'],
+        false,
+        $api['app_username']
+      );
+
+      // Generate webhook secret
+      $secret = bin2hex(random_bytes(32));
+
+      // Get the webhook delivery URL
+      $protocol = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http';
+      $host = $_SERVER['HTTP_HOST'];
+      $deliveryUrl = $protocol . '://' . $host . '/inventory/public/webhook/receive';
+
+      error_log("Auto-registering webhooks for API ID {$apiId} with delivery URL: {$deliveryUrl}");
+
+      // Register webhooks in WooCommerce
+      $results = $service->registerInventoryWebhooks($deliveryUrl, $secret);
+
+      // Store webhook configurations in database
+      $webhookModel = new \App\Models\WooCommerceWebhook($userId);
+      $savedCount = 0;
+      $failedCount = 0;
+
+      foreach ($results as $topic => $result) {
+        if ($result['success']) {
+          $webhook = $result['webhook'];
+
+          try {
+            $webhookModel->create([
+              'user_id' => $userId,
+              'woocommerce_api_id' => $apiId,
+              'woocommerce_webhook_id' => $webhook['id'],
+              'name' => $webhook['name'],
+              'topic' => $topic,
+              'delivery_url' => $deliveryUrl,
+              'secret' => $secret,
+              'status' => $webhook['status']
+            ]);
+            $savedCount++;
+            error_log("Successfully registered webhook: {$topic}");
+          } catch (\Exception $e) {
+            error_log("Failed to save webhook {$topic}: " . $e->getMessage());
+            $failedCount++;
+          }
+        } else {
+          error_log("Failed to create webhook in WooCommerce: {$topic} - " . ($result['message'] ?? 'Unknown error'));
+          $failedCount++;
+        }
+      }
+
+      return [
+        'success' => $savedCount > 0,
+        'message' => "Registered {$savedCount} webhook(s). {$failedCount} failed.",
+        'registered' => $savedCount,
+        'failed' => $failedCount,
+        'results' => $results,
+        'delivery_url' => $deliveryUrl
+      ];
+
+    } catch (\Exception $e) {
+      error_log("Error in autoRegisterWebhooks: " . $e->getMessage());
+      return [
+        'success' => false,
+        'message' => 'Failed to register webhooks: ' . $e->getMessage()
+      ];
+    }
+  }
+
+  /**
+   * Delete all webhooks for an API connection
+   *
+   * @param int $apiId WooCommerce API ID
+   * @param int $userId User ID
+   * @param array $api API configuration
+   */
+  private function deleteWebhooksForApi($apiId, $userId, $api)
+  {
+    try {
+      // Get all webhooks for this API
+      $webhookModel = new \App\Models\WooCommerceWebhook($userId);
+      $webhooks = $webhookModel->getByApiId($apiId);
+
+      if (empty($webhooks)) {
+        error_log("No webhooks found for API ID {$apiId}");
+        return;
+      }
+
+      // Initialize WooCommerce service
+      try {
+        $service = new \App\Services\WooCommerceService(
+          $api['store_url'],
+          $api['consumer_key'],
+          $api['consumer_secret'],
+          $api['app_password'],
+          false,
+          $api['app_username']
+        );
+
+        // Delete each webhook from WooCommerce
+        foreach ($webhooks as $webhook) {
+          try {
+            $service->deleteWebhook($webhook['woocommerce_webhook_id']);
+            error_log("Deleted webhook {$webhook['topic']} from WooCommerce");
+          } catch (\Exception $e) {
+            error_log("Failed to delete webhook from WooCommerce: " . $e->getMessage());
+            // Continue even if WooCommerce deletion fails
+          }
+        }
+      } catch (\Exception $e) {
+        error_log("Failed to initialize WooCommerce service for webhook deletion: " . $e->getMessage());
+        // Continue to delete from local database
+      }
+
+      // Delete webhooks from local database
+      $webhookModel->deleteByApiId($apiId);
+      error_log("Deleted all webhooks from database for API ID {$apiId}");
+
+    } catch (\Exception $e) {
+      error_log("Error deleting webhooks for API: " . $e->getMessage());
+      // Don't throw - allow API deletion to continue
+    }
   }
 }

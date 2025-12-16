@@ -256,4 +256,21 @@ class WooCommerceAPI
       return 0;
     }
   }
+
+  /**
+   * Get all WooCommerce API configurations for all users (no user filtering)
+   * Used for webhook processing when we need to find which user the webhook belongs to
+   */
+  public function getAllForAllUsers()
+  {
+    try {
+      $sql = "SELECT * FROM woocommerce_apis ORDER BY user_id, created_at DESC";
+      $stmt = $this->conn->prepare($sql);
+      $stmt->execute();
+      return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Exception $e) {
+      error_log("Error getting all WooCommerce APIs: " . $e->getMessage());
+      return [];
+    }
+  }
 }

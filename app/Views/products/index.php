@@ -379,11 +379,17 @@ require_once __DIR__ . '/../layouts/header.php';
                 <td><?php echo htmlspecialchars($product['supplier_name'] ?? 'No Supplier'); ?></td>
                 <td class="price"><?php echo $currencySymbol . number_format($product['price'], 2); ?></td>
                 <td class="stock-cell">
-                  <span class="stock-badge <?php echo ($product['stock'] <= $lowStockThreshold) ? 'low-stock' : (($product['stock'] <= ($lowStockThreshold * 2)) ? 'medium-stock' : ''); ?>">
+                  <?php
+                  // Use product-specific threshold if set, otherwise use global threshold
+                  $productThreshold = !empty($product['low_stock_amount']) ? $product['low_stock_amount'] : $lowStockThreshold;
+                  $isLowStock = $product['stock'] <= $productThreshold;
+                  $isMediumStock = $product['stock'] <= ($productThreshold * 2);
+                  ?>
+                  <span class="stock-badge <?php echo $isLowStock ? 'low-stock' : ($isMediumStock ? 'medium-stock' : ''); ?>">
                     <i class="fas fa-box"></i> <?php echo htmlspecialchars($product['stock'] ?? 0); ?>
-                    <?php if ($product['stock'] <= $lowStockThreshold): ?>
+                    <?php if ($isLowStock): ?>
                       <span class="reorder-warning">Low Stock</span>
-                    <?php elseif ($product['stock'] <= ($lowStockThreshold * 2)): ?>
+                    <?php elseif ($isMediumStock): ?>
                       <span class="medium-warning">Medium Stock</span>
                     <?php else: ?>
                       <span class="instock-warning">In Stock</span>
@@ -454,8 +460,14 @@ require_once __DIR__ . '/../layouts/header.php';
               </div>
               <p><?php echo htmlspecialchars($product['description']); ?></p>
               <div class="inventory-status">
+                <?php
+                // Use product-specific threshold if set, otherwise use global threshold
+                $productThreshold = !empty($product['low_stock_amount']) ? $product['low_stock_amount'] : $lowStockThreshold;
+                ?>
                 <div class="stock-bar">
-                  <div class="stock-level" data-stock="<?php echo $product['stock']; ?>"></div>
+                  <div class="stock-level"
+                       data-stock="<?php echo $product['stock']; ?>"
+                       data-threshold="<?php echo $productThreshold; ?>"></div>
                 </div>
                 <div class="stock-info">
                   <span class="stock-count"><?php echo $product['stock']; ?> in stock</span>
@@ -722,9 +734,13 @@ require_once __DIR__ . '/../layouts/header.php';
 
           // Update table view
           if (tableBody) {
-            const lowThreshold = (window.appConfig && window.appConfig.inventory && window.appConfig.inventory.lowStockThreshold) || 25;
-            const mediumThreshold = lowThreshold * 2;
+            const globalLowThreshold = (window.appConfig && window.appConfig.inventory && window.appConfig.inventory.lowStockThreshold) || 25;
             tableBody.innerHTML = data.products.map(product => {
+              // Use product-specific threshold if set, otherwise use global
+              const productThreshold = product.low_stock_amount || globalLowThreshold;
+              const lowThreshold = productThreshold;
+              const mediumThreshold = lowThreshold * 2;
+
               // Display appropriate status label
               const statusLower = product.status.toLowerCase();
               let statusDisplay = product.status.charAt(0).toUpperCase() + product.status.slice(1);
@@ -800,7 +816,7 @@ require_once __DIR__ . '/../layouts/header.php';
                   <p>${product.description || 'No description'}</p>
                   <div class="inventory-status">
                     <div class="stock-bar">
-                      <div class="stock-level" data-stock="${product.stock}"></div>
+                      <div class="stock-level" data-stock="${product.stock}" data-threshold="${product.low_stock_amount || '<?php echo $lowStockThreshold; ?>'}"></div>
                     </div>
                     <div class="stock-info">
                       <span class="stock-count">${product.stock} in stock</span>
@@ -1061,7 +1077,10 @@ require_once __DIR__ . '/../layouts/header.php';
 
       // Function to display product details in modal
       function displayProductDetails(product) {
-        const lowThreshold = (window.appConfig && window.appConfig.inventory && window.appConfig.inventory.lowStockThreshold) || 25;
+        const globalLowThreshold = (window.appConfig && window.appConfig.inventory && window.appConfig.inventory.lowStockThreshold) || 25;
+        // Use product-specific threshold if set, otherwise use global
+        const productThreshold = product.low_stock_amount || globalLowThreshold;
+        const lowThreshold = productThreshold;
         const mediumThreshold = lowThreshold * 2;
         const stockStatus = product.stock <= lowThreshold ? 'low-stock' :
           product.stock <= mediumThreshold ? 'medium-stock' : 'in-stock';

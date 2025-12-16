@@ -98,9 +98,10 @@ class Dashboard
     // Get threshold from settings
     $threshold = $this->getLowStockThreshold($userId);
 
+    // Use product-specific threshold if set, otherwise use global threshold
     $query = "SELECT COUNT(*) as count
              FROM products p
-             WHERE p.stock <= ? AND p.user_id = ?";
+             WHERE p.stock <= COALESCE(p.low_stock_amount, ?) AND p.user_id = ?";
 
     $stmt = $this->conn->prepare($query);
     $stmt->bindValue(1, $threshold, PDO::PARAM_INT);

@@ -1,9 +1,8 @@
 function updateStockBars() {
   const stockBars = document.querySelectorAll(".inventory-status");
 
-  // Get low stock threshold from global config, default to 25
-  const lowThreshold = window.appConfig?.inventory?.lowStockThreshold || 25;
-  const mediumThreshold = lowThreshold * 2; // Medium is 2x the low threshold
+  // Get global low stock threshold from config, default to 25
+  const globalLowThreshold = window.appConfig?.inventory?.lowStockThreshold || 25;
 
   stockBars.forEach((container) => {
     const stockLevel = container.querySelector(".stock-level");
@@ -11,6 +10,15 @@ function updateStockBars() {
       container.querySelector(".stock-count").textContent
     );
     const stockText = container.querySelector(".stock-status-text");
+
+    // Use product-specific threshold if available, otherwise use global
+    const productThreshold = stockLevel.dataset.threshold
+      ? parseInt(stockLevel.dataset.threshold)
+      : globalLowThreshold;
+
+    const lowThreshold = productThreshold;
+    const mediumThreshold = lowThreshold * 2; // Medium is 2x the low threshold
+
     const percentage = Math.min(100, (stockCount / 100) * 100);
 
     // Set width and determine status based on configured threshold

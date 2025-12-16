@@ -721,7 +721,8 @@ $avatarUrl = !empty($currentUser['avatar']) ? $currentUser['avatar'] : $baseUrl 
 
           const settings = {
             lowStockThreshold,
-            defaultCurrency: document.getElementById('default-currency').value
+            defaultCurrency: document.getElementById('default-currency').value,
+            enableLowStockEmail: document.getElementById('enable-low-stock-email').checked ? 1 : 0
           };
 
           const response = await fetch('/inventory/public/settings/save-inventory', {

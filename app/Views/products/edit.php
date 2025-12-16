@@ -243,8 +243,18 @@
             <div class="form-group">
               <label>Low Stock Threshold</label>
               <input type="number" name="woo_low_stock_amount" value="<?php echo htmlspecialchars($product['low_stock_amount'] ?? ''); ?>" min="0" max="999999" placeholder="Leave empty for default" data-woo-field="true">
-              <small class="form-text">Alert when stock falls below this number</small>
+              <small class="form-text">Alert when stock falls below this number (overrides global setting)</small>
             </div>
+            <div class="form-group">
+              <label>
+                <input type="checkbox" name="woo_enable_low_stock_alert" value="1" <?php echo (!empty($product['enable_low_stock_alert'])) ? 'checked' : ''; ?> data-woo-field="true">
+                Enable Low Stock Email Alert
+              </label>
+              <small class="form-text">Send email when this product reaches low stock threshold</small>
+            </div>
+          </div>
+
+          <div class="form-row">
             <div class="form-group">
               <label>
                 <input type="checkbox" name="woo_sold_individually" value="1" <?php echo (!empty($product['sold_individually'])) ? 'checked' : ''; ?> data-woo-field="true">
@@ -252,6 +262,7 @@
               </label>
               <small class="form-text">Limit purchases to 1 item per order</small>
             </div>
+            <div class="form-group"></div>
           </div>
 
           <div class="form-group">
@@ -503,6 +514,21 @@
               <label>Stock Quantity *</label>
               <input type="number" name="reg_stock" value="<?php echo htmlspecialchars($product['stock']); ?>" required min="0" max="999999" placeholder="0" data-regular-field="true">
               <small class="form-text">Current stock quantity (required)</small>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Low Stock Threshold</label>
+              <input type="number" name="reg_low_stock_amount" value="<?php echo htmlspecialchars($product['low_stock_amount'] ?? ''); ?>" min="0" max="999999" placeholder="Leave empty for default" data-regular-field="true">
+              <small class="form-text">Alert when stock falls below this number (overrides global setting)</small>
+            </div>
+            <div class="form-group">
+              <label>
+                <input type="checkbox" name="reg_enable_low_stock_alert" value="1" <?php echo (!empty($product['enable_low_stock_alert'])) ? 'checked' : ''; ?> data-regular-field="true">
+                Enable Low Stock Email Alert
+              </label>
+              <small class="form-text">Send email when this product reaches low stock threshold</small>
             </div>
           </div>
         </div>

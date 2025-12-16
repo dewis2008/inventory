@@ -1157,4 +1157,169 @@ class WooCommerceService
         return 'draft';
     }
   }
+
+  /**
+   * Create a webhook in WooCommerce
+   *
+   * @param string $topic Webhook topic (e.g., 'product.created', 'product.updated', 'product.deleted')
+   * @param string $deliveryUrl URL to receive webhook notifications
+   * @param string $secret Secret for signature validation
+   * @param string $name Optional name for the webhook
+   * @return array Result with webhook data or error
+   */
+  public function createWebhook($topic, $deliveryUrl, $secret, $name = null)
+  {
+    try {
+      $data = [
+        'name' => $name ?? "Inventory System - {$topic}",
+        'topic' => $topic,
+        'delivery_url' => $deliveryUrl,
+        'secret' => $secret,
+        'status' => 'active'
+      ];
+
+      $result = $this->client->post('webhooks', $data);
+
+      return [
+        'success' => true,
+        'webhook' => (array)$result,
+        'message' => 'Webhook created successfully'
+      ];
+
+    } catch (\Automattic\WooCommerce\HttpClient\HttpClientException $e) {
+      error_log("WooCommerce webhook creation failed: " . $e->getMessage());
+      return [
+        'success' => false,
+        'message' => 'Failed to create webhook: ' . $e->getMessage()
+      ];
+    } catch (Exception $e) {
+      error_log("WooCommerce webhook creation error: " . $e->getMessage());
+      return [
+        'success' => false,
+        'message' => $e->getMessage()
+      ];
+    }
+  }
+
+  /**
+   * Get all webhooks from WooCommerce
+   *
+   * @return array List of webhooks or empty array on error
+   */
+  public function getWebhooks()
+  {
+    try {
+      $webhooks = $this->client->get('webhooks');
+
+      return array_map(function ($item) {
+        return (array) $item;
+      }, $webhooks);
+
+    } catch (Exception $e) {
+      error_log("Error fetching webhooks: " . $e->getMessage());
+      return [];
+    }
+  }
+
+  /**
+   * Get a specific webhook by ID
+   *
+   * @param int $webhookId WooCommerce webhook ID
+   * @return array|null Webhook data or null on error
+   */
+  public function getWebhook($webhookId)
+  {
+    try {
+      $webhook = $this->client->get("webhooks/{$webhookId}");
+      return (array)$webhook;
+
+    } catch (Exception $e) {
+      error_log("Error fetching webhook {$webhookId}: " . $e->getMessage());
+      return null;
+    }
+  }
+
+  /**
+   * Update a webhook in WooCommerce
+   *
+   * @param int $webhookId WooCommerce webhook ID
+   * @param array $data Data to update
+   * @return array Result with success status
+   */
+  public function updateWebhook($webhookId, $data)
+  {
+    try {
+      $result = $this->client->put("webhooks/{$webhookId}", $data);
+
+      return [
+        'success' => true,
+        'webhook' => (array)$result,
+        'message' => 'Webhook updated successfully'
+      ];
+
+    } catch (Exception $e) {
+      error_log("Error updating webhook {$webhookId}: " . $e->getMessage());
+      return [
+        'success' => false,
+        'message' => $e->getMessage()
+      ];
+    }
+  }
+
+  /**
+   * Delete a webhook from WooCommerce
+   *
+   * @param int $webhookId WooCommerce webhook ID
+   * @return array Result with success status
+   */
+  public function deleteWebhook($webhookId)
+  {
+    try {
+      $this->client->delete("webhooks/{$webhookId}", ['force' => true]);
+
+      return [
+        'success' => true,
+        'message' => 'Webhook deleted successfully'
+      ];
+
+    } catch (Exception $e) {
+      error_log("Error deleting webhook {$webhookId}: " . $e->getMessage());
+      return [
+        'success' => false,
+        'message' => $e->getMessage()
+      ];
+    }
+  }
+
+  /**
+   * Register all standard webhooks for inventory synchronization
+   *
+   * @param string $deliveryUrl Base URL to receive webhooks
+   * @param string $secret Secret for signature validation
+   * @return array Results of webhook creation
+   */
+  public function registerInventoryWebhooks($deliveryUrl, $secret)
+  {
+    $topics = [
+      'product.created',
+      'product.updated',
+      'product.deleted',
+      'product.restored'
+    ];
+
+    $results = [];
+
+    foreach ($topics as $topic) {
+      $result = $this->createWebhook($topic, $deliveryUrl, $secret);
+      $results[$topic] = $result;
+
+      if ($result['success']) {
+        error_log("Successfully registered webhook: {$topic}");
+      } else {
+        error_log("Failed to register webhook: {$topic} - " . $result['message']);
+      }
+    }
+
+    return $results;
+  }
 }

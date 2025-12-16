@@ -506,6 +506,7 @@ class ProductController extends BaseController
     $sale_date_from = !empty($_POST[$prefix . 'date_on_sale_from']) ? $_POST[$prefix . 'date_on_sale_from'] : null;
     $sale_date_to = !empty($_POST[$prefix . 'date_on_sale_to']) ? $_POST[$prefix . 'date_on_sale_to'] : null;
     $low_stock_amount = !empty($_POST[$prefix . 'low_stock_amount']) ? intval($_POST[$prefix . 'low_stock_amount']) : null;
+    $enable_low_stock_alert = isset($_POST[$prefix . 'enable_low_stock_alert']) ? 1 : 0;
     $product_type = $_POST[$prefix . 'type'] ?? $_POST['product_type'] ?? 'simple';
     $featured = isset($_POST[$prefix . 'featured']) ? 1 : 0;
     $virtual = isset($_POST[$prefix . 'virtual']) ? 1 : 0;
@@ -594,6 +595,7 @@ class ProductController extends BaseController
       'sale_date_to' => $sale_date_to,
       'stock' => $stock,
       'low_stock_amount' => $low_stock_amount,
+      'enable_low_stock_alert' => $enable_low_stock_alert,
       'category_id' => $category,
       'supplier_id' => $supplier,
       'status' => $status,

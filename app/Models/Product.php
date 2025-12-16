@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Helpers\ImageUploader;
+use App\Helpers\LowStockAlertHelper;
 use App\Traits\ImageHandler;
 use Exception;
 use PDO;
@@ -84,7 +85,8 @@ class Product
 
       if (isset($filter['stock_status']) && $filter['stock_status'] === 'low') {
         $threshold = $this->getLowStockThreshold($userId);
-        $sql .= " AND p.stock <= ?";
+        // Use product-specific threshold if set, otherwise use global threshold
+        $sql .= " AND p.stock <= COALESCE(p.low_stock_amount, ?)";
         $params[] = $threshold;
       }
     }
@@ -277,6 +279,7 @@ class Product
         'sale_date_to',
         'stock',
         'low_stock_amount',
+        'enable_low_stock_alert',
         'category_id',
         'supplier_id',
         'brand',
@@ -311,6 +314,7 @@ class Product
         $data['sale_date_to'] ?? null,
         $data['stock'],
         $data['low_stock_amount'] ?? null,
+        $data['enable_low_stock_alert'] ?? 0,
         $data['category_id'] ?? null,
         $data['supplier_id'] ?? null,
         $data['brand'] ?? null,
@@ -464,10 +468,10 @@ class Product
       }
       $gallery_json = !empty($gallery_paths) ? json_encode(array_values($gallery_paths)) : null;
 
-      $sql = "UPDATE products 
+      $sql = "UPDATE products
               SET name = ?, sku = ?, category_id = ?, supplier_id = ?, brand = ?,
                   price = ?, sale_price = ?, sale_date_from = ?, sale_date_to = ?,
-                  stock = ?, low_stock_amount = ?, description = ?, short_description = ?,
+                  stock = ?, low_stock_amount = ?, enable_low_stock_alert = ?, description = ?, short_description = ?,
                   image = ?, gallery_images = ?, status = ?, product_type = ?,
                   featured = ?, virtual = ?, tax_status = ?, tax_class = ?,
                   weight = ?, length = ?, width = ?, height = ?, shipping_class = ?,
@@ -486,6 +490,7 @@ class Product
         $data['sale_date_to'] ?? null,
         $data['stock'],
         $data['low_stock_amount'] ?? null,
+        $data['enable_low_stock_alert'] ?? 0,
         $data['description'] ?? '',
         $data['short_description'] ?? '',
         $image_path,
@@ -520,6 +525,11 @@ class Product
       }
 
       if ($stmt->execute()) {
+        // Check and send low stock alert if stock changed
+        if ($current_product['stock'] != $data['stock']) {
+          $this->checkLowStockAlert($userId, $id, $data['stock'], $current_product['stock']);
+        }
+
         return ['success' => true, 'message' => 'Product updated successfully'];
       }
 
@@ -754,7 +764,8 @@ class Product
       // Apply stock filter
       if (isset($filter['stock_status']) && $filter['stock_status'] === 'low') {
         $threshold = $this->getLowStockThreshold($userId);
-        $sql .= " AND p.stock <= ?";
+        // Use product-specific threshold if set, otherwise use global threshold
+        $sql .= " AND p.stock <= COALESCE(p.low_stock_amount, ?)";
         $params[] = $threshold;
       }
     }
@@ -805,6 +816,7 @@ class Product
       $saleDateTo = $wooProduct['sale_date_to'] ?? null;
       $stock = intval($wooProduct['stock'] ?? 0);
       $lowStockAmount = !empty($wooProduct['low_stock_amount']) ? intval($wooProduct['low_stock_amount']) : null;
+      $enableLowStockAlert = !empty($wooProduct['enable_low_stock_alert']) ? 1 : 0;
       $status = $wooProduct['status'] ?? 'active';
       $brand = $wooProduct['brand'] ?? null;
       $shippingClass = $wooProduct['shipping_class'] ?? '';
@@ -841,6 +853,7 @@ class Product
         'sale_date_to',
         'stock',
         'low_stock_amount',
+        'enable_low_stock_alert',
         'category_id',
         'supplier_id',
         'brand',
@@ -875,6 +888,7 @@ class Product
         $saleDateTo,
         $stock,
         $lowStockAmount,
+        $enableLowStockAlert,
         $categoryId,
         $supplierId,
         $brand,
@@ -940,6 +954,7 @@ class Product
       $saleDateTo = $wooProduct['sale_date_to'] ?? $currentProduct['sale_date_to'];
       $stock = intval($wooProduct['stock'] ?? $currentProduct['stock']);
       $lowStockAmount = isset($wooProduct['low_stock_amount']) ? (int)$wooProduct['low_stock_amount'] : $currentProduct['low_stock_amount'];
+      $enableLowStockAlert = isset($wooProduct['enable_low_stock_alert']) ? (int)$wooProduct['enable_low_stock_alert'] : ($currentProduct['enable_low_stock_alert'] ?? 0);
       $status = $wooProduct['status'] ?? $currentProduct['status'];
       $brand = $wooProduct['brand'] ?? $currentProduct['brand'];
       $shippingClass = $wooProduct['shipping_class'] ?? $currentProduct['shipping_class'];
@@ -970,7 +985,7 @@ class Product
                   price = ?, stock = ?, description = ?, image = ?, gallery_images = ?, status = ?,
                   shipping_class = ?, backorders = ?,
                   short_description = ?, sale_price = ?, sale_date_from = ?, sale_date_to = ?,
-                  low_stock_amount = ?, product_type = ?, featured = ?, virtual = ?,
+                  low_stock_amount = ?, enable_low_stock_alert = ?, product_type = ?, featured = ?, virtual = ?,
                   tax_status = ?, tax_class = ?, reviews_allowed = ?, sold_individually = ?,
                   weight = ?, length = ?, width = ?, height = ?, purchase_note = ?, tags = ?
               WHERE id = ? AND user_id = ?";
@@ -994,6 +1009,7 @@ class Product
         $saleDateFrom,
         $saleDateTo,
         $lowStockAmount,
+        $enableLowStockAlert,
         $productType,
         $featured,
         $virtual,
@@ -1025,6 +1041,25 @@ class Product
     } catch (Exception $e) {
       error_log("Error updating product from WooCommerce: " . $e->getMessage());
       return ['success' => false, 'message' => $e->getMessage()];
+    }
+  }
+
+  /**
+   * Check and send low stock alert for a product
+   *
+   * @param int $userId
+   * @param int $productId
+   * @param int $newStock New stock level
+   * @param int $previousStock Previous stock level
+   */
+  private function checkLowStockAlert($userId, $productId, $newStock, $previousStock)
+  {
+    try {
+      $alertHelper = new LowStockAlertHelper($this->conn, $userId);
+      $alertHelper->checkAndSendAlert($productId, $newStock, $previousStock);
+    } catch (\Exception $e) {
+      // Log error but don't fail the product update
+      error_log("Error checking low stock alert: " . $e->getMessage());
     }
   }
 }

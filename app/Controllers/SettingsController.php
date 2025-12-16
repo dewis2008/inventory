@@ -165,6 +165,10 @@ class SettingsController extends BaseController
           'value' => $input['defaultCurrency'] ?? 'USD',
           'type' => 'string'
         ],
+        'enable_low_stock_email' => [
+          'value' => isset($input['enableLowStockEmail']) ? (int)$input['enableLowStockEmail'] : 0,
+          'type' => 'number'
+        ],
       ];
 
       $result = $this->settingsModel->setMultiple($settingsToSave);

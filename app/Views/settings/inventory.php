@@ -38,6 +38,14 @@
               <input type="number" id="low-stock-threshold" name="low_stock_threshold" class="form-control" placeholder="10" min="0" max="99999" value="<?php echo htmlspecialchars($settings['low_stock_threshold'] ?? 25); ?>">
               <small class="form-hint">Products below this quantity will trigger alerts</small>
             </div>
+
+            <div class="form-group">
+              <label class="checkbox-label">
+                <input type="checkbox" id="enable-low-stock-email" name="enable_low_stock_email" value="1" <?php echo (!empty($settings['enable_low_stock_email']) && $settings['enable_low_stock_email'] == '1') ? 'checked' : ''; ?>>
+                <span>Enable Email Alerts for Low Stock</span>
+              </label>
+              <small class="form-hint">Send email notifications when products fall below threshold</small>
+            </div>
           </form>
         </div>
       </div>

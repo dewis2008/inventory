@@ -30,6 +30,7 @@ use App\Controllers\DashboardController;
 use App\Controllers\AuthController;
 use App\Controllers\SettingsController;
 use App\Controllers\WooCommerceController;
+use App\Controllers\WooCommerceWebhookController;
 use App\Helpers\ActivityLogger;
 
 // Simple routing
@@ -53,7 +54,8 @@ $publicRoutes = [
   'inventory/public/auth/google',
   'inventory/public/auth/google/callback',
   'inventory/public/auth/facebook',
-  'inventory/public/auth/facebook/callback'
+  'inventory/public/auth/facebook/callback',
+  'inventory/public/webhook/receive'
 ];
 
 $isPublicRoute = in_array($uri, $publicRoutes);
@@ -419,6 +421,41 @@ elseif ($uri === 'inventory/public/woocommerce/apis') {
   AuthController::requireLogin();
   $controller = new WooCommerceController($conn);
   $controller->syncFromWooCommerce();
+}
+// Webhook routes (public - no auth required)
+elseif ($uri === 'inventory/public/webhook/receive' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  $controller = new WooCommerceWebhookController();
+  $controller->receive();
+}
+// Webhook management routes (auth required)
+elseif ($uri === 'inventory/public/webhooks/logs') {
+  AuthController::requireLogin();
+  $controller = new WooCommerceWebhookController();
+  $controller->logs();
+} elseif (preg_match('/^inventory\/public\/webhooks\/log\/(\d+)$/', $uri, $matches)) {
+  AuthController::requireLogin();
+  $controller = new WooCommerceWebhookController();
+  $controller->logDetails($matches[1]);
+} elseif ($uri === 'inventory/public/webhooks/list') {
+  AuthController::requireLogin();
+  $controller = new WooCommerceWebhookController();
+  $controller->listWebhooks();
+} elseif (preg_match('/^inventory\/public\/webhooks\/delete\/(\d+)$/', $uri, $matches) && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new WooCommerceWebhookController();
+  $controller->deleteWebhook($matches[1]);
+} elseif ($uri === 'inventory/public/webhooks/stats') {
+  AuthController::requireLogin();
+  $controller = new WooCommerceWebhookController();
+  $controller->stats();
+} elseif ($uri === 'inventory/public/webhooks/cleanup' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new WooCommerceWebhookController();
+  $controller->cleanup();
+} elseif ($uri === 'inventory/public/woocommerce/webhooks/register' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new WooCommerceController($conn);
+  $controller->registerWebhooks();
 } else {
   // Default route - redirect to login if not authenticated, or dashboard if authenticated
   if (AuthController::isLoggedIn()) {

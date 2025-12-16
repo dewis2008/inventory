@@ -4,6 +4,7 @@ namespace App\Models;
 
 use PDO;
 use Exception;
+use App\Helpers\LowStockAlertHelper;
 
 class StockMovement
 {
@@ -132,6 +133,11 @@ class StockMovement
       }
 
       $this->conn->commit();
+
+      // Check and send low stock alert if needed (after successful commit)
+      $newStock = $type === 'in' ? $currentStock + $quantity : $currentStock - $quantity;
+      $this->checkLowStockAlert($userId, $productId, $newStock, $currentStock);
+
       return ['success' => true];
     } catch (Exception $e) {
       if ($this->conn->inTransaction()) {
@@ -267,5 +273,24 @@ class StockMovement
     $stmt = $this->conn->prepare($sql);
     $stmt->execute($params);
     return (int)$stmt->fetch(PDO::FETCH_ASSOC)['count'];
+  }
+
+  /**
+   * Check and send low stock alert for a product
+   *
+   * @param int $userId
+   * @param int $productId
+   * @param int $newStock New stock level
+   * @param int $previousStock Previous stock level
+   */
+  private function checkLowStockAlert($userId, $productId, $newStock, $previousStock)
+  {
+    try {
+      $alertHelper = new LowStockAlertHelper($this->conn, $userId);
+      $alertHelper->checkAndSendAlert($productId, $newStock, $previousStock);
+    } catch (\Exception $e) {
+      // Log error but don't fail the stock movement
+      error_log("Error checking low stock alert: " . $e->getMessage());
+    }
   }
 }
