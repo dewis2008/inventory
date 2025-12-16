@@ -15,9 +15,12 @@ class WebhookService
 
     public function __construct($userId = null)
     {
+        require_once __DIR__ . '/../../config/database.php';
+        $conn = getMasterConnection();
+
         $this->webhookLogModel = new WebhookLog($userId);
         $this->webhookModel = new WooCommerceWebhook($userId);
-        $this->productModel = new Product($userId);
+        $this->productModel = new Product($conn);
     }
 
     /**
@@ -46,15 +49,31 @@ class WebhookService
     public function processWebhook(array $headers, string $payload): array
     {
         try {
+            // Helper to find header case-insensitively
+            $findHeader = function ($name) use ($headers) {
+                // Direct match
+                if (isset($headers[$name])) return $headers[$name];
+                // Lowercase match
+                $lowerName = strtolower($name);
+                if (isset($headers[$lowerName])) return $headers[$lowerName];
+                // Search
+                foreach ($headers as $key => $value) {
+                    if (strtolower($key) === $lowerName) return $value;
+                }
+                return null;
+            };
+
             // Extract webhook information from headers
-            $webhookId = $headers['X-WC-Webhook-ID'] ?? null;
-            $topic = $headers['X-WC-Webhook-Topic'] ?? null;
-            $resource = $headers['X-WC-Webhook-Resource'] ?? null;
-            $event = $headers['X-WC-Webhook-Event'] ?? null;
-            $signature = $headers['X-WC-Webhook-Signature'] ?? null;
-            $deliveryId = $headers['X-WC-Webhook-Delivery-ID'] ?? null;
+            $webhookId = $findHeader('X-WC-Webhook-ID');
+            $topic = $findHeader('X-WC-Webhook-Topic');
+            $resource = $findHeader('X-WC-Webhook-Resource');
+            $event = $findHeader('X-WC-Webhook-Event');
+            $signature = $findHeader('X-WC-Webhook-Signature');
+            $deliveryId = $findHeader('X-WC-Webhook-Delivery-ID');
 
             if (!$topic || !$resource || !$event) {
+                error_log("Missing webhook headers. Received: " . json_encode(array_keys($headers)));
+
                 return [
                     'success' => false,
                     'message' => 'Missing required webhook headers'
@@ -78,14 +97,21 @@ class WebhookService
 
             if ($webhookId) {
                 // Search for webhook in all API configurations
-                $apiModel = new WooCommerceAPI();
+                // We need a connection for WooCommerceAPI, use the one from getMasterConnection()
+                // Since we are in a service, we can grab it again or pass it.
+                // For simplicity here, we'll grab it.
+                $conn = getMasterConnection();
+                $apiModel = new WooCommerceAPI($conn);
                 $allApis = $apiModel->getAllForAllUsers();
+
+                error_log("Webhook Debug - Searching for Webhook ID: $webhookId among " . count($allApis) . " APIs");
 
                 foreach ($allApis as $api) {
                     $webhookModel = new WooCommerceWebhook($api['user_id']);
                     $foundWebhook = $webhookModel->findByWooCommerceId($api['id'], (int)$webhookId);
 
                     if ($foundWebhook) {
+                        error_log("Webhook Debug - Found webhook in DB for User ID: " . $api['user_id']);
                         $webhook = $foundWebhook;
                         $userId = $api['user_id'];
                         $apiId = $api['id'];
@@ -93,13 +119,23 @@ class WebhookService
                         // Validate signature if we have the secret
                         if ($signature && $webhook['secret']) {
                             $signatureValid = $this->validateSignature($payload, $signature, $webhook['secret']);
+                            error_log("Webhook Debug - Signature valid: " . ($signatureValid ? 'Yes' : 'No'));
+                        } else {
+                            error_log("Webhook Debug - No signature or secret found");
                         }
                         break;
                     }
                 }
+
+                if (!$webhook) {
+                    error_log("Webhook Debug - Webhook ID $webhookId NOT found in local database. This webhook may need to be registered via the WooCommerce settings page.");
+                }
+            } else {
+                error_log("Webhook Debug - No Webhook ID in headers. Webhook may be a test ping or headers may not be properly forwarded.");
             }
 
             // Log the webhook
+            error_log("Webhook Debug - Logging webhook with User ID: " . ($userId ?? 'NULL (will default to 1)') . ", API ID: " . ($apiId ?? 'NULL'));
             $logId = $this->webhookLogModel->create([
                 'user_id' => $userId ?? 1, // Default to admin if not found
                 'woocommerce_api_id' => $apiId,
@@ -133,7 +169,6 @@ class WebhookService
             }
 
             return $result;
-
         } catch (\Exception $e) {
             error_log("Webhook processing error: " . $e->getMessage());
             return [
@@ -149,9 +184,10 @@ class WebhookService
     private function processWebhookData(string $resource, string $event, array $data, ?int $userId, ?int $apiId): array
     {
         if (!$userId) {
+            error_log("Webhook Error - No user context found. Cannot process webhook.");
             return [
-                'success' => true,
-                'message' => 'Webhook logged but no user context found'
+                'success' => false,
+                'message' => 'Webhook logged but no user context found - webhook may not be registered in database'
             ];
         }
 
@@ -163,18 +199,19 @@ class WebhookService
             ];
         }
 
-        $productModel = new Product($userId);
+        // We already have $this->productModel initialized with connection
+        $productModel = $this->productModel;
 
         switch ($event) {
             case 'created':
             case 'updated':
-                return $this->syncProductFromWooCommerce($data, $productModel, $event);
+                return $this->syncProductFromWooCommerce($data, $productModel, $event, $userId);
 
             case 'deleted':
-                return $this->deleteProductFromWooCommerce($data, $productModel);
+                return $this->deleteProductFromWooCommerce($data, $productModel, $userId);
 
             case 'restored':
-                return $this->syncProductFromWooCommerce($data, $productModel, 'restored');
+                return $this->syncProductFromWooCommerce($data, $productModel, 'restored', $userId);
 
             default:
                 return [
@@ -187,34 +224,47 @@ class WebhookService
     /**
      * Sync product from WooCommerce to local database
      */
-    private function syncProductFromWooCommerce(array $wooProduct, Product $productModel, string $event): array
+    private function syncProductFromWooCommerce(array $wooProduct, Product $productModel, string $event, int $userId): array
     {
         try {
-            // Map WooCommerce product data to local format
-            $productData = $this->mapWooCommerceProduct($wooProduct);
+            // Map WooCommerce data to local format
+            $mappedData = $this->mapWooCommerceProduct($wooProduct);
+            $sku = $mappedData['sku'] ?? null;
+
+            error_log("Webhook Debug - Syncing Product. SKU: " . ($sku ?? 'NULL'));
+            error_log("Webhook Debug - Mapped Data: " . json_encode($mappedData));
+
+            if (!$sku) {
+                // Try to find by ID if SKU is missing? Or just create?
+                // For now, require SKU as it's our main identifier
+                // But wait, createFromWooCommerce generates a SKU if missing.
+            }
 
             // Check if product already exists by SKU
             $existingProduct = null;
-            if (!empty($productData['sku'])) {
-                $existingProduct = $productModel->findBySku($productData['sku']);
+            if ($sku) {
+                $existingProduct = $productModel->getProductBySku($userId, $sku);
             }
 
             if ($existingProduct) {
+                error_log("Webhook Debug - Found existing product ID: " . $existingProduct['id']);
                 // Update existing product
-                $productModel->update($existingProduct['id'], $productData);
+                $result = $productModel->updateFromWooCommerce($userId, $existingProduct['id'], $mappedData);
+                error_log("Webhook Debug - Update Result: " . json_encode($result));
                 return [
-                    'success' => true,
-                    'message' => "Product '{$productData['name']}' updated from WooCommerce"
+                    'success' => $result['success'],
+                    'message' => $result['message'] ?? "Product updated from WooCommerce"
                 ];
             } else {
+                error_log("Webhook Debug - Creating new product");
                 // Create new product
-                $productModel->create($productData);
+                $result = $productModel->createFromWooCommerce($userId, $mappedData);
+                error_log("Webhook Debug - Create Result: " . json_encode($result));
                 return [
-                    'success' => true,
-                    'message' => "Product '{$productData['name']}' created from WooCommerce"
+                    'success' => $result['success'],
+                    'message' => $result['message'] ?? "Product created from WooCommerce"
                 ];
             }
-
         } catch (\Exception $e) {
             error_log("Error syncing product from WooCommerce: " . $e->getMessage());
             return [
@@ -227,7 +277,7 @@ class WebhookService
     /**
      * Delete product from local database
      */
-    private function deleteProductFromWooCommerce(array $wooProduct, Product $productModel): array
+    private function deleteProductFromWooCommerce(array $wooProduct, Product $productModel, int $userId): array
     {
         try {
             $sku = $wooProduct['sku'] ?? null;
@@ -239,10 +289,10 @@ class WebhookService
                 ];
             }
 
-            $existingProduct = $productModel->findBySku($sku);
+            $existingProduct = $productModel->getProductBySku($userId, $sku);
 
             if ($existingProduct) {
-                $productModel->delete($existingProduct['id']);
+                $productModel->deleteProduct($userId, $existingProduct['id']);
                 return [
                     'success' => true,
                     'message' => "Product with SKU '{$sku}' deleted"
@@ -253,7 +303,6 @@ class WebhookService
                 'success' => true,
                 'message' => "Product with SKU '{$sku}' not found in local database"
             ];
-
         } catch (\Exception $e) {
             error_log("Error deleting product from WooCommerce webhook: " . $e->getMessage());
             return [
@@ -262,10 +311,6 @@ class WebhookService
             ];
         }
     }
-
-    /**
-     * Map WooCommerce product data to local product format
-     */
     private function mapWooCommerceProduct(array $wooProduct): array
     {
         $data = [
@@ -320,7 +365,7 @@ class WebhookService
 
         // Handle tags
         if (!empty($wooProduct['tags']) && is_array($wooProduct['tags'])) {
-            $tags = array_map(function($tag) {
+            $tags = array_map(function ($tag) {
                 return $tag['name'] ?? '';
             }, $wooProduct['tags']);
             $data['tags'] = implode(',', array_filter($tags));

@@ -660,6 +660,16 @@ class AuthController
       $email = $currentUser['email'];
       $userId = $currentUser['user_id'];
 
+      // Delete webhooks associated with the user
+      try {
+        require_once __DIR__ . '/../Models/WooCommerceWebhook.php';
+        $webhookModel = new \App\Models\WooCommerceWebhook($userId);
+        $webhookModel->deleteAllForUser();
+      } catch (Exception $e) {
+        error_log("Failed to delete webhooks for user {$userId}: " . $e->getMessage());
+        // Continue with account deletion even if webhook deletion fails
+      }
+
       // FIRST: Clear all sessions to close any database connections
       // This is critical to prevent "database in use" errors
       session_destroy();

@@ -233,4 +233,18 @@ class WooCommerceWebhook
 
         return $result ?: null;
     }
+
+    /**
+     * Delete all webhooks for the current user
+     */
+    public function deleteAllForUser(): bool
+    {
+        if (!$this->userId) {
+            return false;
+        }
+
+        $sql = "DELETE FROM {$this->table} WHERE user_id = :user_id";
+        $stmt = $this->db->prepare($sql);
+        return $stmt->execute(['user_id' => $this->userId]);
+    }
 }

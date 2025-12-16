@@ -573,7 +573,8 @@ function getConnection()
     strpos($uri, '/reset-password') !== false ||
     strpos($uri, '/verify-email') !== false ||
     strpos($uri, '/resend-verification') !== false ||
-    strpos($uri, 'auth') !== false
+    strpos($uri, 'auth') !== false ||
+    strpos($uri, 'webhook') !== false
   );
 
   if ($isPublicPage) {

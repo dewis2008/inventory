@@ -888,6 +888,9 @@ $avatarUrl = !empty($currentUser['avatar']) ? $currentUser['avatar'] : $baseUrl 
               <button class="btn btn-sm btn-secondary" onclick="testWooConnection(${api.id})">
                 <i class="fas fa-plug"></i> Test
               </button>
+              <button class="btn btn-sm btn-secondary" onclick="registerWebhooks(${api.id})" title="Register/Update Webhooks">
+                <i class="fas fa-sync"></i> Webhooks
+              </button>
               <button class="btn btn-sm btn-secondary" onclick="editWooApi(${api.id})">
                 <i class="fas fa-edit"></i> Edit
               </button>
@@ -1131,6 +1134,71 @@ $avatarUrl = !empty($currentUser['avatar']) ? $currentUser['avatar'] : $baseUrl 
           icon: 'error',
           title: 'Error',
           text: 'Failed to test connection',
+          confirmButtonColor: '#d33'
+        });
+      }
+    };
+
+    // Register Webhooks
+    window.registerWebhooks = async function(id) {
+      const {
+        value: deliveryUrl
+      } = await Swal.fire({
+        title: 'Webhook Delivery URL',
+        input: 'url',
+        inputLabel: 'Enter the URL where WooCommerce should send webhooks',
+        inputValue: window.location.origin + '/inventory/public/webhook/receive',
+        showCancelButton: true,
+        confirmButtonText: 'Register',
+        footer: 'If using Docker/Ngrok, ensure this URL is accessible from the shop.'
+      });
+
+      if (!deliveryUrl) return;
+
+      Swal.fire({
+        title: 'Registering Webhooks...',
+        text: 'Please wait',
+        allowOutsideClick: false,
+        didOpen: () => {
+          Swal.showLoading();
+        }
+      });
+
+      try {
+        const response = await fetch('/inventory/public/woocommerce/webhooks/register', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            api_id: id,
+            delivery_url: deliveryUrl
+          })
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+          Swal.fire({
+            icon: 'success',
+            title: 'Webhooks Registered!',
+            text: result.message,
+            confirmButtonColor: '#4CAF50'
+          });
+        } else {
+          Swal.fire({
+            icon: 'error',
+            title: 'Registration Failed',
+            text: result.message,
+            confirmButtonColor: '#d33'
+          });
+        }
+      } catch (error) {
+        console.error('Error registering webhooks:', error);
+        Swal.fire({
+          icon: 'error',
+          title: 'Error',
+          text: 'Failed to register webhooks',
           confirmButtonColor: '#d33'
         });
       }

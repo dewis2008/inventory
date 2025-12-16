@@ -1059,10 +1059,10 @@ class WooCommerceController extends BaseController
 
       $apiId = (int)$data['api_id'];
       $userId = $_SESSION['user_id'];
+      $customUrl = $data['delivery_url'] ?? null;
 
-      $result = $this->autoRegisterWebhooks($apiId, $userId);
+      $result = $this->autoRegisterWebhooks($apiId, $userId, $customUrl);
       $this->jsonResponse($result, $result['success'] ? 200 : 500);
-
     } catch (\Exception $e) {
       error_log("Error registering webhooks: " . $e->getMessage());
       $this->jsonResponse([
@@ -1078,9 +1078,10 @@ class WooCommerceController extends BaseController
    *
    * @param int $apiId WooCommerce API ID
    * @param int $userId User ID
+   * @param string|null $customDeliveryUrl Optional custom delivery URL
    * @return array Result with success status and details
    */
-  private function autoRegisterWebhooks($apiId, $userId)
+  private function autoRegisterWebhooks($apiId, $userId, $customDeliveryUrl = null)
   {
     try {
       // Get API configuration
@@ -1108,9 +1109,13 @@ class WooCommerceController extends BaseController
       $secret = bin2hex(random_bytes(32));
 
       // Get the webhook delivery URL
-      $protocol = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http';
-      $host = $_SERVER['HTTP_HOST'];
-      $deliveryUrl = $protocol . '://' . $host . '/inventory/public/webhook/receive';
+      if ($customDeliveryUrl) {
+        $deliveryUrl = $customDeliveryUrl;
+      } else {
+        $protocol = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http';
+        $host = $_SERVER['HTTP_HOST'];
+        $deliveryUrl = $protocol . '://' . $host . '/inventory/public/webhook/receive';
+      }
 
       error_log("Auto-registering webhooks for API ID {$apiId} with delivery URL: {$deliveryUrl}");
 
@@ -1157,7 +1162,6 @@ class WooCommerceController extends BaseController
         'results' => $results,
         'delivery_url' => $deliveryUrl
       ];
-
     } catch (\Exception $e) {
       error_log("Error in autoRegisterWebhooks: " . $e->getMessage());
       return [
@@ -1215,7 +1219,6 @@ class WooCommerceController extends BaseController
       // Delete webhooks from local database
       $webhookModel->deleteByApiId($apiId);
       error_log("Deleted all webhooks from database for API ID {$apiId}");
-
     } catch (\Exception $e) {
       error_log("Error deleting webhooks for API: " . $e->getMessage());
       // Don't throw - allow API deletion to continue
