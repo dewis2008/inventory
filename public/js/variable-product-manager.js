@@ -1,0 +1,963 @@
+/**
+ * Variable Product Manager
+ * Handles WooCommerce-style variable products with attributes and variations
+ */
+
+class VariableProductManager {
+  constructor() {
+    this.productTypeSelector = null;
+    this.attributesTab = null;
+    this.attributesTabButton = null;
+    this.variationsTab = null;
+    this.variationsTabButton = null;
+    this.attributeCounter = 0;
+    this.variationCounter = 0;
+    this.attributes = [];
+    this.variations = [];
+    this.init();
+  }
+
+  init() {
+    // Wait for DOM to be ready
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", () => this.setup());
+    } else {
+      this.setup();
+    }
+  }
+
+  setup() {
+    console.log("Variable Product Manager setup started");
+
+    // Always show the Attributes tab
+    this.showAttributesTab();
+    // Create Variations tab but hide it initially
+    this.showVariationsTab();
+    this.hideVariationsTab();
+
+    // Find the product type selector (works for both WooCommerce and Regular mode)
+    this.productTypeSelector = document.querySelector(
+      'select[name="woo_type"], select[name="reg_type"]'
+    );
+
+    if (this.productTypeSelector) {
+      console.log(
+        "Product type selector found:",
+        this.productTypeSelector.name,
+        "Value:",
+        this.productTypeSelector.value
+      );
+
+      // Listen for product type changes to show/hide variations tab
+      this.productTypeSelector.addEventListener("change", (e) => {
+        console.log("Product type changed to:", e.target.value);
+        this.handleProductTypeChange(e.target.value);
+      });
+
+      // Check initial state
+      const initialType = this.productTypeSelector.value;
+      console.log("Initial product type:", initialType);
+
+      // Load existing attributes for all product types
+      this.loadExistingData();
+
+      if (initialType === "variable") {
+        console.log("Variable product - showing variations tab");
+        this.showVariationsTab();
+        this.showVariationsSection();
+      }
+    } else {
+      console.log("Product type selector not found");
+      // Still load existing data even if no product type selector
+      this.loadExistingData();
+    }
+  }
+
+  loadExistingData() {
+    // Check if we have existing product attributes and variations (from PHP)
+    if (
+      typeof window.productAttributes !== "undefined" &&
+      window.productAttributes.length > 0
+    ) {
+      this.loadExistingAttributes(window.productAttributes);
+    }
+
+    if (
+      typeof window.productVariations !== "undefined" &&
+      window.productVariations.length > 0
+    ) {
+      this.loadExistingVariations(window.productVariations);
+    }
+  }
+
+  loadExistingAttributes(attributes) {
+    attributes.forEach((attr) => {
+      this.addAttribute();
+
+      // Populate the last added attribute with data
+      const attributeItems = document.querySelectorAll(".attribute-item");
+      const lastAttribute = attributeItems[attributeItems.length - 1];
+
+      if (lastAttribute) {
+        const nameInput = lastAttribute.querySelector(".attribute-name-input");
+        const valuesInput = lastAttribute.querySelector(
+          ".attribute-values-input"
+        );
+        const visibleCheckbox = lastAttribute.querySelector(
+          'input[name*="[visible]"]'
+        );
+        const variationCheckbox = lastAttribute.querySelector(
+          'input[name*="[variation]"]'
+        );
+
+        if (nameInput) nameInput.value = attr.name;
+        if (valuesInput && attr.terms) {
+          const values = attr.terms.map((t) => t.name).join(" | ");
+          valuesInput.value = values;
+        }
+        if (visibleCheckbox) visibleCheckbox.checked = attr.is_visible == 1;
+        if (variationCheckbox)
+          variationCheckbox.checked = attr.is_variation == 1;
+      }
+    });
+  }
+
+  loadExistingVariations(variations) {
+    variations.forEach((variation) => {
+      // Build attribute values object
+      const attributeValues = {};
+      if (variation.attributes) {
+        variation.attributes.forEach((attr) => {
+          attributeValues[attr.attribute_name] = attr.value;
+        });
+      }
+
+      this.addVariation(attributeValues);
+
+      // Populate the last added variation with data
+      const variationItems = document.querySelectorAll(".variation-item");
+      const lastVariation = variationItems[variationItems.length - 1];
+
+      if (lastVariation) {
+        const variationId = lastVariation.dataset.variationId;
+
+        // Fill in the fields
+        const fields = {
+          sku: variation.sku,
+          regular_price: variation.regular_price,
+          sale_price: variation.sale_price,
+          stock_quantity: variation.stock_quantity,
+          stock_status: variation.stock_status,
+          weight: variation.weight,
+          length: variation.length,
+          width: variation.width,
+          height: variation.height,
+          description: variation.description,
+        };
+
+        Object.keys(fields).forEach((field) => {
+          const input = lastVariation.querySelector(
+            `[name="variations[${variationId}][${field}]"]`
+          );
+          if (input && fields[field] !== null && fields[field] !== undefined) {
+            input.value = fields[field];
+          }
+        });
+
+        // Set enabled checkbox
+        const enabledCheckbox = lastVariation.querySelector(
+          `[name="variations[${variationId}][enabled]"]`
+        );
+        if (enabledCheckbox) {
+          enabledCheckbox.checked = variation.enabled == 1;
+        }
+
+        // Add event listeners to attribute selects
+        const attributeSelects = lastVariation.querySelectorAll(
+          ".variation-attribute-select"
+        );
+        attributeSelects.forEach((select) => {
+          select.addEventListener("change", () => {
+            this.updateVariationDescription(variationId);
+          });
+        });
+
+        // Update description
+        this.updateVariationDescription(variationId);
+      }
+    });
+  }
+
+  handleProductTypeChange(type) {
+    if (type === "variable") {
+      this.showVariationsTab();
+      this.showVariationsSection();
+    } else {
+      this.hideVariationsTab();
+      this.hideVariationsSection();
+    }
+  }
+
+  showVariationsSection() {
+    const variationsSection = document.getElementById("variations-section");
+    if (variationsSection) {
+      variationsSection.style.display = "block";
+    }
+  }
+
+  hideVariationsSection() {
+    const variationsSection = document.getElementById("variations-section");
+    if (variationsSection) {
+      variationsSection.style.display = "none";
+    }
+  }
+
+  showAttributesTab() {
+    console.log("showAttributesTab called");
+
+    // Check if tab already exists
+    if (this.attributesTabButton) {
+      console.log("Attributes tab button already exists");
+      return;
+    }
+
+    console.log("Creating attributes tab button and content");
+
+    // Create the tab button
+    this.createAttributesTabButton();
+
+    // Create the tab content
+    this.createAttributesTabContent();
+  }
+
+  showVariationsTab() {
+    console.log("showVariationsTab called");
+
+    // Check if tab already exists
+    if (this.variationsTabButton) {
+      console.log("Variations tab button already exists - showing it");
+      this.variationsTabButton.style.display = "flex";
+      return;
+    }
+
+    console.log("Creating variations tab button and content");
+
+    // Create the tab button
+    this.createVariationsTabButton();
+
+    // Create the tab content
+    this.createVariationsTabContent();
+  }
+
+  hideVariationsTab() {
+    console.log("hideVariationsTab called");
+
+    if (this.variationsTabButton) {
+      console.log("Hiding variations tab button");
+      this.variationsTabButton.style.display = "none";
+
+      // If the variations tab is currently active, switch to another tab
+      if (this.variationsTabButton.classList.contains("active")) {
+        const firstVisibleTab = document.querySelector(
+          '.tabs-nav .tab-btn:not([style*="display: none"])'
+        );
+        if (firstVisibleTab && typeof switchTab === "function") {
+          const tabId = firstVisibleTab.onclick
+            .toString()
+            .match(/['\"]([^'\"]*-tab)['\"]/)?.[1];
+          if (tabId) {
+            switchTab(tabId, firstVisibleTab);
+          }
+        }
+      }
+    }
+  }
+
+  createAttributesTabButton() {
+    const tabsNav = document.querySelector(".tabs-nav");
+    if (!tabsNav) {
+      console.error("Tabs navigation not found");
+      return;
+    }
+
+    // Create tab button
+    this.attributesTabButton = document.createElement("button");
+    this.attributesTabButton.type = "button";
+    this.attributesTabButton.className = "tab-btn";
+    this.attributesTabButton.innerHTML =
+      '<i class="fas fa-layer-group"></i> Attributes';
+
+    // Use inline function to avoid issues with switchTab not being defined
+    this.attributesTabButton.onclick = (e) => {
+      e.preventDefault();
+      // Check if switchTab function exists
+      if (typeof switchTab === "function") {
+        switchTab("attributes-tab", this.attributesTabButton);
+      } else {
+        // Fallback: manually switch tabs
+        this.manualSwitchTab("attributes-tab", this.attributesTabButton);
+      }
+    };
+
+    // Insert before the last tab (Advanced/Details)
+    const lastTab = tabsNav.lastElementChild;
+    if (lastTab) {
+      tabsNav.insertBefore(this.attributesTabButton, lastTab);
+    } else {
+      tabsNav.appendChild(this.attributesTabButton);
+    }
+
+    console.log("Attributes tab button created");
+  }
+
+  createVariationsTabButton() {
+    const tabsNav = document.querySelector(".tabs-nav");
+    if (!tabsNav) {
+      console.error("Tabs navigation not found");
+      return;
+    }
+
+    // Create tab button
+    this.variationsTabButton = document.createElement("button");
+    this.variationsTabButton.type = "button";
+    this.variationsTabButton.className = "tab-btn";
+    this.variationsTabButton.innerHTML =
+      '<i class="fas fa-th-large"></i> Variations';
+
+    // Use inline function to avoid issues with switchTab not being defined
+    this.variationsTabButton.onclick = (e) => {
+      e.preventDefault();
+      // Check if switchTab function exists
+      if (typeof switchTab === "function") {
+        switchTab("variations-tab", this.variationsTabButton);
+      } else {
+        // Fallback: manually switch tabs
+        this.manualSwitchTab("variations-tab", this.variationsTabButton);
+      }
+    };
+
+    // Insert before the last tab (Advanced/Details)
+    const lastTab = tabsNav.lastElementChild;
+    if (lastTab) {
+      tabsNav.insertBefore(this.variationsTabButton, lastTab);
+    } else {
+      tabsNav.appendChild(this.variationsTabButton);
+    }
+
+    console.log("Variations tab button created");
+  }
+
+  manualSwitchTab(tabId, btn) {
+    const nav = btn.closest(".tabs-nav");
+    if (nav) {
+      nav
+        .querySelectorAll(".tab-btn")
+        .forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+    }
+
+    const form = nav ? nav.closest("form") : document.querySelector("form");
+    if (form) {
+      form
+        .querySelectorAll(".tab-pane")
+        .forEach((p) => p.classList.remove("active"));
+    }
+
+    const pane = document.getElementById(tabId);
+    if (pane) {
+      pane.classList.add("active");
+    }
+  }
+
+  createAttributesTabContent() {
+    // Find where to insert the tab content
+    const form = document.querySelector("form");
+    if (!form) {
+      console.error("Form not found for tab content");
+      return;
+    }
+
+    const allTabPanes = form.querySelectorAll(".tab-pane");
+    console.log("Found tab panes:", allTabPanes.length);
+
+    const lastTabPane = allTabPanes[allTabPanes.length - 1];
+
+    // Create the Attributes tab content
+    this.attributesTab = document.createElement("div");
+    this.attributesTab.id = "attributes-tab";
+    this.attributesTab.className = "tab-pane";
+
+    const htmlContent = this.getAttributesTabHTML();
+    console.log(
+      "Generated Attributes HTML content length:",
+      htmlContent.length
+    );
+
+    this.attributesTab.innerHTML = htmlContent;
+
+    // Insert after the last tab pane
+    if (lastTabPane && lastTabPane.parentNode) {
+      console.log("Inserting attributes tab after last tab pane");
+      lastTabPane.parentNode.insertBefore(
+        this.attributesTab,
+        lastTabPane.nextSibling
+      );
+    } else {
+      console.log("Appending attributes tab to form");
+      form.appendChild(this.attributesTab);
+    }
+
+    console.log("Attributes tab element:", this.attributesTab);
+    console.log(
+      "Attributes tab in DOM:",
+      document.getElementById("attributes-tab")
+    );
+
+    // Bind event listeners after a short delay to ensure DOM is ready
+    setTimeout(() => {
+      this.bindAttributesTabEvents();
+      console.log("Attributes event listeners bound");
+    }, 100);
+
+    console.log("Attributes tab content created");
+  }
+
+  createVariationsTabContent() {
+    // Find where to insert the tab content
+    const form = document.querySelector("form");
+    if (!form) {
+      console.error("Form not found for tab content");
+      return;
+    }
+
+    const allTabPanes = form.querySelectorAll(".tab-pane");
+    console.log("Found tab panes:", allTabPanes.length);
+
+    const lastTabPane = allTabPanes[allTabPanes.length - 1];
+
+    // Create the Variations tab content
+    this.variationsTab = document.createElement("div");
+    this.variationsTab.id = "variations-tab";
+    this.variationsTab.className = "tab-pane";
+
+    const htmlContent = this.getVariationsTabHTML();
+    console.log(
+      "Generated Variations HTML content length:",
+      htmlContent.length
+    );
+
+    this.variationsTab.innerHTML = htmlContent;
+
+    // Insert after the last tab pane
+    if (lastTabPane && lastTabPane.parentNode) {
+      console.log("Inserting variations tab after last tab pane");
+      lastTabPane.parentNode.insertBefore(
+        this.variationsTab,
+        lastTabPane.nextSibling
+      );
+    } else {
+      console.log("Appending variations tab to form");
+      form.appendChild(this.variationsTab);
+    }
+
+    console.log("Variations tab element:", this.variationsTab);
+    console.log(
+      "Variations tab in DOM:",
+      document.getElementById("variations-tab")
+    );
+
+    // Bind event listeners after a short delay to ensure DOM is ready
+    setTimeout(() => {
+      this.bindVariationsTabEvents();
+      console.log("Variations event listeners bound");
+    }, 100);
+
+    console.log("Variations tab content created");
+  }
+
+  getAttributesTabHTML() {
+    return `
+      <div class="settings-group">
+        <h3><i class="fas fa-layer-group"></i> Product Attributes</h3>
+        <p class="help-text">Add attributes like Size, Color, Material that can be used to create variations</p>
+        
+        <div id="attributes-container">
+          <!-- Attributes will be added here dynamically -->
+        </div>
+        
+        <button type="button" class="btn-secondary" id="add-attribute-btn">
+          <i class="fas fa-plus"></i> Add Attribute
+        </button>
+      </div>
+
+      <div id="variations-section" class="settings-group" style="margin-top: 2rem; display: none;">
+        <div style="padding: 1rem; background: #dbeafe; border: 1px solid #3b82f6; border-radius: 8px; margin-bottom: 1rem; color: #1e40af;">
+          <i class="fas fa-info-circle"></i> <strong>Note:</strong> Variations are only available for Variable products. Select "Variable Product" type in the Advanced tab.
+        </div>
+      </div>
+    `;
+  }
+
+  getVariationsTabHTML() {
+    return `
+      <div class="settings-group">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+          <div>
+            <h3><i class="fas fa-th-large"></i> Product Variations</h3>
+            <p class="help-text">Create individual variations for each combination of attributes</p>
+          </div>
+          <div style="display: flex; gap: 0.5rem;">
+            <button type="button" class="btn-secondary" id="generate-variations-btn">
+              <i class="fas fa-magic"></i> Generate Variations
+            </button>
+            <button type="button" class="btn-secondary" id="add-variation-btn">
+              <i class="fas fa-plus"></i> Add Variation
+            </button>
+          </div>
+        </div>
+        
+        <div id="variations-container">
+          <!-- Variations will be added here dynamically -->
+          <div class="empty-state" style="padding: 3rem; text-align: center; color: #64748b;">
+            <i class="fas fa-cubes" style="font-size: 3rem; opacity: 0.3; margin-bottom: 1rem;"></i>
+            <p>No variations yet. Add attributes first, then generate or add variations manually.</p>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  bindAttributesTabEvents() {
+    // Add attribute button
+    const addAttributeBtn = document.getElementById("add-attribute-btn");
+    if (addAttributeBtn) {
+      addAttributeBtn.addEventListener("click", () => this.addAttribute());
+    }
+  }
+
+  bindVariationsTabEvents() {
+    // Add variation button
+    const addVariationBtn = document.getElementById("add-variation-btn");
+    if (addVariationBtn) {
+      addVariationBtn.addEventListener("click", () => this.addVariation());
+    }
+
+    // Generate variations button
+    const generateVariationsBtn = document.getElementById(
+      "generate-variations-btn"
+    );
+    if (generateVariationsBtn) {
+      generateVariationsBtn.addEventListener("click", () =>
+        this.generateVariations()
+      );
+    }
+  }
+
+  addAttribute() {
+    const container = document.getElementById("attributes-container");
+    if (!container) return;
+
+    const attributeId = ++this.attributeCounter;
+    const attributeHTML = `
+      <div class="attribute-item" data-attribute-id="${attributeId}" style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; background: #f8fafc;">
+        <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 1rem;">
+          <h4 style="margin: 0; color: #1e293b;">
+            <i class="fas fa-tag"></i> Attribute #${attributeId}
+          </h4>
+          <button type="button" class="btn-danger btn-sm" onclick="variableProductManager.removeAttribute(${attributeId})">
+            <i class="fas fa-trash"></i> Remove
+          </button>
+        </div>
+        
+        <div class="form-row">
+          <div class="form-group">
+            <label>Attribute Name *</label>
+            <input type="text" name="attributes[${attributeId}][name]" placeholder="e.g., Color, Size" required class="attribute-name-input" data-attribute-id="${attributeId}">
+            <small class="form-text">Give this attribute a name (e.g., Size, Color, Material)</small>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Values *</label>
+          <input type="text" name="attributes[${attributeId}][values]" placeholder="Enter values separated by | (e.g., Small | Medium | Large)" required class="attribute-values-input" data-attribute-id="${attributeId}">
+          <small class="form-text">Separate values with | (e.g., Red | Blue | Green)</small>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>
+              <input type="checkbox" name="attributes[${attributeId}][visible]" value="1" checked>
+              Visible on product page
+            </label>
+          </div>
+          <div class="form-group">
+            <label>
+              <input type="checkbox" name="attributes[${attributeId}][variation]" value="1" checked>
+              Used for variations
+            </label>
+          </div>
+        </div>
+      </div>
+    `;
+
+    container.insertAdjacentHTML("beforeend", attributeHTML);
+
+    // Listen to attribute changes to update variation UI
+    const nameInput = container.querySelector(
+      `input[data-attribute-id="${attributeId}"].attribute-name-input`
+    );
+    const valuesInput = container.querySelector(
+      `input[data-attribute-id="${attributeId}"].attribute-values-input`
+    );
+
+    if (nameInput) {
+      nameInput.addEventListener("change", () => this.updateVariationForms());
+    }
+    if (valuesInput) {
+      valuesInput.addEventListener("change", () => this.updateVariationForms());
+    }
+  }
+
+  removeAttribute(attributeId) {
+    const attribute = document.querySelector(
+      `.attribute-item[data-attribute-id="${attributeId}"]`
+    );
+    if (attribute) {
+      attribute.remove();
+      this.updateVariationForms();
+    }
+  }
+
+  addVariation(attributeValues = {}) {
+    const container = document.getElementById("variations-container");
+    if (!container) return;
+
+    // Remove empty state if exists
+    const emptyState = container.querySelector(".empty-state");
+    if (emptyState) {
+      emptyState.remove();
+    }
+
+    const variationId = ++this.variationCounter;
+    const attributes = this.getAttributesData();
+
+    // If no attributes exist, show a message in the variation
+    const hasAttributes = attributes.length > 0;
+
+    let attributeFieldsHTML = "";
+    if (hasAttributes) {
+      attributes.forEach((attr) => {
+        const selectedValue = attributeValues[attr.name] || "";
+        let optionsHTML = '<option value="">Any ' + attr.name + "</option>";
+        attr.values.forEach((val) => {
+          const selected = val === selectedValue ? "selected" : "";
+          optionsHTML += `<option value="${val}" ${selected}>${val}</option>`;
+        });
+
+        attributeFieldsHTML += `
+          <div class="form-group">
+            <label>${attr.name}</label>
+            <select name="variations[${variationId}][attributes][${attr.name}]" class="variation-attribute-select">
+              ${optionsHTML}
+            </select>
+          </div>
+        `;
+      });
+    } else {
+      attributeFieldsHTML = `
+        <div class="form-group" style="grid-column: 1 / -1;">
+          <div style="padding: 1rem; background: #fef3c7; border: 1px solid #fbbf24; border-radius: 6px; color: #92400e;">
+            <i class="fas fa-info-circle"></i> <strong>Note:</strong> Add attributes first to define what makes each variation unique (e.g., Size, Color). Or leave blank to create a generic variation.
+          </div>
+        </div>
+      `;
+    }
+
+    const variationHTML = `
+      <div class="variation-item" data-variation-id="${variationId}" style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; background: #ffffff;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; cursor: pointer;" onclick="variableProductManager.toggleVariation(${variationId})">
+          <h4 style="margin: 0; color: #1e293b;">
+            <i class="fas fa-cube"></i> Variation #${variationId}
+            <small class="variation-description" style="color: #64748b; font-weight: normal;"></small>
+          </h4>
+          <div style="display: flex; gap: 0.5rem; align-items: center;">
+            <label style="margin: 0;">
+              <input type="checkbox" name="variations[${variationId}][enabled]" value="1" checked>
+              Enabled
+            </label>
+            <button type="button" class="btn-danger btn-sm" onclick="event.stopPropagation(); variableProductManager.removeVariation(${variationId})">
+              <i class="fas fa-trash"></i>
+            </button>
+            <i class="fas fa-chevron-up toggle-icon"></i>
+          </div>
+        </div>
+        
+        <div class="variation-content" style="display: block;">
+          ${
+            attributeFieldsHTML
+              ? '<div class="form-row">' + attributeFieldsHTML + "</div>"
+              : ""
+          }
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>SKU</label>
+              <input type="text" name="variations[${variationId}][sku]" placeholder="Variation SKU">
+            </div>
+            <div class="form-group">
+              <label>Regular Price *</label>
+              <input type="number" step="0.01" name="variations[${variationId}][regular_price]" placeholder="0.00" required>
+            </div>
+            <div class="form-group">
+              <label>Sale Price</label>
+              <input type="number" step="0.01" name="variations[${variationId}][sale_price]" placeholder="0.00">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Stock Quantity *</label>
+              <input type="number" name="variations[${variationId}][stock_quantity]" value="0" required>
+            </div>
+            <div class="form-group">
+              <label>Stock Status</label>
+              <select name="variations[${variationId}][stock_status]">
+                <option value="instock">In Stock</option>
+                <option value="outofstock">Out of Stock</option>
+                <option value="onbackorder">On Backorder</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Weight (kg)</label>
+              <input type="number" step="0.01" name="variations[${variationId}][weight]" placeholder="0.00">
+            </div>
+            <div class="form-group">
+              <label>Length (cm)</label>
+              <input type="number" step="0.01" name="variations[${variationId}][length]" placeholder="0.00">
+            </div>
+            <div class="form-group">
+              <label>Width (cm)</label>
+              <input type="number" step="0.01" name="variations[${variationId}][width]" placeholder="0.00">
+            </div>
+            <div class="form-group">
+              <label>Height (cm)</label>
+              <input type="number" step="0.01" name="variations[${variationId}][height]" placeholder="0.00">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Description</label>
+            <textarea name="variations[${variationId}][description]" rows="2" placeholder="Optional variation description"></textarea>
+          </div>
+        </div>
+      </div>
+    `;
+
+    container.insertAdjacentHTML("beforeend", variationHTML);
+
+    // Add event listeners to attribute selects to update description
+    const variation = document.querySelector(
+      `.variation-item[data-variation-id="${variationId}"]`
+    );
+    if (variation) {
+      const attributeSelects = variation.querySelectorAll(
+        ".variation-attribute-select"
+      );
+      attributeSelects.forEach((select) => {
+        select.addEventListener("change", () => {
+          this.updateVariationDescription(variationId);
+        });
+      });
+    }
+
+    this.updateVariationDescription(variationId);
+  }
+
+  removeVariation(variationId) {
+    const variation = document.querySelector(
+      `.variation-item[data-variation-id="${variationId}"]`
+    );
+    if (variation) {
+      variation.remove();
+    }
+
+    // Show empty state if no variations left
+    const container = document.getElementById("variations-container");
+    if (container && container.children.length === 0) {
+      container.innerHTML = `
+        <div class="empty-state" style="padding: 3rem; text-align: center; color: #64748b;">
+          <i class="fas fa-cubes" style="font-size: 3rem; opacity: 0.3; margin-bottom: 1rem;"></i>
+          <p>No variations yet. Add attributes first, then generate or add variations manually.</p>
+        </div>
+      `;
+    }
+  }
+
+  toggleVariation(variationId) {
+    const variation = document.querySelector(
+      `.variation-item[data-variation-id="${variationId}"]`
+    );
+    if (!variation) return;
+
+    const content = variation.querySelector(".variation-content");
+    const icon = variation.querySelector(".toggle-icon");
+
+    if (content.style.display === "none" || content.style.display === "") {
+      content.style.display = "block";
+      icon.classList.remove("fa-chevron-down");
+      icon.classList.add("fa-chevron-up");
+    } else {
+      content.style.display = "none";
+      icon.classList.remove("fa-chevron-up");
+      icon.classList.add("fa-chevron-down");
+    }
+  }
+
+  updateVariationDescription(variationId) {
+    const variation = document.querySelector(
+      `.variation-item[data-variation-id="${variationId}"]`
+    );
+    if (!variation) return;
+
+    const descriptionElement = variation.querySelector(
+      ".variation-description"
+    );
+    const attributeSelects = variation.querySelectorAll(
+      ".variation-attribute-select"
+    );
+
+    let description = [];
+    attributeSelects.forEach((select) => {
+      if (select.value && select.value !== "") {
+        // Extract attribute name from the select's name attribute
+        const match = select.name.match(/\[attributes\]\[([^\]]+)\]/);
+        if (match) {
+          const attrName = match[1];
+          description.push(`${attrName}: ${select.value}`);
+        }
+      }
+    });
+
+    if (descriptionElement) {
+      descriptionElement.textContent =
+        description.length > 0
+          ? " - " + description.join(", ")
+          : " - Configure attributes below";
+    }
+  }
+
+  getAttributesData() {
+    const attributes = [];
+    const attributeItems = document.querySelectorAll(".attribute-item");
+
+    attributeItems.forEach((item) => {
+      const nameInput = item.querySelector(".attribute-name-input");
+      const valuesInput = item.querySelector(".attribute-values-input");
+      const variationCheckbox = item.querySelector(
+        'input[name*="[variation]"]'
+      );
+
+      if (
+        nameInput &&
+        valuesInput &&
+        variationCheckbox &&
+        variationCheckbox.checked
+      ) {
+        const name = nameInput.value.trim();
+        const valuesStr = valuesInput.value.trim();
+
+        if (name && valuesStr) {
+          const values = valuesStr
+            .split("|")
+            .map((v) => v.trim())
+            .filter((v) => v);
+          if (values.length > 0) {
+            attributes.push({ name, values });
+          }
+        }
+      }
+    });
+
+    return attributes;
+  }
+
+  generateVariations() {
+    const attributes = this.getAttributesData();
+
+    if (attributes.length === 0) {
+      alert(
+        'Please add at least one attribute marked as "Used for variations" before generating variations.'
+      );
+      return;
+    }
+
+    // Confirm with user
+    const totalCombinations = attributes.reduce(
+      (total, attr) => total * attr.values.length,
+      1
+    );
+
+    if (totalCombinations > 50) {
+      if (
+        !confirm(
+          `This will generate ${totalCombinations} variations. This might take a moment. Continue?`
+        )
+      ) {
+        return;
+      }
+    }
+
+    // Clear existing variations
+    const container = document.getElementById("variations-container");
+    if (container) {
+      container.innerHTML = "";
+    }
+
+    // Generate all combinations
+    const combinations = this.generateCombinations(attributes);
+    combinations.forEach((combo) => {
+      this.addVariation(combo);
+    });
+
+    alert(`Successfully generated ${combinations.length} variations!`);
+  }
+
+  generateCombinations(attributes, index = 0, current = {}) {
+    if (index === attributes.length) {
+      return [{ ...current }];
+    }
+
+    const combinations = [];
+    const attr = attributes[index];
+
+    attr.values.forEach((value) => {
+      const next = { ...current, [attr.name]: value };
+      const results = this.generateCombinations(attributes, index + 1, next);
+      combinations.push(...results);
+    });
+
+    return combinations;
+  }
+
+  updateVariationForms() {
+    // Update all existing variations with new attribute fields
+    const variations = document.querySelectorAll(".variation-item");
+    variations.forEach((variation) => {
+      const variationId = variation.dataset.variationId;
+      // You could refresh the variation form here if needed
+    });
+  }
+}
+
+// Initialize the manager
+let variableProductManager;
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", () => {
+    variableProductManager = new VariableProductManager();
+  });
+} else {
+  variableProductManager = new VariableProductManager();
+}

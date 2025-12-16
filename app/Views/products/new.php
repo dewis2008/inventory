@@ -3,6 +3,7 @@
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/products.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/form-modern.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/validation.css">
+<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/variable-products.css">
 
 <div class="main">
   <div class="header">
@@ -342,22 +343,7 @@
             </div>
           </div>
 
-          <div class="form-row">
-            <div class="form-group">
-              <label>
-                <input type="checkbox" name="woo_virtual" value="1" data-woo-field="true">
-                Virtual Product
-              </label>
-              <small class="form-text">No shipping required</small>
-            </div>
-            <div class="form-group">
-              <label>
-                <input type="checkbox" name="woo_downloadable" value="1" data-woo-field="true">
-                Downloadable Product
-              </label>
-              <small class="form-text">Product can be downloaded</small>
-            </div>
-          </div>
+
         </div>
       </div>
 
@@ -681,4 +667,5 @@
   }
 </script>
 <script src="<?php echo $baseUrl; ?>/js/gallery-manager.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/variable-product-manager.js"></script>
 <?php include __DIR__ . '/../layouts/footer.php'; ?>

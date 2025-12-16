@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Automattic\WooCommerce\Client;
+use App\Models\ProductAttribute;
 use Exception;
 
 /**
@@ -18,8 +19,9 @@ class WooCommerceService
   private $appUsername;
   private $appPassword;
   private $enableImageSync = false; // Disabled by default - enable after setting up Application Passwords
+  private $attributeModel;
 
-  public function __construct($storeUrl, $consumerKey, $consumerSecret, $appPassword = null, $enableImageSync = false, $appUsername = null)
+  public function __construct($storeUrl, $consumerKey, $consumerSecret, $appPassword = null, $enableImageSync = false, $appUsername = null, $conn = null)
   {
     $this->storeUrl = rtrim($storeUrl, '/');
     $this->consumerKey = $consumerKey;
@@ -29,12 +31,18 @@ class WooCommerceService
     // Auto-enable image sync when an Application Password is provided
     $this->enableImageSync = ($enableImageSync || !empty($appPassword));
 
+    // Initialize ProductAttribute model if connection provided
+    if ($conn) {
+      $this->attributeModel = new ProductAttribute($conn);
+    }
+
     // Debug logging
     error_log("WooCommerceService initialized:");
     error_log("  - Store URL: " . $this->storeUrl);
     error_log("  - App Username: " . ($this->appUsername ?: 'Not set'));
     error_log("  - App Password: " . ($this->appPassword ? 'Set (' . strlen($this->appPassword) . ' chars)' : 'Not set'));
     error_log("  - Image Sync Enabled: " . ($this->enableImageSync ? 'Yes' : 'No'));
+    error_log("  - Attribute Model: " . ($this->attributeModel ? 'Initialized' : 'Not initialized'));
 
     if (!$this->enableImageSync) {
       error_log("⚠️  WARNING: Image sync is DISABLED. Images will NOT be uploaded to WooCommerce.");
@@ -153,7 +161,6 @@ class WooCommerceService
         'type' => $product['product_type'] ?? 'simple',
 
         'featured' => !empty($product['featured']),
-        'virtual' => !empty($product['virtual']),
         'tax_status' => $product['tax_status'] ?? 'taxable',
         'reviews_allowed' => !empty($product['reviews_allowed']),
         'sold_individually' => !empty($product['sold_individually'])
@@ -268,6 +275,37 @@ class WooCommerceService
             $productData['images'] = $imageArray;
             error_log("✓ Total images prepared for product: " . count($imageArray));
           }
+        }
+      }
+
+      // Add product attributes if available
+      if ($this->attributeModel && !empty($product['id'])) {
+        try {
+          $userId = $product['user_id'] ?? null;
+          $attributes = $this->attributeModel->getProductAttributes($product['id'], $userId);
+          if (!empty($attributes)) {
+            $wooAttributes = [];
+            foreach ($attributes as $attr) {
+              // Get term names for this attribute
+              $options = array_map(function ($term) {
+                return $term['name'];
+              }, $attr['terms']);
+
+              $wooAttributes[] = [
+                'name' => $attr['attribute_name'],
+                'options' => $options,
+                'visible' => !empty($attr['is_visible']),
+                'variation' => !empty($attr['is_variation'])
+              ];
+            }
+
+            if (!empty($wooAttributes)) {
+              $productData['attributes'] = $wooAttributes;
+              error_log("✓ Added " . count($wooAttributes) . " attributes to product sync payload for: " . $product['name']);
+            }
+          }
+        } catch (Exception $e) {
+          error_log("⚠️  Failed to load attributes for product '{$product['name']}': " . $e->getMessage());
         }
       }
 
@@ -536,7 +574,6 @@ class WooCommerceService
         'status' => $this->mapWooStatusToLocal($wooProduct->status ?? 'draft'),
         'product_type' => $wooProduct->type ?? 'simple',
         'featured' => !empty($wooProduct->featured) ? 1 : 0,
-        'virtual' => !empty($wooProduct->virtual) ? 1 : 0,
         'tax_status' => $wooProduct->tax_status ?? 'taxable',
         'tax_class' => $wooProduct->tax_class ?? '',
         'reviews_allowed' => !empty($wooProduct->reviews_allowed) ? 1 : 0,
@@ -1185,7 +1222,6 @@ class WooCommerceService
         'webhook' => (array)$result,
         'message' => 'Webhook created successfully'
       ];
-
     } catch (\Automattic\WooCommerce\HttpClient\HttpClientException $e) {
       error_log("WooCommerce webhook creation failed: " . $e->getMessage());
       return [
@@ -1214,7 +1250,6 @@ class WooCommerceService
       return array_map(function ($item) {
         return (array) $item;
       }, $webhooks);
-
     } catch (Exception $e) {
       error_log("Error fetching webhooks: " . $e->getMessage());
       return [];
@@ -1232,7 +1267,6 @@ class WooCommerceService
     try {
       $webhook = $this->client->get("webhooks/{$webhookId}");
       return (array)$webhook;
-
     } catch (Exception $e) {
       error_log("Error fetching webhook {$webhookId}: " . $e->getMessage());
       return null;
@@ -1256,7 +1290,6 @@ class WooCommerceService
         'webhook' => (array)$result,
         'message' => 'Webhook updated successfully'
       ];
-
     } catch (Exception $e) {
       error_log("Error updating webhook {$webhookId}: " . $e->getMessage());
       return [
@@ -1281,7 +1314,6 @@ class WooCommerceService
         'success' => true,
         'message' => 'Webhook deleted successfully'
       ];
-
     } catch (Exception $e) {
       error_log("Error deleting webhook {$webhookId}: " . $e->getMessage());
       return [

@@ -3,6 +3,7 @@
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/products.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/form-modern.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/validation.css">
+<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/variable-products.css">
 
 <div class="main">
   <div class="header">
@@ -383,22 +384,7 @@
             </div>
           </div>
 
-          <div class="form-row">
-            <div class="form-group">
-              <label>
-                <input type="checkbox" name="woo_virtual" value="1" <?php echo (!empty($product['virtual'])) ? 'checked' : ''; ?> data-woo-field="true">
-                Virtual Product
-              </label>
-              <small class="form-text">No shipping required</small>
-            </div>
-            <div class="form-group">
-              <label>
-                <input type="checkbox" name="woo_downloadable" value="1" <?php echo (!empty($product['downloadable'])) ? 'checked' : ''; ?> data-woo-field="true">
-                Downloadable Product
-              </label>
-              <small class="form-text">Product can be downloaded</small>
-            </div>
-          </div>
+
         </div>
       </div>
 
@@ -581,6 +567,16 @@
 </div>
 
 <?php require_once __DIR__ . '/../../Helpers/SweetAlert.php'; ?>
+<script>
+  // Pass existing product data to JavaScript for variable products
+  <?php if (!empty($productAttributes)): ?>
+    window.productAttributes = <?php echo json_encode($productAttributes); ?>;
+  <?php endif; ?>
+
+  <?php if (!empty($productVariations)): ?>
+    window.productVariations = <?php echo json_encode($productVariations); ?>;
+  <?php endif; ?>
+</script>
 <script src="<?php echo $baseUrl; ?>/js/form-validation-helpers.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/delete-handler.js"></script>
 <script>
@@ -760,4 +756,5 @@
   }
 </script>
 <script src="<?php echo $baseUrl; ?>/js/gallery-manager.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/variable-product-manager.js"></script>
 <?php include __DIR__ . '/../layouts/footer.php'; ?>

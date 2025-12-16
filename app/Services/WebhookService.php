@@ -280,28 +280,46 @@ class WebhookService
     private function deleteProductFromWooCommerce(array $wooProduct, Product $productModel, int $userId): array
     {
         try {
+            error_log("Webhook Debug - Delete Product Data: " . json_encode($wooProduct));
+
+            $woocommerceProductId = $wooProduct['id'] ?? null;
             $sku = $wooProduct['sku'] ?? null;
 
-            if (!$sku) {
+            if (!$woocommerceProductId && !$sku) {
+                error_log("Webhook Debug - No WooCommerce product ID or SKU in delete webhook");
                 return [
                     'success' => false,
-                    'message' => 'Product SKU not found in webhook data'
+                    'message' => 'Delete webhook missing both product ID and SKU'
                 ];
             }
 
-            $existingProduct = $productModel->getProductBySku($userId, $sku);
+            $existingProduct = null;
+
+            // First try to find by WooCommerce product ID
+            if ($woocommerceProductId) {
+                $existingProduct = $productModel->getProductByWooCommerceId($userId, $woocommerceProductId);
+                error_log("Webhook Debug - Looking for WooCommerce ID: $woocommerceProductId - " . ($existingProduct ? 'Found' : 'Not found'));
+            }
+
+            // Fallback to SKU if we have it and didn't find by ID
+            if (!$existingProduct && $sku) {
+                $existingProduct = $productModel->getProductBySku($userId, $sku);
+                error_log("Webhook Debug - Looking for SKU: $sku - " . ($existingProduct ? 'Found' : 'Not found'));
+            }
 
             if ($existingProduct) {
                 $productModel->deleteProduct($userId, $existingProduct['id']);
+                error_log("Webhook Debug - Product deleted successfully: ID " . $existingProduct['id']);
                 return [
                     'success' => true,
-                    'message' => "Product with SKU '{$sku}' deleted"
+                    'message' => "Product deleted from inventory"
                 ];
             }
 
+            error_log("Webhook Debug - Product not found in inventory (WC ID: $woocommerceProductId, SKU: $sku)");
             return [
                 'success' => true,
-                'message' => "Product with SKU '{$sku}' not found in local database"
+                'message' => "Product not found in local database (may have been already deleted)"
             ];
         } catch (\Exception $e) {
             error_log("Error deleting product from WooCommerce webhook: " . $e->getMessage());
@@ -313,25 +331,33 @@ class WebhookService
     }
     private function mapWooCommerceProduct(array $wooProduct): array
     {
+        // Helper to convert empty strings to null for numeric fields
+        $toNumericOrNull = function ($value) {
+            if ($value === '' || $value === null) {
+                return null;
+            }
+            return $value;
+        };
+
         $data = [
+            'woocommerce_product_id' => $wooProduct['id'] ?? null,
             'name' => $wooProduct['name'] ?? '',
             'sku' => $wooProduct['sku'] ?? '',
             'description' => $wooProduct['description'] ?? '',
             'short_description' => $wooProduct['short_description'] ?? '',
-            'price' => $wooProduct['regular_price'] ?? '0.00',
-            'sale_price' => $wooProduct['sale_price'] ?? null,
+            'price' => !empty($wooProduct['regular_price']) ? $wooProduct['regular_price'] : '0.00',
+            'sale_price' => $toNumericOrNull($wooProduct['sale_price'] ?? null),
             'stock' => $wooProduct['stock_quantity'] ?? 0,
-            'low_stock_amount' => $wooProduct['low_stock_amount'] ?? null,
+            'low_stock_amount' => $toNumericOrNull($wooProduct['low_stock_amount'] ?? null),
             'status' => $this->mapStatus($wooProduct['status'] ?? 'draft'),
             'product_type' => $wooProduct['type'] ?? 'simple',
             'featured' => isset($wooProduct['featured']) ? (int)$wooProduct['featured'] : 0,
-            'virtual' => isset($wooProduct['virtual']) ? (int)$wooProduct['virtual'] : 0,
             'tax_status' => $wooProduct['tax_status'] ?? 'taxable',
             'tax_class' => $wooProduct['tax_class'] ?? '',
-            'weight' => $wooProduct['weight'] ?? null,
-            'length' => $wooProduct['dimensions']['length'] ?? null,
-            'width' => $wooProduct['dimensions']['width'] ?? null,
-            'height' => $wooProduct['dimensions']['height'] ?? null,
+            'weight' => $toNumericOrNull($wooProduct['weight'] ?? null),
+            'length' => $toNumericOrNull($wooProduct['dimensions']['length'] ?? null),
+            'width' => $toNumericOrNull($wooProduct['dimensions']['width'] ?? null),
+            'height' => $toNumericOrNull($wooProduct['dimensions']['height'] ?? null),
             'shipping_class' => $wooProduct['shipping_class'] ?? '',
             'reviews_allowed' => isset($wooProduct['reviews_allowed']) ? (int)$wooProduct['reviews_allowed'] : 1,
             'sold_individually' => isset($wooProduct['sold_individually']) ? (int)$wooProduct['sold_individually'] : 0,

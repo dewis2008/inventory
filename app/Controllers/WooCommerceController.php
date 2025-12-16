@@ -279,7 +279,7 @@ class WooCommerceController extends BaseController
 
       // Create WooCommerce service and sync
       $enableImageSync = !empty($api['app_password']);
-      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null);
+      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null, $this->conn);
       $result = $service->syncProduct($product, $category);
 
       // Update product with WooCommerce sync status if successful
@@ -340,7 +340,7 @@ class WooCommerceController extends BaseController
 
       // Create WooCommerce service and sync
       $enableImageSync = !empty($api['app_password']);
-      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null);
+      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null, $this->conn);
 
       // Sync each product with its category
       $results = [];
@@ -413,7 +413,7 @@ class WooCommerceController extends BaseController
 
       // Create WooCommerce service and sync
       $enableImageSync = !empty($api['app_password']);
-      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null);
+      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null, $this->conn);
 
       // Sync each product with its category
       $results = [];
@@ -526,7 +526,7 @@ class WooCommerceController extends BaseController
 
       // Get product from WooCommerce
       $enableImageSync = !empty($api['app_password']);
-      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null);
+      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null, $this->conn);
       $wooResult = $service->importProduct($input['woo_product_id']);
 
       if (!$wooResult['success']) {
@@ -633,7 +633,7 @@ class WooCommerceController extends BaseController
       }
 
       // Get products from WooCommerce
-      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], null, false, $api['app_username'] ?? null);
+      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], null, false, $api['app_username'] ?? null, $this->conn);
 
       $page = 1;
       $perPage = 100;
@@ -887,7 +887,7 @@ class WooCommerceController extends BaseController
 
       // Get product from WooCommerce
       $enableImageSync = !empty($api['app_password']);
-      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null);
+      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null, $this->conn);
       $wooResult = $service->importProduct($syncStatus['woo_id']);
 
       if (!$wooResult['success']) {

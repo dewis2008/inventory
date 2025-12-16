@@ -5,6 +5,7 @@ namespace App\Controllers;
 use App\Models\Product;
 use App\Models\Category;
 use App\Models\Supplier;
+use App\Models\ProductAttribute;
 use App\Models\WooCommerceAPI;
 use App\Services\WooCommerceService;
 use App\Helpers\PaginationBuilder;
@@ -24,6 +25,7 @@ class ProductController extends BaseController
   private $categoryModel;
   private $supplierModel;
   private $wooApiModel;
+  private $attributeModel;
 
   /**
    * Constructor
@@ -36,6 +38,7 @@ class ProductController extends BaseController
     $this->productModel = new Product($conn);
     $this->categoryModel = new Category($conn);
     $this->supplierModel = new Supplier($conn);
+    $this->attributeModel = new ProductAttribute($conn);
     $userId = $_SESSION['user_id'] ?? null;
     $this->wooApiModel = new WooCommerceAPI($conn, $userId);
   }
@@ -125,10 +128,10 @@ class ProductController extends BaseController
 
         // Log activity on success
         if ($result['success'] && isset($result['product_id'])) {
-          ActivityLogger::log('product', $productData['name'], 'created', null, $userId);
+          // Handle product attributes (for all product types)
+          $this->handleProductAttributes($result['product_id'], $userId, $productData['product_type']);
 
-          // Auto-sync to WooCommerce if auto-sync is enabled
-          $this->autoSyncToWooCommerce($result['product_id'], $userId, true);
+          ActivityLogger::log('product', $productData['name'], 'created', null, $userId);
         }
 
         // Handle response (automatically detects AJAX vs regular request)
@@ -190,10 +193,10 @@ class ProductController extends BaseController
 
         // Log activity on success
         if ($result['success']) {
-          ActivityLogger::log('product', $productData['name'], 'updated', null, $userId);
+          // Handle product attributes (for all product types)
+          $this->handleProductAttributes($id, $userId, $productData['product_type']);
 
-          // Auto-sync to WooCommerce if product was previously synced or auto-sync is enabled
-          $this->autoSyncToWooCommerce($id, $userId);
+          ActivityLogger::log('product', $productData['name'], 'updated', null, $userId);
         }
 
         // Handle response
@@ -220,12 +223,22 @@ class ProductController extends BaseController
       }
     }
 
+    // Load attributes for all products, variations only for variable products
+    $productAttributes = $this->attributeModel->getProductAttributes($id, $userId);
+    error_log("Loaded attributes for product $id (user $userId): " . print_r($productAttributes, true));
+    $productVariations = [];
+    if (($product['product_type'] ?? 'simple') === 'variable') {
+      $productVariations = $this->attributeModel->getProductVariations($id);
+    }
+
     $this->render('products/edit.php', [
       'product' => $product,
       'categories' => $categories,
       'suppliers' => $suppliers,
       'hasWooCommerce' => $hasWooCommerce,
-      'shippingClasses' => $shippingClasses
+      'shippingClasses' => $shippingClasses,
+      'productAttributes' => $productAttributes,
+      'productVariations' => $productVariations
     ]);
   }
 
@@ -509,7 +522,6 @@ class ProductController extends BaseController
     $enable_low_stock_alert = isset($_POST[$prefix . 'enable_low_stock_alert']) ? 1 : 0;
     $product_type = $_POST[$prefix . 'type'] ?? $_POST['product_type'] ?? 'simple';
     $featured = isset($_POST[$prefix . 'featured']) ? 1 : 0;
-    $virtual = isset($_POST[$prefix . 'virtual']) ? 1 : 0;
     $tax_status = $_POST[$prefix . 'tax_status'] ?? $_POST['tax_status'] ?? 'taxable';
     $tax_class = trim($_POST[$prefix . 'tax_class'] ?? $_POST['tax_class'] ?? '');
     $weight = !empty($_POST[$prefix . 'weight']) ? floatval($_POST[$prefix . 'weight']) : null;
@@ -601,7 +613,6 @@ class ProductController extends BaseController
       'status' => $status,
       'product_type' => $product_type,
       'featured' => $featured,
-      'virtual' => $virtual,
       'tax_status' => $tax_status,
       'tax_class' => $tax_class,
       'weight' => $weight,
@@ -628,79 +639,6 @@ class ProductController extends BaseController
    * @param int $userId User ID
    * @param bool $isNewProduct Whether this is a new product
    */
-  private function autoSyncToWooCommerce($productId, $userId, $isNewProduct = false)
-  {
-    try {
-      // Check if product was previously synced
-      $syncStatus = $this->productModel->getWooSyncStatus($userId, $productId);
-
-      // Only sync if:
-      // 1. Product was previously synced (so we keep it in sync)
-      // 2. OR it's a new product and auto-sync for new products is enabled in settings
-      $shouldSync = false;
-
-      if ($syncStatus !== null) {
-        // Product was previously synced, so keep it in sync
-        $shouldSync = true;
-        $apiId = $syncStatus['api_id'];
-        $wooId = $syncStatus['woo_id'] ?? null;
-      } elseif ($isNewProduct) {
-        // Check if auto-sync for new products is enabled
-        $autoSyncEnabled = $this->getAutoSyncSetting($userId);
-        if ($autoSyncEnabled) {
-          // Get the first active API
-          $activeApi = $this->getActiveWooApi();
-          if ($activeApi) {
-            $shouldSync = true;
-            $apiId = $activeApi['id'];
-            $wooId = null;
-          }
-        }
-      }
-
-      if (!$shouldSync) {
-        return; // No sync needed
-      }
-
-      // Get product details
-      $product = $this->productModel->getProductById($userId, $productId);
-      if (!$product) {
-        error_log("Auto-sync failed: Product not found (ID: {$productId})");
-        return;
-      }
-
-      // Get category details if product has a category
-      $category = null;
-      if (!empty($product['category_id'])) {
-        $category = $this->categoryModel->getCategoryById($userId, $product['category_id']);
-      }
-
-      // Get API configuration
-      $api = $this->wooApiModel->getById($apiId);
-      if (!$api || !$api['is_active']) {
-        error_log("Auto-sync failed: API configuration not found or inactive (API ID: {$apiId})");
-        return;
-      }
-
-      // Sync to WooCommerce with category
-      $enableImageSync = !empty($api['app_password']);
-      error_log("Auto-sync: Image sync " . ($enableImageSync ? "enabled" : "disabled") . " for product '{$product['name']}' (Image: " . ($product['image'] ?: 'none') . ")");
-      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null);
-      $result = $service->syncProduct($product, $category, $wooId);
-
-      // Update product with WooCommerce sync status if successful
-      if ($result['success']) {
-        $this->updateProductWooStatus($productId, $apiId, $result['woo_id'] ?? null);
-        error_log("Auto-sync successful: Product '{$product['name']}' (ID: {$productId}) synced to WooCommerce");
-      } else {
-        error_log("Auto-sync failed: " . ($result['message'] ?? 'Unknown error'));
-      }
-    } catch (Exception $e) {
-      error_log("Auto-sync error: " . $e->getMessage());
-      // Don't throw exception - we don't want to break the product update if sync fails
-    }
-  }
-
   /**
    * Get WooCommerce Service instance
    * 
@@ -716,7 +654,8 @@ class ProductController extends BaseController
         $api['consumer_secret'],
         $api['app_password'],
         !empty($api['app_password']),
-        $api['app_username'] ?? null
+        $api['app_username'] ?? null,
+        $this->conn
       );
     }
     return null;
@@ -739,55 +678,126 @@ class ProductController extends BaseController
   }
 
   /**
-   * Check if auto-sync for new products is enabled
-   * 
-   * @param int $userId User ID
-   * @return bool True if enabled
-   */
-  private function getAutoSyncSetting($userId)
-  {
-    try {
-      require_once __DIR__ . '/SettingsController.php';
-      return (bool)SettingsController::getSetting($this->conn, $userId, 'woo_auto_sync_new', false);
-    } catch (Exception $e) {
-      error_log("Error getting auto-sync setting: " . $e->getMessage());
-      return false;
-    }
-  }
-
-  /**
-   * Update product WooCommerce sync status
+   * Handle product attributes and variations
+   * Called after product is created/updated
    * 
    * @param int $productId Product ID
-   * @param int $apiId WooCommerce API ID
-   * @param int|null $wooId WooCommerce product ID
+   * @param int $userId User ID
+   * @param string $productType Product type (simple, variable, etc.)
    */
-  private function updateProductWooStatus($productId, $apiId, $wooId = null)
+  private function handleProductAttributes($productId, $userId, $productType = 'simple')
   {
+    // Check if attributes data exists in POST
+    if (empty($_POST['attributes']) || !is_array($_POST['attributes'])) {
+      error_log("No attributes data found in POST or not an array");
+      error_log("POST data: " . print_r($_POST, true));
+      return;
+    }
+
     try {
-      $userId = $_SESSION['user_id'] ?? null;
-      if (!$userId) {
-        return;
+      error_log("Processing attributes for product ID: $productId");
+      error_log("Attributes data: " . print_r($_POST['attributes'], true));
+
+      // Clear existing product attributes and variations
+      $this->attributeModel->deleteProductVariations($productId);
+      $this->attributeModel->deleteProductAttributes($productId);
+
+      $attributeMap = [];
+
+      // Process each attribute
+      foreach ($_POST['attributes'] as $attrData) {
+        error_log("Processing attribute: " . print_r($attrData, true));
+
+        if (empty($attrData['name']) || empty($attrData['values'])) {
+          error_log("Skipping attribute - missing name or values");
+          continue;
+        }
+
+        $attributeName = trim($attrData['name']);
+        $valuesString = trim($attrData['values']);
+
+        // Split values by pipe separator
+        $values = array_map('trim', explode('|', $valuesString));
+        $values = array_filter($values); // Remove empty values
+
+        if (empty($values)) {
+          error_log("Skipping attribute - no valid values after processing");
+          continue;
+        }
+
+        error_log("Creating/getting attribute: $attributeName with values: " . implode(', ', $values));
+
+        // Get or create attribute
+        $attribute = $this->attributeModel->getOrCreateAttribute($userId, $attributeName);
+
+        if (!$attribute) {
+          error_log("ERROR: Failed to create/get attribute: $attributeName");
+          continue;
+        }
+
+        error_log("Attribute created/retrieved with ID: " . $attribute['id']);
+
+        // Create terms for this attribute
+        $termIds = $this->attributeModel->createAttributeTerms($attribute['id'], $values);
+        error_log("Created terms: " . print_r($termIds, true));
+
+        // Link attribute to product
+        $linkId = $this->attributeModel->linkAttributeToProduct($productId, $attribute['id'], [
+          'name' => $attributeName,
+          'position' => 0,
+          'is_visible' => !empty($attrData['visible']) ? 1 : 0,
+          'is_variation' => !empty($attrData['variation']) ? 1 : 0
+        ]);
+        error_log("Linked attribute to product with link ID: $linkId");
+
+        // Link the selected terms to this product-attribute relationship
+        $this->attributeModel->linkTermsToProductAttribute($linkId, $termIds);
+        error_log("Linked " . count($termIds) . " terms to product-attribute link");
+
+        // Store attribute mapping for variations
+        if (!empty($attrData['variation'])) {
+          $attributeMap[$attributeName] = $attribute['id'];
+        }
       }
 
-      // Store WooCommerce sync info in settings
-      $settingKey = "woo_sync_{$productId}";
-      $settingValue = json_encode([
-        'api_id' => $apiId,
-        'woo_id' => $wooId,
-        'synced_at' => date('Y-m-d H:i:s')
-      ]);
+      error_log("Finished processing attributes. Attribute map: " . print_r($attributeMap, true));
 
-      $sql = "INSERT INTO settings (setting_key, setting_value, data_type, user_id)
-              VALUES (?, ?, 'json', ?)
-              ON DUPLICATE KEY UPDATE
-              setting_value = VALUES(setting_value),
-              updated_at = CURRENT_TIMESTAMP";
+      // Process variations only for variable products
+      if ($productType === 'variable' && !empty($_POST['variations']) && is_array($_POST['variations'])) {
+        foreach ($_POST['variations'] as $varData) {
+          // Create the variation
+          $variationId = $this->attributeModel->createVariation($productId, [
+            'sku' => $varData['sku'] ?? null,
+            'regular_price' => $varData['regular_price'] ?? 0,
+            'sale_price' => $varData['sale_price'] ?? null,
+            'stock_quantity' => $varData['stock_quantity'] ?? 0,
+            'stock_status' => $varData['stock_status'] ?? 'instock',
+            'weight' => $varData['weight'] ?? null,
+            'length' => $varData['length'] ?? null,
+            'width' => $varData['width'] ?? null,
+            'height' => $varData['height'] ?? null,
+            'description' => $varData['description'] ?? null,
+            'enabled' => !empty($varData['enabled']) ? 1 : 0
+          ]);
 
-      $stmt = $this->conn->prepare($sql);
-      $stmt->execute([$settingKey, $settingValue, $userId]);
+          // Set variation attributes
+          if (!empty($varData['attributes']) && is_array($varData['attributes'])) {
+            $varAttributes = [];
+            foreach ($varData['attributes'] as $attrName => $attrValue) {
+              if (isset($attributeMap[$attrName]) && !empty($attrValue)) {
+                $varAttributes[$attributeMap[$attrName]] = $attrValue;
+              }
+            }
+
+            if (!empty($varAttributes)) {
+              $this->attributeModel->setVariationAttributes($variationId, $varAttributes);
+            }
+          }
+        }
+      }
     } catch (Exception $e) {
-      error_log("Error updating product WooCommerce status: " . $e->getMessage());
+      error_log("Error handling variable product: " . $e->getMessage());
+      throw $e;
     }
   }
 }

@@ -285,9 +285,16 @@ class GuardedPDOStatement
     /**
      * Bind param
      */
-    public function bindParam($parameter, &$variable, $data_type = PDO::PARAM_STR, $length = null, $driver_options = null)
+    public function bindParam($parameter, &$variable, $data_type = PDO::PARAM_STR, $length = 0, $driver_options = null)
     {
-        return $this->realStatement->bindParam($parameter, $variable, $data_type, $length, $driver_options);
+        // Only pass length and driver_options if they are explicitly set
+        if ($length > 0 && $driver_options !== null) {
+            return $this->realStatement->bindParam($parameter, $variable, $data_type, $length, $driver_options);
+        } elseif ($length > 0) {
+            return $this->realStatement->bindParam($parameter, $variable, $data_type, $length);
+        } else {
+            return $this->realStatement->bindParam($parameter, $variable, $data_type);
+        }
     }
 
     /**

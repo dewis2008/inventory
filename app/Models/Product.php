@@ -801,6 +801,24 @@ class Product
   }
 
   /**
+   * Get product by WooCommerce product ID
+   */
+  public function getProductByWooCommerceId($userId, $woocommerceProductId)
+  {
+    try {
+      $sql = "SELECT * FROM products WHERE woocommerce_product_id = ? AND user_id = ?";
+      $params = [$woocommerceProductId, $userId];
+
+      $stmt = $this->conn->prepare($sql);
+      $stmt->execute($params);
+      return $stmt->fetch(\PDO::FETCH_ASSOC);
+    } catch (Exception $e) {
+      error_log("Error getting product by WooCommerce ID: " . $e->getMessage());
+      return null;
+    }
+  }
+
+  /**
    * Create product from WooCommerce data
    */
   public function createFromWooCommerce($userId, $wooProduct)
@@ -841,8 +859,11 @@ class Product
       $image = $wooProduct['image'] ?? null; // Image path from WooCommerce import
       $galleryImages = $wooProduct['gallery_images'] ?? null;
 
+      $woocommerceProductId = $wooProduct['woocommerce_product_id'] ?? null;
+
       // Build INSERT query with user_id
       $baseColumns = [
+        'woocommerce_product_id',
         'name',
         'sku',
         'description',
@@ -878,6 +899,7 @@ class Product
       ];
       $columns = array_merge(['user_id'], $baseColumns);
       $values = array_merge([$userId], [
+        $woocommerceProductId,
         $name,
         $sku,
         $description,
@@ -973,6 +995,9 @@ class Product
       $purchaseNote = $wooProduct['purchase_note'] ?? $currentProduct['purchase_note'];
       $tags = $wooProduct['tags'] ?? $currentProduct['tags'];
 
+      // Update WooCommerce product ID if provided
+      $woocommerceProductId = $wooProduct['woocommerce_product_id'] ?? $currentProduct['woocommerce_product_id'];
+
       // Update category if provided from WooCommerce, otherwise keep existing
       $categoryId = $wooProduct['category_id'] ?? $currentProduct['category_id'];
       $supplierId = $currentProduct['supplier_id'];
@@ -981,7 +1006,7 @@ class Product
       $galleryImages = $wooProduct['gallery_images'] ?? $currentProduct['gallery_images'] ?? null;
 
       $sql = "UPDATE products
-              SET name = ?, sku = ?, category_id = ?, supplier_id = ?, brand = ?,
+              SET woocommerce_product_id = ?, name = ?, sku = ?, category_id = ?, supplier_id = ?, brand = ?,
                   price = ?, stock = ?, description = ?, image = ?, gallery_images = ?, status = ?,
                   shipping_class = ?, backorders = ?,
                   short_description = ?, sale_price = ?, sale_date_from = ?, sale_date_to = ?,
@@ -991,6 +1016,7 @@ class Product
               WHERE id = ? AND user_id = ?";
 
       $params = [
+        $woocommerceProductId,
         $name,
         $sku,
         $categoryId,

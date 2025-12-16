@@ -1,0 +1,435 @@
+<?php
+
+namespace App\Models;
+
+use PDO;
+use Exception;
+
+/**
+ * ProductAttribute Model
+ * Handles product attributes, terms, and variations for variable products
+ */
+class ProductAttribute
+{
+  private $conn;
+
+  public function __construct($conn)
+  {
+    $this->conn = $conn;
+  }
+
+  /**
+   * Create a new attribute
+   */
+  public function createAttribute($userId, $data)
+  {
+    $sql = "INSERT INTO product_attributes (user_id, name, slug, type, order_by, has_archives) 
+            VALUES (?, ?, ?, ?, ?, ?)";
+
+    $slug = $this->generateSlug($data['name']);
+
+    $stmt = $this->conn->prepare($sql);
+    $stmt->execute([
+      $userId,
+      $data['name'],
+      $slug,
+      $data['type'] ?? 'select',
+      $data['order_by'] ?? 'menu_order',
+      $data['has_archives'] ?? 0
+    ]);
+
+    return $this->conn->lastInsertId();
+  }
+
+  /**
+   * Create attribute terms (values)
+   */
+  public function createAttributeTerms($attributeId, $values)
+  {
+    if (empty($values)) {
+      return [];
+    }
+
+    $sql = "INSERT IGNORE INTO product_attribute_terms (attribute_id, name, slug, description, order_index) 
+            VALUES (?, ?, ?, ?, ?)";
+
+    $stmt = $this->conn->prepare($sql);
+    $termIds = [];
+    $order = 0;
+
+    foreach ($values as $value) {
+      $slug = $this->generateSlug($value);
+      $stmt->execute([
+        $attributeId,
+        $value,
+        $slug,
+        '',
+        $order++
+      ]);
+      $lastId = $this->conn->lastInsertId();
+      // If INSERT IGNORE skipped the insert, fetch the existing term ID
+      if ($lastId == 0) {
+        $selectSql = "SELECT pat.id FROM product_attribute_terms pat
+                      JOIN product_attributes pa ON pat.attribute_id = pa.id
+                      WHERE pat.attribute_id = ? AND pat.slug = ? AND pa.user_id = (SELECT user_id FROM product_attributes WHERE id = ?)";
+        $selectStmt = $this->conn->prepare($selectSql);
+        $selectStmt->execute([$attributeId, $slug, $attributeId]);
+        $existingTerm = $selectStmt->fetch(PDO::FETCH_ASSOC);
+        if ($existingTerm) {
+          $lastId = $existingTerm['id'];
+        }
+      }
+      if ($lastId > 0) {
+        $termIds[] = $lastId;
+      }
+    }
+
+    return $termIds;
+  }
+
+  /**
+   * Link attribute to product
+   */
+  public function linkAttributeToProduct($productId, $attributeId, $data)
+  {
+    $sql = "INSERT INTO product_variation_attributes 
+            (product_id, attribute_id, name, position, is_visible, is_variation) 
+            VALUES (?, ?, ?, ?, ?, ?)";
+
+    $stmt = $this->conn->prepare($sql);
+    $stmt->execute([
+      $productId,
+      $attributeId,
+      $data['name'],
+      $data['position'] ?? 0,
+      $data['is_visible'] ?? 1,
+      $data['is_variation'] ?? 0
+    ]);
+
+    return $this->conn->lastInsertId();
+  }
+
+  /**
+   * Link specific terms to a product-attribute relationship
+   */
+  public function linkTermsToProductAttribute($productAttributeId, $termIds)
+  {
+    if (empty($termIds) || !is_array($termIds)) {
+      return;
+    }
+
+    $sql = "INSERT IGNORE INTO product_attribute_values (product_attribute_id, term_id) VALUES (?, ?)";
+    $stmt = $this->conn->prepare($sql);
+
+    foreach ($termIds as $termId) {
+      $stmt->execute([$productAttributeId, $termId]);
+    }
+  }
+
+  /**
+   * Create product variation
+   */
+  public function createVariation($parentId, $data)
+  {
+    $sql = "INSERT INTO product_variations 
+            (parent_id, woocommerce_variation_id, sku, price, regular_price, sale_price, 
+             sale_date_from, sale_date_to, stock_quantity, stock_status, manage_stock, 
+             weight, length, width, height, image, description, enabled) 
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
+    $stmt = $this->conn->prepare($sql);
+    $stmt->execute([
+      $parentId,
+      $data['woocommerce_variation_id'] ?? null,
+      $data['sku'] ?? null,
+      $data['price'] ?? $data['regular_price'] ?? 0,
+      $data['regular_price'] ?? 0,
+      $data['sale_price'] ?? null,
+      $data['sale_date_from'] ?? null,
+      $data['sale_date_to'] ?? null,
+      $data['stock_quantity'] ?? 0,
+      $data['stock_status'] ?? 'instock',
+      $data['manage_stock'] ?? 1,
+      $data['weight'] ?? null,
+      $data['length'] ?? null,
+      $data['width'] ?? null,
+      $data['height'] ?? null,
+      $data['image'] ?? null,
+      $data['description'] ?? null,
+      $data['enabled'] ?? 1
+    ]);
+
+    return $this->conn->lastInsertId();
+  }
+
+  /**
+   * Set variation attribute values
+   */
+  public function setVariationAttributes($variationId, $attributes)
+  {
+    if (empty($attributes)) {
+      return;
+    }
+
+    // Delete existing attributes for this variation
+    $sql = "DELETE FROM product_variation_attribute_values WHERE variation_id = ?";
+    $stmt = $this->conn->prepare($sql);
+    $stmt->execute([$variationId]);
+
+    // Insert new attributes
+    $sql = "INSERT INTO product_variation_attribute_values 
+            (variation_id, attribute_id, term_id, value) 
+            VALUES (?, ?, ?, ?)";
+
+    $stmt = $this->conn->prepare($sql);
+
+    foreach ($attributes as $attributeId => $value) {
+      $stmt->execute([
+        $variationId,
+        $attributeId,
+        null, // term_id can be null if using custom value
+        $value
+      ]);
+    }
+  }
+
+  /**
+   * Get all attributes for a user
+   */
+  public function getUserAttributes($userId)
+  {
+    $sql = "SELECT * FROM product_attributes WHERE user_id = ? ORDER BY name";
+    $stmt = $this->conn->prepare($sql);
+    $stmt->execute([$userId]);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+  }
+
+  /**
+   * Get attribute by ID
+   */
+  public function getAttributeById($attributeId, $userId = null)
+  {
+    if ($userId !== null) {
+      $sql = "SELECT * FROM product_attributes WHERE id = ? AND user_id = ?";
+      $stmt = $this->conn->prepare($sql);
+      $stmt->execute([$attributeId, $userId]);
+    } else {
+      $sql = "SELECT * FROM product_attributes WHERE id = ?";
+      $stmt = $this->conn->prepare($sql);
+      $stmt->execute([$attributeId]);
+    }
+    return $stmt->fetch(PDO::FETCH_ASSOC);
+  }
+
+  /**
+   * Get attribute terms
+   */
+  public function getAttributeTerms($attributeId)
+  {
+    $sql = "SELECT pat.* FROM product_attribute_terms pat
+            JOIN product_attributes pa ON pat.attribute_id = pa.id
+            WHERE pat.attribute_id = ? AND pa.user_id = (SELECT user_id FROM product_attributes WHERE id = ?)
+            ORDER BY pat.order_index, pat.name";
+    $stmt = $this->conn->prepare($sql);
+    $stmt->execute([$attributeId, $attributeId]);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+  }
+
+  /**
+   * Get product attributes
+   */
+  public function getProductAttributes($productId, $userId = null)
+  {
+    // If userId is provided, use it for filtering; otherwise rely on join
+    if ($userId !== null) {
+      $sql = "SELECT pva.*, pa.name as attribute_name, pa.slug 
+              FROM product_variation_attributes pva
+              JOIN product_attributes pa ON pva.attribute_id = pa.id
+              JOIN products p ON pva.product_id = p.id
+              WHERE pva.product_id = ? AND p.user_id = ? AND pa.user_id = ?
+              ORDER BY pva.position";
+
+      $stmt = $this->conn->prepare($sql);
+      $stmt->execute([$productId, $userId, $userId]);
+    } else {
+      $sql = "SELECT pva.*, pa.name as attribute_name, pa.slug 
+              FROM product_variation_attributes pva
+              JOIN product_attributes pa ON pva.attribute_id = pa.id
+              JOIN products p ON pva.product_id = p.id
+              WHERE pva.product_id = ? AND p.user_id = pa.user_id
+              ORDER BY pva.position";
+
+      $stmt = $this->conn->prepare($sql);
+      $stmt->execute([$productId]);
+    }
+
+    $attributes = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    // Get only the selected terms for each product-attribute link
+    foreach ($attributes as &$attr) {
+      $attr['terms'] = $this->getSelectedTermsForProductAttribute($attr['id']);
+    }
+
+    return $attributes;
+  }
+
+  /**
+   * Get only the terms selected for a specific product-attribute link
+   */
+  private function getSelectedTermsForProductAttribute($productAttributeId)
+  {
+    $sql = "SELECT pat.* 
+            FROM product_attribute_terms pat
+            JOIN product_attribute_values pav ON pat.id = pav.term_id
+            JOIN product_variation_attributes pva ON pav.product_attribute_id = pva.id
+            JOIN product_attributes pa ON pat.attribute_id = pa.id
+            JOIN products p ON pva.product_id = p.id
+            WHERE pav.product_attribute_id = ? AND p.user_id = pa.user_id";
+
+    $stmt = $this->conn->prepare($sql);
+    $stmt->execute([$productAttributeId]);
+    return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+  }
+
+  /**
+   * Get variation attribute values
+   */
+  public function getVariationAttributes($variationId)
+  {
+    $sql = "SELECT pvav.*, pa.name as attribute_name, pa.slug,
+                   pat.name as term_name
+            FROM product_variation_attribute_values pvav
+            JOIN product_attributes pa ON pvav.attribute_id = pa.id
+            JOIN product_variations pv ON pvav.variation_id = pv.id
+            JOIN products p ON pv.parent_id = p.id
+            LEFT JOIN product_attribute_terms pat ON pvav.term_id = pat.id
+            WHERE pvav.variation_id = ? AND pa.user_id = p.user_id";
+
+    $stmt = $this->conn->prepare($sql);
+    $stmt->execute([$variationId]);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+  }
+
+  /**
+   * Update variation
+   */
+  public function updateVariation($variationId, $data)
+  {
+    $sql = "UPDATE product_variations SET 
+            sku = ?, price = ?, regular_price = ?, sale_price = ?,
+            sale_date_from = ?, sale_date_to = ?, 
+            stock_quantity = ?, stock_status = ?, manage_stock = ?,
+            weight = ?, length = ?, width = ?, height = ?,
+            image = ?, description = ?, enabled = ?
+            WHERE id = ?";
+
+    $stmt = $this->conn->prepare($sql);
+    return $stmt->execute([
+      $data['sku'] ?? null,
+      $data['price'] ?? $data['regular_price'] ?? 0,
+      $data['regular_price'] ?? 0,
+      $data['sale_price'] ?? null,
+      $data['sale_date_from'] ?? null,
+      $data['sale_date_to'] ?? null,
+      $data['stock_quantity'] ?? 0,
+      $data['stock_status'] ?? 'instock',
+      $data['manage_stock'] ?? 1,
+      $data['weight'] ?? null,
+      $data['length'] ?? null,
+      $data['width'] ?? null,
+      $data['height'] ?? null,
+      $data['image'] ?? null,
+      $data['description'] ?? null,
+      $data['enabled'] ?? 1,
+      $variationId
+    ]);
+  }
+
+  /**
+   * Delete product variations
+   */
+  public function deleteProductVariations($productId)
+  {
+    $sql = "DELETE pv FROM product_variations pv 
+            INNER JOIN products p ON pv.parent_id = p.id 
+            WHERE pv.parent_id = ? AND p.user_id = (SELECT user_id FROM products WHERE id = ?)";
+    $stmt = $this->conn->prepare($sql);
+    return $stmt->execute([$productId, $productId]);
+  }
+
+  /**
+   * Delete product attributes
+   */
+  public function deleteProductAttributes($productId)
+  {
+    $sql = "DELETE pva FROM product_variation_attributes pva 
+            INNER JOIN products p ON pva.product_id = p.id 
+            WHERE pva.product_id = ? AND p.user_id = (SELECT user_id FROM products WHERE id = ?)";
+    $stmt = $this->conn->prepare($sql);
+    return $stmt->execute([$productId, $productId]);
+  }
+
+  /**
+   * Get attribute by name and user
+   */
+  public function getAttributeByName($userId, $name)
+  {
+    $sql = "SELECT * FROM product_attributes WHERE user_id = ? AND name = ?";
+    $stmt = $this->conn->prepare($sql);
+    $stmt->execute([$userId, $name]);
+    return $stmt->fetch(PDO::FETCH_ASSOC);
+  }
+
+  /**
+   * Get or create attribute
+   */
+  public function getOrCreateAttribute($userId, $name)
+  {
+    $attribute = $this->getAttributeByName($userId, $name);
+
+    if (!$attribute) {
+      $attributeId = $this->createAttribute($userId, ['name' => $name]);
+      $attribute = $this->getAttributeById($attributeId, $userId);
+    }
+
+    return $attribute;
+  }
+
+  /**
+   * Generate slug from name
+   */
+  private function generateSlug($name)
+  {
+    $slug = strtolower(trim($name));
+    $slug = preg_replace('/[^a-z0-9-]/', '-', $slug);
+    $slug = preg_replace('/-+/', '-', $slug);
+    return trim($slug, '-');
+  }
+
+  /**
+   * Get variation by ID
+   */
+  public function getVariationById($variationId)
+  {
+    $sql = "SELECT * FROM product_variations WHERE id = ?";
+    $stmt = $this->conn->prepare($sql);
+    $stmt->execute([$variationId]);
+    $variation = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if ($variation) {
+      $variation['attributes'] = $this->getVariationAttributes($variationId);
+    }
+
+    return $variation;
+  }
+
+  /**
+   * Delete variation
+   */
+  public function deleteVariation($variationId)
+  {
+    $sql = "DELETE FROM product_variations WHERE id = ?";
+    $stmt = $this->conn->prepare($sql);
+    return $stmt->execute([$variationId]);
+  }
+}

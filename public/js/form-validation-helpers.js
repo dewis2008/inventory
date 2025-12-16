@@ -37,6 +37,18 @@ function showValidationError(message, fieldName = null) {
   // Add error class to the specific field if provided
   if (fieldName) {
     showInlineError(fieldName, message);
+
+    // Also show SweetAlert popup
+    Swal.fire({
+      icon: "error",
+      title: "Validation Error",
+      text: message,
+      showConfirmButton: true,
+      confirmButtonColor: "#dc3545",
+    });
+
+    // Auto-switch to the tab containing the error field
+    switchToFieldTab(fieldName);
   } else {
     // If no field specified, show a general error at the top of the form
     Swal.fire({
@@ -46,6 +58,56 @@ function showValidationError(message, fieldName = null) {
       showConfirmButton: true,
     });
   }
+}
+
+/**
+ * Switch to the tab that contains the specified field
+ *
+ * @param {string} fieldName - Name of the field
+ */
+function switchToFieldTab(fieldName) {
+  const field = document.querySelector(
+    `input[name="${fieldName}"], select[name="${fieldName}"], textarea[name="${fieldName}"]`
+  );
+
+  if (!field) return;
+
+  // Find the tab pane containing this field
+  const tabPane = field.closest(".tab-pane");
+  if (!tabPane) return;
+
+  const tabId = tabPane.id;
+  if (!tabId) return;
+
+  // Find and click the corresponding tab button
+  const tabsNav = document.querySelector(".tabs-nav");
+  if (!tabsNav) return;
+
+  const tabButtons = tabsNav.querySelectorAll(".tab-btn");
+  tabButtons.forEach((btn) => {
+    const onclickAttr = btn.getAttribute("onclick");
+    if (onclickAttr && onclickAttr.includes(tabId)) {
+      // Remove active class from all tabs
+      tabButtons.forEach((b) => b.classList.remove("active"));
+      // Add active to this tab
+      btn.classList.add("active");
+
+      // Switch tab panes
+      const form = tabsNav.closest("form");
+      if (form) {
+        form
+          .querySelectorAll(".tab-pane")
+          .forEach((p) => p.classList.remove("active"));
+        tabPane.classList.add("active");
+      }
+
+      // Scroll to the field
+      setTimeout(() => {
+        field.scrollIntoView({ behavior: "smooth", block: "center" });
+        field.focus();
+      }, 300);
+    }
+  });
 }
 
 /**
