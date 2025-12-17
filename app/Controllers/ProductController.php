@@ -11,6 +11,7 @@ use App\Services\WooCommerceService;
 use App\Helpers\PaginationBuilder;
 use App\Helpers\ValidationHelper;
 use App\Helpers\ActivityLogger;
+use App\Helpers\ImageUploader;
 use Exception;
 
 /**
@@ -921,7 +922,18 @@ class ProductController extends BaseController
 
       // Process variations only for variable products
       if ($productType === 'variable' && !empty($_POST['variations']) && is_array($_POST['variations'])) {
-        foreach ($_POST['variations'] as $varData) {
+        $variationImageUploader = new ImageUploader('products');
+
+        foreach ($_POST['variations'] as $variationKey => $varData) {
+          // Handle variation image upload (input name: variations[<key>][image_file])
+          $variationImageFile = $this->getVariationImageFileFromRequest($variationKey);
+          if ($variationImageFile) {
+            $uploadedPath = $variationImageUploader->upload($variationImageFile);
+            if ($uploadedPath) {
+              $varData['image'] = $uploadedPath;
+            }
+          }
+
           // Create the variation
           $variationId = $this->attributeModel->createVariation($productId, [
             'sku' => $varData['sku'] ?? null,
@@ -933,8 +945,12 @@ class ProductController extends BaseController
             'length' => $varData['length'] ?? null,
             'width' => $varData['width'] ?? null,
             'height' => $varData['height'] ?? null,
+            'shipping_class' => $varData['shipping_class'] ?? null,
+            'supplier_id' => $varData['supplier_id'] ?? null,
+            'image' => $varData['image'] ?? null,
             'description' => $varData['description'] ?? null,
-            'enabled' => !empty($varData['enabled']) ? 1 : 0
+            'enabled' => !empty($varData['enabled']) ? 1 : 0,
+            'backorders' => $varData['backorders'] ?? 'no'
           ]);
 
           // Set variation attributes
@@ -956,5 +972,32 @@ class ProductController extends BaseController
       error_log("Error handling variable product: " . $e->getMessage());
       throw $e;
     }
+  }
+
+  /**
+   * Extract a single variation image file array from the nested variations FILES payload.
+   *
+   * Expected input name: variations[<variationKey>][image_file]
+   */
+  private function getVariationImageFileFromRequest($variationKey): ?array
+  {
+    if (empty($_FILES['variations']) || !is_array($_FILES['variations'])) {
+      return null;
+    }
+
+    $name = $_FILES['variations']['name'][$variationKey]['image_file'] ?? null;
+    $error = $_FILES['variations']['error'][$variationKey]['image_file'] ?? UPLOAD_ERR_NO_FILE;
+
+    if (!$name || $error === UPLOAD_ERR_NO_FILE) {
+      return null;
+    }
+
+    return [
+      'name' => $name,
+      'type' => $_FILES['variations']['type'][$variationKey]['image_file'] ?? null,
+      'tmp_name' => $_FILES['variations']['tmp_name'][$variationKey]['image_file'] ?? null,
+      'error' => $error,
+      'size' => $_FILES['variations']['size'][$variationKey]['image_file'] ?? 0
+    ];
   }
 }
