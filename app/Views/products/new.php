@@ -81,6 +81,14 @@
             </div>
           </div>
 
+          <div class="form-row">
+            <div class="form-group">
+              <label>Brand</label>
+              <input type="text" name="woo_brand" maxlength="100" placeholder="Enter brand name (e.g., Nike, Apple)" data-woo-field="true">
+              <small class="form-text">Product brand (optional, will be synced to WooCommerce)</small>
+            </div>
+          </div>
+
           <div class="form-group">
             <label>Short Description</label>
             <textarea name="woo_short_description" rows="3" maxlength="1000" placeholder="Brief description for product listings" data-woo-field="true"></textarea>
@@ -215,12 +223,28 @@
               <small class="form-text">Alert when stock falls below this number (overrides global setting)</small>
             </div>
             <div class="form-group">
+              <label>Supplier</label>
+              <select name="woo_supplier" data-woo-field="true">
+                <option value="">Select Supplier</option>
+                <?php foreach ($suppliers as $supplier): ?>
+                  <option value="<?php echo htmlspecialchars($supplier['id']); ?>">
+                    <?php echo htmlspecialchars($supplier['name']); ?>
+                  </option>
+                <?php endforeach; ?>
+              </select>
+              <small class="form-text">Product supplier (optional)</small>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
               <label>
                 <input type="checkbox" name="woo_enable_low_stock_alert" value="1" data-woo-field="true">
                 Enable Low Stock Email Alert
               </label>
               <small class="form-text">Send email when this product reaches low stock threshold</small>
             </div>
+            <div class="form-group"></div>
           </div>
 
           <div class="form-row">
@@ -403,8 +427,8 @@
               <small class="form-text">Product category (required)</small>
             </div>
             <div class="form-group">
-              <label>Supplier *</label>
-              <select name="reg_supplier" required data-regular-field="true">
+              <label>Supplier</label>
+              <select name="reg_supplier" data-regular-field="true">
                 <option value="">Select Supplier</option>
                 <?php foreach ($suppliers as $supplier): ?>
                   <option value="<?php echo htmlspecialchars($supplier['id']); ?>">
@@ -412,7 +436,7 @@
                   </option>
                 <?php endforeach; ?>
               </select>
-              <small class="form-text">Product supplier (required)</small>
+              <small class="form-text">Product supplier (optional)</small>
             </div>
           </div>
 
@@ -510,6 +534,12 @@
 </div>
 
 <?php require_once __DIR__ . '/../../Helpers/SweetAlert.php'; ?>
+<script>
+  // Pass suppliers data to JavaScript for variable products
+  <?php if (!empty($suppliers)): ?>
+    window.suppliers = <?php echo json_encode($suppliers); ?>;
+  <?php endif; ?>
+</script>
 <script src="<?php echo $baseUrl; ?>/js/form-validation-helpers.js"></script>
 <script>
   <?php echo SweetAlert::render(); ?>
@@ -633,12 +663,6 @@
       // Validate category
       if (!regCategory) {
         showValidationError('Please select a category', 'reg_category');
-        return false;
-      }
-
-      // Validate supplier
-      if (!regSupplier) {
-        showValidationError('Please select a supplier', 'reg_supplier');
         return false;
       }
 

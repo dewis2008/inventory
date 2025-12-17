@@ -698,7 +698,14 @@ class GridSorter {
               product.image || "https://placehold.co/300x300"
             }" alt="${product.name}">
           </td>
-          <td>${product.name}${product.woo_synced ? `<img src="${(window.appConfig && window.appConfig.baseUrl) || '/inventory/public'}/images/WooCommerce_logo.svg.png" alt="WooCommerce" class="woo-logo-badge" title="Synced with WooCommerce">` : ''}</td>
+          <td>${product.name}${
+            product.woo_synced
+              ? `<img src="${
+                  (window.appConfig && window.appConfig.baseUrl) ||
+                  "/inventory/public"
+                }/images/WooCommerce_logo.svg.png" alt="WooCommerce" class="woo-logo-badge" title="Synced with WooCommerce">`
+              : ""
+          }</td>
           <td>${product.category_name || "No Category"}</td>
           <td><span class="sku">${product.sku}</span></td>
           <td>${product.supplier_name || "No Supplier"}</td>
@@ -727,9 +734,20 @@ class GridSorter {
           </td>
           <td>
             <span class="status-badge ${product.status}">
-              ${
-                product.status.charAt(0).toUpperCase() + product.status.slice(1)
-              }
+              ${(() => {
+                const status = product.status.toLowerCase();
+                if (status === "published") return "Published";
+                if (status === "pending") return "Pending";
+                if (status === "draft") return "Draft";
+                if (status === "private") return "Private";
+                if (status === "active")
+                  return product.woo_synced ? "Published" : "Active";
+                if (status === "inactive") return "Inactive";
+                return (
+                  product.status.charAt(0).toUpperCase() +
+                  product.status.slice(1)
+                );
+              })()}
             </span>
           </td>
           <td>
@@ -745,6 +763,82 @@ class GridSorter {
             </a>
           </td>
         </tr>
+        ${
+          product.variations && product.variations.length > 0
+            ? product.variations
+                .map(
+                  (variation) => `
+          <tr class="variation-row" style="background-color: #f8fafc;">
+            <td class="product-image" style="padding-left: 3rem;">
+              <div style="display: flex; align-items: center;">
+                <i class="fas fa-level-up-alt fa-rotate-90" style="margin-right: 10px; color: #94a3b8;"></i>
+                ${
+                  variation.image
+                    ? `<img src="${
+                        variation.image.startsWith("http") ||
+                        variation.image.startsWith("/")
+                          ? variation.image
+                          : ((window.appConfig && window.appConfig.baseUrl) ||
+                              "/inventory/public") +
+                            "/" +
+                            variation.image
+                      }" alt="Variation" style="width: 32px; height: 32px; object-fit: cover; border-radius: 4px;">`
+                    : `<div style="width: 32px; height: 32px; background: #e2e8f0; border-radius: 4px;"></div>`
+                }
+              </div>
+            </td>
+            <td style="color: #64748b; font-size: 0.9em;">
+              ${(() => {
+                const attrStrings = [];
+                if (variation.attributes) {
+                  variation.attributes.forEach((attr) => {
+                    const val = attr.term_name || attr.value;
+                    if (val) {
+                      attrStrings.push(
+                        `${attr.attribute_name}: <strong>${val}</strong>`
+                      );
+                    }
+                  });
+                }
+                return attrStrings.join(", ");
+              })()}
+            </td>
+            <td></td>
+            <td><span class="sku" style="font-size: 0.85em;">${
+              variation.sku
+            }</span></td>
+            <td></td>
+            <td class="price" style="font-size: 0.9em;">${
+              window.CurrencyFormatter
+                ? window.CurrencyFormatter.format(variation.price)
+                : "$" + Number(variation.price).toFixed(2)
+            }</td>
+            <td class="stock-cell">
+              <span class="stock-badge ${
+                (variation.stock_quantity || 0) <= 25
+                  ? "low-stock"
+                  : (variation.stock_quantity || 0) <= 50
+                  ? "medium-stock"
+                  : ""
+              }" style="font-size: 0.8em;">
+                <i class="fas fa-box"></i> ${variation.stock_quantity || 0}
+                ${
+                  (variation.stock_quantity || 0) <= 25
+                    ? '<span class="reorder-warning">Low Stock</span>'
+                    : (variation.stock_quantity || 0) <= 50
+                    ? '<span class="medium-warning">Medium Stock</span>'
+                    : '<span class="instock-warning">In Stock</span>'
+                }
+              </span>
+            </td>
+            <td></td>
+            <td></td>
+          </tr>
+        `
+                )
+                .join("")
+            : ""
+        }
       `
         )
         .join("");
@@ -763,9 +857,16 @@ class GridSorter {
           <div class="selection-indicator">
             <i class="fas fa-check"></i>
           </div>
-          ${product.woo_synced ? `<div class="product-woo-logo" title="Synced with WooCommerce">
-            <img src="${(window.appConfig && window.appConfig.baseUrl) || '/inventory/public'}/images/WooCommerce_logo.svg.png" alt="WooCommerce">
-          </div>` : ''}
+          ${
+            product.woo_synced
+              ? `<div class="product-woo-logo" title="Synced with WooCommerce">
+            <img src="${
+              (window.appConfig && window.appConfig.baseUrl) ||
+              "/inventory/public"
+            }/images/WooCommerce_logo.svg.png" alt="WooCommerce">
+          </div>`
+              : ""
+          }
           <div class="product-image">
             <img src="${
               product.image || "https://placehold.co/300x300"

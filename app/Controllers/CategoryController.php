@@ -39,7 +39,7 @@ class CategoryController extends BaseController
 
     // Get parameters using helpers
     $pagination = $this->getPaginationParams();
-    $filter = $this->getFilterParams('status');
+    $filter = [];
     $sort = $this->getSortParams();
 
     // Get counts
@@ -51,7 +51,7 @@ class CategoryController extends BaseController
     );
 
     // Build pagination parameters
-    $paginationParams = $this->buildPaginationLinkParams($filter, $sort, 'status');
+    $paginationParams = $this->buildPaginationLinkParams($filter, $sort);
     $paginationObj = PaginationBuilder::build(
       $pagination['page'],
       $filtered_categories,
@@ -105,8 +105,7 @@ class CategoryController extends BaseController
           $userId,
           $categoryData['name'],
           $categoryData['description'],
-          $categoryData['image'],
-          $categoryData['status']
+          $categoryData['image']
         );
 
         // Log activity on success
@@ -156,8 +155,7 @@ class CategoryController extends BaseController
           $id,
           $categoryData['name'],
           $categoryData['description'],
-          $categoryData['image'],
-          $categoryData['status']
+          $categoryData['image']
         );
 
         // Log activity on success
@@ -234,9 +232,9 @@ class CategoryController extends BaseController
       $this->categoryModel,
       $userId,
       $this->getPaginationParams(),
-      $this->getFilterParams('status'),
+      [],
       $this->getSortParams(),
-      'status',
+      '',
       'getTotalCategories',
       'getAllCategories',
       'categories',
@@ -327,7 +325,6 @@ class CategoryController extends BaseController
       $category['id'] = (int)($category['id'] ?? 0);
       $category['name'] = $category['name'] ?? '';
       $category['description'] = $category['description'] ?? '';
-      $category['status'] = $category['status'] ?? 'active';
       $category['image'] = $category['image'] ?? '';
 
       $uniqueCategories[] = $category;
@@ -347,7 +344,6 @@ class CategoryController extends BaseController
     // Sanitize input
     $name = trim($_POST['name'] ?? '');
     $description = trim($_POST['description'] ?? '');
-    $status = $_POST['status'] ?? 'active';
     $image = $_FILES['image'] ?? null;
 
     // Validate required fields
@@ -359,15 +355,9 @@ class CategoryController extends BaseController
       throw new Exception($error);
     }
 
-    // Validate status
-    if ($error = ValidationHelper::validateStatus($status)) {
-      throw new Exception($error);
-    }
-
     return [
       'name' => $name,
       'description' => $description,
-      'status' => $status,
       'image' => $image
     ];
   }

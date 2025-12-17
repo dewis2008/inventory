@@ -303,6 +303,9 @@ class Product
         'backorders'
       ];
 
+      $brandValue = $data['brand'] ?? null;
+      error_log("Product Model - addProduct - Brand value: '" . ($brandValue ?? 'NULL') . "'");
+
       $values = [
         $data['name'],
         $data['sku'],
@@ -317,7 +320,7 @@ class Product
         $data['enable_low_stock_alert'] ?? 0,
         $data['category_id'] ?? null,
         $data['supplier_id'] ?? null,
-        $data['brand'] ?? null,
+        $brandValue,
         $image_path,
         $gallery_json,
         $data['status'] ?? 'active',

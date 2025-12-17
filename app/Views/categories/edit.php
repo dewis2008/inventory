@@ -34,15 +34,6 @@
     </div>
 
     <div class="form-group">
-      <label for="status">Status</label>
-      <select name="status" id="status" required>
-        <option value="active" <?php echo ($category['status'] ?? 'active') === 'active' ? 'selected' : ''; ?>>Active</option>
-        <option value="inactive" <?php echo ($category['status'] ?? 'active') === 'inactive' ? 'selected' : ''; ?>>Inactive</option>
-      </select>
-      <small class="form-text">Set category status</small>
-    </div>
-
-    <div class="form-group">
       <label for="category-image">Image</label>
       <?php if ($category['image']): ?>
         <div class="current-image">

@@ -85,6 +85,13 @@ class SweetAlert
       unset($_SESSION['swal_message']);
     }
 
+    if (isset($_SESSION['swal_info']) && isset($_SESSION['swal_message'])) {
+      $message = $_SESSION['swal_message'];
+      $alert .= self::createAlert('info', $message);
+      unset($_SESSION['swal_info']);
+      unset($_SESSION['swal_message']);
+    }
+
     return $alert;
   }
 

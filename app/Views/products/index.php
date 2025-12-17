@@ -407,8 +407,11 @@ require_once __DIR__ . '/../layouts/header.php';
                       echo 'Pending';
                     } elseif ($status === 'draft') {
                       echo 'Draft';
+                    } elseif ($status === 'private') {
+                      echo 'Private';
                     } elseif ($status === 'active') {
-                      echo 'Active';
+                      // Only show Active for non-WooCommerce products
+                      echo !empty($product['woo_synced']) ? 'Published' : 'Active';
                     } elseif ($status === 'inactive') {
                       echo 'Inactive';
                     } else {
@@ -428,6 +431,65 @@ require_once __DIR__ . '/../layouts/header.php';
                   </div>
                 </td>
               </tr>
+              <?php if (!empty($product['variations'])): ?>
+                <?php foreach ($product['variations'] as $variation): ?>
+                  <tr class="variation-row" style="background-color: #f8fafc;">
+                    <td class="product-image" style="padding-left: 3rem;">
+                      <div style="display: flex; align-items: center;">
+                        <i class="fas fa-level-up-alt fa-rotate-90" style="margin-right: 10px; color: #94a3b8;"></i>
+                        <?php if (!empty($variation['image'])):
+                          $varImg = $variation['image'];
+                          if (!str_starts_with($varImg, 'http') && !str_starts_with($varImg, '/')) {
+                            $varImg = $baseUrl . '/' . $varImg;
+                          }
+                        ?>
+                          <img src="<?php echo htmlspecialchars($varImg); ?>" alt="Variation" style="width: 32px; height: 32px; object-fit: cover; border-radius: 4px;">
+                        <?php else: ?>
+                          <div style="width: 32px; height: 32px; background: #e2e8f0; border-radius: 4px;"></div>
+                        <?php endif; ?>
+                      </div>
+                    </td>
+                    <td style="color: #64748b; font-size: 0.9em;">
+                      <?php
+                      $attrStrings = [];
+                      if (!empty($variation['attributes'])) {
+                        foreach ($variation['attributes'] as $attr) {
+                          $val = $attr['term_name'] ?? ($attr['value'] ?? '');
+                          if ($val) {
+                            $attrStrings[] = htmlspecialchars($attr['attribute_name']) . ': <strong>' . htmlspecialchars($val) . '</strong>';
+                          }
+                        }
+                      }
+                      echo implode(', ', $attrStrings);
+                      ?>
+                    </td>
+                    <td></td>
+                    <td><span class="sku" style="font-size: 0.85em;"><?php echo htmlspecialchars($variation['sku']); ?></span></td>
+                    <td></td>
+                    <td class="price" style="font-size: 0.9em;"><?php echo $currencySymbol . number_format($variation['price'], 2); ?></td>
+                    <td class="stock-cell">
+                      <?php
+                      $varStock = $variation['stock_quantity'] ?? 0;
+                      // Use global threshold for variations as they might not have individual settings
+                      $varIsLowStock = $varStock <= $lowStockThreshold;
+                      $varIsMediumStock = $varStock <= ($lowStockThreshold * 2);
+                      ?>
+                      <span class="stock-badge <?php echo $varIsLowStock ? 'low-stock' : ($varIsMediumStock ? 'medium-stock' : ''); ?>" style="font-size: 0.8em;">
+                        <i class="fas fa-box"></i> <?php echo htmlspecialchars($varStock); ?>
+                        <?php if ($varIsLowStock): ?>
+                          <span class="reorder-warning">Low Stock</span>
+                        <?php elseif ($varIsMediumStock): ?>
+                          <span class="medium-warning">Medium Stock</span>
+                        <?php else: ?>
+                          <span class="instock-warning">In Stock</span>
+                        <?php endif; ?>
+                      </span>
+                    </td>
+                    <td></td>
+                    <td></td>
+                  </tr>
+                <?php endforeach; ?>
+              <?php endif; ?>
             <?php endforeach; ?>
           </tbody>
         </table>
@@ -466,8 +528,8 @@ require_once __DIR__ . '/../layouts/header.php';
                 ?>
                 <div class="stock-bar">
                   <div class="stock-level"
-                       data-stock="<?php echo $product['stock']; ?>"
-                       data-threshold="<?php echo $productThreshold; ?>"></div>
+                    data-stock="<?php echo $product['stock']; ?>"
+                    data-threshold="<?php echo $productThreshold; ?>"></div>
                 </div>
                 <div class="stock-info">
                   <span class="stock-count"><?php echo $product['stock']; ?> in stock</span>
@@ -789,6 +851,57 @@ require_once __DIR__ . '/../layouts/header.php';
                   </a>
                 </td>
               </tr>
+              ${product.variations && product.variations.length > 0 ? product.variations.map(variation => `
+                <tr class="variation-row" style="background-color: #f8fafc;">
+                  <td class="product-image" style="padding-left: 3rem;">
+                    <div style="display: flex; align-items: center;">
+                      <i class="fas fa-level-up-alt fa-rotate-90" style="margin-right: 10px; color: #94a3b8;"></i>
+                      ${variation.image ? 
+                        `<img src="${variation.image}" alt="Variation" style="width: 32px; height: 32px; object-fit: cover; border-radius: 4px;">` : 
+                        `<div style="width: 32px; height: 32px; background: #e2e8f0; border-radius: 4px;"></div>`
+                      }
+                    </div>
+                  </td>
+                  <td style="color: #64748b; font-size: 0.9em;">
+                    ${(() => {
+                      const attrStrings = [];
+                      if (variation.attributes) {
+                        variation.attributes.forEach(attr => {
+                          const val = attr.term_name || attr.value;
+                          if (val) {
+                            attrStrings.push(`${attr.attribute_name}: <strong>${val}</strong>`);
+                          }
+                        });
+                      }
+                      return attrStrings.join(', ');
+                    })()}
+                  </td>
+                  <td></td>
+                  <td><span class="sku" style="font-size: 0.85em;">${variation.sku}</span></td>
+                  <td></td>
+                  <td class="price" style="font-size: 0.9em;">${window.CurrencyFormatter ? window.CurrencyFormatter.format(variation.price) : '$' + Number(variation.price).toFixed(2)}</td>
+                  <td class="stock-cell">
+                    <span class="stock-badge ${
+                      (variation.stock_quantity || 0) <= lowThreshold
+                        ? 'low-stock'
+                        : (variation.stock_quantity || 0) <= mediumThreshold
+                        ? 'medium-stock'
+                        : ''
+                    }" style="font-size: 0.8em;">
+                      <i class="fas fa-box"></i> ${variation.stock_quantity || 0}
+                      ${
+                        (variation.stock_quantity || 0) <= lowThreshold
+                          ? '<span class="reorder-warning">Low Stock</span>'
+                          : (variation.stock_quantity || 0) <= mediumThreshold
+                          ? '<span class="medium-warning">Medium Stock</span>'
+                          : '<span class="instock-warning">In Stock</span>'
+                      }
+                    </span>
+                  </td>
+                  <td></td>
+                  <td></td>
+                </tr>
+              `).join('') : ''}
             `;
             }).join('');
           }

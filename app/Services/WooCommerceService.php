@@ -149,8 +149,8 @@ class WooCommerceService
       $productData = [
         'name' => $product['name'],
         'sku' => $product['sku'],
-        'description' => $product['description'] ?? '',
-        'short_description' => $product['short_description'] ?? '',
+        'description' => strip_tags($product['description'] ?? ''),
+        'short_description' => strip_tags($product['short_description'] ?? ''),
         'regular_price' => (string)$product['price'],
         'manage_stock' => true,
         'stock_quantity' => (int)$product['stock'],
@@ -286,6 +286,11 @@ class WooCommerceService
           if (!empty($attributes)) {
             $wooAttributes = [];
             foreach ($attributes as $attr) {
+              // Skip Brand attribute if we have a specific brand field set to avoid duplicates
+              if (!empty($product['brand']) && strcasecmp($attr['attribute_name'], 'Brand') === 0) {
+                continue;
+              }
+
               // Get term names for this attribute
               $options = array_map(function ($term) {
                 return $term['name'];
@@ -306,6 +311,26 @@ class WooCommerceService
           }
         } catch (Exception $e) {
           error_log("⚠️  Failed to load attributes for product '{$product['name']}': " . $e->getMessage());
+        }
+      }
+
+      // Add brand (using taxonomy logic like categories/tags)
+      if (!empty($product['brand'])) {
+        $wooBrandId = $this->syncBrand($product['brand']);
+
+        if ($wooBrandId) {
+          $productData['brands'] = [
+            ['id' => $wooBrandId]
+          ];
+          error_log("✓ Added brand to product sync payload (taxonomy): " . $product['brand'] . " (ID: $wooBrandId)");
+        } else {
+          // Fallback: Add as meta_data if taxonomy sync fails
+          $productData['meta_data'] = isset($productData['meta_data']) ? $productData['meta_data'] : [];
+          $productData['meta_data'][] = [
+            'key' => '_brand',
+            'value' => $product['brand']
+          ];
+          error_log("⚠️ Brand taxonomy sync failed, added as meta_data: " . $product['brand']);
         }
       }
 
@@ -577,8 +602,8 @@ class WooCommerceService
       $productData = [
         'name' => $wooProduct->name,
         'sku' => $wooProduct->sku ?? '',
-        'description' => $wooProduct->description ?? '',
-        'short_description' => $wooProduct->short_description ?? '',
+        'description' => strip_tags($wooProduct->description ?? ''),
+        'short_description' => strip_tags($wooProduct->short_description ?? ''),
         'price' => $wooProduct->regular_price ?? 0,
         'sale_price' => !empty($wooProduct->sale_price) ? $wooProduct->sale_price : null,
         'stock' => $wooProduct->stock_quantity ?? 0,
@@ -614,7 +639,18 @@ class WooCommerceService
       // Include category information if available
       if (!empty($wooProduct->categories) && is_array($wooProduct->categories) && count($wooProduct->categories) > 0) {
         $productData['category_name'] = $wooProduct->categories[0]->name ?? '';
-        $productData['category_description'] = $wooProduct->categories[0]->description ?? '';
+        $productData['category_description'] = strip_tags($wooProduct->categories[0]->description ?? '');
+      }
+
+      // Extract brand from meta_data
+      if (!empty($wooProduct->meta_data) && is_array($wooProduct->meta_data)) {
+        foreach ($wooProduct->meta_data as $meta) {
+          if (isset($meta->key) && $meta->key === '_brand' && !empty($meta->value)) {
+            $productData['brand'] = $meta->value;
+            error_log("✓ Extracted brand from WooCommerce meta_data: " . $meta->value);
+            break;
+          }
+        }
       }
 
       // Handle images if available
@@ -663,7 +699,7 @@ class WooCommerceService
    * Download image from WooCommerce and save it locally
    * Returns the local image path on success, null on failure
    */
-  private function downloadImageFromWooCommerce($imageUrl, $productName = '')
+  public function downloadImageFromWooCommerce($imageUrl, $productName = '')
   {
     try {
       if (empty($imageUrl)) {
@@ -841,6 +877,66 @@ class WooCommerceService
   }
 
   /**
+   * Sync a brand to WooCommerce
+   * Returns the WooCommerce brand ID
+   */
+  public function syncBrand($brandName)
+  {
+    try {
+      if (empty($brandName)) {
+        return null;
+      }
+
+      $brandData = [
+        'name' => $brandName,
+        'slug' => $this->generateSlug($brandName)
+      ];
+
+      // Check if brand already exists in WooCommerce (by name)
+      $existingBrand = $this->findBrandByName($brandName);
+
+      if ($existingBrand) {
+        return $existingBrand['id'];
+      } else {
+        // Create new brand
+        // Note: 'products/brands' is the endpoint for WooCommerce Brands plugin
+        $result = $this->client->post('products/brands', $brandData);
+        return $result->id ?? null;
+      }
+    } catch (Exception $e) {
+      error_log("Error syncing brand to WooCommerce: " . $e->getMessage());
+      return null;
+    }
+  }
+
+  /**
+   * Find a brand in WooCommerce by name
+   */
+  private function findBrandByName($name)
+  {
+    try {
+      $result = $this->client->get('products/brands', ['search' => $name]);
+
+      if (!empty($result) && is_array($result)) {
+        foreach ($result as $brand) {
+          if (strcasecmp($brand->name, $name) === 0) {
+            return [
+              'id' => $brand->id,
+              'name' => $brand->name,
+              'slug' => $brand->slug
+            ];
+          }
+        }
+      }
+
+      return null;
+    } catch (Exception $e) {
+      error_log("Error finding brand by name: " . $e->getMessage());
+      return null;
+    }
+  }
+
+  /**
    * Sync a category to WooCommerce
    * Returns the WooCommerce category ID
    */
@@ -853,7 +949,7 @@ class WooCommerceService
 
       $categoryData = [
         'name' => $category['name'],
-        'description' => $category['description'] ?? '',
+        'description' => strip_tags($category['description'] ?? ''),
         'slug' => $this->generateSlug($category['name'])
       ];
 
@@ -952,7 +1048,7 @@ class WooCommerceService
 
       $categoryData = [
         'name' => $wooCategory->name,
-        'description' => $wooCategory->description ?? '',
+        'description' => strip_tags($wooCategory->description ?? ''),
         'slug' => $wooCategory->slug ?? '',
         'woo_category_id' => $wooCategory->id
       ];
@@ -1052,7 +1148,6 @@ class WooCommerceService
       $fileName = basename($filePath);
       $finfo = finfo_open(FILEINFO_MIME_TYPE);
       $mimeType = finfo_file($finfo, $filePath);
-      finfo_close($finfo);
 
       // Generate a unique filename
       $imageName = !empty($title) ? $this->sanitizeFileName($title) : pathinfo($fileName, PATHINFO_FILENAME);
@@ -1124,7 +1219,6 @@ class WooCommerceService
       $response = curl_exec($ch);
       $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
       $curlError = curl_error($ch);
-      curl_close($ch);
 
       if ($httpCode === 201) {
         $result = json_decode($response, true);
@@ -1413,7 +1507,7 @@ class WooCommerceService
               'width' => !empty($variation['width']) ? (string)$variation['width'] : '',
               'height' => !empty($variation['height']) ? (string)$variation['height'] : ''
             ],
-            'description' => $variation['description'] ?? '',
+            'description' => strip_tags($variation['description'] ?? ''),
             'status' => !empty($variation['enabled']) ? 'publish' : 'private'
           ];
 
@@ -1531,5 +1625,30 @@ class WooCommerceService
         'message' => 'Failed to sync variations: ' . $e->getMessage()
       ];
     }
+  }
+
+  /**
+   * Get WooCommerce attribute ID by name
+   */
+  private function getAttributeIdByName($name)
+  {
+    try {
+      // Fetch attributes (default limit is 10, might need more)
+      // We cache this in a static variable to avoid repeated calls in the same request
+      static $cachedAttributes = null;
+
+      if ($cachedAttributes === null) {
+        $cachedAttributes = $this->client->get('products/attributes', ['per_page' => 100]);
+      }
+
+      foreach ($cachedAttributes as $attribute) {
+        if (strcasecmp($attribute->name, $name) === 0) {
+          return $attribute->id;
+        }
+      }
+    } catch (\Exception $e) {
+      error_log("Failed to fetch attributes: " . $e->getMessage());
+    }
+    return 0;
   }
 }

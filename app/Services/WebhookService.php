@@ -7,6 +7,7 @@ use App\Models\WooCommerceWebhook;
 use App\Models\Product;
 use App\Models\WooCommerceAPI;
 use App\Models\ProductAttribute;
+use App\Services\WooCommerceService;
 
 class WebhookService
 {
@@ -231,6 +232,16 @@ class WebhookService
     private function syncProductFromWooCommerce(array $wooProduct, Product $productModel, string $event, int $userId): array
     {
         try {
+            // Skip if this is a product variation (not a parent product)
+            // Variations have parent_id set and type is 'variation'
+            if (isset($wooProduct['parent_id']) && $wooProduct['parent_id'] > 0) {
+                error_log("Webhook Debug - Skipping product variation webhook (ID: " . ($wooProduct['id'] ?? 'unknown') . ", Parent: " . $wooProduct['parent_id'] . ")");
+                return [
+                    'success' => true,
+                    'message' => 'Variation webhook skipped - variations are synced via parent product'
+                ];
+            }
+
             // Map WooCommerce data to local format
             $mappedData = $this->mapWooCommerceProduct($wooProduct);
             $sku = $mappedData['sku'] ?? null;
@@ -296,6 +307,15 @@ class WebhookService
     private function deleteProductFromWooCommerce(array $wooProduct, Product $productModel, int $userId): array
     {
         try {
+            // Skip if this is a product variation (not a parent product)
+            if (isset($wooProduct['parent_id']) && $wooProduct['parent_id'] > 0) {
+                error_log("Webhook Debug - Skipping variation delete webhook (ID: " . ($wooProduct['id'] ?? 'unknown') . ", Parent: " . $wooProduct['parent_id'] . ")");
+                return [
+                    'success' => true,
+                    'message' => 'Variation delete webhook skipped - variations are managed via parent product'
+                ];
+            }
+
             error_log("Webhook Debug - Delete Product Data: " . json_encode($wooProduct));
 
             $woocommerceProductId = $wooProduct['id'] ?? null;
@@ -359,8 +379,8 @@ class WebhookService
             'woocommerce_product_id' => $wooProduct['id'] ?? null,
             'name' => $wooProduct['name'] ?? '',
             'sku' => $wooProduct['sku'] ?? '',
-            'description' => $wooProduct['description'] ?? '',
-            'short_description' => $wooProduct['short_description'] ?? '',
+            'description' => strip_tags($wooProduct['description'] ?? ''),
+            'short_description' => strip_tags($wooProduct['short_description'] ?? ''),
             'price' => !empty($wooProduct['regular_price']) ? $wooProduct['regular_price'] : '0.00',
             'sale_price' => $toNumericOrNull($wooProduct['sale_price'] ?? null),
             'stock' => $wooProduct['stock_quantity'] ?? 0,
@@ -413,6 +433,17 @@ class WebhookService
             $data['tags'] = implode(',', array_filter($tags));
         }
 
+        // Extract brand from meta_data
+        if (!empty($wooProduct['meta_data']) && is_array($wooProduct['meta_data'])) {
+            foreach ($wooProduct['meta_data'] as $meta) {
+                if (isset($meta['key']) && $meta['key'] === '_brand') {
+                    $data['brand'] = $meta['value'] ?? null;
+                    error_log("Webhook Debug - Extracted brand from meta_data: " . $data['brand']);
+                    break;
+                }
+            }
+        }
+
         return $data;
     }
 
@@ -422,13 +453,13 @@ class WebhookService
     private function mapStatus(string $wooStatus): string
     {
         $statusMap = [
-            'publish' => 'active',
-            'draft' => 'inactive',
-            'pending' => 'inactive',
-            'private' => 'inactive'
+            'publish' => 'published',
+            'draft' => 'draft',
+            'pending' => 'pending',
+            'private' => 'private'
         ];
 
-        return $statusMap[$wooStatus] ?? 'inactive';
+        return $statusMap[$wooStatus] ?? 'draft';
     }
 
     /**
@@ -492,7 +523,6 @@ class WebhookService
 
             // Now fetch and sync variations from WooCommerce API
             $this->syncVariationsFromWooCommerce($productId, $wooProduct['id'], $userId);
-
         } catch (\Exception $e) {
             error_log("Error syncing variable product data: " . $e->getMessage());
         }
@@ -516,6 +546,18 @@ class WebhookService
             // Use the first active API configuration
             $apiConfig = $apiConfigs[0];
 
+            // Instantiate WooCommerceService for image downloading
+            $enableImageSync = !empty($apiConfig['app_password']);
+            $wooService = new WooCommerceService(
+                $apiConfig['store_url'],
+                $apiConfig['consumer_key'],
+                $apiConfig['consumer_secret'],
+                $apiConfig['app_password'],
+                $enableImageSync,
+                $apiConfig['app_username'] ?? null,
+                $this->conn
+            );
+
             // Fetch variations from WooCommerce
             $url = rtrim($apiConfig['store_url'], '/') . "/wp-json/wc/v3/products/{$wooProductId}/variations";
 
@@ -538,8 +580,6 @@ class WebhookService
             $response = curl_exec($ch);
             $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
             $curlError = curl_error($ch);
-            curl_close($ch);
-
             if ($curlError) {
                 error_log("Webhook Debug - CURL Error: $curlError");
                 return;
@@ -566,9 +606,8 @@ class WebhookService
             error_log("Webhook Debug - Processing " . count($variations) . " variations");
 
             foreach ($variations as $wooVariation) {
-                $this->syncSingleVariation($productId, $wooVariation, $userId);
+                $this->syncSingleVariation($productId, $wooVariation, $userId, $wooService);
             }
-
         } catch (\Exception $e) {
             error_log("Error fetching variations from WooCommerce: " . $e->getMessage());
         }
@@ -588,9 +627,16 @@ class WebhookService
     /**
      * Sync a single variation from WooCommerce
      */
-    private function syncSingleVariation(int $productId, array $wooVariation, int $userId): void
+    private function syncSingleVariation(int $productId, array $wooVariation, int $userId, ?WooCommerceService $wooService = null): void
     {
         try {
+            $imagePath = null;
+            if ($wooService && !empty($wooVariation['image']['src'])) {
+                $imagePath = $wooService->downloadImageFromWooCommerce($wooVariation['image']['src'], 'variation-' . ($wooVariation['sku'] ?? $wooVariation['id']));
+            } elseif (!empty($wooVariation['image']['src'])) {
+                $imagePath = $wooVariation['image']['src'];
+            }
+
             $variationData = [
                 'woocommerce_variation_id' => $wooVariation['id'] ?? null,
                 'sku' => $wooVariation['sku'] ?? null,
@@ -606,8 +652,8 @@ class WebhookService
                 'width' => $this->toNumericOrNull($wooVariation['dimensions']['width'] ?? null),
                 'height' => $this->toNumericOrNull($wooVariation['dimensions']['height'] ?? null),
                 'shipping_class' => $wooVariation['shipping_class'] ?? null,
-                'image' => $wooVariation['image']['src'] ?? null,
-                'description' => $wooVariation['description'] ?? null,
+                'image' => $imagePath,
+                'description' => strip_tags($wooVariation['description'] ?? ''),
                 'enabled' => isset($wooVariation['status']) && $wooVariation['status'] === 'publish' ? 1 : 0
             ];
 
@@ -670,7 +716,6 @@ class WebhookService
                     error_log("Webhook Debug - Set " . count($variationAttributes) . " attributes for variation");
                 }
             }
-
         } catch (\Exception $e) {
             error_log("Error syncing single variation: " . $e->getMessage());
         }

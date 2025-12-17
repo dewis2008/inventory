@@ -83,6 +83,41 @@ class ProductController extends BaseController
     foreach ($products as &$product) {
       $product['woo_synced'] = $this->productModel->isWooSynced($userId, $product['id']);
       $product['woo_sync_info'] = $this->productModel->getWooSyncStatus($userId, $product['id']);
+
+      // Fetch variations if product is variable
+      if (isset($product['product_type']) && $product['product_type'] === 'variable') {
+        $product['variations'] = $this->attributeModel->getProductVariations($product['id']);
+      }
+
+      // Check if this product is a variation and adjust display
+      $variationInfo = $this->attributeModel->getVariationInfoByProduct($product['id'], $product['sku'], $userId);
+      if ($variationInfo && !isset($variationInfo['is_parent'])) {
+        $product['status'] = 'published';
+        // Get parent product's category
+        $parentProduct = $this->productModel->getProductById($userId, $variationInfo['parent_product_id']);
+        if ($parentProduct && !empty($parentProduct['category_id'])) {
+          $parentCategory = $this->categoryModel->getCategoryById($userId, $parentProduct['category_id']);
+          if ($parentCategory) {
+            $product['category_name'] = $parentCategory['name'];
+          }
+        }
+
+        // Get supplier from variation if set, otherwise inherit from parent
+        if (!empty($variationInfo['supplier_id'])) {
+          $varSupplier = $this->supplierModel->getSupplierById($userId, $variationInfo['supplier_id']);
+          if ($varSupplier) {
+            $product['supplier_name'] = $varSupplier['name'];
+            $product['supplier_id'] = $variationInfo['supplier_id'];
+          }
+        } elseif ($parentProduct && !empty($parentProduct['supplier_id'])) {
+          // Inherit supplier from parent if variation doesn't have one
+          $parentSupplier = $this->supplierModel->getSupplierById($userId, $parentProduct['supplier_id']);
+          if ($parentSupplier) {
+            $product['supplier_name'] = $parentSupplier['name'];
+            $product['supplier_id'] = $parentProduct['supplier_id'];
+          }
+        }
+      }
     }
     unset($product); // Break the reference
 
@@ -181,6 +216,19 @@ class ProductController extends BaseController
 
     if (!$product) {
       $this->redirectWithError("{$this->baseUrl}/products", 'Product not found');
+    }
+
+    // Check if this product's SKU corresponds to a variation
+    // If so, redirect to parent product edit with variations tab
+    $variationInfo = $this->attributeModel->getVariationInfoByProduct($id, $product['sku'], $userId);
+
+    if ($variationInfo && !isset($variationInfo['is_parent'])) {
+      // This is a variation child product - redirect to parent with variations tab
+      $parentId = $variationInfo['parent_product_id'];
+      $_SESSION['swal_info'] = true;
+      $_SESSION['swal_message'] = 'This is a variation product. Showing parent product with variations tab.';
+      $this->redirect("{$this->baseUrl}/products/edit/{$parentId}?tab=variations&variation_id={$variationInfo['id']}");
+      return;
     }
 
     if ($this->isPostRequest()) {
@@ -365,7 +413,6 @@ class ProductController extends BaseController
 
       ActivityLogger::log('product_variation', "Variation #{$variationId}", 'updated', null, $userId);
       $this->jsonSuccess(['variation_id' => $variationId], 'Variation updated successfully');
-
     } catch (Exception $e) {
       error_log("Error updating variation: " . $e->getMessage());
       $this->jsonError($e->getMessage(), 400);
@@ -391,6 +438,7 @@ class ProductController extends BaseController
   public function searchAjax()
   {
     $userId = $this->requireAuth();
+    $attributeModel = $this->attributeModel;
 
     $this->handleSearchAjax(
       $this->productModel,
@@ -402,10 +450,15 @@ class ProductController extends BaseController
       'getFilteredCount',
       'getAllProducts',
       'products',
-      function ($products, $model, $userId) {
+      function ($products, $model, $userId) use ($attributeModel) {
         // Add WooCommerce sync status to each product
         foreach ($products as &$product) {
           $product['woo_synced'] = $model->isWooSynced($userId, $product['id']);
+
+          // Fetch variations if product is variable
+          if (isset($product['product_type']) && $product['product_type'] === 'variable') {
+            $product['variations'] = $attributeModel->getProductVariations($product['id']);
+          }
         }
         unset($product); // Break the reference
         return $products;
@@ -563,6 +616,10 @@ class ProductController extends BaseController
     $short_description = trim($_POST[$prefix . 'short_description'] ?? $_POST['short_description'] ?? '');
     $brand = trim($_POST[$prefix . 'brand'] ?? $_POST['brand'] ?? '');
     $status = $_POST[$prefix . 'status'] ?? $_POST['status'] ?? 'active';
+
+    // Debug log for brand
+    error_log("ProductController - Brand received from form: '" . $brand . "' (prefix: '{$prefix}')");
+    error_log("ProductController - POST data keys: " . implode(', ', array_keys($_POST)));
 
     // For WooCommerce mode, use WooCommerce statuses
     if ($isWooMode) {

@@ -160,6 +160,7 @@ class VariableProductManager {
           width: variation.width,
           height: variation.height,
           shipping_class: variation.shipping_class,
+          supplier_id: variation.supplier_id,
           image: variation.image,
           description: variation.description,
         };
@@ -181,6 +182,21 @@ class VariableProductManager {
           enabledCheckbox.checked = variation.enabled == 1;
         }
 
+        // Show existing image preview if available
+        if (variation.image) {
+          const preview = lastVariation.querySelector(
+            ".variation-image-preview"
+          );
+          if (preview) {
+            preview.innerHTML = `
+              <img src="${variation.image}" style="max-width: 100px; max-height: 100px; border-radius: 4px; border: 1px solid #e2e8f0;">
+              <button type="button" onclick="variableProductManager.clearVariationImage(${variationId})" class="btn-sm" style="margin-left: 0.5rem; background: #ef4444; color: white;">
+                <i class="fas fa-times"></i>
+              </button>
+            `;
+          }
+        }
+
         // Add event listeners to attribute selects
         const attributeSelects = lastVariation.querySelectorAll(
           ".variation-attribute-select"
@@ -190,6 +206,16 @@ class VariableProductManager {
             this.updateVariationDescription(variationId);
           });
         });
+
+        // Add image upload handler
+        const imageUpload = lastVariation.querySelector(
+          ".variation-image-upload"
+        );
+        if (imageUpload) {
+          imageUpload.addEventListener("change", (e) =>
+            this.handleVariationImageUpload(e, variationId)
+          );
+        }
 
         // Update description
         this.updateVariationDescription(variationId);
@@ -210,14 +236,18 @@ class VariableProductManager {
   }
 
   showVariationCheckboxes() {
-    const checkboxes = document.querySelectorAll(".attribute-variation-checkbox");
+    const checkboxes = document.querySelectorAll(
+      ".attribute-variation-checkbox"
+    );
     checkboxes.forEach((checkbox) => {
       checkbox.style.display = "block";
     });
   }
 
   hideVariationCheckboxes() {
-    const checkboxes = document.querySelectorAll(".attribute-variation-checkbox");
+    const checkboxes = document.querySelectorAll(
+      ".attribute-variation-checkbox"
+    );
     checkboxes.forEach((checkbox) => {
       checkbox.style.display = "none";
       // Uncheck the checkbox when hiding
@@ -721,7 +751,9 @@ class VariableProductManager {
     }
 
     const variationHTML = `
-      <div class="variation-item" data-variation-id="${variationId}" ${dbVariationId ? `data-db-variation-id="${dbVariationId}"` : ''} style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; background: #ffffff;">
+      <div class="variation-item" data-variation-id="${variationId}" ${
+      dbVariationId ? `data-db-variation-id="${dbVariationId}"` : ""
+    } style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; background: #ffffff;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; cursor: pointer;" onclick="variableProductManager.toggleVariation(${variationId})">
           <h4 style="margin: 0; color: #1e293b;">
             <i class="fas fa-cube"></i> Variation #${variationId}
@@ -732,10 +764,14 @@ class VariableProductManager {
               <input type="checkbox" name="variations[${variationId}][enabled]" value="1" checked>
               Enabled
             </label>
-            ${dbVariationId ? `
+            ${
+              dbVariationId
+                ? `
             <button type="button" class="btn btn-sm" style="background: #10b981; color: white;" onclick="event.stopPropagation(); variableProductManager.saveVariation(${variationId})">
               <i class="fas fa-save"></i> Save
-            </button>` : ''}
+            </button>`
+                : ""
+            }
             <button type="button" class="btn-danger btn-sm" onclick="event.stopPropagation(); variableProductManager.removeVariation(${variationId})">
               <i class="fas fa-trash"></i>
             </button>
@@ -744,7 +780,11 @@ class VariableProductManager {
         </div>
 
         <div class="variation-content" style="display: block;">
-          ${dbVariationId ? `<input type="hidden" name="variations[${variationId}][id]" value="${dbVariationId}">` : ''}
+          ${
+            dbVariationId
+              ? `<input type="hidden" name="variations[${variationId}][id]" value="${dbVariationId}">`
+              : ""
+          }
           ${
             attributeFieldsHTML
               ? '<div class="form-row">' + attributeFieldsHTML + "</div>"
@@ -811,11 +851,13 @@ class VariableProductManager {
           <div class="form-row">
             <div class="form-group">
               <label>Shipping Class</label>
-              <input type="text" name="variations[${variationId}][shipping_class]" placeholder="e.g., standard, express">
+              ${this.renderShippingClassSelect(variationId)}
             </div>
             <div class="form-group">
-              <label>Variation Image URL</label>
-              <input type="text" name="variations[${variationId}][image]" placeholder="https://example.com/image.jpg">
+              <label>Variation Image</label>
+              <input type="file" name="variations[${variationId}][image_file]" accept="image/*" class="variation-image-upload" data-variation-id="${variationId}">
+              <input type="hidden" name="variations[${variationId}][image]" class="variation-image-url">
+              <div class="variation-image-preview" style="margin-top: 0.5rem;"></div>
             </div>
           </div>
 
@@ -845,6 +887,54 @@ class VariableProductManager {
     }
 
     this.updateVariationDescription(variationId);
+
+    // Add image upload handler
+    const imageUpload = variation.querySelector(".variation-image-upload");
+    if (imageUpload) {
+      imageUpload.addEventListener("change", (e) =>
+        this.handleVariationImageUpload(e, variationId)
+      );
+    }
+  }
+
+  handleVariationImageUpload(event, variationId) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const variation = document.querySelector(
+      `.variation-item[data-variation-id="${variationId}"]`
+    );
+    if (!variation) return;
+
+    const preview = variation.querySelector(".variation-image-preview");
+    const hiddenInput = variation.querySelector(".variation-image-url");
+
+    // Show preview
+    const reader = new FileReader();
+    reader.onload = function (e) {
+      preview.innerHTML = `
+        <img src="${e.target.result}" style="max-width: 100px; max-height: 100px; border-radius: 4px; border: 1px solid #e2e8f0;">
+        <button type="button" onclick="variableProductManager.clearVariationImage(${variationId})" class="btn-sm" style="margin-left: 0.5rem; background: #ef4444; color: white;">
+          <i class="fas fa-times"></i>
+        </button>
+      `;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  clearVariationImage(variationId) {
+    const variation = document.querySelector(
+      `.variation-item[data-variation-id="${variationId}"]`
+    );
+    if (!variation) return;
+
+    const fileInput = variation.querySelector(".variation-image-upload");
+    const preview = variation.querySelector(".variation-image-preview");
+    const hiddenInput = variation.querySelector(".variation-image-url");
+
+    if (fileInput) fileInput.value = "";
+    if (preview) preview.innerHTML = "";
+    if (hiddenInput) hiddenInput.value = "";
   }
 
   removeVariation(variationId) {
@@ -865,6 +955,49 @@ class VariableProductManager {
         </div>
       `;
     }
+  }
+
+  renderShippingClassSelect(variationId) {
+    // Check if shipping classes are available from the backend
+    if (
+      typeof window.shippingClasses !== "undefined" &&
+      window.shippingClasses.length > 0
+    ) {
+      let optionsHTML = '<option value="">No shipping class</option>';
+      window.shippingClasses.forEach((shippingClass) => {
+        // Handle both object and string formats
+        const value =
+          typeof shippingClass === "object"
+            ? shippingClass.slug || shippingClass.id
+            : shippingClass;
+        const label =
+          typeof shippingClass === "object"
+            ? shippingClass.name || shippingClass.slug
+            : shippingClass;
+        optionsHTML += `<option value="${value}">${label}</option>`;
+      });
+      return `<select name="variations[${variationId}][shipping_class]">${optionsHTML}</select>`;
+    } else {
+      // Fallback to text input if no shipping classes available
+      return `<input type="text" name="variations[${variationId}][shipping_class]" placeholder="e.g., standard, express">`;
+    }
+  }
+
+  renderSupplierSelect(variationId) {
+    if (typeof window.suppliers === "undefined" || !window.suppliers) {
+      return (
+        '<select name="variations[' +
+        variationId +
+        '][supplier_id]"><option value="">No suppliers available</option></select>'
+      );
+    }
+
+    let options = '<option value="">Select Supplier</option>';
+    window.suppliers.forEach((supplier) => {
+      options += `<option value="${supplier.id}">${supplier.name}</option>`;
+    });
+
+    return `<select name="variations[${variationId}][supplier_id]" class="variation-supplier-select">${options}</select>`;
   }
 
   toggleVariation(variationId) {
@@ -913,9 +1046,9 @@ class VariableProductManager {
     });
 
     if (descriptionElement) {
-      descriptionElement.textContent =
+      descriptionElement.innerHTML =
         description.length > 0
-          ? " - " + description.join(", ")
+          ? " - " + description.join(" | ")
           : " - Configure attributes below";
     }
   }
@@ -960,10 +1093,10 @@ class VariableProductManager {
 
     if (attributes.length === 0) {
       Swal.fire({
-        title: 'No Attributes Found',
+        title: "No Attributes Found",
         text: 'Please add at least one attribute marked as "Used for variations" before generating variations.',
-        icon: 'warning',
-        confirmButtonText: 'OK'
+        icon: "warning",
+        confirmButtonText: "OK",
       });
       return;
     }
@@ -976,13 +1109,13 @@ class VariableProductManager {
 
     if (totalCombinations > 50) {
       const result = await Swal.fire({
-        title: 'Large Number of Variations',
+        title: "Large Number of Variations",
         text: `This will generate ${totalCombinations} variations. This might take a moment. Continue?`,
-        icon: 'question',
+        icon: "question",
         showCancelButton: true,
-        confirmButtonText: 'Yes, continue',
-        cancelButtonText: 'Cancel',
-        reverseButtons: true
+        confirmButtonText: "Yes, continue",
+        cancelButtonText: "Cancel",
+        reverseButtons: true,
       });
 
       if (!result.isConfirmed) {
@@ -1004,12 +1137,14 @@ class VariableProductManager {
 
     // Show success message with SweetAlert
     Swal.fire({
-      title: 'Success!',
-      text: `Successfully generated ${combinations.length} variation${combinations.length !== 1 ? 's' : ''}!`,
-      icon: 'success',
-      confirmButtonText: 'OK',
+      title: "Success!",
+      text: `Successfully generated ${combinations.length} variation${
+        combinations.length !== 1 ? "s" : ""
+      }!`,
+      icon: "success",
+      confirmButtonText: "OK",
       timer: 3000,
-      timerProgressBar: true
+      timerProgressBar: true,
     });
   }
 
@@ -1046,10 +1181,10 @@ class VariableProductManager {
 
     if (!variationElement) {
       await Swal.fire({
-        title: 'Error',
-        text: 'Variation not found',
-        icon: 'error',
-        confirmButtonText: 'OK'
+        title: "Error",
+        text: "Variation not found",
+        icon: "error",
+        confirmButtonText: "OK",
       });
       return;
     }
@@ -1058,10 +1193,10 @@ class VariableProductManager {
 
     if (!dbVariationId) {
       await Swal.fire({
-        title: 'Error',
-        text: 'This variation has not been saved to the database yet. Please save the product first.',
-        icon: 'warning',
-        confirmButtonText: 'OK'
+        title: "Error",
+        text: "This variation has not been saved to the database yet. Please save the product first.",
+        icon: "warning",
+        confirmButtonText: "OK",
       });
       return;
     }
@@ -1069,71 +1204,121 @@ class VariableProductManager {
     // Collect variation data
     const variationData = {
       id: dbVariationId,
-      sku: variationElement.querySelector(`[name="variations[${variationId}][sku]"]`)?.value || '',
-      regular_price: variationElement.querySelector(`[name="variations[${variationId}][regular_price]"]`)?.value || '0',
-      sale_price: variationElement.querySelector(`[name="variations[${variationId}][sale_price]"]`)?.value || '',
-      stock_quantity: variationElement.querySelector(`[name="variations[${variationId}][stock_quantity]"]`)?.value || '0',
-      stock_status: variationElement.querySelector(`[name="variations[${variationId}][stock_status]"]`)?.value || 'instock',
-      backorders: variationElement.querySelector(`[name="variations[${variationId}][backorders]"]`)?.value || 'no',
-      weight: variationElement.querySelector(`[name="variations[${variationId}][weight]"]`)?.value || '',
-      length: variationElement.querySelector(`[name="variations[${variationId}][length]"]`)?.value || '',
-      width: variationElement.querySelector(`[name="variations[${variationId}][width]"]`)?.value || '',
-      height: variationElement.querySelector(`[name="variations[${variationId}][height]"]`)?.value || '',
-      shipping_class: variationElement.querySelector(`[name="variations[${variationId}][shipping_class]"]`)?.value || '',
-      image: variationElement.querySelector(`[name="variations[${variationId}][image]"]`)?.value || '',
-      description: variationElement.querySelector(`[name="variations[${variationId}][description]"]`)?.value || '',
-      enabled: variationElement.querySelector(`[name="variations[${variationId}][enabled]"]`)?.checked ? 1 : 0
+      sku:
+        variationElement.querySelector(
+          `[name="variations[${variationId}][sku]"]`
+        )?.value || "",
+      regular_price:
+        variationElement.querySelector(
+          `[name="variations[${variationId}][regular_price]"]`
+        )?.value || "0",
+      sale_price:
+        variationElement.querySelector(
+          `[name="variations[${variationId}][sale_price]"]`
+        )?.value || "",
+      stock_quantity:
+        variationElement.querySelector(
+          `[name="variations[${variationId}][stock_quantity]"]`
+        )?.value || "0",
+      stock_status:
+        variationElement.querySelector(
+          `[name="variations[${variationId}][stock_status]"]`
+        )?.value || "instock",
+      backorders:
+        variationElement.querySelector(
+          `[name="variations[${variationId}][backorders]"]`
+        )?.value || "no",
+      weight:
+        variationElement.querySelector(
+          `[name="variations[${variationId}][weight]"]`
+        )?.value || "",
+      length:
+        variationElement.querySelector(
+          `[name="variations[${variationId}][length]"]`
+        )?.value || "",
+      width:
+        variationElement.querySelector(
+          `[name="variations[${variationId}][width]"]`
+        )?.value || "",
+      height:
+        variationElement.querySelector(
+          `[name="variations[${variationId}][height]"]`
+        )?.value || "",
+      shipping_class:
+        variationElement.querySelector(
+          `[name="variations[${variationId}][shipping_class]"]`
+        )?.value || "",
+      image:
+        variationElement.querySelector(
+          `[name="variations[${variationId}][image]"]`
+        )?.value || "",
+      description:
+        variationElement.querySelector(
+          `[name="variations[${variationId}][description]"]`
+        )?.value || "",
+      enabled: variationElement.querySelector(
+        `[name="variations[${variationId}][enabled]"]`
+      )?.checked
+        ? 1
+        : 0,
     };
 
     // Collect attribute values
-    const attributeSelects = variationElement.querySelectorAll('.variation-attribute-select');
+    const attributeSelects = variationElement.querySelectorAll(
+      ".variation-attribute-select"
+    );
     const attributes = [];
-    attributeSelects.forEach(select => {
-      const attributeName = select.name.match(/\[attributes\]\[([^\]]+)\]/)?.[1];
+    attributeSelects.forEach((select) => {
+      const attributeName = select.name.match(
+        /\[attributes\]\[([^\]]+)\]/
+      )?.[1];
       if (attributeName && select.value) {
         attributes.push({
           name: attributeName,
-          value: select.value
+          value: select.value,
         });
       }
     });
     variationData.attributes = attributes;
 
     try {
-      const response = await fetch(`/inventory/public/products/variation/${dbVariationId}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(variationData)
-      });
+      const response = await fetch(
+        `/inventory/public/products/variation/${dbVariationId}`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(variationData),
+        }
+      );
 
       const result = await response.json();
 
       if (result.success) {
         await Swal.fire({
-          title: 'Success!',
-          text: 'Variation updated successfully',
-          icon: 'success',
-          confirmButtonText: 'OK',
+          title: "Success!",
+          text: "Variation updated successfully",
+          icon: "success",
+          confirmButtonText: "OK",
           timer: 2000,
-          timerProgressBar: true
+          timerProgressBar: true,
         });
       } else {
         await Swal.fire({
-          title: 'Error',
-          text: result.message || 'Failed to update variation',
-          icon: 'error',
-          confirmButtonText: 'OK'
+          title: "Error",
+          text: result.message || "Failed to update variation",
+          icon: "error",
+          confirmButtonText: "OK",
         });
       }
     } catch (error) {
-      console.error('Error saving variation:', error);
+      console.error("Error saving variation:", error);
       await Swal.fire({
-        title: 'Error',
-        text: 'An error occurred while saving the variation',
-        icon: 'error',
-        confirmButtonText: 'OK'
+        title: "Error",
+        text: "An error occurred while saving the variation",
+        icon: "error",
+        confirmButtonText: "OK",
       });
     }
   }

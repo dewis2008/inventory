@@ -132,15 +132,15 @@ class ProductAttribute
   public function createVariation($parentId, $data)
   {
     // Helper to convert empty strings to null for numeric fields
-    $toNumericOrNull = function($value) {
+    $toNumericOrNull = function ($value) {
       return ($value === '' || $value === null) ? null : $value;
     };
 
     $sql = "INSERT INTO product_variations
             (parent_id, woocommerce_variation_id, sku, price, regular_price, sale_price,
              sale_date_from, sale_date_to, stock_quantity, stock_status, manage_stock, backorders,
-             weight, length, width, height, shipping_class, image, description, enabled)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+             weight, length, width, height, shipping_class, supplier_id, image, description, enabled)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
     $stmt = $this->conn->prepare($sql);
     $stmt->execute([
@@ -161,6 +161,7 @@ class ProductAttribute
       $toNumericOrNull($data['width'] ?? null),
       $toNumericOrNull($data['height'] ?? null),
       $data['shipping_class'] ?? null,
+      $toNumericOrNull($data['supplier_id'] ?? null),
       $data['image'] ?? null,
       $data['description'] ?? null,
       $data['enabled'] ?? 1
@@ -330,7 +331,7 @@ class ProductAttribute
   public function updateVariation($variationId, $data)
   {
     // Helper to convert empty strings to null for numeric fields
-    $toNumericOrNull = function($value) {
+    $toNumericOrNull = function ($value) {
       return ($value === '' || $value === null) ? null : $value;
     };
 
@@ -340,7 +341,7 @@ class ProductAttribute
             pv.sale_date_from = ?, pv.sale_date_to = ?,
             pv.stock_quantity = ?, pv.stock_status = ?, pv.manage_stock = ?, pv.backorders = ?,
             pv.weight = ?, pv.length = ?, pv.width = ?, pv.height = ?, pv.shipping_class = ?,
-            pv.image = ?, pv.description = ?, pv.enabled = ?
+            pv.supplier_id = ?, pv.image = ?, pv.description = ?, pv.enabled = ?
             WHERE pv.id = ?
             AND p.user_id = (SELECT user_id FROM products WHERE id = pv.parent_id)";
 
@@ -361,6 +362,7 @@ class ProductAttribute
       $toNumericOrNull($data['width'] ?? null),
       $toNumericOrNull($data['height'] ?? null),
       $data['shipping_class'] ?? null,
+      $toNumericOrNull($data['supplier_id'] ?? null),
       $data['image'] ?? null,
       $data['description'] ?? null,
       $data['enabled'] ?? 1,
@@ -576,5 +578,55 @@ class ProductAttribute
         $attribute['value'] ?? null
       ]);
     }
+  }
+
+  /**
+   * Check if a product (by ID or SKU) corresponds to a variation
+   * Returns the variation data and parent product info if found
+   */
+  public function getVariationInfoByProduct($productId = null, $sku = null, $userId = null)
+  {
+    if (!$productId && !$sku) {
+      return null;
+    }
+
+    if (!$userId) {
+      return null; // userId is required for security
+    }
+
+    // First, check if there's a variation with matching SKU
+    if ($sku) {
+      $sql = "SELECT pv.*, p.id as parent_product_id, p.name as parent_name, p.user_id
+              FROM product_variations pv
+              JOIN products p ON pv.parent_id = p.id
+              WHERE pv.sku = ? AND p.user_id = ?";
+
+      $stmt = $this->conn->prepare($sql);
+      $stmt->execute([$sku, $userId]);
+
+      $variation = $stmt->fetch(PDO::FETCH_ASSOC);
+      if ($variation) {
+        $variation['attributes'] = $this->getVariationAttributes($variation['id']);
+        return $variation;
+      }
+    }
+
+    // If productId is provided, check if it's the parent of any variations
+    // This is less common but handles edge cases
+    if ($productId) {
+      $sql = "SELECT COUNT(*) 
+              FROM product_variations pv
+              JOIN products p ON pv.parent_id = p.id
+              WHERE pv.parent_id = ? AND p.user_id = ?";
+      $stmt = $this->conn->prepare($sql);
+      $stmt->execute([$productId, $userId]);
+      $hasVariations = $stmt->fetchColumn() > 0;
+
+      if ($hasVariations) {
+        return ['is_parent' => true, 'product_id' => $productId];
+      }
+    }
+
+    return null;
   }
 }

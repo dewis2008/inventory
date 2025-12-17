@@ -57,30 +57,12 @@ class Category
       $params[] = $searchTerm;
     }
 
-    // Apply filters
-    if ($filter) {
-      // Special case: if no filters are enabled, show no results
-      if (isset($filter['show_no_filters']) && $filter['show_no_filters']) {
-        $sql .= " AND 1=0";  // This will always return no results
-      } elseif (isset($filter['show_active']) || isset($filter['show_inactive'])) {
-        $conditions = [];
-        if (!empty($filter['show_active'])) {
-          $conditions[] = "c.status = 'active'";
-        }
-        if (!empty($filter['show_inactive'])) {
-          $conditions[] = "c.status = 'inactive'";
-        }
-        if ($conditions) {
-          $sql .= " AND (" . implode(" OR ", $conditions) . ")";
-        }
-      }
-    }
+    // Apply filters (status filtering removed)
 
     // Apply sorting
     if ($sort && is_array($sort) && !empty($sort['column']) && !empty($sort['direction'])) {
       $validColumns = [
         'name' => 'c.name',
-        'status' => 'c.status',
         'created_at' => 'c.created_at',
         'product_count' => $needsProductCountJoin ? 'product_count' : 'c.created_at'
       ];
@@ -122,24 +104,7 @@ class Category
       $params[] = $searchTerm;
     }
 
-    // Apply filters
-    if ($filter) {
-      // Special case: if no filters are enabled, show no results
-      if (isset($filter['show_no_filters']) && $filter['show_no_filters']) {
-        $sql .= " AND 1=0";  // This will always return no results
-      } elseif (isset($filter['show_active']) || isset($filter['show_inactive'])) {
-        $conditions = [];
-        if (!empty($filter['show_active'])) {
-          $conditions[] = "status = 'active'";
-        }
-        if (!empty($filter['show_inactive'])) {
-          $conditions[] = "status = 'inactive'";
-        }
-        if ($conditions) {
-          $sql .= " AND (" . implode(" OR ", $conditions) . ")";
-        }
-      }
-    }
+    // Apply filters (status filtering removed)
 
     $stmt = $this->conn->prepare($sql);
     $stmt->execute($params);
@@ -161,14 +126,14 @@ class Category
     return $stmt->fetch(\PDO::FETCH_ASSOC);
   }
 
-  public function addCategory($userId, $name, $description, $image = null, $status = 'active')
+  public function addCategory($userId, $name, $description, $image = null)
   {
     try {
       if (!$this->conn) {
         throw new Exception("Database connection not established");
       }
 
-      error_log("CategoryModel: Adding category - Name: $name, Description: $description, Status: $status");
+      error_log("CategoryModel: Adding category - Name: $name, Description: $description");
 
       // Start a transaction to prevent race conditions
       $this->conn->beginTransaction();
@@ -201,9 +166,9 @@ class Category
         }
 
         // Build INSERT query with user_id
-        $baseColumns = ['name', 'description', 'image', 'status'];
+        $baseColumns = ['name', 'description', 'image'];
         $columns = array_merge(['user_id'], $baseColumns);
-        $values = array_merge([$userId], [$name, $description, $image_path, $status]);
+        $values = array_merge([$userId], [$name, $description, $image_path]);
         $placeholders = str_repeat('?,', count($columns) - 1) . '?';
 
         $sql = "INSERT INTO categories (" . implode(', ', $columns) . ") VALUES ({$placeholders})";
@@ -242,7 +207,7 @@ class Category
     }
   }
 
-  public function updateCategory($userId, $id, $name, $description, $new_image, $status)
+  public function updateCategory($userId, $id, $name, $description, $new_image)
   {
     try {
       $current_category = $this->getCategoryById($userId, $id);
@@ -277,8 +242,8 @@ class Category
         }
       }
 
-      $sql = "UPDATE categories SET name = ?, description = ?, image = ?, status = ? WHERE id = ? AND user_id = ?";
-      $params = [$name, $description, $image_path, $status, $id, $userId];
+      $sql = "UPDATE categories SET name = ?, description = ?, image = ? WHERE id = ? AND user_id = ?";
+      $params = [$name, $description, $image_path, $id, $userId];
 
       $stmt = $this->conn->prepare($sql);
 
@@ -448,9 +413,9 @@ class Category
       }
 
       // Build INSERT query with user_id
-      $baseColumns = ['name', 'description', 'status'];
+      $baseColumns = ['name', 'description'];
       $columns = array_merge(['user_id'], $baseColumns);
-      $values = array_merge([$userId], [$name, $description, 'active']);
+      $values = array_merge([$userId], [$name, $description]);
       $placeholders = str_repeat('?,', count($columns) - 1) . '?';
 
       $sql = "INSERT INTO categories (" . implode(', ', $columns) . ") VALUES ({$placeholders})";

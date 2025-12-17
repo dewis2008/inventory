@@ -267,6 +267,12 @@ class WooCommerceController extends BaseController
         throw new Exception('Product not found');
       }
 
+      // Check if this product is a variation (should not be synced separately)
+      $variationInfo = $this->attributeModel->getVariationInfoByProduct($input['product_id'], $product['sku'], $userId);
+      if ($variationInfo && !isset($variationInfo['is_parent'])) {
+        throw new Exception('This is a variation product and cannot be synced separately. Sync the parent product instead.');
+      }
+
       // Get category details if product has a category
       $category = null;
       if (!empty($product['category_id'])) {
@@ -328,9 +334,17 @@ class WooCommerceController extends BaseController
 
       // Get all products with their categories
       $products = [];
+      $skippedVariations = [];
       foreach ($input['product_ids'] as $productId) {
         $product = $this->productModel->getProductById($userId, $productId);
         if ($product) {
+          // Check if this product is a variation (should not be synced separately)
+          $variationInfo = $this->attributeModel->getVariationInfoByProduct($productId, $product['sku'], $userId);
+          if ($variationInfo && !isset($variationInfo['is_parent'])) {
+            $skippedVariations[] = $product['name'];
+            continue; // Skip variations
+          }
+
           // Get category details if product has a category
           if (!empty($product['category_id'])) {
             $category = $this->categoryModel->getCategoryById($userId, $product['category_id']);
@@ -370,12 +384,18 @@ class WooCommerceController extends BaseController
         }
       }
 
+      $message = "Synced {$successCount} product(s), {$failCount} failed";
+      if (!empty($skippedVariations)) {
+        $message .= ". Skipped " . count($skippedVariations) . " variation product(s) (variations are synced with their parent product)";
+      }
+
       $this->jsonResponse([
         'success' => $failCount === 0,
-        'message' => "Synced {$successCount} product(s), {$failCount} failed",
+        'message' => $message,
         'total' => count($products),
         'success_count' => $successCount,
         'fail_count' => $failCount,
+        'skipped_variations' => count($skippedVariations),
         'details' => $results
       ]);
     } catch (Exception $e) {
@@ -425,8 +445,16 @@ class WooCommerceController extends BaseController
       $results = [];
       $successCount = 0;
       $failCount = 0;
+      $skippedVariations = [];
 
       foreach ($products as $product) {
+        // Check if this product is a variation (should not be synced separately)
+        $variationInfo = $this->attributeModel->getVariationInfoByProduct($product['id'], $product['sku'], $userId);
+        if ($variationInfo && !isset($variationInfo['is_parent'])) {
+          $skippedVariations[] = $product['name'];
+          continue; // Skip variations
+        }
+
         // Get category details if product has a category
         $category = null;
         if (!empty($product['category_id'])) {
@@ -448,12 +476,18 @@ class WooCommerceController extends BaseController
         }
       }
 
+      $message = "Synced {$successCount} product(s), {$failCount} failed";
+      if (!empty($skippedVariations)) {
+        $message .= ". Skipped " . count($skippedVariations) . " variation product(s) (variations are synced with their parent product)";
+      }
+
       $this->jsonResponse([
         'success' => $failCount === 0,
-        'message' => "Synced {$successCount} product(s), {$failCount} failed",
+        'message' => $message,
         'total' => count($products),
         'success_count' => $successCount,
         'fail_count' => $failCount,
+        'skipped_variations' => count($skippedVariations),
         'details' => $results
       ]);
     } catch (Exception $e) {
@@ -550,7 +584,7 @@ class WooCommerceController extends BaseController
           // Create category from WooCommerce
           $categoryData = [
             'name' => $categoryName,
-            'description' => $wooProduct['category_description'] ?? ''
+            'description' => strip_tags($wooProduct['category_description'] ?? '')
           ];
           $categoryResult = $this->categoryModel->createFromWooCommerce($userId, $categoryData);
           if ($categoryResult['success']) {
@@ -694,8 +728,8 @@ class WooCommerceController extends BaseController
           $productData = [
             'name' => $wooProduct->name ?? '',
             'sku' => $wooProduct->sku ?? '',
-            'description' => $wooProduct->description ?? '',
-            'short_description' => $wooProduct->short_description ?? '',
+            'description' => strip_tags($wooProduct->description ?? ''),
+            'short_description' => strip_tags($wooProduct->short_description ?? ''),
             'price' => $wooProduct->regular_price ?? 0,
             'sale_price' => !empty($wooProduct->sale_price) ? $wooProduct->sale_price : null,
             'stock' => $wooProduct->stock_quantity ?? 0,
@@ -772,7 +806,7 @@ class WooCommerceController extends BaseController
                 $categoryDescription = is_object($wooCategory) ? ($wooCategory->description ?? '') : ($wooCategory['description'] ?? '');
                 $categoryData = [
                   'name' => $categoryName,
-                  'description' => $categoryDescription
+                  'description' => strip_tags($categoryDescription)
                 ];
                 $categoryResult = $this->categoryModel->createFromWooCommerce($userId, $categoryData);
                 if ($categoryResult['success']) {

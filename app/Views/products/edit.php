@@ -82,6 +82,14 @@
             </div>
           </div>
 
+          <div class="form-row">
+            <div class="form-group">
+              <label>Brand</label>
+              <input type="text" name="woo_brand" value="<?php echo htmlspecialchars($product['brand'] ?? ''); ?>" maxlength="100" placeholder="Enter brand name (e.g., Nike, Apple)" data-woo-field="true">
+              <small class="form-text">Product brand (optional, will be synced to WooCommerce)</small>
+            </div>
+          </div>
+
           <div class="form-group">
             <label>Short Description</label>
             <textarea name="woo_short_description" rows="3" maxlength="1000" placeholder="Brief description for product listings" data-woo-field="true"><?php echo htmlspecialchars($product['short_description'] ?? ''); ?></textarea>
@@ -246,6 +254,21 @@
               <input type="number" name="woo_low_stock_amount" value="<?php echo htmlspecialchars($product['low_stock_amount'] ?? ''); ?>" min="0" max="999999" placeholder="Leave empty for default" data-woo-field="true">
               <small class="form-text">Alert when stock falls below this number (overrides global setting)</small>
             </div>
+            <div class="form-group">
+              <label>Supplier</label>
+              <select name="woo_supplier" data-woo-field="true">
+                <option value="">Select Supplier</option>
+                <?php foreach ($suppliers as $supplier): ?>
+                  <option value="<?php echo htmlspecialchars($supplier['id']); ?>" <?php echo ($supplier['id'] == $product['supplier_id']) ? 'selected' : ''; ?>>
+                    <?php echo htmlspecialchars($supplier['name']); ?>
+                  </option>
+                <?php endforeach; ?>
+              </select>
+              <small class="form-text">Product supplier (optional)</small>
+            </div>
+          </div>
+
+          <div class="form-row">
             <div class="form-group">
               <label>
                 <input type="checkbox" name="woo_enable_low_stock_alert" value="1" <?php echo (!empty($product['enable_low_stock_alert'])) ? 'checked' : ''; ?> data-woo-field="true">
@@ -444,8 +467,8 @@
               <small class="form-text">Product category (required)</small>
             </div>
             <div class="form-group">
-              <label>Supplier *</label>
-              <select name="reg_supplier" required data-regular-field="true">
+              <label>Supplier</label>
+              <select name="reg_supplier" data-regular-field="true">
                 <option value="">Select Supplier</option>
                 <?php foreach ($suppliers as $supplier): ?>
                   <option value="<?php echo htmlspecialchars($supplier['id']); ?>" <?php echo ($supplier['id'] == $product['supplier_id']) ? 'selected' : ''; ?>>
@@ -453,7 +476,7 @@
                   </option>
                 <?php endforeach; ?>
               </select>
-              <small class="form-text">Product supplier (required)</small>
+              <small class="form-text">Product supplier (optional)</small>
             </div>
           </div>
 
@@ -574,6 +597,14 @@
   <?php if (!empty($productVariations)): ?>
     window.productVariations = <?php echo json_encode($productVariations); ?>;
   <?php endif; ?>
+
+  <?php if (!empty($shippingClasses)): ?>
+    window.shippingClasses = <?php echo json_encode($shippingClasses); ?>;
+  <?php endif; ?>
+
+  <?php if (!empty($suppliers)): ?>
+    window.suppliers = <?php echo json_encode($suppliers); ?>;
+  <?php endif; ?>
 </script>
 <script src="<?php echo $baseUrl; ?>/js/form-validation-helpers.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/delete-handler.js"></script>
@@ -619,6 +650,7 @@
       const wooRegularPrice = formData.get('woo_regular_price');
       const wooStockQty = formData.get('woo_stock_quantity');
       const wooSalePrice = formData.get('woo_sale_price');
+      const wooProductType = formData.get('woo_type');
 
       // Validate product name
       if (!wooName || wooName.length < 2) {
@@ -640,14 +672,16 @@
         return false;
       }
 
-      // Validate regular price
-      if (!wooRegularPrice || parseFloat(wooRegularPrice) <= 0) {
-        showValidationError('Regular price is required and must be greater than 0', 'woo_regular_price');
-        return false;
-      }
-      if (parseFloat(wooRegularPrice) > 99999) {
-        showValidationError('Regular price must not exceed 99,999', 'woo_regular_price');
-        return false;
+      // Validate regular price only for simple products (not for variable products)
+      if (wooProductType !== 'variable') {
+        if (!wooRegularPrice || parseFloat(wooRegularPrice) <= 0) {
+          showValidationError('Regular price is required and must be greater than 0', 'woo_regular_price');
+          return false;
+        }
+        if (parseFloat(wooRegularPrice) > 99999) {
+          showValidationError('Regular price must not exceed 99,999', 'woo_regular_price');
+          return false;
+        }
       }
 
       // Validate sale price if provided
@@ -713,12 +747,6 @@
         return false;
       }
 
-      // Validate supplier
-      if (!regSupplier) {
-        showValidationError('Please select a supplier', 'reg_supplier');
-        return false;
-      }
-
       // Validate price
       if (!regPrice || parseFloat(regPrice) < 0.01) {
         showValidationError('Price is required and must be at least 0.01', 'reg_price');
@@ -752,6 +780,107 @@
     form.submit();
     return false;
   }
+
+  // Handle URL parameters for auto-opening tabs
+  document.addEventListener('DOMContentLoaded', function() {
+    const urlParams = new URLSearchParams(window.location.search);
+    const tab = urlParams.get('tab');
+    const variationId = urlParams.get('variation_id');
+
+    // Handle product type change to show/hide pricing tab
+    const productTypeSelect = document.querySelector('select[name="woo_type"]');
+    const pricingTabBtn = Array.from(document.querySelectorAll('.tab-btn')).find(btn =>
+      btn.textContent.trim().includes('Pricing'));
+    const pricingTab = document.getElementById('woo-pricing');
+    const regularPriceInput = document.querySelector('input[name="woo_regular_price"]');
+
+    function handleProductTypeChange(productType) {
+      if (productType === 'variable') {
+        // Hide pricing tab for variable products
+        if (pricingTabBtn) {
+          pricingTabBtn.style.display = 'none';
+        }
+        // If pricing tab is active, switch to general tab
+        if (pricingTab && pricingTab.classList.contains('active')) {
+          const generalTabBtn = document.querySelector('[onclick*="woo-general"]');
+          if (generalTabBtn) {
+            generalTabBtn.click();
+          }
+        }
+        // Remove required attribute and set default value for pricing fields
+        if (regularPriceInput) {
+          regularPriceInput.removeAttribute('required');
+          if (!regularPriceInput.value || regularPriceInput.value === '0') {
+            regularPriceInput.value = '0';
+          }
+        }
+      } else {
+        // Show pricing tab for simple products
+        if (pricingTabBtn) {
+          pricingTabBtn.style.display = '';
+        }
+        // Restore required attribute for pricing fields
+        if (regularPriceInput) {
+          regularPriceInput.setAttribute('required', 'required');
+        }
+      }
+    }
+
+    // Listen for product type changes
+    if (productTypeSelect) {
+      // Check initial state
+      handleProductTypeChange(productTypeSelect.value);
+
+      // Add change listener
+      productTypeSelect.addEventListener('change', function() {
+        handleProductTypeChange(this.value);
+      });
+    }
+
+    if (tab === 'variations') {
+      // Wait for variable product manager to initialize
+      setTimeout(function() {
+        // Find the variations tab button (it has "Variations" text and tab-btn class)
+        const variationsTabBtn = document.querySelector('.tab-btn[onclick*="variations-tab"]') ||
+          Array.from(document.querySelectorAll('.tab-btn')).find(btn =>
+            btn.textContent.trim().includes('Variations'));
+
+        if (variationsTabBtn) {
+          console.log('Found variations tab button, clicking it');
+          variationsTabBtn.click();
+
+          // If a specific variation ID is provided, scroll to and highlight it
+          if (variationId) {
+            setTimeout(function() {
+              // Try both data-db-variation-id and data-variation-id
+              let variationRow = document.querySelector(`[data-db-variation-id="${variationId}"]`);
+              if (!variationRow) {
+                variationRow = document.querySelector(`[data-variation-id="${variationId}"]`);
+              }
+
+              if (variationRow) {
+                variationRow.scrollIntoView({
+                  behavior: 'smooth',
+                  block: 'center'
+                });
+                variationRow.style.backgroundColor = '#fff3cd';
+                variationRow.style.border = '2px solid #ffc107';
+                setTimeout(() => {
+                  variationRow.style.transition = 'all 2s ease';
+                  variationRow.style.backgroundColor = '';
+                  variationRow.style.border = '1px solid #e2e8f0';
+                }, 1500);
+              } else {
+                console.log('Variation row not found for ID:', variationId);
+              }
+            }, 800);
+          }
+        } else {
+          console.log('Variations tab button not found');
+        }
+      }, 1000);
+    }
+  });
 </script>
 <script src="<?php echo $baseUrl; ?>/js/gallery-manager.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/variable-product-manager.js"></script>

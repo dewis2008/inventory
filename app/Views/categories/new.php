@@ -47,15 +47,6 @@
       <small class="form-text">Max file size: 5MB, Min dimensions: 50x50px</small>
     </div>
 
-    <div class="form-group">
-      <label for="status">Status</label>
-      <select name="status" id="status" required>
-        <option value="active" selected>Active</option>
-        <option value="inactive">Inactive</option>
-      </select>
-      <small class="form-text">Set category status</small>
-    </div>
-
     <div class="form-actions">
       <button type="button" class="btn btn-cancel"
         onclick="window.location.href='/inventory/public/categories'">
@@ -235,8 +226,7 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
     console.log('Submitting form with data:', {
       name: formData.get('name'),
       description: formData.get('description'),
-      image: formData.get('image')?.name || 'No image',
-      status: formData.get('status')
+      image: formData.get('image')?.name || 'No image'
     });
 
     // Set submitting flag and disable form elements

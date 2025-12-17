@@ -66,26 +66,7 @@ require_once __DIR__ . '/../layouts/header.php';
         </div>
       </div>
 
-      <!-- Filters in mobile drawer -->
-      <div class="mobile-drawer-section">
-        <h4><i class="fas fa-filter"></i> Filters</h4>
-        <div class="mobile-filter-options">
-          <label class="checkbox-wrapper">
-            <input type="checkbox" id="mobile-show-active" <?php echo $filter['show_active'] ? 'checked' : ''; ?>>
-            Show Active Categories
-          </label>
-          <label class="checkbox-wrapper">
-            <input type="checkbox" id="mobile-show-inactive" <?php echo $filter['show_inactive'] ? 'checked' : ''; ?>>
-            Show Inactive Categories
-          </label>
-          <button id="mobile-apply-filters" class="btn btn-primary btn-block" disabled>
-            <i class="fas fa-check"></i> Apply Filters
-          </button>
-          <button id="mobile-clear-filters" class="btn btn-small btn-block">
-            <i class="fas fa-times"></i> Clear Filters
-          </button>
-        </div>
-      </div>
+
 
       <!-- Sort in mobile drawer -->
       <div class="mobile-drawer-section" id="mobile-sort-controls" style="<?php echo (empty($categories) || count($categories) === 0) ? 'display: none;' : 'display: block;'; ?>">
@@ -95,8 +76,6 @@ require_once __DIR__ . '/../layouts/header.php';
           <option value="name-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Name (Z-A)</option>
           <option value="product_count-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'product_count' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Products (Low to High)</option>
           <option value="product_count-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'product_count' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Products (High to Low)</option>
-          <option value="status-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Status (A-Z)</option>
-          <option value="status-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Status (Z-A)</option>
         </select>
       </div>
     </div>
@@ -144,45 +123,7 @@ require_once __DIR__ . '/../layouts/header.php';
           <i class="fas fa-th"></i>
         </button>
       </div>
-      <div class="filter-section">
-        <div class="filter-dropdown-wrapper">
-          <button class="btn btn-icon" id="filter-toggle">
-            <i class="fas fa-filter"></i>
-          </button>
 
-          <div class="filter-dropdown" id="filter-dropdown">
-            <div class="filter-options">
-              <!-- Active checkbox -->
-              <label class="checkbox-wrapper">
-                <input type="checkbox" id="show-active" <?= $filter['show_active'] ? 'checked' : '' ?>>
-                Show Active Categories
-              </label>
-
-              <!-- Inactive checkbox -->
-              <label class="checkbox-wrapper">
-                <input type="checkbox" id="show-inactive" <?= $filter['show_inactive'] ? 'checked' : '' ?>>
-                Show Inactive Categories
-              </label>
-
-              <!-- Apply button -->
-              <button id="apply-filters" class="btn btn-primary" disabled>
-                <i class="fas fa-check"></i> Apply Filters
-              </button>
-
-              <!-- Clear button -->
-              <button id="clear-filters" class="btn btn-small">
-                <i class="fas fa-times"></i> Clear Filters
-              </button>
-            </div>
-          </div>
-        </div>
-        <div class="filter-status-indicator" id="filter-status">
-          <span class="filter-badge">Filtered</span>
-          <button class="btn btn-small reset-filter" id="quick-reset-filter">
-            <i class="fas fa-undo"></i> Reset
-          </button>
-        </div>
-      </div>
       <!-- Sort dropdown for both views -->
       <div class="sort-dropdown" id="sort-controls" style="<?php echo (empty($categories) || count($categories) === 0) ? 'display: none;' : 'display: flex;'; ?>">
         <label for="sort-select">Sort by:</label>
@@ -191,8 +132,6 @@ require_once __DIR__ . '/../layouts/header.php';
           <option value="name-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'name' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Name (Z-A)</option>
           <option value="product_count-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'product_count' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Products (Low to High)</option>
           <option value="product_count-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'product_count' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Products (High to Low)</option>
-          <option value="status-asc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'asc') ? 'selected' : ''; ?>>Status (A-Z)</option>
-          <option value="status-desc" <?php echo (isset($_GET['sort_column']) && $_GET['sort_column'] === 'status' && $_GET['sort_direction'] === 'desc') ? 'selected' : ''; ?>>Status (Z-A)</option>
         </select>
       </div>
     </div>
@@ -236,15 +175,12 @@ require_once __DIR__ . '/../layouts/header.php';
               <th>
                 Products
               </th>
-              <th>
-                Status
-              </th>
               <th>Actions</th>
             </tr>
           </thead>
           <tbody>
             <?php foreach ($categories as $category): ?>
-              <tr data-category-id="<?php echo $category['id']; ?>" class="<?php echo ($category['status'] ?? 'active') === 'inactive' ? 'inactive' : ''; ?>">
+              <tr data-category-id="<?php echo $category['id']; ?>">
                 <td class="category-image">
                   <?php
                   $imageUrl = !empty($category['image']) ? htmlspecialchars($category['image']) : 'https://placehold.co/300x300';
@@ -262,11 +198,6 @@ require_once __DIR__ . '/../layouts/header.php';
                 <td class="product-count-cell">
                   <span class="product-count">
                     <i class="fas fa-box"></i> <?php echo $category['product_count']; ?>
-                  </span>
-                </td>
-                <td>
-                  <span class="status-badge <?php echo htmlspecialchars($category['status'] ?? 'active'); ?>">
-                    <?php echo ucfirst(htmlspecialchars($category['status'] ?? 'active')); ?>
                   </span>
                 </td>
                 <td>
@@ -288,7 +219,7 @@ require_once __DIR__ . '/../layouts/header.php';
       <!-- Grid View -->
       <div class="categories-grid" id="grid-view" style="display: none;">
         <?php foreach ($categories as $category): ?>
-          <div class="category-card <?php echo ($category['status'] ?? 'active') === 'inactive' ? 'inactive' : ''; ?>"
+          <div class="category-card"
             data-category-id="<?php echo $category['id']; ?>">
             <div class="category-image">
               <?php
@@ -305,11 +236,6 @@ require_once __DIR__ . '/../layouts/header.php';
             <div class="category-info">
               <h3><?php echo htmlspecialchars($category['name']); ?></h3>
               <p><?php echo htmlspecialchars($category['description']); ?></p>
-              <div class="category-meta">
-                <span class="status-badge <?php echo htmlspecialchars($category['status'] ?? 'active'); ?>">
-                  <?php echo ucfirst(htmlspecialchars($category['status'] ?? 'active')); ?>
-                </span>
-              </div>
               <p class="product-count">Products: <?php echo htmlspecialchars($category['product_count']); ?></p>
               <div class="categories-actions">
                 <button class="btn btn-small category-details-btn" data-category-id="<?php echo $category['id']; ?>">
@@ -363,9 +289,6 @@ require_once __DIR__ . '/../layouts/header.php';
 
 <!-- Add form for filter submission, similar to products page -->
 <form action="/inventory/public/categories" method="GET" id="filter-form">
-  <input type="hidden" name="show_active" id="show_active_input" value="<?= $filter['show_active'] ? '1' : '0' ?>">
-  <input type="hidden" name="show_inactive" id="show_inactive_input" value="<?= $filter['show_inactive'] ? '1' : '0' ?>">
-
   <?php if (!empty($search)): ?>
     <input type="hidden" name="q" value="<?= htmlspecialchars($search) ?>">
   <?php endif; ?>
@@ -604,7 +527,7 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
                 'https://placehold.co/300x300';
 
               return `
-              <tr data-category-id="${category.id}" class="${category.status === 'inactive' ? 'inactive' : ''}">
+              <tr data-category-id="${category.id}">
                 <td class="category-image">
                   <img src="${imageUrl}" alt="${category.name}" onerror="this.src='https://placehold.co/300x300'">
                 </td>
@@ -613,11 +536,6 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
                 <td class="product-count-cell">
                   <span class="product-count">
                     <i class="fas fa-box"></i> ${category.product_count || 0}
-                  </span>
-                </td>
-                <td>
-                  <span class="status-badge ${category.status}">
-                    ${category.status.charAt(0).toUpperCase() + category.status.slice(1)}
                   </span>
                 </td>
                 <td>
@@ -649,18 +567,13 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
                 'https://placehold.co/300x300';
 
               return `
-        <div class="category-card ${category.status === 'inactive' ? 'inactive' : ''}" data-category-id="${category.id}">
+        <div class="category-card" data-category-id="${category.id}">
           <div class="category-image">
             <img src="${imageUrl}" alt="${category.name}" onerror="this.src='https://placehold.co/300x300'">
           </div>
           <div class="category-info">
             <h3>${category.name}</h3>
             <p>${category.description || 'No description'}</p>
-            <div class="category-meta">
-              <span class="status-badge ${category.status}">
-                ${category.status.charAt(0).toUpperCase() + category.status.slice(1)}
-              </span>
-            </div>
             <p class="product-count"><i class="fas fa-box"></i> ${category.product_count || 0} products</p>
             <div class="categories-actions">
               <button class="btn btn-small category-details-btn" data-category-id="${category.id}">
@@ -758,56 +671,35 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
   });
 </script>
 
-<script>
-  document.addEventListener('DOMContentLoaded', function() {
-    // Clear filters button handler
-    const clearFiltersButton = document.getElementById('clear-filters');
-    if (clearFiltersButton) {
-      clearFiltersButton.addEventListener('click', function() {
-        document.getElementById('show_active_input').value = '1';
-        document.getElementById('show_inactive_input').value = '1';
-        document.getElementById('filter-form').submit();
-      });
-    }
 
-    // Quick reset filter button handler
-    const quickResetButton = document.getElementById('quick-reset-filter');
-    if (quickResetButton) {
-      quickResetButton.addEventListener('click', function() {
-        document.getElementById('show_active_input').value = '1';
-        document.getElementById('show_inactive_input').value = '1';
-        document.getElementById('filter-form').submit();
-      });
-    }
-  });
 
-  // Check if we need to show the empty state immediately (if there are no categories)
-  if (document.querySelectorAll('.categories-table tbody tr, .category-card').length === 0) {
-    const noResultsMsg = document.querySelector('.no-results-message');
-    const sortControls = document.getElementById('sort-controls');
-    const gridSortControls = document.getElementById('grid-sort-controls');
-    const paginationControls = document.querySelector('.pagination-controls');
-    const selectionToolbar = document.querySelector('.selection-toolbar');
-    const tableActions = document.querySelector('.table-actions');
+// Check if we need to show the empty state immediately (if there are no categories)
+if (document.querySelectorAll('.categories-table tbody tr, .category-card').length === 0) {
+const noResultsMsg = document.querySelector('.no-results-message');
+const sortControls = document.getElementById('sort-controls');
+const gridSortControls = document.getElementById('grid-sort-controls');
+const paginationControls = document.querySelector('.pagination-controls');
+const selectionToolbar = document.querySelector('.selection-toolbar');
+const tableActions = document.querySelector('.table-actions');
 
-    if (noResultsMsg) {
-      noResultsMsg.style.display = 'block';
+if (noResultsMsg) {
+noResultsMsg.style.display = 'block';
 
-      // Hide both table and grid views
-      const tableView = document.getElementById('table-view');
-      const gridView = document.getElementById('grid-view');
-      if (tableView) tableView.style.display = 'none';
-      if (gridView) gridView.style.display = 'none';
+// Hide both table and grid views
+const tableView = document.getElementById('table-view');
+const gridView = document.getElementById('grid-view');
+if (tableView) tableView.style.display = 'none';
+if (gridView) gridView.style.display = 'none';
 
-      // Hide sort controls, pagination, and toolbars when no categories exist
-      // NOTE: We keep header actions visible as requested
-      if (sortControls) sortControls.style.display = 'none';
-      if (gridSortControls) gridSortControls.style.display = 'none';
-      if (paginationControls) paginationControls.style.display = 'none';
-      if (selectionToolbar) selectionToolbar.style.display = 'none';
-      if (tableActions) tableActions.style.display = 'none';
-    }
-  }
+// Hide sort controls, pagination, and toolbars when no categories exist
+// NOTE: We keep header actions visible as requested
+if (sortControls) sortControls.style.display = 'none';
+if (gridSortControls) gridSortControls.style.display = 'none';
+if (paginationControls) paginationControls.style.display = 'none';
+if (selectionToolbar) selectionToolbar.style.display = 'none';
+if (tableActions) tableActions.style.display = 'none';
+}
+}
 </script>
 
 <script>
@@ -995,7 +887,6 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
           <div class="category-info-section">
             <div class="category-header">
               <h3>${category.name}</h3>
-              <span class="status-badge ${category.status}">${category.status.charAt(0).toUpperCase() + category.status.slice(1)}</span>
             </div>
             
             <div class="category-meta-grid">
