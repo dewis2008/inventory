@@ -347,6 +347,11 @@ class WooCommerceService
           error_log("WARNING: Product image may have failed to upload for: " . $product['name'] . " (WooCommerce ID: " . $targetWooId . ")");
         }
 
+        // If variable product, sync variations
+        if ($product['product_type'] === 'variable' && $this->attributeModel && !empty($product['id'])) {
+          $this->syncProductVariations($product['id'], $targetWooId);
+        }
+
         return [
           'success' => true,
           'message' => 'Product updated in WooCommerce',
@@ -369,10 +374,17 @@ class WooCommerceService
           error_log("WARNING: Product image may have failed to upload for: " . $product['name'] . " (WooCommerce ID: " . ($result->id ?? 'unknown') . ")");
         }
 
+        $wooId = $result->id ?? null;
+
+        // If variable product, sync variations
+        if ($wooId && $product['product_type'] === 'variable' && $this->attributeModel && !empty($product['id'])) {
+          $this->syncProductVariations($product['id'], $wooId);
+        }
+
         return [
           'success' => true,
           'message' => 'Product created in WooCommerce',
-          'woo_id' => $result->id ?? null,
+          'woo_id' => $wooId,
           'action' => 'created'
         ];
       }
@@ -1353,5 +1365,171 @@ class WooCommerceService
     }
 
     return $results;
+  }
+
+  /**
+   * Sync product variations to WooCommerce
+   * Syncs all variations for a variable product
+   *
+   * @param int $productId Local product ID
+   * @param int $wooProductId WooCommerce product ID
+   * @return array Result with success status
+   */
+  public function syncProductVariations($productId, $wooProductId)
+  {
+    if (!$this->attributeModel) {
+      error_log("AttributeModel not initialized - cannot sync variations");
+      return ['success' => false, 'message' => 'AttributeModel not initialized'];
+    }
+
+    try {
+      error_log("Syncing variations for product ID: {$productId} to WooCommerce ID: {$wooProductId}");
+
+      // Get all variations from local database
+      $variations = $this->attributeModel->getProductVariations($productId);
+
+      if (empty($variations)) {
+        error_log("No variations found for product ID: {$productId}");
+        return ['success' => true, 'message' => 'No variations to sync'];
+      }
+
+      error_log("Found " . count($variations) . " variations to sync");
+
+      $syncedCount = 0;
+      $errors = [];
+
+      foreach ($variations as $variation) {
+        try {
+          $variationData = [
+            'sku' => $variation['sku'] ?? '',
+            'regular_price' => (string)($variation['regular_price'] ?? '0'),
+            'sale_price' => !empty($variation['sale_price']) ? (string)$variation['sale_price'] : '',
+            'stock_quantity' => (int)($variation['stock_quantity'] ?? 0),
+            'stock_status' => $variation['stock_status'] ?? 'instock',
+            'manage_stock' => !empty($variation['manage_stock']),
+            'weight' => !empty($variation['weight']) ? (string)$variation['weight'] : '',
+            'dimensions' => [
+              'length' => !empty($variation['length']) ? (string)$variation['length'] : '',
+              'width' => !empty($variation['width']) ? (string)$variation['width'] : '',
+              'height' => !empty($variation['height']) ? (string)$variation['height'] : ''
+            ],
+            'description' => $variation['description'] ?? '',
+            'status' => !empty($variation['enabled']) ? 'publish' : 'private'
+          ];
+
+          // Add image if available
+          if (!empty($variation['image']) && $this->enableImageSync) {
+            $imageData = $this->prepareProductImage($variation['image'], 'Variation Image');
+            if ($imageData) {
+              $variationData['image'] = $imageData;
+            }
+          }
+
+          // Add attributes for this variation
+          if (!empty($variation['attributes']) && is_array($variation['attributes'])) {
+            $wooAttributes = [];
+            foreach ($variation['attributes'] as $attr) {
+              $wooAttributes[] = [
+                'name' => $attr['attribute_name'] ?? '',
+                'option' => $attr['value'] ?? $attr['term_name'] ?? ''
+              ];
+            }
+            $variationData['attributes'] = $wooAttributes;
+          }
+
+          // Check if variation already exists in WooCommerce
+          $wooVariationId = $variation['woocommerce_variation_id'] ?? null;
+
+          if ($wooVariationId) {
+            try {
+              // Update existing variation
+              $this->client->put("products/{$wooProductId}/variations/{$wooVariationId}", $variationData);
+              error_log("Updated variation ID: {$wooVariationId}");
+              $syncedCount++;
+            } catch (\Exception $e) {
+              // If variation doesn't exist, create it
+              error_log("Variation {$wooVariationId} not found, creating new one: " . $e->getMessage());
+              $result = $this->client->post("products/{$wooProductId}/variations", $variationData);
+              $newWooVariationId = $result->id ?? null;
+
+              if ($newWooVariationId) {
+                // Update local database with new WooCommerce variation ID
+                $this->attributeModel->updateVariation($variation['id'], [
+                  'woocommerce_variation_id' => $newWooVariationId,
+                  'sku' => $variation['sku'],
+                  'price' => $variation['price'],
+                  'regular_price' => $variation['regular_price'],
+                  'sale_price' => $variation['sale_price'],
+                  'stock_quantity' => $variation['stock_quantity'],
+                  'stock_status' => $variation['stock_status'],
+                  'manage_stock' => $variation['manage_stock'],
+                  'weight' => $variation['weight'],
+                  'length' => $variation['length'],
+                  'width' => $variation['width'],
+                  'height' => $variation['height'],
+                  'image' => $variation['image'],
+                  'description' => $variation['description'],
+                  'enabled' => $variation['enabled']
+                ]);
+                error_log("Created new variation with WooCommerce ID: {$newWooVariationId}");
+                $syncedCount++;
+              }
+            }
+          } else {
+            // Create new variation
+            $result = $this->client->post("products/{$wooProductId}/variations", $variationData);
+            $newWooVariationId = $result->id ?? null;
+
+            if ($newWooVariationId) {
+              // Update local database with new WooCommerce variation ID
+              $this->attributeModel->updateVariation($variation['id'], [
+                'woocommerce_variation_id' => $newWooVariationId,
+                'sku' => $variation['sku'],
+                'price' => $variation['price'],
+                'regular_price' => $variation['regular_price'],
+                'sale_price' => $variation['sale_price'],
+                'stock_quantity' => $variation['stock_quantity'],
+                'stock_status' => $variation['stock_status'],
+                'manage_stock' => $variation['manage_stock'],
+                'weight' => $variation['weight'],
+                'length' => $variation['length'],
+                'width' => $variation['width'],
+                'height' => $variation['height'],
+                'image' => $variation['image'],
+                'description' => $variation['description'],
+                'enabled' => $variation['enabled']
+              ]);
+              error_log("Created new variation with WooCommerce ID: {$newWooVariationId}");
+              $syncedCount++;
+            }
+          }
+        } catch (\Exception $e) {
+          $errorMsg = "Failed to sync variation " . ($variation['id'] ?? 'unknown') . ": " . $e->getMessage();
+          error_log($errorMsg);
+          $errors[] = $errorMsg;
+        }
+      }
+
+      $message = "Synced {$syncedCount} of " . count($variations) . " variations";
+      if (!empty($errors)) {
+        $message .= " with " . count($errors) . " errors";
+      }
+
+      error_log($message);
+
+      return [
+        'success' => $syncedCount > 0,
+        'message' => $message,
+        'synced_count' => $syncedCount,
+        'total_count' => count($variations),
+        'errors' => $errors
+      ];
+    } catch (\Exception $e) {
+      error_log("Error syncing variations: " . $e->getMessage());
+      return [
+        'success' => false,
+        'message' => 'Failed to sync variations: ' . $e->getMessage()
+      ];
+    }
   }
 }

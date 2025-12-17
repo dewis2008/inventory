@@ -131,11 +131,16 @@ class ProductAttribute
    */
   public function createVariation($parentId, $data)
   {
-    $sql = "INSERT INTO product_variations 
-            (parent_id, woocommerce_variation_id, sku, price, regular_price, sale_price, 
-             sale_date_from, sale_date_to, stock_quantity, stock_status, manage_stock, 
-             weight, length, width, height, image, description, enabled) 
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+    // Helper to convert empty strings to null for numeric fields
+    $toNumericOrNull = function($value) {
+      return ($value === '' || $value === null) ? null : $value;
+    };
+
+    $sql = "INSERT INTO product_variations
+            (parent_id, woocommerce_variation_id, sku, price, regular_price, sale_price,
+             sale_date_from, sale_date_to, stock_quantity, stock_status, manage_stock, backorders,
+             weight, length, width, height, shipping_class, image, description, enabled)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
     $stmt = $this->conn->prepare($sql);
     $stmt->execute([
@@ -144,16 +149,18 @@ class ProductAttribute
       $data['sku'] ?? null,
       $data['price'] ?? $data['regular_price'] ?? 0,
       $data['regular_price'] ?? 0,
-      $data['sale_price'] ?? null,
+      $toNumericOrNull($data['sale_price'] ?? null),
       $data['sale_date_from'] ?? null,
       $data['sale_date_to'] ?? null,
       $data['stock_quantity'] ?? 0,
       $data['stock_status'] ?? 'instock',
       $data['manage_stock'] ?? 1,
-      $data['weight'] ?? null,
-      $data['length'] ?? null,
-      $data['width'] ?? null,
-      $data['height'] ?? null,
+      $data['backorders'] ?? 'no',
+      $toNumericOrNull($data['weight'] ?? null),
+      $toNumericOrNull($data['length'] ?? null),
+      $toNumericOrNull($data['width'] ?? null),
+      $toNumericOrNull($data['height'] ?? null),
+      $data['shipping_class'] ?? null,
       $data['image'] ?? null,
       $data['description'] ?? null,
       $data['enabled'] ?? 1
@@ -171,14 +178,21 @@ class ProductAttribute
       return;
     }
 
-    // Delete existing attributes for this variation
-    $sql = "DELETE FROM product_variation_attribute_values WHERE variation_id = ?";
+    // Delete existing attributes for this variation with user_id security check
+    $sql = "DELETE pvav FROM product_variation_attribute_values pvav
+            INNER JOIN product_variations pv ON pvav.variation_id = pv.id
+            INNER JOIN products p ON pv.parent_id = p.id
+            WHERE pvav.variation_id = ?
+            AND p.user_id = (
+              SELECT user_id FROM products
+              WHERE id = (SELECT parent_id FROM product_variations WHERE id = ?)
+            )";
     $stmt = $this->conn->prepare($sql);
-    $stmt->execute([$variationId]);
+    $stmt->execute([$variationId, $variationId]);
 
     // Insert new attributes
-    $sql = "INSERT INTO product_variation_attribute_values 
-            (variation_id, attribute_id, term_id, value) 
+    $sql = "INSERT INTO product_variation_attribute_values
+            (variation_id, attribute_id, term_id, value)
             VALUES (?, ?, ?, ?)";
 
     $stmt = $this->conn->prepare($sql);
@@ -315,29 +329,38 @@ class ProductAttribute
    */
   public function updateVariation($variationId, $data)
   {
-    $sql = "UPDATE product_variations SET 
-            sku = ?, price = ?, regular_price = ?, sale_price = ?,
-            sale_date_from = ?, sale_date_to = ?, 
-            stock_quantity = ?, stock_status = ?, manage_stock = ?,
-            weight = ?, length = ?, width = ?, height = ?,
-            image = ?, description = ?, enabled = ?
-            WHERE id = ?";
+    // Helper to convert empty strings to null for numeric fields
+    $toNumericOrNull = function($value) {
+      return ($value === '' || $value === null) ? null : $value;
+    };
+
+    $sql = "UPDATE product_variations pv
+            JOIN products p ON pv.parent_id = p.id
+            SET pv.sku = ?, pv.price = ?, pv.regular_price = ?, pv.sale_price = ?,
+            pv.sale_date_from = ?, pv.sale_date_to = ?,
+            pv.stock_quantity = ?, pv.stock_status = ?, pv.manage_stock = ?, pv.backorders = ?,
+            pv.weight = ?, pv.length = ?, pv.width = ?, pv.height = ?, pv.shipping_class = ?,
+            pv.image = ?, pv.description = ?, pv.enabled = ?
+            WHERE pv.id = ?
+            AND p.user_id = (SELECT user_id FROM products WHERE id = pv.parent_id)";
 
     $stmt = $this->conn->prepare($sql);
     return $stmt->execute([
       $data['sku'] ?? null,
       $data['price'] ?? $data['regular_price'] ?? 0,
       $data['regular_price'] ?? 0,
-      $data['sale_price'] ?? null,
+      $toNumericOrNull($data['sale_price'] ?? null),
       $data['sale_date_from'] ?? null,
       $data['sale_date_to'] ?? null,
       $data['stock_quantity'] ?? 0,
       $data['stock_status'] ?? 'instock',
       $data['manage_stock'] ?? 1,
-      $data['weight'] ?? null,
-      $data['length'] ?? null,
-      $data['width'] ?? null,
-      $data['height'] ?? null,
+      $data['backorders'] ?? 'no',
+      $toNumericOrNull($data['weight'] ?? null),
+      $toNumericOrNull($data['length'] ?? null),
+      $toNumericOrNull($data['width'] ?? null),
+      $toNumericOrNull($data['height'] ?? null),
+      $data['shipping_class'] ?? null,
       $data['image'] ?? null,
       $data['description'] ?? null,
       $data['enabled'] ?? 1,
@@ -431,5 +454,127 @@ class ProductAttribute
     $sql = "DELETE FROM product_variations WHERE id = ?";
     $stmt = $this->conn->prepare($sql);
     return $stmt->execute([$variationId]);
+  }
+
+  /**
+   * Get all variations for a product
+   */
+  public function getProductVariations($productId)
+  {
+    $sql = "SELECT pv.* FROM product_variations pv
+            JOIN products p ON pv.parent_id = p.id
+            WHERE pv.parent_id = ? AND p.user_id = (SELECT user_id FROM products WHERE id = ?)
+            ORDER BY pv.id";
+
+    $stmt = $this->conn->prepare($sql);
+    $stmt->execute([$productId, $productId]);
+    $variations = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    // Get attributes for each variation
+    foreach ($variations as &$variation) {
+      $variation['attributes'] = $this->getVariationAttributes($variation['id']);
+    }
+
+    return $variations;
+  }
+
+  /**
+   * Get variation by WooCommerce variation ID
+   */
+  public function getVariationByWooCommerceId($woocommerceVariationId, $parentId = null)
+  {
+    if ($parentId !== null) {
+      $sql = "SELECT pv.* FROM product_variations pv
+              JOIN products p ON pv.parent_id = p.id
+              WHERE pv.woocommerce_variation_id = ? AND pv.parent_id = ?
+              AND p.user_id = (SELECT user_id FROM products WHERE id = ?)";
+      $stmt = $this->conn->prepare($sql);
+      $stmt->execute([$woocommerceVariationId, $parentId, $parentId]);
+    } else {
+      $sql = "SELECT * FROM product_variations WHERE woocommerce_variation_id = ?";
+      $stmt = $this->conn->prepare($sql);
+      $stmt->execute([$woocommerceVariationId]);
+    }
+
+    $variation = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if ($variation) {
+      $variation['attributes'] = $this->getVariationAttributes($variation['id']);
+    }
+
+    return $variation;
+  }
+
+  /**
+   * Get or create attribute term by name
+   */
+  public function getOrCreateAttributeTerm($attributeId, $termName, $userId = null)
+  {
+    $slug = $this->generateSlug($termName);
+
+    if ($userId !== null) {
+      $sql = "SELECT pat.* FROM product_attribute_terms pat
+              JOIN product_attributes pa ON pat.attribute_id = pa.id
+              WHERE pat.attribute_id = ? AND pat.slug = ? AND pa.user_id = ?";
+      $stmt = $this->conn->prepare($sql);
+      $stmt->execute([$attributeId, $slug, $userId]);
+    } else {
+      $sql = "SELECT pat.* FROM product_attribute_terms pat
+              JOIN product_attributes pa ON pat.attribute_id = pa.id
+              WHERE pat.attribute_id = ? AND pat.slug = ?";
+      $stmt = $this->conn->prepare($sql);
+      $stmt->execute([$attributeId, $slug]);
+    }
+    $term = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!$term) {
+      $termIds = $this->createAttributeTerms($attributeId, [$termName]);
+      if (!empty($termIds)) {
+        $sql = "SELECT * FROM product_attribute_terms WHERE id = ?";
+        $stmt = $this->conn->prepare($sql);
+        $stmt->execute([$termIds[0]]);
+        $term = $stmt->fetch(PDO::FETCH_ASSOC);
+      }
+    }
+
+    return $term;
+  }
+
+  /**
+   * Update variation attributes (replacement method that uses term_id correctly)
+   */
+  public function updateVariationAttributes($variationId, $attributes)
+  {
+    if (empty($attributes)) {
+      return;
+    }
+
+    // Delete existing attributes for this variation with user_id security check
+    $sql = "DELETE pvav FROM product_variation_attribute_values pvav
+            INNER JOIN product_variations pv ON pvav.variation_id = pv.id
+            INNER JOIN products p ON pv.parent_id = p.id
+            WHERE pvav.variation_id = ?
+            AND p.user_id = (
+              SELECT user_id FROM products
+              WHERE id = (SELECT parent_id FROM product_variations WHERE id = ?)
+            )";
+    $stmt = $this->conn->prepare($sql);
+    $stmt->execute([$variationId, $variationId]);
+
+    // Insert new attributes
+    $sql = "INSERT INTO product_variation_attribute_values
+            (variation_id, attribute_id, term_id, value)
+            VALUES (?, ?, ?, ?)";
+
+    $stmt = $this->conn->prepare($sql);
+
+    foreach ($attributes as $attribute) {
+      $stmt->execute([
+        $variationId,
+        $attribute['attribute_id'] ?? null,
+        $attribute['term_id'] ?? null,
+        $attribute['value'] ?? null
+      ]);
+    }
   }
 }

@@ -309,8 +309,6 @@
             <label>Product Type</label>
             <select name="woo_type" data-woo-field="true">
               <option value="simple" selected>Simple Product</option>
-              <option value="grouped">Grouped Product</option>
-              <option value="external">External/Affiliate Product</option>
               <option value="variable">Variable Product</option>
             </select>
             <small class="form-text">Type of WooCommerce product</small>

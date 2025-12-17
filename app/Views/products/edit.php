@@ -342,8 +342,6 @@
               <label>Product Type</label>
               <select name="woo_type" data-woo-field="true">
                 <option value="simple" <?php echo ($product['product_type'] ?? 'simple') === 'simple' ? 'selected' : ''; ?>>Simple Product</option>
-                <option value="grouped" <?php echo ($product['product_type'] ?? '') === 'grouped' ? 'selected' : ''; ?>>Grouped Product</option>
-                <option value="external" <?php echo ($product['product_type'] ?? '') === 'external' ? 'selected' : ''; ?>>External/Affiliate Product</option>
                 <option value="variable" <?php echo ($product['product_type'] ?? '') === 'variable' ? 'selected' : ''; ?>>Variable Product</option>
               </select>
               <small class="form-text">Type of WooCommerce product</small>

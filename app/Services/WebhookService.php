@@ -6,21 +6,25 @@ use App\Models\WebhookLog;
 use App\Models\WooCommerceWebhook;
 use App\Models\Product;
 use App\Models\WooCommerceAPI;
+use App\Models\ProductAttribute;
 
 class WebhookService
 {
     private $webhookLogModel;
     private $webhookModel;
     private $productModel;
+    private $attributeModel;
+    private $conn;
 
     public function __construct($userId = null)
     {
         require_once __DIR__ . '/../../config/database.php';
-        $conn = getMasterConnection();
+        $this->conn = getMasterConnection();
 
         $this->webhookLogModel = new WebhookLog($userId);
         $this->webhookModel = new WooCommerceWebhook($userId);
-        $this->productModel = new Product($conn);
+        $this->productModel = new Product($this->conn);
+        $this->attributeModel = new ProductAttribute($this->conn);
     }
 
     /**
@@ -251,6 +255,12 @@ class WebhookService
                 // Update existing product
                 $result = $productModel->updateFromWooCommerce($userId, $existingProduct['id'], $mappedData);
                 error_log("Webhook Debug - Update Result: " . json_encode($result));
+
+                // If variable product, sync attributes and variations
+                if ($mappedData['product_type'] === 'variable') {
+                    $this->syncVariableProductData($existingProduct['id'], $wooProduct, $userId);
+                }
+
                 return [
                     'success' => $result['success'],
                     'message' => $result['message'] ?? "Product updated from WooCommerce"
@@ -260,6 +270,12 @@ class WebhookService
                 // Create new product
                 $result = $productModel->createFromWooCommerce($userId, $mappedData);
                 error_log("Webhook Debug - Create Result: " . json_encode($result));
+
+                // If variable product and creation was successful, sync attributes and variations
+                if ($result['success'] && $mappedData['product_type'] === 'variable' && isset($result['product_id'])) {
+                    $this->syncVariableProductData($result['product_id'], $wooProduct, $userId);
+                }
+
                 return [
                     'success' => $result['success'],
                     'message' => $result['message'] ?? "Product created from WooCommerce"
@@ -413,5 +429,250 @@ class WebhookService
         ];
 
         return $statusMap[$wooStatus] ?? 'inactive';
+    }
+
+    /**
+     * Sync variable product attributes and variations from WooCommerce
+     */
+    public function syncVariableProductData(int $productId, array $wooProduct, int $userId): void
+    {
+        try {
+            error_log("Webhook Debug - Syncing variable product data for product ID: $productId");
+
+            // First, delete existing attributes and variations for this product
+            $this->attributeModel->deleteProductAttributes($productId);
+            $this->attributeModel->deleteProductVariations($productId);
+
+            // Process attributes
+            if (!empty($wooProduct['attributes']) && is_array($wooProduct['attributes'])) {
+                error_log("Webhook Debug - Processing " . count($wooProduct['attributes']) . " attributes");
+
+                foreach ($wooProduct['attributes'] as $wooAttr) {
+                    $attributeName = $wooAttr['name'] ?? '';
+                    $attributeOptions = $wooAttr['options'] ?? [];
+                    $isVariation = $wooAttr['variation'] ?? false;
+                    $isVisible = $wooAttr['visible'] ?? true;
+                    $position = $wooAttr['position'] ?? 0;
+
+                    if (empty($attributeName)) {
+                        continue;
+                    }
+
+                    error_log("Webhook Debug - Processing attribute: $attributeName");
+
+                    // Get or create the attribute
+                    $attribute = $this->attributeModel->getOrCreateAttribute($userId, $attributeName);
+
+                    if (!$attribute) {
+                        error_log("Webhook Debug - Failed to get/create attribute: $attributeName");
+                        continue;
+                    }
+
+                    // Create attribute terms for the options
+                    $termIds = [];
+                    if (!empty($attributeOptions) && is_array($attributeOptions)) {
+                        $termIds = $this->attributeModel->createAttributeTerms($attribute['id'], $attributeOptions);
+                        error_log("Webhook Debug - Created " . count($termIds) . " terms for attribute: $attributeName");
+                    }
+
+                    // Link attribute to product
+                    $productAttributeId = $this->attributeModel->linkAttributeToProduct($productId, $attribute['id'], [
+                        'name' => $attributeName,
+                        'position' => $position,
+                        'is_visible' => $isVisible ? 1 : 0,
+                        'is_variation' => $isVariation ? 1 : 0
+                    ]);
+
+                    // Link the terms to the product-attribute relationship
+                    if (!empty($termIds)) {
+                        $this->attributeModel->linkTermsToProductAttribute($productAttributeId, $termIds);
+                    }
+                }
+            }
+
+            // Now fetch and sync variations from WooCommerce API
+            $this->syncVariationsFromWooCommerce($productId, $wooProduct['id'], $userId);
+
+        } catch (\Exception $e) {
+            error_log("Error syncing variable product data: " . $e->getMessage());
+        }
+    }
+
+    /**
+     * Fetch and sync variations from WooCommerce API
+     */
+    private function syncVariationsFromWooCommerce(int $productId, int $wooProductId, int $userId): void
+    {
+        try {
+            // Get WooCommerce API credentials for this user
+            $apiModel = new WooCommerceAPI($this->conn, $userId);
+            $apiConfigs = $apiModel->getAll(true); // Get active APIs only
+
+            if (empty($apiConfigs)) {
+                error_log("Webhook Debug - No active WooCommerce API config found for user: $userId");
+                return;
+            }
+
+            // Use the first active API configuration
+            $apiConfig = $apiConfigs[0];
+
+            // Fetch variations from WooCommerce
+            $url = rtrim($apiConfig['store_url'], '/') . "/wp-json/wc/v3/products/{$wooProductId}/variations";
+
+            $ch = curl_init();
+            curl_setopt($ch, CURLOPT_URL, $url);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+
+            // Use App Password authentication if available, otherwise fall back to consumer key/secret
+            if (!empty($apiConfig['app_password']) && !empty($apiConfig['app_username'])) {
+                error_log("Webhook Debug - Using App Password authentication");
+                curl_setopt($ch, CURLOPT_USERPWD, $apiConfig['app_username'] . ':' . $apiConfig['app_password']);
+            } else {
+                error_log("Webhook Debug - Using Consumer Key authentication");
+                curl_setopt($ch, CURLOPT_USERPWD, $apiConfig['consumer_key'] . ':' . $apiConfig['consumer_secret']);
+            }
+
+            curl_setopt($ch, CURLOPT_HTTPAUTH, CURLAUTH_BASIC);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+
+            $response = curl_exec($ch);
+            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $curlError = curl_error($ch);
+            curl_close($ch);
+
+            if ($curlError) {
+                error_log("Webhook Debug - CURL Error: $curlError");
+                return;
+            }
+
+            if ($httpCode !== 200) {
+                error_log("Webhook Debug - Failed to fetch variations from WooCommerce. HTTP Code: $httpCode, Response: " . substr($response, 0, 500));
+                return;
+            }
+
+            error_log("Webhook Debug - Successfully fetched variations. Response length: " . strlen($response));
+            $variations = json_decode($response, true);
+
+            if (json_last_error() !== JSON_ERROR_NONE) {
+                error_log("Webhook Debug - JSON decode error: " . json_last_error_msg());
+                return;
+            }
+
+            if (!is_array($variations) || empty($variations)) {
+                error_log("Webhook Debug - No variations found or invalid response. Response: " . substr($response, 0, 500));
+                return;
+            }
+
+            error_log("Webhook Debug - Processing " . count($variations) . " variations");
+
+            foreach ($variations as $wooVariation) {
+                $this->syncSingleVariation($productId, $wooVariation, $userId);
+            }
+
+        } catch (\Exception $e) {
+            error_log("Error fetching variations from WooCommerce: " . $e->getMessage());
+        }
+    }
+
+    /**
+     * Convert empty strings to null for numeric fields
+     */
+    private function toNumericOrNull($value)
+    {
+        if ($value === '' || $value === null) {
+            return null;
+        }
+        return $value;
+    }
+
+    /**
+     * Sync a single variation from WooCommerce
+     */
+    private function syncSingleVariation(int $productId, array $wooVariation, int $userId): void
+    {
+        try {
+            $variationData = [
+                'woocommerce_variation_id' => $wooVariation['id'] ?? null,
+                'sku' => $wooVariation['sku'] ?? null,
+                'price' => $wooVariation['price'] ?? $wooVariation['regular_price'] ?? 0,
+                'regular_price' => $wooVariation['regular_price'] ?? 0,
+                'sale_price' => $this->toNumericOrNull($wooVariation['sale_price'] ?? null),
+                'stock_quantity' => $wooVariation['stock_quantity'] ?? 0,
+                'stock_status' => $wooVariation['stock_status'] ?? 'instock',
+                'manage_stock' => isset($wooVariation['manage_stock']) ? (int)$wooVariation['manage_stock'] : 1,
+                'backorders' => $wooVariation['backorders'] ?? 'no',
+                'weight' => $this->toNumericOrNull($wooVariation['weight'] ?? null),
+                'length' => $this->toNumericOrNull($wooVariation['dimensions']['length'] ?? null),
+                'width' => $this->toNumericOrNull($wooVariation['dimensions']['width'] ?? null),
+                'height' => $this->toNumericOrNull($wooVariation['dimensions']['height'] ?? null),
+                'shipping_class' => $wooVariation['shipping_class'] ?? null,
+                'image' => $wooVariation['image']['src'] ?? null,
+                'description' => $wooVariation['description'] ?? null,
+                'enabled' => isset($wooVariation['status']) && $wooVariation['status'] === 'publish' ? 1 : 0
+            ];
+
+            // Handle sale dates
+            if (!empty($wooVariation['date_on_sale_from'])) {
+                $variationData['sale_date_from'] = date('Y-m-d H:i:s', strtotime($wooVariation['date_on_sale_from']));
+            }
+            if (!empty($wooVariation['date_on_sale_to'])) {
+                $variationData['sale_date_to'] = date('Y-m-d H:i:s', strtotime($wooVariation['date_on_sale_to']));
+            }
+
+            // Create the variation
+            $variationId = $this->attributeModel->createVariation($productId, $variationData);
+
+            if (!$variationId) {
+                error_log("Webhook Debug - Failed to create variation");
+                return;
+            }
+
+            error_log("Webhook Debug - Created variation ID: $variationId");
+
+            // Set variation attributes
+            if (!empty($wooVariation['attributes']) && is_array($wooVariation['attributes'])) {
+                $variationAttributes = [];
+
+                foreach ($wooVariation['attributes'] as $wooAttr) {
+                    $attributeName = $wooAttr['name'] ?? '';
+                    $attributeValue = $wooAttr['option'] ?? '';
+
+                    if (empty($attributeName) || empty($attributeValue)) {
+                        continue;
+                    }
+
+                    // Get the attribute
+                    $attribute = $this->attributeModel->getAttributeByName($userId, $attributeName);
+
+                    if (!$attribute) {
+                        error_log("Webhook Debug - Attribute not found: $attributeName");
+                        continue;
+                    }
+
+                    // Get or create the term
+                    $term = $this->attributeModel->getOrCreateAttributeTerm($attribute['id'], $attributeValue, $userId);
+
+                    if (!$term) {
+                        error_log("Webhook Debug - Failed to get/create term: $attributeValue");
+                        continue;
+                    }
+
+                    $variationAttributes[] = [
+                        'attribute_id' => $attribute['id'],
+                        'term_id' => $term['id'],
+                        'value' => $attributeValue
+                    ];
+                }
+
+                // Save variation attributes
+                if (!empty($variationAttributes)) {
+                    $this->attributeModel->updateVariationAttributes($variationId, $variationAttributes);
+                    error_log("Webhook Debug - Set " . count($variationAttributes) . " attributes for variation");
+                }
+            }
+
+        } catch (\Exception $e) {
+            error_log("Error syncing single variation: " . $e->getMessage());
+        }
     }
 }

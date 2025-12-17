@@ -5,7 +5,9 @@ namespace App\Controllers;
 use App\Models\WooCommerceAPI;
 use App\Models\Product;
 use App\Models\Category;
+use App\Models\ProductAttribute;
 use App\Services\WooCommerceService;
+use App\Services\WebhookService;
 use Exception;
 
 /**
@@ -17,6 +19,8 @@ class WooCommerceController extends BaseController
   private $wooApiModel;
   private $productModel;
   private $categoryModel;
+  private $attributeModel;
+  private $webhookService;
 
   public function __construct($conn)
   {
@@ -25,6 +29,8 @@ class WooCommerceController extends BaseController
     $this->wooApiModel = new WooCommerceAPI($conn, $userId);
     $this->productModel = new Product($conn);
     $this->categoryModel = new Category($conn);
+    $this->attributeModel = new ProductAttribute($conn);
+    $this->webhookService = new WebhookService($userId);
 
     // Ensure table exists
     $this->wooApiModel->createTableIfNotExists();
@@ -568,6 +574,11 @@ class WooCommerceController extends BaseController
           );
 
           if ($result['success']) {
+            // If variable product, sync attributes and variations
+            if (($wooProduct['product_type'] ?? 'simple') === 'variable') {
+              $this->webhookService->syncVariableProductData($existingProduct['id'], $wooProduct, $userId);
+            }
+
             // Update sync status
             $this->updateProductWooStatus($existingProduct['id'], $input['api_id'], $input['woo_product_id']);
 
@@ -588,6 +599,11 @@ class WooCommerceController extends BaseController
       $result = $this->productModel->createFromWooCommerce($userId, $wooProduct);
 
       if ($result['success']) {
+        // If variable product, sync attributes and variations
+        if (($wooProduct['product_type'] ?? 'simple') === 'variable') {
+          $this->webhookService->syncVariableProductData($result['product_id'], $wooProduct, $userId);
+        }
+
         // Update sync status
         $this->updateProductWooStatus($result['product_id'], $input['api_id'], $input['woo_product_id']);
 
@@ -783,6 +799,13 @@ class WooCommerceController extends BaseController
             );
 
             if ($result['success']) {
+              // If variable product, sync attributes and variations
+              if (($productData['product_type'] ?? 'simple') === 'variable') {
+                // Convert WooCommerce object to array for webhook service
+                $wooProductArray = json_decode(json_encode($wooProduct), true);
+                $this->webhookService->syncVariableProductData($existingProduct['id'], $wooProductArray, $userId);
+              }
+
               $this->updateProductWooStatus($existingProduct['id'], $input['api_id'], $wooProduct->id);
               $successCount++;
               $updatedCount++;
@@ -805,6 +828,13 @@ class WooCommerceController extends BaseController
             $result = $this->productModel->createFromWooCommerce($userId, $productData);
 
             if ($result['success']) {
+              // If variable product, sync attributes and variations
+              if (($productData['product_type'] ?? 'simple') === 'variable') {
+                // Convert WooCommerce object to array for webhook service
+                $wooProductArray = json_decode(json_encode($wooProduct), true);
+                $this->webhookService->syncVariableProductData($result['product_id'], $wooProductArray, $userId);
+              }
+
               $this->updateProductWooStatus($result['product_id'], $input['api_id'], $wooProduct->id);
               $successCount++;
               $createdCount++;
@@ -900,6 +930,11 @@ class WooCommerceController extends BaseController
       $result = $this->productModel->updateFromWooCommerce($userId, $productId, $wooProduct);
 
       if ($result['success']) {
+        // If variable product, sync attributes and variations
+        if (($wooProduct['product_type'] ?? 'simple') === 'variable') {
+          $this->webhookService->syncVariableProductData($productId, $wooProduct, $userId);
+        }
+
         $this->jsonResponse([
           'success' => true,
           'message' => 'Product synced from WooCommerce successfully'

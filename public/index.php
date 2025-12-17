@@ -227,6 +227,10 @@ elseif ($uri === 'inventory/public' || $uri === 'inventory/public/products') {
   AuthController::requireLogin();
   $controller = new ProductController($conn);
   $controller->checkDuplicate();
+} elseif (preg_match('/^inventory\/public\/products\/variation\/(\d+)$/', $uri, $matches) && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new ProductController($conn);
+  $controller->updateVariation($matches[1]);
 }
 // Category routes
 elseif ($uri === 'inventory/public/categories') {

@@ -245,7 +245,7 @@ class ProductController extends BaseController
   /**
    * Delete a single product
    * AJAX endpoint that returns JSON response
-   * 
+   *
    * @param int $id Product ID to delete
    */
   public function delete($id)
@@ -268,6 +268,106 @@ class ProductController extends BaseController
         $this->jsonError($result['message'] ?? 'Failed to delete product', 400);
       }
     } catch (Exception $e) {
+      $this->jsonError($e->getMessage(), 400);
+    }
+  }
+
+  /**
+   * Update a single product variation
+   * AJAX endpoint that accepts JSON data and returns JSON response
+   *
+   * @param int $variationId Variation ID to update
+   */
+  public function updateVariation($variationId)
+  {
+    $userId = $this->requireAuth();
+
+    try {
+      // Get JSON input
+      $input = json_decode(file_get_contents('php://input'), true);
+
+      if (!$input) {
+        $this->jsonError('Invalid JSON data', 400);
+        return;
+      }
+
+      // Verify the variation belongs to the user
+      $sql = "SELECT pv.*, p.user_id
+              FROM product_variations pv
+              JOIN products p ON pv.parent_id = p.id
+              WHERE pv.id = ? AND p.user_id = ?";
+      $stmt = $this->conn->prepare($sql);
+      $stmt->execute([$variationId, $userId]);
+      $variation = $stmt->fetch(\PDO::FETCH_ASSOC);
+
+      if (!$variation) {
+        $this->jsonError('Variation not found', 404);
+        return;
+      }
+
+      if ($variation['user_id'] != $userId) {
+        $this->jsonError('Unauthorized access', 403);
+        return;
+      }
+
+      // Prepare variation data for update
+      $variationData = [
+        'sku' => $input['sku'] ?? '',
+        'regular_price' => $input['regular_price'] ?? 0,
+        'sale_price' => $input['sale_price'] ?? null,
+        'stock_quantity' => $input['stock_quantity'] ?? 0,
+        'stock_status' => $input['stock_status'] ?? 'instock',
+        'backorders' => $input['backorders'] ?? 'no',
+        'weight' => $input['weight'] ?? null,
+        'length' => $input['length'] ?? null,
+        'width' => $input['width'] ?? null,
+        'height' => $input['height'] ?? null,
+        'shipping_class' => $input['shipping_class'] ?? null,
+        'image' => $input['image'] ?? null,
+        'description' => $input['description'] ?? '',
+        'enabled' => isset($input['enabled']) ? (int)$input['enabled'] : 1
+      ];
+
+      // Update the variation
+      $this->attributeModel->updateVariation($variationId, $variationData);
+
+      // Update variation attributes if provided
+      if (isset($input['attributes']) && is_array($input['attributes'])) {
+        $attributesData = [];
+        foreach ($input['attributes'] as $attr) {
+          if (!isset($attr['name']) || !isset($attr['value'])) {
+            continue;
+          }
+
+          // Get attribute ID by name
+          $attribute = $this->attributeModel->getAttributeByName($userId, $attr['name']);
+          if (!$attribute) {
+            continue;
+          }
+
+          // Get or create term
+          $term = $this->attributeModel->getOrCreateAttributeTerm($attribute['id'], $attr['value'], $userId);
+          if (!$term) {
+            continue;
+          }
+
+          $attributesData[] = [
+            'attribute_id' => $attribute['id'],
+            'term_id' => $term['id'],
+            'value' => $attr['value']
+          ];
+        }
+
+        if (!empty($attributesData)) {
+          $this->attributeModel->updateVariationAttributes($variationId, $attributesData);
+        }
+      }
+
+      ActivityLogger::log('product_variation', "Variation #{$variationId}", 'updated', null, $userId);
+      $this->jsonSuccess(['variation_id' => $variationId], 'Variation updated successfully');
+
+    } catch (Exception $e) {
+      error_log("Error updating variation: " . $e->getMessage());
       $this->jsonError($e->getMessage(), 400);
     }
   }
