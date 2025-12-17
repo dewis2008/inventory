@@ -196,6 +196,7 @@
 .settings-group > div > div {
   display: flex;
   gap: 0.5rem;
+  flex-direction: column;
 }
 
 /* Variation checkbox toggle animation */

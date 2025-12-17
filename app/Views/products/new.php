@@ -103,8 +103,29 @@
 
           <div class="form-group">
             <label>Main Product Image</label>
-            <input type="file" name="woo_image" accept="image/jpeg,image/jpg,image/png,image/gif,image/webp" data-woo-field="true">
-            <small class="form-text">Main product image. Supported: JPG, PNG, GIF, WebP. Max 5MB.</small>
+            <div class="main-image-upload-area">
+              <div id="main-image-preview" class="main-image-preview" style="display: none;">
+
+                <div class="main-image-item" id="main-image-item">
+                  <img src="" alt="Main product image preview">
+
+                  <button type="button" class="main-image-remove" onclick="removeMainImage(this)">
+
+                    <i class="fas fa-times"></i>
+                  </button>
+                </div>
+              </div>
+              <div class="main-image-upload-button">
+                <input type="file" id="main_image_input" name="woo_image" accept="image/jpeg,image/jpg,image/png,image/gif,image/webp" data-woo-field="true" style="display: none;">
+                <small class="form-text">Main product image. Supported: JPG, PNG, GIF, WebP. Max 5MB.</small>
+                <div class="main-image-upload-button">
+                  <button type="button" class="btn btn-primary" onclick="document.getElementById('main_image_input').click()">
+                    <i class="fas fa-image"></i> Choose Main Image
+                  </button>
+                </div>
+              </div>
+
+            </div>
           </div>
 
           <div class="form-group">
@@ -115,12 +136,15 @@
               </div>
               <div class="gallery-upload-button">
                 <input type="file" name="woo_gallery[]" id="woo_gallery" accept="image/jpeg,image/jpg,image/png,image/gif,image/webp" multiple data-woo-field="true" style="display: none;">
-                <button type="button" class="btn btn-secondary" onclick="document.getElementById('woo_gallery').click()">
-                  <i class="fas fa-images"></i> Add Gallery Images
-                </button>
+                <small class="form-text">Add multiple images for the product gallery. Drag images to reorder. Max 5MB per image.</small>
+                <div class="gallery-image-upload-button">
+                  <button type="button" class="btn btn-primary" onclick="document.getElementById('woo_gallery').click()">
+                    <i class="fas fa-images"></i> Add Gallery Images
+                  </button>
+                </div>
               </div>
             </div>
-            <small class="form-text">Add multiple images for the product gallery. Drag images to reorder. Max 5MB per image.</small>
+
           </div>
         </div>
       </div>
@@ -688,6 +712,7 @@
     return true;
   }
 </script>
+<script src="<?php echo $baseUrl; ?>/js/main-image-manager.js?v=<?php echo time(); ?>"></script>
 <script src="<?php echo $baseUrl; ?>/js/gallery-manager.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/variable-product-manager.js"></script>
 <?php include __DIR__ . '/../layouts/footer.php'; ?>

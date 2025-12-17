@@ -363,7 +363,7 @@ class ProductAttribute
       $toNumericOrNull($data['height'] ?? null),
       $data['shipping_class'] ?? null,
       $toNumericOrNull($data['supplier_id'] ?? null),
-      $data['image'] ?? null,
+      !empty($data['image']) ? $data['image'] : null,
       $data['description'] ?? null,
       $data['enabled'] ?? 1,
       $variationId
@@ -505,6 +505,91 @@ class ProductAttribute
     }
 
     return $variation;
+  }
+
+  /**
+   * Delete variation by WooCommerce variation ID
+   */
+  public function deleteVariationByWooCommerceId($woocommerceVariationId, $userId)
+  {
+    // First find the variation
+    $variation = $this->getVariationByWooCommerceId($woocommerceVariationId);
+
+    if (!$variation) {
+      return false;
+    }
+
+    // Verify user ownership through parent product
+    $sql = "SELECT p.user_id FROM products p
+            JOIN product_variations pv ON p.id = pv.parent_id
+            WHERE pv.id = ?";
+    $stmt = $this->conn->prepare($sql);
+    $stmt->execute([$variation['id']]);
+    $result = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!$result || $result['user_id'] != $userId) {
+      error_log("User $userId does not own variation with WooCommerce ID: $woocommerceVariationId");
+      return false;
+    }
+
+    // Delete the variation
+    return $this->deleteVariation($variation['id']);
+  }
+
+  /**
+   * Remove duplicate variations for a product
+   * Keeps the oldest variation when duplicates are found based on matching attributes
+   */
+  public function removeDuplicateVariations($productId, $userId)
+  {
+    // Get all variations for this product
+    $variations = $this->getProductVariations($productId);
+
+    if (count($variations) <= 1) {
+      return ['removed' => 0, 'message' => 'No duplicates found'];
+    }
+
+    $seen = [];
+    $toDelete = [];
+
+    foreach ($variations as $variation) {
+      // Create a signature based on attributes
+      $attributes = $variation['attributes'] ?? [];
+      $signature = [];
+
+      foreach ($attributes as $attr) {
+        $signature[] = ($attr['attribute_name'] ?? '') . ':' . ($attr['value'] ?? $attr['term_name'] ?? '');
+      }
+
+      sort($signature);
+      $key = implode('|', $signature);
+
+      if (isset($seen[$key])) {
+        // This is a duplicate - mark for deletion
+        $toDelete[] = $variation['id'];
+        error_log("Duplicate variation found for product $productId: variation ID " . $variation['id'] . " (signature: $key)");
+      } else {
+        // First time seeing this combination - keep it
+        $seen[$key] = $variation['id'];
+      }
+    }
+
+    // Delete duplicates
+    $deletedCount = 0;
+    foreach ($toDelete as $variationId) {
+      if ($this->deleteVariation($variationId)) {
+        $deletedCount++;
+      }
+    }
+
+    if ($deletedCount > 0) {
+      error_log("Removed $deletedCount duplicate variations for product $productId");
+    }
+
+    return [
+      'removed' => $deletedCount,
+      'message' => $deletedCount > 0 ? "Removed $deletedCount duplicate variation(s)" : 'No duplicates found'
+    ];
   }
 
   /**

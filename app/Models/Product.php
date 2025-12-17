@@ -438,11 +438,10 @@ class Product
 
       $image_path = $current_product['image'];
 
-      // Handle image removal if checkbox is checked
-      if (isset($_POST['remove_image']) && $_POST['remove_image'] == '1') {
-        if ($current_product['image']) {
-          $this->imageUploader->delete($current_product['image']);
-        }
+      // Handle image removal - if existing_main_image is not present but there's a current image, it was removed
+      if ($current_product['image'] && !isset($_POST['existing_main_image'])) {
+        // Image was removed
+        $this->imageUploader->delete($current_product['image']);
         $image_path = '';
       } elseif (!empty($data['image']) && is_array($data['image']) && $data['image']['error'] === 0) {
         // Handle new image upload
@@ -465,11 +464,17 @@ class Product
           $this->imageUploader,
           $data['existing_gallery'] ?? null
         );
-      } elseif (!empty($data['existing_gallery'])) {
+      } elseif (isset($data['existing_gallery']) && !empty($data['existing_gallery'])) {
         // Keep existing gallery if no new images uploaded
         $gallery_paths = is_array($data['existing_gallery']) ? $data['existing_gallery'] : [];
       }
-      $gallery_json = !empty($gallery_paths) ? json_encode(array_values($gallery_paths)) : null;
+      // If existing_gallery is explicitly set but empty, clear the gallery
+      // Convert empty arrays or empty strings to null
+      if (isset($data['existing_gallery']) && empty($data['existing_gallery'])) {
+        $gallery_json = null;
+      } else {
+        $gallery_json = !empty($gallery_paths) ? json_encode(array_values($gallery_paths)) : null;
+      }
 
       $sql = "UPDATE products
               SET name = ?, sku = ?, category_id = ?, supplier_id = ?, brand = ?,

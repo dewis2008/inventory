@@ -188,8 +188,18 @@ class VariableProductManager {
             ".variation-image-preview"
           );
           if (preview) {
+            // Get base URL from window.APP_CONFIG or construct it
+            const baseUrl = window.APP_CONFIG?.baseUrl || '/inventory/public';
+
+            // Build the full image URL
+            let imageUrl = variation.image;
+            // If it's not already a full URL (doesn't start with http or /), prepend baseUrl
+            if (!imageUrl.startsWith('http') && !imageUrl.startsWith('/')) {
+              imageUrl = `${baseUrl}/${imageUrl}`;
+            }
+
             preview.innerHTML = `
-              <img src="${variation.image}" style="max-width: 100px; max-height: 100px; border-radius: 4px; border: 1px solid #e2e8f0;">
+              <img src="${imageUrl}" style="max-width: 100px; max-height: 100px; border-radius: 4px; border: 1px solid #e2e8f0;">
               <button type="button" onclick="variableProductManager.clearVariationImage(${variationId})" class="btn-sm" style="margin-left: 0.5rem; background: #ef4444; color: white;">
                 <i class="fas fa-times"></i>
               </button>

@@ -104,19 +104,27 @@
 
           <div class="form-group">
             <label>Main Product Image</label>
-            <?php if ($product['image']): ?>
-              <div class="current-image" style="margin-bottom: 1rem;">
-                <img src="<?php echo $baseUrl . '/' . htmlspecialchars($product['image']); ?>" alt="Current product image" style="max-width: 200px; height: auto; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
-                <div class="image-delete-option" style="margin-top: 0.5rem;">
-                  <label class="checkbox-wrapper">
-                    <input type="checkbox" name="remove_image" value="1">
-                    <span class="checkbox-label">Remove current image</span>
-                  </label>
+            <div class="main-image-upload-area">
+              <?php if ($product['image']): ?>
+                <div id="main-image-preview" class="main-image-preview">
+                  <div class="main-image-item">
+                    <img src="<?php echo $baseUrl . '/' . htmlspecialchars($product['image']); ?>" alt="Current product image">
+                    <input type="hidden" name="existing_main_image" value="<?php echo htmlspecialchars($product['image']); ?>">
+                    <button type="button" class="main-image-remove" onclick="removeMainImage(this)">
+                      <i class="fas fa-times"></i>
+                    </button>
+                  </div>
                 </div>
+              <?php endif; ?>
+              <small class="form-text">Main product image. Supported: JPG, PNG, GIF, WebP. Max 5MB.</small>
+              <div class="main-image-upload-button">
+                <input type="file" id="main_image_input" name="woo_image" accept="image/jpeg,image/jpg,image/png,image/gif,image/webp" data-woo-field="true" style="display: none;">
+                <button type="button" class="btn btn-primary" onclick="document.getElementById('main_image_input').click()">
+                  <i class="fas fa-image"></i> Choose Main Image
+                </button>
               </div>
-            <?php endif; ?>
-            <input type="file" name="woo_image" accept="image/jpeg,image/jpg,image/png,image/gif,image/webp" data-woo-field="true">
-            <small class="form-text">Main product image. Supported: JPG, PNG, GIF, WebP. Max 5MB.</small>
+
+            </div>
           </div>
 
           <div class="form-group">
@@ -131,7 +139,7 @@
                       foreach ($galleryImages as $index => $galleryImage): ?>
                         <div class="gallery-item" data-index="<?php echo $index; ?>">
                           <img src="<?php echo $baseUrl . '/' . htmlspecialchars($galleryImage); ?>" alt="Gallery image">
-                          <button type="button" class="gallery-item-remove" onclick="removeExistingGalleryImage(<?php echo $index; ?>)">
+                          <button type="button" class="gallery-item-remove" onclick="removeExistingGalleryImage(this)">
                             <i class="fas fa-times"></i>
                           </button>
                           <input type="hidden" name="existing_gallery[]" value="<?php echo htmlspecialchars($galleryImage); ?>">
@@ -147,12 +155,15 @@
               <?php endif; ?>
               <div class="gallery-upload-button">
                 <input type="file" name="woo_gallery[]" id="woo_gallery" accept="image/jpeg,image/jpg,image/png,image/gif,image/webp" multiple data-woo-field="true" style="display: none;">
-                <button type="button" class="btn btn-secondary" onclick="document.getElementById('woo_gallery').click()">
-                  <i class="fas fa-images"></i> Add Gallery Images
-                </button>
+                <small class="form-text">Add multiple images for the product gallery. Click on image to remove. Max 5MB per image.</small>
+                <div class="gallery-image-upload-button">
+                  <button type="button" class="btn btn-primary" onclick="document.getElementById('woo_gallery').click()">
+                    <i class="fas fa-images"></i> Add Gallery Images
+                  </button>
+                </div>
               </div>
             </div>
-            <small class="form-text">Add multiple images for the product gallery. Click on image to remove. Max 5MB per image.</small>
+
           </div>
         </div>
       </div>
@@ -882,6 +893,7 @@
     }
   });
 </script>
+<script src="<?php echo $baseUrl; ?>/js/main-image-manager.js?v=<?php echo time(); ?>"></script>
 <script src="<?php echo $baseUrl; ?>/js/gallery-manager.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/variable-product-manager.js"></script>
 <?php include __DIR__ . '/../layouts/footer.php'; ?>

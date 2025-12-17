@@ -232,18 +232,18 @@ class WebhookService
     private function syncProductFromWooCommerce(array $wooProduct, Product $productModel, string $event, int $userId): array
     {
         try {
-            // Skip if this is a product variation (not a parent product)
+            // Handle product variation webhooks separately
             // Variations have parent_id set and type is 'variation'
             if (isset($wooProduct['parent_id']) && $wooProduct['parent_id'] > 0) {
-                error_log("Webhook Debug - Skipping product variation webhook (ID: " . ($wooProduct['id'] ?? 'unknown') . ", Parent: " . $wooProduct['parent_id'] . ")");
-                return [
-                    'success' => true,
-                    'message' => 'Variation webhook skipped - variations are synced via parent product'
-                ];
+                error_log("Webhook Debug - Processing product variation webhook (ID: " . ($wooProduct['id'] ?? 'unknown') . ", Parent: " . $wooProduct['parent_id'] . ")");
+                return $this->syncVariationFromWooCommerce($wooProduct, $productModel, $event, $userId);
             }
 
+            // Get WooCommerceService for image downloading
+            $wooService = $this->getWooCommerceService($userId);
+
             // Map WooCommerce data to local format
-            $mappedData = $this->mapWooCommerceProduct($wooProduct);
+            $mappedData = $this->mapWooCommerceProduct($wooProduct, $wooService);
             $sku = $mappedData['sku'] ?? null;
 
             error_log("Webhook Debug - Syncing Product. SKU: " . ($sku ?? 'NULL'));
@@ -307,13 +307,10 @@ class WebhookService
     private function deleteProductFromWooCommerce(array $wooProduct, Product $productModel, int $userId): array
     {
         try {
-            // Skip if this is a product variation (not a parent product)
+            // Handle product variation delete webhooks separately
             if (isset($wooProduct['parent_id']) && $wooProduct['parent_id'] > 0) {
-                error_log("Webhook Debug - Skipping variation delete webhook (ID: " . ($wooProduct['id'] ?? 'unknown') . ", Parent: " . $wooProduct['parent_id'] . ")");
-                return [
-                    'success' => true,
-                    'message' => 'Variation delete webhook skipped - variations are managed via parent product'
-                ];
+                error_log("Webhook Debug - Processing variation delete webhook (ID: " . ($wooProduct['id'] ?? 'unknown') . ", Parent: " . $wooProduct['parent_id'] . ")");
+                return $this->deleteVariationFromWooCommerce($wooProduct, $userId);
             }
 
             error_log("Webhook Debug - Delete Product Data: " . json_encode($wooProduct));
@@ -365,7 +362,7 @@ class WebhookService
             ];
         }
     }
-    private function mapWooCommerceProduct(array $wooProduct): array
+    private function mapWooCommerceProduct(array $wooProduct, ?WooCommerceService $wooService = null): array
     {
         // Helper to convert empty strings to null for numeric fields
         $toNumericOrNull = function ($value) {
@@ -409,20 +406,38 @@ class WebhookService
             $data['sale_date_to'] = date('Y-m-d H:i:s', strtotime($wooProduct['date_on_sale_to']));
         }
 
-        // Handle images
+        // Handle images - download them locally if WooCommerceService is available
         if (!empty($wooProduct['images']) && is_array($wooProduct['images'])) {
+            $productName = $wooProduct['name'] ?? 'product';
             $images = [];
             foreach ($wooProduct['images'] as $index => $image) {
                 if ($index === 0) {
-                    // First image is the main image (store URL only, actual download would need separate handling)
-                    $data['image'] = $image['src'] ?? '';
+                    // First image is the main image - download it locally
+                    if ($wooService && !empty($image['src'])) {
+                        $downloadedPath = $wooService->downloadImageFromWooCommerce($image['src'], $productName);
+                        $data['image'] = $downloadedPath ?? $image['src'];
+                        error_log("Webhook Debug - Downloaded main image: " . ($downloadedPath ?? 'FAILED'));
+                    } else {
+                        $data['image'] = $image['src'] ?? '';
+                    }
                 } else {
-                    $images[] = $image['src'] ?? '';
+                    // Gallery images - download them locally if possible
+                    if ($wooService && !empty($image['src'])) {
+                        $downloadedPath = $wooService->downloadImageFromWooCommerce($image['src'], $productName . '-gallery-' . $index);
+                        $images[] = $downloadedPath ?? $image['src'];
+                    } else {
+                        $images[] = $image['src'] ?? '';
+                    }
                 }
             }
             if (!empty($images)) {
                 $data['gallery_images'] = json_encode($images);
             }
+        } elseif (isset($wooProduct['images']) && empty($wooProduct['images'])) {
+            // If images array exists but is empty, explicitly clear the main image
+            // But don't clear it if images key doesn't exist (partial update)
+            $data['image'] = '';
+            $data['gallery_images'] = json_encode([]);
         }
 
         // Handle tags
@@ -460,6 +475,43 @@ class WebhookService
         ];
 
         return $statusMap[$wooStatus] ?? 'draft';
+    }
+
+    /**
+     * Get WooCommerceService instance for downloading images
+     */
+    private function getWooCommerceService(int $userId): ?WooCommerceService
+    {
+        try {
+            // Get WooCommerce API credentials for this user
+            $apiModel = new WooCommerceAPI($this->conn, $userId);
+            $apiConfigs = $apiModel->getAll(true); // Get active APIs only
+
+            if (empty($apiConfigs)) {
+                error_log("Webhook Debug - No active WooCommerce API config found for user: $userId");
+                return null;
+            }
+
+            // Use the first active API configuration
+            $apiConfig = $apiConfigs[0];
+
+            // Instantiate WooCommerceService for image downloading
+            $enableImageSync = !empty($apiConfig['app_password']);
+            $wooService = new WooCommerceService(
+                $apiConfig['store_url'],
+                $apiConfig['consumer_key'],
+                $apiConfig['consumer_secret'],
+                $apiConfig['app_password'],
+                $enableImageSync,
+                $apiConfig['app_username'] ?? null,
+                $this->conn
+            );
+
+            return $wooService;
+        } catch (\Exception $e) {
+            error_log("Webhook Debug - Failed to create WooCommerceService: " . $e->getMessage());
+            return null;
+        }
     }
 
     /**
@@ -608,6 +660,13 @@ class WebhookService
             foreach ($variations as $wooVariation) {
                 $this->syncSingleVariation($productId, $wooVariation, $userId, $wooService);
             }
+
+            // Clean up any duplicate variations that might have been created
+            error_log("Webhook Debug - Checking for duplicate variations");
+            $cleanupResult = $this->attributeModel->removeDuplicateVariations($productId, $userId);
+            if ($cleanupResult['removed'] > 0) {
+                error_log("Webhook Debug - " . $cleanupResult['message']);
+            }
         } catch (\Exception $e) {
             error_log("Error fetching variations from WooCommerce: " . $e->getMessage());
         }
@@ -630,15 +689,28 @@ class WebhookService
     private function syncSingleVariation(int $productId, array $wooVariation, int $userId, ?WooCommerceService $wooService = null): void
     {
         try {
+            $wooVariationId = $wooVariation['id'] ?? null;
+
+            // Check if this variation already exists in local database
+            $existingVariation = null;
+            if ($wooVariationId) {
+                $existingVariation = $this->attributeModel->getVariationByWooCommerceId($wooVariationId, $productId);
+            }
+
             $imagePath = null;
+            // Only update image if WooCommerce has a valid image
             if ($wooService && !empty($wooVariation['image']['src'])) {
                 $imagePath = $wooService->downloadImageFromWooCommerce($wooVariation['image']['src'], 'variation-' . ($wooVariation['sku'] ?? $wooVariation['id']));
             } elseif (!empty($wooVariation['image']['src'])) {
                 $imagePath = $wooVariation['image']['src'];
+            } elseif ($existingVariation && !empty($existingVariation['image'])) {
+                // Preserve existing image if WooCommerce doesn't have one
+                $imagePath = $existingVariation['image'];
+                error_log("Webhook Debug - Preserving existing variation image: " . $imagePath);
             }
 
             $variationData = [
-                'woocommerce_variation_id' => $wooVariation['id'] ?? null,
+                'woocommerce_variation_id' => $wooVariationId,
                 'sku' => $wooVariation['sku'] ?? null,
                 'price' => $wooVariation['price'] ?? $wooVariation['regular_price'] ?? 0,
                 'regular_price' => $wooVariation['regular_price'] ?? 0,
@@ -665,8 +737,17 @@ class WebhookService
                 $variationData['sale_date_to'] = date('Y-m-d H:i:s', strtotime($wooVariation['date_on_sale_to']));
             }
 
-            // Create the variation
-            $variationId = $this->attributeModel->createVariation($productId, $variationData);
+            // Update or create the variation
+            if ($existingVariation) {
+                // Update existing variation
+                error_log("Webhook Debug - Updating existing variation ID: " . $existingVariation['id'] . " (WooCommerce ID: $wooVariationId)");
+                $variationId = $existingVariation['id'];
+                $this->attributeModel->updateVariation($variationId, $variationData);
+            } else {
+                // Create new variation
+                error_log("Webhook Debug - Creating new variation (WooCommerce ID: $wooVariationId)");
+                $variationId = $this->attributeModel->createVariation($productId, $variationData);
+            }
 
             if (!$variationId) {
                 error_log("Webhook Debug - Failed to create variation");
@@ -718,6 +799,116 @@ class WebhookService
             }
         } catch (\Exception $e) {
             error_log("Error syncing single variation: " . $e->getMessage());
+        }
+    }
+
+    /**
+     * Sync individual variation webhook from WooCommerce to local database
+     */
+    private function syncVariationFromWooCommerce(array $wooVariation, Product $productModel, string $event, int $userId): array
+    {
+        try {
+            $parentId = $wooVariation['parent_id'] ?? null;
+            $variationId = $wooVariation['id'] ?? null;
+
+            if (!$parentId || !$variationId) {
+                error_log("Webhook Debug - Invalid variation webhook: missing parent_id or variation id");
+                return [
+                    'success' => false,
+                    'message' => 'Invalid variation webhook data'
+                ];
+            }
+
+            // Find the local parent product by WooCommerce product ID
+            $parentProduct = $productModel->getProductByWooCommerceId($userId, $parentId);
+
+            if (!$parentProduct) {
+                error_log("Webhook Debug - Parent product not found for variation. WooCommerce Parent ID: $parentId");
+                return [
+                    'success' => false,
+                    'message' => 'Parent product not found in local database'
+                ];
+            }
+
+            $localProductId = $parentProduct['id'];
+            error_log("Webhook Debug - Found parent product. Local ID: $localProductId, WooCommerce ID: $parentId");
+
+            // Get WooCommerce API credentials for image downloading
+            $apiModel = new WooCommerceAPI($this->conn, $userId);
+            $apiConfigs = $apiModel->getAll(true);
+
+            $wooService = null;
+            if (!empty($apiConfigs)) {
+                $apiConfig = $apiConfigs[0];
+                $enableImageSync = !empty($apiConfig['app_password']);
+                $wooService = new WooCommerceService(
+                    $apiConfig['store_url'],
+                    $apiConfig['consumer_key'],
+                    $apiConfig['consumer_secret'],
+                    $apiConfig['app_password'],
+                    $enableImageSync,
+                    $apiConfig['app_username'] ?? null,
+                    $this->conn,
+                    $userId
+                );
+            }
+
+            // Process the variation using the existing syncSingleVariation method
+            $this->syncSingleVariation($localProductId, $wooVariation, $userId, $wooService);
+
+            error_log("Webhook Debug - Variation updated successfully. Variation ID: $variationId");
+
+            return [
+                'success' => true,
+                'message' => "Variation updated from WooCommerce (ID: $variationId)"
+            ];
+        } catch (\Exception $e) {
+            error_log("Webhook Debug - Error syncing variation from webhook: " . $e->getMessage());
+            return [
+                'success' => false,
+                'message' => 'Failed to sync variation: ' . $e->getMessage()
+            ];
+        }
+    }
+
+    /**
+     * Delete individual variation from local database via webhook
+     */
+    private function deleteVariationFromWooCommerce(array $wooVariation, int $userId): array
+    {
+        try {
+            $variationId = $wooVariation['id'] ?? null;
+
+            if (!$variationId) {
+                error_log("Webhook Debug - Invalid variation delete webhook: missing variation id");
+                return [
+                    'success' => false,
+                    'message' => 'Invalid variation delete webhook data'
+                ];
+            }
+
+            // Find and delete the variation by WooCommerce variation ID
+            $deleted = $this->attributeModel->deleteVariationByWooCommerceId($variationId, $userId);
+
+            if ($deleted) {
+                error_log("Webhook Debug - Variation deleted successfully. WooCommerce Variation ID: $variationId");
+                return [
+                    'success' => true,
+                    'message' => "Variation deleted from inventory (ID: $variationId)"
+                ];
+            }
+
+            error_log("Webhook Debug - Variation not found in local database. WooCommerce Variation ID: $variationId");
+            return [
+                'success' => true,
+                'message' => "Variation not found in local database (may have been already deleted)"
+            ];
+        } catch (\Exception $e) {
+            error_log("Webhook Debug - Error deleting variation: " . $e->getMessage());
+            return [
+                'success' => false,
+                'message' => 'Failed to delete variation: ' . $e->getMessage()
+            ];
         }
     }
 }

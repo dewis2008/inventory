@@ -112,14 +112,15 @@ document.addEventListener("DOMContentLoaded", function () {
   /**
    * Remove an existing gallery image (for edit mode)
    */
-  window.removeExistingGalleryImage = function (index) {
-    const items = galleryGrid.querySelectorAll(".gallery-item");
-    if (items[index]) {
-      items[index].remove();
+  window.removeExistingGalleryImage = function (button) {
+    // Remove the gallery item div (which contains the hidden input)
+    const itemDiv = button.closest(".gallery-item");
+    if (itemDiv) {
+      itemDiv.remove();
     }
 
     // Hide preview container if no images left
-    if (galleryGrid.children.length === 0 && galleryPreview) {
+    if (galleryGrid && galleryGrid.children.length === 0 && galleryPreview) {
       galleryPreview.style.display = "none";
     }
   };
