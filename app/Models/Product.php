@@ -547,10 +547,97 @@ class Product
     }
   }
 
-  public function deleteProduct($userId, $id)
+  public function deleteProduct($userId, $id, $deleteFromWooCommerce = false)
   {
     try {
       $this->conn->beginTransaction();
+
+      // Get product details before deletion
+      $product = $this->getProductById($userId, $id);
+
+      if (!$product) {
+        $this->conn->rollback();
+        return ['success' => false, 'message' => 'Product not found'];
+      }
+
+      // Get WooCommerce sync status to find the WooCommerce product ID
+      $wooSyncStatus = $this->getWooSyncStatus($userId, $id);
+      $wooProductId = null;
+
+      if ($wooSyncStatus) {
+        // Check for different possible field names
+        if (isset($wooSyncStatus['woo_product_id'])) {
+          $wooProductId = $wooSyncStatus['woo_product_id'];
+        } elseif (isset($wooSyncStatus['woo_id'])) {
+          $wooProductId = $wooSyncStatus['woo_id'];
+        } elseif (isset($wooSyncStatus['product_id'])) {
+          $wooProductId = $wooSyncStatus['product_id'];
+        }
+      }
+
+      // Debug logging
+      error_log("Product Model - Delete from WooCommerce: " . ($deleteFromWooCommerce ? 'YES' : 'NO'));
+      error_log("Product Model - Woo Sync Status: " . json_encode($wooSyncStatus));
+      error_log("Product Model - Woo Product ID: " . ($wooProductId ?? 'NULL'));
+
+      // If deleteFromWooCommerce is true and product is synced with WooCommerce, delete from WooCommerce
+      if ($deleteFromWooCommerce && !empty($wooProductId)) {
+        error_log("Product Model - Attempting to delete product {$wooProductId} from WooCommerce");
+        try {
+          // Get active WooCommerce API configuration
+          $wooApiModel = new \App\Models\WooCommerceAPI($this->conn, $userId);
+          $apis = $wooApiModel->getAll(true); // Get active APIs only
+
+          if (empty($apis)) {
+            $this->conn->rollback();
+            return [
+              'success' => false,
+              'message' => 'No active WooCommerce API configuration found'
+            ];
+          }
+
+          $apiConfig = $apis[0]; // Use the first active API
+
+          // Initialize WooCommerce service with proper parameters
+          $wooService = new \App\Services\WooCommerceService(
+            $apiConfig['store_url'],
+            $apiConfig['consumer_key'],
+            $apiConfig['consumer_secret'],
+            $apiConfig['app_password'] ?? null,
+            !empty($apiConfig['app_password']), // enable image sync
+            $apiConfig['app_username'] ?? null,
+            $this->conn
+          );
+
+          $wooDeleteResult = $wooService->deleteProduct($wooProductId);
+
+          error_log("Product Model - WooCommerce delete result: " . json_encode($wooDeleteResult));
+
+          if (!$wooDeleteResult['success']) {
+            $this->conn->rollback();
+            return [
+              'success' => false,
+              'message' => 'Failed to delete from WooCommerce: ' . ($wooDeleteResult['message'] ?? 'Unknown error')
+            ];
+          }
+        } catch (Exception $e) {
+          error_log("Product Model - Exception deleting from WooCommerce: " . $e->getMessage());
+          $this->conn->rollback();
+          return [
+            'success' => false,
+            'message' => 'Error deleting from WooCommerce: ' . $e->getMessage()
+          ];
+        }
+      } else {
+        error_log("Product Model - Skipping WooCommerce deletion. Delete flag: " . ($deleteFromWooCommerce ? 'true' : 'false') . ", Woo Product ID: " . ($wooProductId ?? 'NULL'));
+      }
+
+      // Delete WooCommerce sync status from settings table
+      if (!empty($wooProductId)) {
+        $sql = "DELETE FROM settings WHERE setting_key = ? AND user_id = ?";
+        $stmt = $this->conn->prepare($sql);
+        $stmt->execute(["woo_sync_{$id}", $userId]);
+      }
 
       // Delete related stock movements first
       $sql = "DELETE FROM stock_movements WHERE product_id = ? AND user_id = ?";
@@ -568,7 +655,15 @@ class Product
 
       if ($stmt->rowCount() > 0) {
         $this->conn->commit();
-        return ['success' => true, 'message' => 'Product deleted successfully'];
+
+        $message = 'Product deleted successfully';
+        if ($deleteFromWooCommerce && !empty($wooProductId)) {
+          $message = 'Product deleted successfully from both app and WooCommerce store';
+        } else if (!$deleteFromWooCommerce && !empty($wooProductId)) {
+          $message = 'Product deleted from app (still exists in WooCommerce store)';
+        }
+
+        return ['success' => true, 'message' => $message];
       } else {
         $this->conn->rollback();
         return ['success' => false, 'message' => 'Product not found or could not be deleted'];
@@ -579,7 +674,7 @@ class Product
     }
   }
 
-  public function bulkDelete($userId, $ids)
+  public function bulkDelete($userId, $ids, $deleteFromWooCommerce = false)
   {
     try {
       if (empty($ids) || !is_array($ids)) {
@@ -597,6 +692,68 @@ class Product
       $stmt = $this->conn->prepare($sql);
       $stmt->execute($params);
       $productsToDelete = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+      $wooDeletedCount = 0;
+      $wooFailedCount = 0;
+
+      // Delete from WooCommerce if requested
+      if ($deleteFromWooCommerce) {
+        // Get active WooCommerce API configuration
+        $wooApiModel = new \App\Models\WooCommerceAPI($this->conn, $userId);
+        $apis = $wooApiModel->getAll(true);
+
+        if (!empty($apis)) {
+          $apiConfig = $apis[0];
+
+          // Initialize WooCommerce service
+          $wooService = new \App\Services\WooCommerceService(
+            $apiConfig['store_url'],
+            $apiConfig['consumer_key'],
+            $apiConfig['consumer_secret'],
+            $apiConfig['app_password'] ?? null,
+            !empty($apiConfig['app_password']),
+            $apiConfig['app_username'] ?? null,
+            $this->conn
+          );
+
+          // Delete each product from WooCommerce
+          foreach ($ids as $productId) {
+            $wooSyncStatus = $this->getWooSyncStatus($userId, $productId);
+            $wooProductId = null;
+
+            if ($wooSyncStatus) {
+              if (isset($wooSyncStatus['woo_product_id'])) {
+                $wooProductId = $wooSyncStatus['woo_product_id'];
+              } elseif (isset($wooSyncStatus['woo_id'])) {
+                $wooProductId = $wooSyncStatus['woo_id'];
+              } elseif (isset($wooSyncStatus['product_id'])) {
+                $wooProductId = $wooSyncStatus['product_id'];
+              }
+            }
+
+            if (!empty($wooProductId)) {
+              $wooDeleteResult = $wooService->deleteProduct($wooProductId);
+              if ($wooDeleteResult['success']) {
+                $wooDeletedCount++;
+                // Delete sync status
+                $sql = "DELETE FROM settings WHERE setting_key = ? AND user_id = ?";
+                $stmt = $this->conn->prepare($sql);
+                $stmt->execute(["woo_sync_{$productId}", $userId]);
+              } else {
+                $wooFailedCount++;
+                error_log("Failed to delete product {$productId} (WooCommerce ID: {$wooProductId}) from WooCommerce: " . ($wooDeleteResult['message'] ?? 'Unknown error'));
+              }
+            }
+          }
+        }
+      } else {
+        // Just delete sync status without deleting from WooCommerce
+        foreach ($ids as $productId) {
+          $sql = "DELETE FROM settings WHERE setting_key = ? AND user_id = ?";
+          $stmt = $this->conn->prepare($sql);
+          $stmt->execute(["woo_sync_{$productId}", $userId]);
+        }
+      }
 
       // Delete related stock movements first
       $sql = "DELETE FROM stock_movements WHERE product_id IN ($placeholders) AND user_id = ?";
@@ -616,10 +773,23 @@ class Product
 
       $this->conn->commit();
 
+      // Build message
+      $message = "Successfully deleted {$deletedCount} product(s) from app";
+      if ($deleteFromWooCommerce) {
+        if ($wooDeletedCount > 0) {
+          $message .= " and {$wooDeletedCount} from WooCommerce store";
+        }
+        if ($wooFailedCount > 0) {
+          $message .= " (failed to delete {$wooFailedCount} from WooCommerce)";
+        }
+      }
+
       return [
         'success' => true,
-        'message' => "Successfully deleted {$deletedCount} product(s)",
+        'message' => $message,
         'deleted_count' => $deletedCount,
+        'woo_deleted_count' => $wooDeletedCount,
+        'woo_failed_count' => $wooFailedCount,
         'products' => $productsToDelete
       ];
     } catch (Exception $e) {

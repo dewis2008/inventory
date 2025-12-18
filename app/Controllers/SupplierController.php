@@ -39,23 +39,21 @@ class SupplierController extends BaseController
 
     // Get parameters using helpers
     $pagination = $this->getPaginationParams();
-    $filter = $this->getFilterParams('status');
+    $filter = [];
     $sort = $this->getSortParams();
 
     // Get counts
     $total_suppliers = $this->supplierModel->count($userId);
 
-    // Determine filtered count based on search or filter
+    // Determine filtered count based on search
     if (!empty($pagination['search'])) {
       $filtered_count = $this->supplierModel->countSearchResults($userId, $pagination['search']);
-    } else if ($filter['show_active'] !== true || $filter['show_inactive'] !== true) {
-      $filtered_count = $this->supplierModel->getFilteredCount($userId, $filter);
     } else {
       $filtered_count = $total_suppliers;
     }
 
     // Build pagination parameters
-    $paginationParams = $this->buildPaginationLinkParams($filter, $sort, 'status');
+    $paginationParams = $this->buildPaginationLinkParams($filter, $sort);
     $paginationObj = PaginationBuilder::build(
       $pagination['page'],
       $filtered_count,
@@ -114,17 +112,15 @@ class SupplierController extends BaseController
         $name = trim($_POST['name'] ?? '');
         $email = trim($_POST['email'] ?? '');
         $phone = trim($_POST['phone'] ?? '');
-        $status = $_POST['status'] ?? 'active';
 
         // Validate using ValidationHelper
-        $this->validateSupplierInput($name, $email, $phone, $status);
+        $this->validateSupplierInput($name, $email, $phone);
 
         // Check for duplicates
         $supplierData = [
           'name' => $name,
           'email' => $email,
-          'phone' => $phone,
-          'status' => $status
+          'phone' => $phone
         ];
 
         $duplicates = $this->supplierModel->checkDuplicateSupplier($userId, $supplierData);
@@ -186,17 +182,15 @@ class SupplierController extends BaseController
         $name = trim($_POST['name'] ?? '');
         $email = trim($_POST['email'] ?? '');
         $phone = trim($_POST['phone'] ?? '');
-        $status = $_POST['status'] ?? 'active';
 
         // Validate using ValidationHelper
-        $this->validateSupplierInput($name, $email, $phone, $status);
+        $this->validateSupplierInput($name, $email, $phone);
 
         // Check for duplicates (excluding current supplier)
         $supplierData = [
           'name' => $name,
           'email' => $email,
-          'phone' => $phone,
-          'status' => $status
+          'phone' => $phone
         ];
 
         $duplicates = $this->supplierModel->checkDuplicateSupplier($userId, $supplierData, $id);
@@ -288,9 +282,9 @@ class SupplierController extends BaseController
       $this->supplierModel,
       $userId,
       $this->getPaginationParams(),
-      $this->getFilterParams('status'),
+      [],
       $this->getSortParams(),
-      'status',
+      '',
       'suppliers',
       function ($model, $userId, $pagination, $filter, $sort) {
         // Get filtered count and suppliers based on search
@@ -316,12 +310,6 @@ class SupplierController extends BaseController
           );
         }
         return ['records' => $records, 'total' => $total];
-      },
-      function ($suppliers) {
-        return \App\Helpers\DataNormalizer::normalizeArray(
-          $suppliers,
-          \App\Helpers\DataNormalizer::getSupplierSchema()
-        );
       }
     );
   }
@@ -422,10 +410,9 @@ class SupplierController extends BaseController
    * @param string $name Supplier name
    * @param string $email Email address
    * @param string $phone Phone number
-   * @param string $status Status (active/inactive)
    * @throws Exception If validation fails
    */
-  private function validateSupplierInput(string $name, string $email, string $phone, string $status): void
+  private function validateSupplierInput(string $name, string $email, string $phone): void
   {
     // Validate name
     if ($error = ValidationHelper::validateName($name, 2, 50)) {
@@ -439,11 +426,6 @@ class SupplierController extends BaseController
 
     // Validate phone (optional but if provided, must be valid)
     if ($error = ValidationHelper::validatePhone($phone, true, 7, 20)) {
-      throw new Exception($error);
-    }
-
-    // Validate status
-    if ($error = ValidationHelper::validateStatus($status, ['active', 'inactive'])) {
       throw new Exception($error);
     }
   }

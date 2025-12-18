@@ -409,6 +409,10 @@ elseif ($uri === 'inventory/public/woocommerce/apis') {
   AuthController::requireLogin();
   $controller = new WooCommerceController($conn);
   $controller->syncAllProducts();
+} elseif ($uri === 'inventory/public/woocommerce/sync/selected' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new WooCommerceController($conn);
+  $controller->syncSelectedProducts();
 } elseif ($uri === 'inventory/public/woocommerce/sync/status' && $_SERVER['REQUEST_METHOD'] === 'POST') {
   AuthController::requireLogin();
   $controller = new WooCommerceController($conn);

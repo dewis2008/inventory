@@ -1118,7 +1118,9 @@ $avatarUrl = !empty($currentUser['avatar']) ? $currentUser['avatar'] : $baseUrl 
             icon: 'success',
             title: 'Connection Successful!',
             text: result.message,
-            confirmButtonColor: '#4CAF50'
+            confirmButtonColor: '#4CAF50',
+            timer: 3000,
+            timerProgressBar: true
           });
         } else {
           Swal.fire({

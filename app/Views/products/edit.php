@@ -642,7 +642,8 @@
       itemType: 'Product',
       deleteUrl: `/inventory/public/products/delete/${productId}`,
       redirectUrl: '/inventory/public/products',
-      customErrorMessage: 'Cannot delete this product'
+      customErrorMessage: 'Cannot delete this product',
+      isWooCommerceProduct: <?php echo !empty($hasWooCommerce) ? 'true' : 'false'; ?>
     });
   }
 

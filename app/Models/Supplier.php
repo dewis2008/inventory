@@ -36,24 +36,7 @@ class Supplier
     $sql .= " AND s.user_id = ?";
     $params[] = $userId;
 
-    // Apply filters
-    if ($filter) {
-      // Special case: if no filters are enabled, show no results
-      if (isset($filter['show_no_filters']) && $filter['show_no_filters']) {
-        $sql .= " AND 1=0";  // This will always return no results
-      } elseif (isset($filter['show_active']) || isset($filter['show_inactive'])) {
-        $conditions = [];
-        if (!empty($filter['show_active'])) {
-          $conditions[] = "s.status = 'active'";
-        }
-        if (!empty($filter['show_inactive'])) {
-          $conditions[] = "s.status = 'inactive'";
-        }
-        if ($conditions) {
-          $sql .= " AND (" . implode(" OR ", $conditions) . ")";
-        }
-      }
-    }
+    // Apply filters - removed status filtering
 
     // Add GROUP BY for the aggregation
     $sql .= " GROUP BY s.id";
@@ -64,7 +47,6 @@ class Supplier
       'email' => 's.email',
       'phone' => 's.phone',
       'product_count' => 'product_count',
-      'status' => 's.status',
       'created_at' => 's.created_at'
     ];
 
@@ -123,7 +105,6 @@ class Supplier
       'email' => 's.email',
       'phone' => 's.phone',
       'product_count' => 'product_count',
-      'status' => 's.status',
       'created_at' => 's.created_at'
     ];
 
@@ -191,12 +172,6 @@ class Supplier
         throw new Exception('A supplier with this email already exists');
       }
 
-      // Validate status
-      $validStatuses = ['active', 'inactive'];
-      if (!in_array($data['status'], $validStatuses)) {
-        throw new Exception('Invalid status value');
-      }
-
       // Handle logo upload if provided
       $image_path = null;
       if (isset($data['logo']) && is_array($data['logo']) && $data['logo']['error'] === 0) {
@@ -211,9 +186,9 @@ class Supplier
       }
 
       // Build INSERT query with user_id
-      $baseColumns = ['name', 'email', 'phone', 'image', 'status'];
+      $baseColumns = ['name', 'email', 'phone', 'image'];
       $columns = array_merge(['user_id'], $baseColumns);
-      $values = array_merge([$userId], [$data['name'], $data['email'], $data['phone'] ?? null, $image_path, $data['status']]);
+      $values = array_merge([$userId], [$data['name'], $data['email'], $data['phone'] ?? null, $image_path]);
       $placeholders = str_repeat('?,', count($columns) - 1) . '?';
 
       $sql = "INSERT INTO suppliers (" . implode(', ', $columns) . ") VALUES ({$placeholders})";
@@ -269,12 +244,6 @@ class Supplier
         throw new Exception('A supplier with this email already exists');
       }
 
-      // Validate status
-      $validStatuses = ['active', 'inactive'];
-      if (!in_array($data['status'], $validStatuses)) {
-        throw new Exception('Invalid status value');
-      }
-
       $image_path = $current_supplier['image'];
 
       // Handle image removal if checkbox is checked
@@ -294,8 +263,8 @@ class Supplier
         }
       }
 
-      $sql = "UPDATE suppliers SET name = ?, email = ?, phone = ?, image = ?, status = ? WHERE id = ? AND user_id = ?";
-      $params = [$data['name'], $data['email'], $data['phone'] ?? null, $image_path, $data['status'], $id, $userId];
+      $sql = "UPDATE suppliers SET name = ?, email = ?, phone = ?, image = ? WHERE id = ? AND user_id = ?";
+      $params = [$data['name'], $data['email'], $data['phone'] ?? null, $image_path, $id, $userId];
 
       $stmt = $this->conn->prepare($sql);
 
@@ -386,24 +355,7 @@ class Supplier
     $sql = "SELECT COUNT(*) as total FROM suppliers WHERE user_id = ?";
     $params = [$userId];
 
-    // Apply filters
-    if ($filter) {
-      // Special case: if no filters are enabled, show no results
-      if (isset($filter['show_no_filters']) && $filter['show_no_filters']) {
-        $sql .= " AND 1=0";  // This will always return no results
-      } elseif (isset($filter['show_active']) || isset($filter['show_inactive'])) {
-        $conditions = [];
-        if (!empty($filter['show_active'])) {
-          $conditions[] = "status = 'active'";
-        }
-        if (!empty($filter['show_inactive'])) {
-          $conditions[] = "status = 'inactive'";
-        }
-        if ($conditions) {
-          $sql .= " AND (" . implode(" OR ", $conditions) . ")";
-        }
-      }
-    }
+    // Apply filters - removed status filtering
 
     $stmt = $this->conn->prepare($sql);
     $stmt->execute($params);

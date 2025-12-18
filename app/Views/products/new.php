@@ -382,6 +382,13 @@
           <div class="form-row">
             <div class="form-group">
               <label>
+                <input type="checkbox" name="woo_featured" value="1" data-woo-field="true">
+                Featured Product
+              </label>
+              <small class="form-text">Mark as featured in WooCommerce</small>
+            </div>
+            <div class="form-group">
+              <label>
                 <input type="checkbox" name="woo_reviews_allowed" value="1" checked data-woo-field="true">
                 Enable Reviews
               </label>

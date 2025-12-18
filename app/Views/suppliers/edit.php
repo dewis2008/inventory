@@ -51,15 +51,6 @@
     </div>
 
     <div class="form-group">
-      <label>Status</label>
-      <select name="status" required>
-        <option value="active" <?php echo $supplier['status'] === 'active' ? 'selected' : ''; ?>>Active</option>
-        <option value="inactive" <?php echo $supplier['status'] === 'inactive' ? 'selected' : ''; ?>>Inactive</option>
-      </select>
-      <small class="form-text">Set supplier status</small>
-    </div>
-
-    <div class="form-group">
       <label>Logo</label>
       <?php if (isset($supplier['image']) && $supplier['image']): ?>
         <div class="current-logo">

@@ -671,37 +671,6 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
   });
 </script>
 
-
-
-// Check if we need to show the empty state immediately (if there are no categories)
-if (document.querySelectorAll('.categories-table tbody tr, .category-card').length === 0) {
-const noResultsMsg = document.querySelector('.no-results-message');
-const sortControls = document.getElementById('sort-controls');
-const gridSortControls = document.getElementById('grid-sort-controls');
-const paginationControls = document.querySelector('.pagination-controls');
-const selectionToolbar = document.querySelector('.selection-toolbar');
-const tableActions = document.querySelector('.table-actions');
-
-if (noResultsMsg) {
-noResultsMsg.style.display = 'block';
-
-// Hide both table and grid views
-const tableView = document.getElementById('table-view');
-const gridView = document.getElementById('grid-view');
-if (tableView) tableView.style.display = 'none';
-if (gridView) gridView.style.display = 'none';
-
-// Hide sort controls, pagination, and toolbars when no categories exist
-// NOTE: We keep header actions visible as requested
-if (sortControls) sortControls.style.display = 'none';
-if (gridSortControls) gridSortControls.style.display = 'none';
-if (paginationControls) paginationControls.style.display = 'none';
-if (selectionToolbar) selectionToolbar.style.display = 'none';
-if (tableActions) tableActions.style.display = 'none';
-}
-}
-</script>
-
 <script>
   // Check if we need to show the empty state immediately (if there are no categories)
   document.addEventListener('DOMContentLoaded', function() {

@@ -289,9 +289,22 @@ class WooCommerceController extends BaseController
         throw new Exception('API configuration is not active');
       }
 
+      // Get user's currency setting
+      $currencyCode = SettingsController::getSetting($this->conn, $userId, 'default_currency', 'USD');
+
+      // Add currency to product data
+      $product['currency'] = $currencyCode;
+
       // Create WooCommerce service and sync
       $enableImageSync = !empty($api['app_password']);
       $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null, $this->conn);
+
+      // Update WooCommerce store currency
+      $currencyUpdateResult = $service->updateStoreCurrency($currencyCode);
+      if (!$currencyUpdateResult['success']) {
+        error_log("Warning: Failed to update store currency: " . $currencyUpdateResult['message']);
+      }
+
       $result = $service->syncProduct($product, $category);
 
       // Update product with WooCommerce sync status if successful
@@ -358,9 +371,18 @@ class WooCommerceController extends BaseController
         throw new Exception('No valid products found');
       }
 
+      // Get user's currency setting
+      $currencyCode = SettingsController::getSetting($this->conn, $userId, 'default_currency', 'USD');
+
       // Create WooCommerce service and sync
       $enableImageSync = !empty($api['app_password']);
       $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null, $this->conn);
+
+      // Update WooCommerce store currency before syncing products
+      $currencyUpdateResult = $service->updateStoreCurrency($currencyCode);
+      if (!$currencyUpdateResult['success']) {
+        error_log("Warning: Failed to update store currency: " . $currencyUpdateResult['message']);
+      }
 
       // Sync each product with its category
       $results = [];
@@ -368,6 +390,9 @@ class WooCommerceController extends BaseController
       $failCount = 0;
 
       foreach ($products as $product) {
+        // Add currency to product data
+        $product['currency'] = $currencyCode;
+
         $category = $product['category_data'] ?? null;
         $result = $service->syncProduct($product, $category);
         $results[] = [
@@ -437,9 +462,18 @@ class WooCommerceController extends BaseController
         throw new Exception('No products found to sync');
       }
 
+      // Get user's currency setting
+      $currencyCode = SettingsController::getSetting($this->conn, $userId, 'default_currency', 'USD');
+
       // Create WooCommerce service and sync
       $enableImageSync = !empty($api['app_password']);
       $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null, $this->conn);
+
+      // Update WooCommerce store currency before syncing products
+      $currencyUpdateResult = $service->updateStoreCurrency($currencyCode);
+      if (!$currencyUpdateResult['success']) {
+        error_log("Warning: Failed to update store currency: " . $currencyUpdateResult['message']);
+      }
 
       // Sync each product with its category
       $results = [];
@@ -460,6 +494,9 @@ class WooCommerceController extends BaseController
         if (!empty($product['category_id'])) {
           $category = $this->categoryModel->getCategoryById($userId, $product['category_id']);
         }
+
+        // Add currency to product data
+        $product['currency'] = $currencyCode;
 
         $result = $service->syncProduct($product, $category);
         $results[] = [
@@ -485,6 +522,118 @@ class WooCommerceController extends BaseController
         'success' => $failCount === 0,
         'message' => $message,
         'total' => count($products),
+        'success_count' => $successCount,
+        'fail_count' => $failCount,
+        'skipped_variations' => count($skippedVariations),
+        'details' => $results
+      ]);
+    } catch (Exception $e) {
+      $this->jsonResponse([
+        'success' => false,
+        'message' => $e->getMessage()
+      ], 400);
+    }
+  }
+
+  /**
+   * Sync selected products to WooCommerce
+   */
+  public function syncSelectedProducts()
+  {
+    $userId = $this->requireAuth();
+
+    try {
+      $input = json_decode(file_get_contents('php://input'), true);
+
+      if (!$input || empty($input['api_id']) || empty($input['product_ids'])) {
+        throw new Exception('API ID and Product IDs are required');
+      }
+
+      $productIds = $input['product_ids'];
+
+      // Get API configuration
+      $api = $this->wooApiModel->getById($input['api_id']);
+      if (!$api) {
+        throw new Exception('API configuration not found');
+      }
+
+      if (!$api['is_active']) {
+        throw new Exception('API configuration is not active');
+      }
+
+      // Get user's currency setting
+      $currencyCode = SettingsController::getSetting($this->conn, $userId, 'default_currency', 'USD');
+
+      // Create WooCommerce service
+      $enableImageSync = !empty($api['app_password']);
+      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null, $this->conn);
+
+      // Update WooCommerce store currency before syncing products
+      $currencyUpdateResult = $service->updateStoreCurrency($currencyCode);
+      if (!$currencyUpdateResult['success']) {
+        error_log("Warning: Failed to update store currency: " . $currencyUpdateResult['message']);
+      }
+
+      // Sync each selected product
+      $results = [];
+      $successCount = 0;
+      $failCount = 0;
+      $skippedVariations = [];
+
+      foreach ($productIds as $productId) {
+        // Get product details
+        $product = $this->productModel->getProductById($userId, $productId);
+
+        if (!$product) {
+          $failCount++;
+          $results[] = [
+            'product_id' => $productId,
+            'success' => false,
+            'message' => 'Product not found'
+          ];
+          continue;
+        }
+
+        // Check if this product is a variation (should not be synced separately)
+        $variationInfo = $this->attributeModel->getVariationInfoByProduct($productId, $product['sku'], $userId);
+        if ($variationInfo && !isset($variationInfo['is_parent'])) {
+          $skippedVariations[] = $product['name'];
+          continue; // Skip variations
+        }
+
+        // Get category details if product has a category
+        $category = null;
+        if (!empty($product['category_id'])) {
+          $category = $this->categoryModel->getCategoryById($userId, $product['category_id']);
+        }
+
+        // Add currency to product data
+        $product['currency'] = $currencyCode;
+
+        $result = $service->syncProduct($product, $category);
+        $results[] = [
+          'product_id' => $productId,
+          'product_name' => $product['name'],
+          'result' => $result
+        ];
+
+        if ($result['success']) {
+          $successCount++;
+          $this->updateProductWooStatus($productId, $input['api_id'], $result['woo_id'] ?? null, $product);
+        } else {
+          $failCount++;
+        }
+      }
+
+      $message = "Synced {$successCount} product(s), {$failCount} failed";
+      if (!empty($skippedVariations)) {
+        $message .= ". Skipped " . count($skippedVariations) . " variation product(s) (variations are synced with their parent product)";
+      }
+
+      $this->jsonResponse([
+        'success' => $failCount === 0,
+        'message' => $message,
+        'total' => count($productIds),
         'success_count' => $successCount,
         'fail_count' => $failCount,
         'skipped_variations' => count($skippedVariations),

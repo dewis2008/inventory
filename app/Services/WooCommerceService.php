@@ -81,6 +81,42 @@ class WooCommerceService
   }
 
   /**
+   * Update WooCommerce store currency setting
+   */
+  public function updateStoreCurrency($currencyCode)
+  {
+    try {
+      error_log("Attempting to update WooCommerce store currency to: {$currencyCode}");
+
+      // Update WooCommerce currency setting
+      $data = [
+        'woocommerce_currency' => $currencyCode
+      ];
+
+      $result = $this->client->post('settings/general/woocommerce_currency', ['value' => $currencyCode]);
+
+      error_log("Currency update result: " . print_r($result, true));
+
+      return [
+        'success' => true,
+        'message' => "Store currency updated to {$currencyCode}"
+      ];
+    } catch (\Automattic\WooCommerce\HttpClient\HttpClientException $e) {
+      error_log("Failed to update store currency: " . $e->getMessage());
+      return [
+        'success' => false,
+        'message' => 'Failed to update store currency: ' . $e->getMessage()
+      ];
+    } catch (Exception $e) {
+      error_log("Failed to update store currency: " . $e->getMessage());
+      return [
+        'success' => false,
+        'message' => 'Failed to update store currency: ' . $e->getMessage()
+      ];
+    }
+  }
+
+  /**
    * Test the API connection
    */
   public function testConnection()
@@ -165,6 +201,14 @@ class WooCommerceService
         'reviews_allowed' => !empty($product['reviews_allowed']),
         'sold_individually' => !empty($product['sold_individually'])
       ];
+
+      // Add currency if provided
+      if (!empty($product['currency'])) {
+        $productData['meta_data'][] = [
+          'key' => '_currency',
+          'value' => $product['currency']
+        ];
+      }
 
       // Add sale price if set
       if (!empty($product['sale_price'])) {

@@ -659,6 +659,24 @@
   margin: 0.25rem 0;
 }
 
+.product-supplier {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  background: rgba(59, 130, 246, 0.08);
+  border-radius: 8px;
+  margin: 0.5rem 0;
+  font-size: 0.8125rem;
+  color: #1e40af;
+  font-weight: 500;
+}
+
+.product-supplier i {
+  font-size: 0.875rem;
+  color: #3b82f6;
+}
+
 .product-info p {
   font-size: 0.8125rem;
   color: #64748b;

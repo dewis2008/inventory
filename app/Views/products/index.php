@@ -63,12 +63,25 @@ require_once __DIR__ . '/../layouts/header.php';
             <?php if ($wooApiStatus['active']): ?>
               <div class="mobile-woo-sync-options" id="mobile-woo-sync-dropdown" style="display: none;">
                 <button class="woo-sync-btn import-all btn-block" onclick="importAllFromWoo()">
-                  <i class="fas fa-download"></i> Import All Products
-                  <small>Get all products from shop</small>
+                  <i class="fas fa-download"></i>
+                  <div class="woo-sync-btn-content">
+                    <span>Import All Products</span>
+                    <small>Get all products from shop</small>
+                  </div>
+                </button>
+                <button class="woo-sync-btn select-push btn-block" onclick="selectProductsToPush()">
+                  <i class="fas fa-check-circle"></i>
+                  <div class="woo-sync-btn-content">
+                    <span>Select Products to Push</span>
+                    <small>Choose what to send</small>
+                  </div>
                 </button>
                 <button class="woo-sync-btn sync-all btn-block" onclick="syncAllToWoo()">
-                  <i class="fas fa-upload"></i> Push All Products
-                  <small>Send all to shop</small>
+                  <i class="fas fa-upload"></i>
+                  <div class="woo-sync-btn-content">
+                    <span>Push All Products</span>
+                    <small>Send all to shop</small>
+                  </div>
                 </button>
               </div>
             <?php endif; ?>
@@ -203,13 +216,27 @@ require_once __DIR__ . '/../layouts/header.php';
                 </div>
                 <div class="woo-sync-options">
                   <button class="woo-sync-btn import-all" onclick="importAllFromWoo()">
-                    <i class="fas fa-download"></i> Import All Products
-                    <small>Get all products from shop</small>
+                    <i class="fas fa-download"></i>
+                    <div class="woo-sync-btn-content">
+                      <span>Import All Products</span>
+                      <small>Get all products from shop</small>
+                    </div>
+                  </button>
+
+                  <button class="woo-sync-btn select-push" onclick="selectProductsToPush()">
+                    <i class="fas fa-check-circle"></i>
+                    <div class="woo-sync-btn-content">
+                      <span>Select Products to Push</span>
+                      <small>Choose what to send</small>
+                    </div>
                   </button>
 
                   <button class="woo-sync-btn sync-all" onclick="syncAllToWoo()">
-                    <i class="fas fa-upload"></i> Push All Products
-                    <small>Send all to shop</small>
+                    <i class="fas fa-upload"></i>
+                    <div class="woo-sync-btn-content">
+                      <span>Push All Products</span>
+                      <small>Send all to shop</small>
+                    </div>
                   </button>
                 </div>
               </div>
@@ -315,6 +342,9 @@ require_once __DIR__ . '/../layouts/header.php';
   <div class="content-wrapper">
     <!-- Immediate script to ensure sort controls are hidden when no products -->
     <script>
+      // Set WooCommerce flag for deletion logic
+      window.hasWooCommerce = <?php echo !empty($hasWooCommerce) ? 'true' : 'false'; ?>;
+
       <?php if (empty($products) || count($products) === 0): ?>
         // Immediately hide sort controls if no products
         const sortControls = document.getElementById('sort-controls');
@@ -520,6 +550,11 @@ require_once __DIR__ . '/../layouts/header.php';
                 <span class="sku">SKU: <?php echo htmlspecialchars($product['sku']); ?></span>
                 <span class="price"><?php echo $currencySymbol . number_format($product['price'], 2); ?></span>
               </div>
+              <?php if (!empty($product['supplier_name'])): ?>
+                <div class="product-supplier">
+                  <i class="fas fa-truck"></i> <?php echo htmlspecialchars($product['supplier_name']); ?>
+                </div>
+              <?php endif; ?>
               <p><?php echo htmlspecialchars($product['description']); ?></p>
               <div class="inventory-status">
                 <?php
@@ -578,6 +613,11 @@ require_once __DIR__ . '/../layouts/header.php';
       <button id="cancel-selection" class="btn btn-secondary">
         <i class="fas fa-times"></i> Cancel
       </button>
+      <?php if ($wooApiStatus['active']): ?>
+        <button id="push-selected-woo" class="btn btn-success">
+          <i class="fas fa-upload"></i> Push to WooCommerce
+        </button>
+      <?php endif; ?>
       <button id="delete-selected" class="btn btn-danger">
         <i class="fas fa-trash"></i> Delete Selected
       </button>
@@ -1373,7 +1413,7 @@ require_once __DIR__ . '/../layouts/header.php';
             cancelButtonColor: '#757575'
           }).then((result) => {
             if (result.isConfirmed) {
-              window.location.href = '/inventory/public/settings';
+              window.location.href = '/inventory/public/settings?tab=woocommerce';
             }
           });
         } else if (wooSyncDropdown) {
@@ -1561,6 +1601,77 @@ require_once __DIR__ . '/../layouts/header.php';
         showWooResult(false, 'Error: ' + error.message);
       }
     };
+
+    // 3. Select specific products to push (uses existing selection manager)
+    window.selectProductsToPush = function() {
+      closeWooDropdown();
+
+      // Trigger the existing selection mode
+      const toggleBtn = document.getElementById('toggle-selection');
+      if (toggleBtn && window.selectionManager) {
+        window.selectionManager.toggleSelectionMode();
+      }
+    };
+
+    // Handle push selected products button in toolbar
+    document.getElementById('push-selected-woo')?.addEventListener('click', async function() {
+      if (!window.selectionManager) return;
+
+      const selectedIds = Array.from(window.selectionManager.state.selectedIds);
+
+      if (selectedIds.length === 0) {
+        Swal.fire({
+          icon: 'warning',
+          title: 'No Products Selected',
+          text: 'Please select at least one product to push to WooCommerce',
+          confirmButtonColor: '#4CAF50'
+        });
+        return;
+      }
+
+      // Confirm
+      const result = await Swal.fire({
+        icon: 'warning',
+        title: 'Push Selected Products?',
+        html: `This will push ${selectedIds.length} product(s) to WooCommerce.<br><small>This may take a few minutes</small>`,
+        showCancelButton: true,
+        confirmButtonText: 'Yes, Push',
+        cancelButtonText: 'Cancel',
+        confirmButtonColor: '#4CAF50'
+      });
+
+      if (!result.isConfirmed) return;
+
+      showWooLoading(`Pushing ${selectedIds.length} product(s) to WooCommerce...<br>Please wait...`);
+
+      try {
+        const response = await fetch('/inventory/public/woocommerce/sync/selected', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            api_id: WOO_API_ID,
+            product_ids: selectedIds
+          })
+        });
+
+        const data = await response.json();
+
+        if (data.success || data.success_count > 0) {
+          showWooResult(true, data.message,
+            `Success: ${data.success_count}, Failed: ${data.fail_count}`);
+
+          // Exit selection mode and reload
+          window.selectionManager.handleCancel();
+          setTimeout(() => location.reload(), 2000);
+        } else {
+          showWooResult(false, data.message || 'Push failed');
+        }
+      } catch (error) {
+        showWooResult(false, 'Error: ' + error.message);
+      }
+    });
   });
 </script>
 

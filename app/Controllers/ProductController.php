@@ -142,7 +142,8 @@ class ProductController extends BaseController
       'search' => $pagination['search'],
       'page' => $pagination['page'],
       'per_page' => $pagination['per_page'],
-      'wooApiStatus' => $wooApiStatus
+      'wooApiStatus' => $wooApiStatus,
+      'hasWooCommerce' => $wooApiStatus['active'] ?? false
     ]);
   }
 
@@ -308,11 +309,19 @@ class ProductController extends BaseController
         $this->jsonError('Product not found', 404);
       }
 
-      $result = $this->productModel->deleteProduct($userId, $id);
+      // Check if we should also delete from WooCommerce
+      $deleteFromWooCommerce = isset($_POST['delete_from_woocommerce']) && $_POST['delete_from_woocommerce'] === '1';
+
+      // Debug logging
+      error_log("DELETE REQUEST - Product ID: {$id}, Delete from WooCommerce: " . ($deleteFromWooCommerce ? 'YES' : 'NO'));
+      error_log("POST data: " . json_encode($_POST));
+
+      $result = $this->productModel->deleteProduct($userId, $id, $deleteFromWooCommerce);
 
       if ($result['success']) {
-        ActivityLogger::log('product', $product['name'], 'deleted', null, $userId);
-        $this->jsonSuccess(null, 'Product deleted successfully');
+        $deleteLocation = $deleteFromWooCommerce ? 'from app and WooCommerce store' : 'from app';
+        ActivityLogger::log('product', $product['name'], 'deleted ' . $deleteLocation, null, $userId);
+        $this->jsonSuccess(null, $result['message'] ?? 'Product deleted successfully');
       } else {
         $this->jsonError($result['message'] ?? 'Failed to delete product', 400);
       }
@@ -428,7 +437,39 @@ class ProductController extends BaseController
   public function bulkDelete()
   {
     $userId = $this->requireAuth();
-    $this->handleBulkDelete($this->productModel, $userId, 'product');
+
+    try {
+      // Parse JSON request body
+      $data = json_decode(file_get_contents('php://input'), true);
+      $ids = $data['ids'] ?? [];
+      $deleteFromWooCommerce = isset($data['delete_from_woocommerce']) && $data['delete_from_woocommerce'] === true;
+
+      // Debug logging
+      error_log("BULK DELETE REQUEST - Product IDs: " . json_encode($ids) . ", Delete from WooCommerce: " . ($deleteFromWooCommerce ? 'YES' : 'NO'));
+
+      // Validate input
+      if (empty($ids)) {
+        throw new Exception('No items selected');
+      }
+
+      // Perform bulk deletion
+      $result = $this->productModel->bulkDelete($userId, $ids, $deleteFromWooCommerce);
+
+      if ($result['success']) {
+        // Log each deleted item
+        if (isset($result['products']) && is_array($result['products'])) {
+          $deleteLocation = $deleteFromWooCommerce ? 'from app and WooCommerce store' : 'from app';
+          foreach ($result['products'] as $item) {
+            ActivityLogger::log('product', $item['name'], 'deleted ' . $deleteLocation, null, $userId);
+          }
+        }
+        $this->jsonSuccess(null, $result['message'] ?? 'Products deleted successfully');
+      } else {
+        throw new Exception($result['message']);
+      }
+    } catch (Exception $e) {
+      $this->jsonError($e->getMessage(), 400);
+    }
   }
 
   /**

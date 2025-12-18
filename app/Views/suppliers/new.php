@@ -58,14 +58,6 @@
       <small class="form-text">Supported formats: JPG, JPEG, PNG, GIF</small>
       <small class="form-text">Max file size: <?php echo ini_get('upload_max_filesize'); ?>B, Min dimensions: 50x50px</small>
     </div>
-    <div class="form-group">
-      <label>Status</label>
-      <select name="status" required>
-        <option value="active" selected>Active</option>
-        <option value="inactive">Inactive</option>
-      </select>
-      <small class="form-text">Set supplier status</small>
-    </div>
     <div class="form-actions">
       <button type="button" class="btn btn-cancel" onclick="window.location.href='/inventory/public/suppliers'">
         <i class="fas fa-arrow-left"></i> Cancel

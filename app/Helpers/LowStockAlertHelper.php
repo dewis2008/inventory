@@ -224,19 +224,39 @@ class LowStockAlertHelper
   private function logAlert($productId, $stock, $threshold)
   {
     try {
-      $sql = "INSERT INTO activity_log (user_id, entity_type, entity_name, action, details, created_at)
-              VALUES (?, 'alert', 'Low Stock Alert', 'sent', ?, NOW())";
+      // Check if user_id column exists
+      $hasUserIdColumn = $this->checkUserIdColumnExists();
 
-      $details = json_encode([
-        'product_id' => $productId,
-        'current_stock' => $stock,
-        'threshold' => $threshold
-      ]);
+      $itemName = "Product ID: {$productId} - Stock: {$stock}/{$threshold}";
 
-      $stmt = $this->conn->prepare($sql);
-      $stmt->execute([$this->userId, $details]);
+      if ($hasUserIdColumn) {
+        $sql = "INSERT INTO activity_log (user_id, item_type, item_name, action)
+                VALUES (?, ?, ?, ?)";
+        $stmt = $this->conn->prepare($sql);
+        $stmt->execute([$this->userId, 'alert', $itemName, 'Low Stock Alert']);
+      } else {
+        $sql = "INSERT INTO activity_log (item_type, item_name, action)
+                VALUES (?, ?, ?)";
+        $stmt = $this->conn->prepare($sql);
+        $stmt->execute(['alert', $itemName, 'Low Stock Alert']);
+      }
     } catch (\Exception $e) {
       error_log("Failed to log alert: " . $e->getMessage());
+    }
+  }
+
+  /**
+   * Check if the activity_log table has a user_id column
+   */
+  private function checkUserIdColumnExists()
+  {
+    try {
+      $stmt = $this->conn->prepare("SHOW COLUMNS FROM activity_log LIKE 'user_id'");
+      $stmt->execute();
+      return $stmt->rowCount() > 0;
+    } catch (\Exception $e) {
+      error_log("Error checking user_id column: " . $e->getMessage());
+      return false;
     }
   }
 

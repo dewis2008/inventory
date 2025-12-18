@@ -189,12 +189,12 @@ class VariableProductManager {
           );
           if (preview) {
             // Get base URL from window.APP_CONFIG or construct it
-            const baseUrl = window.APP_CONFIG?.baseUrl || '/inventory/public';
+            const baseUrl = window.APP_CONFIG?.baseUrl || "/inventory/public";
 
             // Build the full image URL
             let imageUrl = variation.image;
             // If it's not already a full URL (doesn't start with http or /), prepend baseUrl
-            if (!imageUrl.startsWith('http') && !imageUrl.startsWith('/')) {
+            if (!imageUrl.startsWith("http") && !imageUrl.startsWith("/")) {
               imageUrl = `${baseUrl}/${imageUrl}`;
             }
 
@@ -555,7 +555,7 @@ class VariableProductManager {
           <!-- Attributes will be added here dynamically -->
         </div>
         
-        <button type="button" class="btn-secondary" id="add-attribute-btn">
+        <button type="button" class="btn btn-secondary" id="add-attribute-btn">
           <i class="fas fa-plus"></i> Add Attribute
         </button>
       </div>
@@ -634,7 +634,7 @@ class VariableProductManager {
           <h4 style="margin: 0; color: #1e293b;">
             <i class="fas fa-tag"></i> Attribute #${attributeId}
           </h4>
-          <button type="button" class="btn-danger btn-sm" onclick="variableProductManager.removeAttribute(${attributeId})">
+          <button type="button" class="btn btn-danger btn-sm" onclick="variableProductManager.removeAttribute(${attributeId})">
             <i class="fas fa-trash"></i> Remove
           </button>
         </div>
