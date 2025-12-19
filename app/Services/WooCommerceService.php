@@ -161,66 +161,41 @@ class WooCommerceService
   }
 
   /**
-   * Create a new brand attribute in WooCommerce
+   * Create a new brand in WooCommerce using the Brands plugin
+   * This creates brands directly via the products/brands endpoint
    */
   public function createBrand($name, $slug = null)
   {
     try {
-      error_log("Creating brand in WooCommerce: {$name}");
+      error_log("Creating brand in WooCommerce (Brands plugin): {$name}");
 
-      // First, check if pa_brand attribute exists
-      $attributeId = null;
-      try {
-        $attributes = $this->client->get('products/attributes');
-        error_log("Existing attributes: " . print_r($attributes, true));
+      // Check if brand already exists in WooCommerce (by name)
+      $existingBrand = $this->findBrandByName($name);
 
-        foreach ($attributes as $attribute) {
-          if ($attribute->slug === 'pa_brand') {
-            $attributeId = $attribute->id;
-            error_log("Found existing pa_brand attribute with ID: {$attributeId}");
-            break;
-          }
-        }
-      } catch (Exception $e) {
-        error_log("Error fetching attributes: " . $e->getMessage());
+      if ($existingBrand) {
+        error_log("Brand already exists in WooCommerce: " . print_r($existingBrand, true));
+        return [
+          'success' => false,
+          'message' => 'Brand already exists in WooCommerce'
+        ];
       }
 
-      // If attribute doesn't exist, create it
-      if (!$attributeId) {
-        error_log("Brand attribute doesn't exist, creating it...");
-        try {
-          $attributeResult = $this->client->post('products/attributes', [
-            'name' => 'Brand',
-            'slug' => 'pa_brand',
-            'type' => 'select',
-            'order_by' => 'name',
-            'has_archives' => true
-          ]);
-
-          $attributeId = $attributeResult->id;
-          error_log("Brand attribute created successfully with ID: {$attributeId}");
-        } catch (Exception $e) {
-          error_log("Failed to create brand attribute: " . $e->getMessage());
-          return [
-            'success' => false,
-            'message' => 'Failed to create brand attribute: ' . $e->getMessage()
-          ];
-        }
-      }
-
-      // Now create the brand term
-      $data = [
+      // Prepare brand data
+      $brandData = [
         'name' => $name
       ];
 
       if ($slug) {
-        $data['slug'] = $slug;
+        $brandData['slug'] = $slug;
+      } else {
+        // Auto-generate slug if not provided
+        $brandData['slug'] = $this->generateSlug($name);
       }
 
-      error_log("Creating brand term with attribute ID: {$attributeId}");
-      $result = $this->client->post("products/attributes/{$attributeId}/terms", $data);
+      // Create new brand using the Brands plugin endpoint
+      $result = $this->client->post('products/brands', $brandData);
 
-      error_log("Brand created: " . print_r($result, true));
+      error_log("Brand created successfully: " . print_r($result, true));
 
       return [
         'success' => true,
@@ -228,7 +203,7 @@ class WooCommerceService
         'brand' => $result
       ];
     } catch (\Automattic\WooCommerce\HttpClient\HttpClientException $e) {
-      error_log("Failed to create brand term: " . $e->getMessage());
+      error_log("Failed to create brand: " . $e->getMessage());
       return [
         'success' => false,
         'message' => 'Failed to create brand: ' . $e->getMessage()
@@ -293,22 +268,14 @@ class WooCommerceService
   public function getBrands()
   {
     try {
-      // Get the pa_brand attribute
-      $attributes = $this->client->get('products/attributes');
-
-      foreach ($attributes as $attribute) {
-        if ($attribute->slug === 'pa_brand') {
-          // Get brand terms
-          $terms = $this->client->get("products/attributes/{$attribute->id}/terms", ['per_page' => 100]);
-          return array_map(function ($term) {
-            return $term->name;
-          }, $terms);
-        }
-      }
-
-      // If pa_brand doesn't exist, return empty array
-      return [];
+      $brands = $this->client->get('products/brands', ['per_page' => 100]);
+      return array_map(function ($brand) {
+        return $brand->name;
+      }, $brands);
     } catch (\Automattic\WooCommerce\HttpClient\HttpClientException $e) {
+      error_log("Failed to fetch brands: " . $e->getMessage());
+      return [];
+    } catch (Exception $e) {
       error_log("Failed to fetch brands: " . $e->getMessage());
       return [];
     }
