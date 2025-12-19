@@ -237,7 +237,12 @@
               <?php if (isset($movements) && !empty($movements)): ?>
                 <?php foreach ($movements as $movement): ?>
                   <tr class="filterable-item movement-<?php echo htmlspecialchars($movement['type']); ?>" data-type="<?php echo htmlspecialchars($movement['type']); ?>">
-                    <td><?php echo htmlspecialchars($movement['product_name'] ?? 'Unknown Product'); ?></td>
+                    <td>
+                      <?php echo htmlspecialchars($movement['product_name'] ?? 'Unknown Product'); ?>
+                      <?php if (!empty($movement['variation_attributes'])): ?>
+                        <br><small style="color: #64748b;">Variation: <?php echo htmlspecialchars($movement['variation_attributes']); ?></small>
+                      <?php endif; ?>
+                    </td>
                     <td>
                       <span class="movement-type <?php echo htmlspecialchars($movement['type']); ?>">
                         <?php echo ucfirst(htmlspecialchars($movement['type'])); ?>
@@ -269,7 +274,12 @@
                   </span>
                 </div>
                 <div class="movement-content">
-                  <h3><?php echo htmlspecialchars($movement['product_name'] ?? 'Unknown Product'); ?></h3>
+                  <h3>
+                    <?php echo htmlspecialchars($movement['product_name'] ?? 'Unknown Product'); ?>
+                    <?php if (!empty($movement['variation_attributes'])): ?>
+                      <small style="display: block; color: #64748b; font-weight: normal; font-size: 0.9em; margin-top: 0.25rem;">Variation: <?php echo htmlspecialchars($movement['variation_attributes']); ?></small>
+                    <?php endif; ?>
+                  </h3>
                   <p class="movement-quantity">
                     <?php echo $movement['type'] === 'in' ? '+' : '-'; ?><?php echo htmlspecialchars($movement['quantity']); ?> units
                   </p>
@@ -728,7 +738,10 @@
               if (tableBody) {
                 tableBody.innerHTML = data.movements.map(movement => `
               <tr class="filterable-item movement-${movement.type}" data-type="${movement.type}">
-                <td>${movement.product_name}</td>
+                <td>
+                  ${movement.product_name}
+                  ${movement.variation_attributes ? `<br><small style="color: #64748b;">Variation: ${movement.variation_attributes}</small>` : ''}
+                </td>
                 <td>
                   <span class="movement-type ${movement.type}">
                     ${movement.type.charAt(0).toUpperCase() + movement.type.slice(1)}
@@ -766,7 +779,10 @@
                   </span>
                 </div>
                 <div class="movement-content">
-                  <h3>${movement.product_name}</h3>
+                  <h3>
+                    ${movement.product_name}
+                    ${movement.variation_attributes ? `<small style="display: block; color: #64748b; font-weight: normal; font-size: 0.9em; margin-top: 0.25rem;">Variation: ${movement.variation_attributes}</small>` : ''}
+                  </h3>
                   <p class="movement-quantity">
                     ${movement.type === 'in' ? '+' : '-'}${movement.quantity} units
                   </p>

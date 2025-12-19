@@ -117,6 +117,220 @@ class WooCommerceService
   }
 
   /**
+   * Create a new shipping class in WooCommerce
+   */
+  public function createShippingClass($name, $slug = null, $description = null)
+  {
+    try {
+      error_log("Creating shipping class in WooCommerce: {$name}");
+
+      $data = [
+        'name' => $name
+      ];
+
+      if ($slug) {
+        $data['slug'] = $slug;
+      }
+
+      if ($description) {
+        $data['description'] = $description;
+      }
+
+      $result = $this->client->post('products/shipping_classes', $data);
+
+      error_log("Shipping class created: " . print_r($result, true));
+
+      return [
+        'success' => true,
+        'message' => "Shipping class '{$name}' created successfully",
+        'shipping_class' => $result
+      ];
+    } catch (\Automattic\WooCommerce\HttpClient\HttpClientException $e) {
+      error_log("Failed to create shipping class: " . $e->getMessage());
+      return [
+        'success' => false,
+        'message' => 'Failed to create shipping class: ' . $e->getMessage()
+      ];
+    } catch (Exception $e) {
+      error_log("Failed to create shipping class: " . $e->getMessage());
+      return [
+        'success' => false,
+        'message' => 'Failed to create shipping class: ' . $e->getMessage()
+      ];
+    }
+  }
+
+  /**
+   * Create a new brand attribute in WooCommerce
+   */
+  public function createBrand($name, $slug = null)
+  {
+    try {
+      error_log("Creating brand in WooCommerce: {$name}");
+
+      // First, check if pa_brand attribute exists
+      $attributeId = null;
+      try {
+        $attributes = $this->client->get('products/attributes');
+        error_log("Existing attributes: " . print_r($attributes, true));
+
+        foreach ($attributes as $attribute) {
+          if ($attribute->slug === 'pa_brand') {
+            $attributeId = $attribute->id;
+            error_log("Found existing pa_brand attribute with ID: {$attributeId}");
+            break;
+          }
+        }
+      } catch (Exception $e) {
+        error_log("Error fetching attributes: " . $e->getMessage());
+      }
+
+      // If attribute doesn't exist, create it
+      if (!$attributeId) {
+        error_log("Brand attribute doesn't exist, creating it...");
+        try {
+          $attributeResult = $this->client->post('products/attributes', [
+            'name' => 'Brand',
+            'slug' => 'pa_brand',
+            'type' => 'select',
+            'order_by' => 'name',
+            'has_archives' => true
+          ]);
+
+          $attributeId = $attributeResult->id;
+          error_log("Brand attribute created successfully with ID: {$attributeId}");
+        } catch (Exception $e) {
+          error_log("Failed to create brand attribute: " . $e->getMessage());
+          return [
+            'success' => false,
+            'message' => 'Failed to create brand attribute: ' . $e->getMessage()
+          ];
+        }
+      }
+
+      // Now create the brand term
+      $data = [
+        'name' => $name
+      ];
+
+      if ($slug) {
+        $data['slug'] = $slug;
+      }
+
+      error_log("Creating brand term with attribute ID: {$attributeId}");
+      $result = $this->client->post("products/attributes/{$attributeId}/terms", $data);
+
+      error_log("Brand created: " . print_r($result, true));
+
+      return [
+        'success' => true,
+        'message' => "Brand '{$name}' created successfully",
+        'brand' => $result
+      ];
+    } catch (\Automattic\WooCommerce\HttpClient\HttpClientException $e) {
+      error_log("Failed to create brand term: " . $e->getMessage());
+      return [
+        'success' => false,
+        'message' => 'Failed to create brand: ' . $e->getMessage()
+      ];
+    } catch (Exception $e) {
+      error_log("Unexpected error creating brand: " . $e->getMessage());
+      return [
+        'success' => false,
+        'message' => 'Failed to create brand: ' . $e->getMessage()
+      ];
+    }
+  }
+
+  /**
+   * Create a new product tag in WooCommerce
+   */
+  public function createTag($name, $slug = null, $description = null)
+  {
+    try {
+      error_log("Creating tag in WooCommerce: {$name}");
+
+      $data = [
+        'name' => $name
+      ];
+
+      if ($slug) {
+        $data['slug'] = $slug;
+      }
+
+      if ($description) {
+        $data['description'] = $description;
+      }
+
+      $result = $this->client->post('products/tags', $data);
+
+      error_log("Tag created: " . print_r($result, true));
+
+      return [
+        'success' => true,
+        'message' => "Tag '{$name}' created successfully",
+        'tag' => $result
+      ];
+    } catch (\Automattic\WooCommerce\HttpClient\HttpClientException $e) {
+      error_log("Failed to create tag: " . $e->getMessage());
+      return [
+        'success' => false,
+        'message' => 'Failed to create tag: ' . $e->getMessage()
+      ];
+    } catch (Exception $e) {
+      error_log("Failed to create tag: " . $e->getMessage());
+      return [
+        'success' => false,
+        'message' => 'Failed to create tag: ' . $e->getMessage()
+      ];
+    }
+  }
+
+  /**
+   * Get all brands from WooCommerce
+   * Brands are stored as product attributes (pa_brand)
+   */
+  public function getBrands()
+  {
+    try {
+      // Get the pa_brand attribute
+      $attributes = $this->client->get('products/attributes');
+
+      foreach ($attributes as $attribute) {
+        if ($attribute->slug === 'pa_brand') {
+          // Get brand terms
+          $terms = $this->client->get("products/attributes/{$attribute->id}/terms", ['per_page' => 100]);
+          return array_map(function ($term) {
+            return $term->name;
+          }, $terms);
+        }
+      }
+
+      // If pa_brand doesn't exist, return empty array
+      return [];
+    } catch (\Automattic\WooCommerce\HttpClient\HttpClientException $e) {
+      error_log("Failed to fetch brands: " . $e->getMessage());
+      return [];
+    }
+  }
+
+  /**
+   * Get all tags from WooCommerce
+   */
+  public function getTags()
+  {
+    try {
+      $tags = $this->client->get('products/tags', ['per_page' => 100]);
+      return array_map(function ($tag) {
+        return $tag->name;
+      }, $tags);
+    } catch (\Automattic\WooCommerce\HttpClient\HttpClientException $e) {
+      error_log("Failed to fetch tags: " . $e->getMessage());
+      return [];
+    }
+  }
+
+  /**
    * Test the API connection
    */
   public function testConnection()
@@ -331,12 +545,14 @@ class WooCommerceService
       }
 
       // Add product attributes if available
+      // When attributes are removed from app, send empty array to clear them from WooCommerce
       if ($this->attributeModel && !empty($product['id'])) {
         try {
           $userId = $product['user_id'] ?? null;
           $attributes = $this->attributeModel->getProductAttributes($product['id'], $userId);
+          $wooAttributes = [];
+
           if (!empty($attributes)) {
-            $wooAttributes = [];
             foreach ($attributes as $attr) {
               // Skip Brand attribute if we have a specific brand field set to avoid duplicates
               if (!empty($product['brand']) && strcasecmp($attr['attribute_name'], 'Brand') === 0) {
@@ -355,11 +571,14 @@ class WooCommerceService
                 'variation' => !empty($attr['is_variation'])
               ];
             }
+          }
 
-            if (!empty($wooAttributes)) {
-              $productData['attributes'] = $wooAttributes;
-              error_log("✓ Added " . count($wooAttributes) . " attributes to product sync payload for: " . $product['name']);
-            }
+          // Always set attributes array (empty or not) to ensure deletions are synced
+          $productData['attributes'] = $wooAttributes;
+          if (!empty($wooAttributes)) {
+            error_log("✓ Added " . count($wooAttributes) . " attributes to product sync payload for: " . $product['name']);
+          } else {
+            error_log("✓ Clearing all attributes from WooCommerce for product: " . $product['name']);
           }
         } catch (Exception $e) {
           error_log("⚠️  Failed to load attributes for product '{$product['name']}': " . $e->getMessage());
@@ -1342,6 +1561,220 @@ class WooCommerceService
   }
 
   /**
+   * Get all tax classes from WooCommerce
+   */
+  public function getTaxClasses()
+  {
+    try {
+      $classes = $this->client->get('taxes/classes');
+
+      // Log available classes for debugging
+      error_log("WooCommerceService: Fetched " . count($classes) . " tax classes.");
+      foreach ($classes as $c) {
+        error_log(" - Tax Class: " . ($c->name ?? 'unknown') . ", Slug: " . ($c->slug ?? 'unknown'));
+      }
+
+      // Convert objects to arrays for consistent usage in views
+      $taxClasses = array_map(function ($item) {
+        return (array) $item;
+      }, $classes);
+
+      // Add "Standard" tax class as it's the default but not always returned by API
+      array_unshift($taxClasses, [
+        'slug' => '',
+        'name' => 'Standard'
+      ]);
+
+      return $taxClasses;
+    } catch (Exception $e) {
+      error_log("Error fetching tax classes: " . $e->getMessage());
+      // Return at least the standard tax class
+      return [
+        ['slug' => '', 'name' => 'Standard']
+      ];
+    }
+  }
+
+  /**
+   * Get all shipping zones from WooCommerce
+   */
+  public function getShippingZones()
+  {
+    try {
+      error_log("WooCommerceService: Fetching shipping zones from endpoint: shipping/zones");
+      $zones = $this->client->get('shipping/zones');
+      error_log("WooCommerceService: Successfully fetched " . count($zones) . " shipping zones");
+
+      return [
+        'success' => true,
+        'data' => array_map(function ($item) {
+          return (array) $item;
+        }, $zones)
+      ];
+    } catch (\Automattic\WooCommerce\HttpClient\HttpClientException $e) {
+      $errorMsg = "WooCommerce API error fetching shipping zones: " . $e->getMessage();
+      error_log($errorMsg);
+      return [
+        'success' => false,
+        'error' => 'API Error: ' . $e->getMessage(),
+        'data' => []
+      ];
+    } catch (Exception $e) {
+      $errorMsg = "Error fetching shipping zones: " . $e->getMessage();
+      error_log($errorMsg);
+      return [
+        'success' => false,
+        'error' => $e->getMessage(),
+        'data' => []
+      ];
+    }
+  }
+
+  /**
+   * Get shipping methods for a specific zone
+   */
+  public function getShippingMethodsForZone($zoneId)
+  {
+    try {
+      error_log("WooCommerceService: Fetching shipping methods for zone {$zoneId}");
+      $methods = $this->client->get("shipping/zones/{$zoneId}/methods");
+      error_log("WooCommerceService: Found " . count($methods) . " methods for zone {$zoneId}");
+
+      return [
+        'success' => true,
+        'data' => array_map(function ($item) {
+          return (array) $item;
+        }, $methods)
+      ];
+    } catch (\Automattic\WooCommerce\HttpClient\HttpClientException $e) {
+      error_log("WooCommerce API error fetching methods for zone {$zoneId}: " . $e->getMessage());
+      return [
+        'success' => false,
+        'error' => 'API Error: ' . $e->getMessage(),
+        'data' => []
+      ];
+    } catch (Exception $e) {
+      error_log("Error fetching shipping methods for zone {$zoneId}: " . $e->getMessage());
+      return [
+        'success' => false,
+        'error' => $e->getMessage(),
+        'data' => []
+      ];
+    }
+  }
+
+  /**
+   * Get all shipping methods across all zones
+   */
+  public function getAllShippingMethods()
+  {
+    try {
+      error_log("WooCommerceService: Starting to fetch all shipping methods");
+
+      $zonesResult = $this->getShippingZones();
+
+      if (!$zonesResult['success']) {
+        error_log("WooCommerceService: Failed to fetch shipping zones: " . ($zonesResult['error'] ?? 'Unknown error'));
+        return [
+          'success' => false,
+          'error' => $zonesResult['error'] ?? 'Failed to fetch shipping zones',
+          'data' => []
+        ];
+      }
+
+      $zones = $zonesResult['data'];
+
+      if (empty($zones)) {
+        error_log("WooCommerceService: No shipping zones configured in WooCommerce");
+        return [
+          'success' => true,
+          'data' => [],
+          'message' => 'No shipping zones configured'
+        ];
+      }
+
+      $allMethods = [];
+      $errors = [];
+
+      foreach ($zones as $zone) {
+        $methodsResult = $this->getShippingMethodsForZone($zone['id']);
+
+        if ($methodsResult['success']) {
+          foreach ($methodsResult['data'] as $method) {
+            $method['zone_name'] = $zone['name'];
+            $method['zone_id'] = $zone['id'];
+            $allMethods[] = $method;
+          }
+        } else {
+          $errors[] = "Zone '{$zone['name']}': " . ($methodsResult['error'] ?? 'Unknown error');
+        }
+      }
+
+      error_log("WooCommerceService: Successfully fetched " . count($allMethods) . " total shipping methods");
+
+      return [
+        'success' => true,
+        'data' => $allMethods,
+        'errors' => $errors
+      ];
+    } catch (Exception $e) {
+      $errorMsg = "Error fetching all shipping methods: " . $e->getMessage();
+      error_log($errorMsg);
+      return [
+        'success' => false,
+        'error' => $e->getMessage(),
+        'data' => []
+      ];
+    }
+  }
+
+  /**
+   * Create a new shipping method in a specific zone
+   */
+  public function createShippingMethod($zoneId, $methodType, $title, $enabled = true)
+  {
+    try {
+      error_log("Creating shipping method in zone {$zoneId}: {$title}");
+
+      $data = [
+        'method_id' => $methodType,
+        'enabled' => $enabled
+      ];
+
+      $result = $this->client->post("shipping/zones/{$zoneId}/methods", $data);
+
+      // Update the method title if provided
+      if ($title && isset($result->instance_id)) {
+        $this->client->put("shipping/zones/{$zoneId}/methods/{$result->instance_id}", [
+          'settings' => [
+            'title' => ['value' => $title]
+          ]
+        ]);
+      }
+
+      error_log("Shipping method created: " . print_r($result, true));
+
+      return [
+        'success' => true,
+        'message' => "Shipping method '{$title}' created successfully",
+        'method' => $result
+      ];
+    } catch (\Automattic\WooCommerce\HttpClient\HttpClientException $e) {
+      error_log("Failed to create shipping method: " . $e->getMessage());
+      return [
+        'success' => false,
+        'message' => 'Failed to create shipping method: ' . $e->getMessage()
+      ];
+    } catch (Exception $e) {
+      error_log("Unexpected error creating shipping method: " . $e->getMessage());
+      return [
+        'success' => false,
+        'message' => 'Failed to create shipping method: ' . $e->getMessage()
+      ];
+    }
+  }
+
+  /**
    * Map WooCommerce status to local status
    */
   public function mapWooStatusToLocal($wooStatus)
@@ -1525,6 +1958,7 @@ class WooCommerceService
   /**
    * Sync product variations to WooCommerce
    * Syncs all variations for a variable product
+   * Also deletes variations from WooCommerce that no longer exist in the app
    *
    * @param int $productId Local product ID
    * @param int $wooProductId WooCommerce product ID
@@ -1543,12 +1977,53 @@ class WooCommerceService
       // Get all variations from local database
       $variations = $this->attributeModel->getProductVariations($productId);
 
-      if (empty($variations)) {
-        error_log("No variations found for product ID: {$productId}");
-        return ['success' => true, 'message' => 'No variations to sync'];
+      // Get all existing variations from WooCommerce
+      $wooVariations = [];
+      try {
+        $wooVariations = $this->client->get("products/{$wooProductId}/variations", ['per_page' => 100]);
+        error_log("Found " . count($wooVariations) . " existing variations in WooCommerce");
+      } catch (\Exception $e) {
+        error_log("Could not fetch existing WooCommerce variations: " . $e->getMessage());
       }
 
-      error_log("Found " . count($variations) . " variations to sync");
+      // Build a set of WooCommerce variation IDs that should exist (from local database)
+      $localWooVariationIds = [];
+      foreach ($variations as $variation) {
+        if (!empty($variation['woocommerce_variation_id'])) {
+          $localWooVariationIds[] = $variation['woocommerce_variation_id'];
+        }
+      }
+
+      // Delete variations from WooCommerce that no longer exist in local database
+      $deletedCount = 0;
+      foreach ($wooVariations as $wooVar) {
+        $wooVarId = $wooVar->id ?? null;
+        if ($wooVarId && !in_array($wooVarId, $localWooVariationIds)) {
+          try {
+            error_log("Deleting variation from WooCommerce - ID: {$wooVarId} (no longer exists in app)");
+            $this->client->delete("products/{$wooProductId}/variations/{$wooVarId}", ['force' => true]);
+            error_log("✓ Successfully deleted variation ID: {$wooVarId} from WooCommerce");
+            $deletedCount++;
+          } catch (\Exception $e) {
+            error_log("⚠ Failed to delete variation {$wooVarId} from WooCommerce: " . $e->getMessage());
+          }
+        }
+      }
+
+      if ($deletedCount > 0) {
+        error_log("Deleted {$deletedCount} variations from WooCommerce that were removed from app");
+      }
+
+      if (empty($variations)) {
+        error_log("No variations found in app for product ID: {$productId}");
+        return [
+          'success' => true,
+          'message' => $deletedCount > 0 ? "Deleted {$deletedCount} variations from WooCommerce" : 'No variations to sync',
+          'deleted_count' => $deletedCount
+        ];
+      }
+
+      error_log("Found " . count($variations) . " variations to sync from app");
 
       $syncedCount = 0;
       $errors = [];
@@ -1564,6 +2039,7 @@ class WooCommerceService
             'stock_quantity' => (int)($variation['stock_quantity'] ?? 0),
             'stock_status' => $variation['stock_status'] ?? 'instock',
             'manage_stock' => !empty($variation['manage_stock']),
+            'backorders' => $variation['backorders'] ?? 'no',
             'weight' => !empty($variation['weight']) ? (string)$variation['weight'] : '',
             'dimensions' => [
               'length' => !empty($variation['length']) ? (string)$variation['length'] : '',
@@ -1573,6 +2049,22 @@ class WooCommerceService
             'description' => strip_tags($variation['description'] ?? ''),
             'status' => !empty($variation['enabled']) ? 'publish' : 'private'
           ];
+
+          // Add low stock amount if set
+          if (!empty($variation['low_stock_amount'])) {
+            $variationData['low_stock_amount'] = (int)$variation['low_stock_amount'];
+          }
+
+          // Add tax class if present
+          if (array_key_exists('tax_class', $variation)) {
+            $variationData['tax_class'] = (string)($variation['tax_class'] ?? '');
+          }
+
+          // Add shipping class if present
+          if (array_key_exists('shipping_class', $variation)) {
+            $variationData['shipping_class'] = (string)($variation['shipping_class'] ?? '');
+            error_log("WooCommerceService: Adding shipping_class to variation payload: '{$variationData['shipping_class']}' for variation ID: " . ($variation['id'] ?? 'unknown'));
+          }
 
           // Only add SKU if not empty to avoid conflicts
           if (!empty($variationSku)) {
@@ -1653,7 +2145,6 @@ class WooCommerceService
                 $this->attributeModel->updateVariation($variation['id'], [
                   'woocommerce_variation_id' => $newWooVariationId,
                   'sku' => $variation['sku'],
-                  'price' => $variation['price'],
                   'regular_price' => $variation['regular_price'],
                   'sale_price' => $variation['sale_price'],
                   'stock_quantity' => $variation['stock_quantity'],
@@ -1749,7 +2240,6 @@ class WooCommerceService
                 $this->attributeModel->updateVariation($variation['id'], [
                   'woocommerce_variation_id' => $existingWooVariationId,
                   'sku' => $variation['sku'],
-                  'price' => $variation['price'],
                   'regular_price' => $variation['regular_price'],
                   'sale_price' => $variation['sale_price'],
                   'stock_quantity' => $variation['stock_quantity'],
@@ -1796,7 +2286,6 @@ class WooCommerceService
               $this->attributeModel->updateVariation($variation['id'], [
                 'woocommerce_variation_id' => $newWooVariationId,
                 'sku' => $variation['sku'],
-                'price' => $variation['price'],
                 'regular_price' => $variation['regular_price'],
                 'sale_price' => $variation['sale_price'],
                 'stock_quantity' => $variation['stock_quantity'],
@@ -1822,6 +2311,9 @@ class WooCommerceService
       }
 
       $message = "Synced {$syncedCount} of " . count($variations) . " variations";
+      if ($deletedCount > 0) {
+        $message .= ", deleted {$deletedCount} from WooCommerce";
+      }
       if (!empty($errors)) {
         $message .= " with " . count($errors) . " errors";
       }
@@ -1829,9 +2321,10 @@ class WooCommerceService
       error_log($message);
 
       return [
-        'success' => $syncedCount > 0,
+        'success' => $syncedCount > 0 || $deletedCount > 0,
         'message' => $message,
         'synced_count' => $syncedCount,
+        'deleted_count' => $deletedCount,
         'total_count' => count($variations),
         'errors' => $errors
       ];

@@ -161,6 +161,22 @@ class WooCommerceAPI
   }
 
   /**
+   * Get the active WooCommerce API configuration
+   */
+  public function getActive()
+  {
+    try {
+      $sql = "SELECT * FROM woocommerce_apis WHERE user_id = ? AND is_active = 1 LIMIT 1";
+      $stmt = $this->conn->prepare($sql);
+      $stmt->execute([$this->userId]);
+      return $stmt->fetch(PDO::FETCH_ASSOC);
+    } catch (Exception $e) {
+      error_log("Error getting active WooCommerce API: " . $e->getMessage());
+      return false;
+    }
+  }
+
+  /**
    * Get a specific WooCommerce API configuration by ID
    */
   public function getById($id)

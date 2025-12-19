@@ -231,6 +231,18 @@ elseif ($uri === 'inventory/public' || $uri === 'inventory/public/products') {
   AuthController::requireLogin();
   $controller = new ProductController($conn);
   $controller->updateVariation($matches[1]);
+} elseif ($uri === 'inventory/public/products/refresh-shipping-data' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new ProductController($conn);
+  $controller->refreshShippingData();
+} elseif ($uri === 'inventory/public/products/refresh-brands' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new ProductController($conn);
+  $controller->refreshBrands();
+} elseif ($uri === 'inventory/public/products/refresh-tags' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new ProductController($conn);
+  $controller->refreshTags();
 }
 // Category routes
 elseif ($uri === 'inventory/public/categories') {
@@ -325,6 +337,10 @@ elseif ($uri === 'inventory/public/stock-movements') {
   AuthController::requireLogin();
   $controller = new StockMovementController($conn);
   $controller->searchAjax();
+} elseif ($uri === 'inventory/public/stock-movements/get-variations') {
+  AuthController::requireLogin();
+  $controller = new StockMovementController($conn);
+  $controller->getVariations();
 } elseif ($uri === 'inventory/public' || $uri === 'inventory/public/dashboard') {
   AuthController::requireLogin();
   $controller = new DashboardController($conn);
@@ -417,6 +433,30 @@ elseif ($uri === 'inventory/public/woocommerce/apis') {
   AuthController::requireLogin();
   $controller = new WooCommerceController($conn);
   $controller->getSyncStatus();
+} elseif ($uri === 'inventory/public/woocommerce/shipping-class/create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new WooCommerceController($conn);
+  $controller->createShippingClass();
+} elseif ($uri === 'inventory/public/woocommerce/shipping-classes' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new WooCommerceController($conn);
+  $controller->getShippingClasses();
+} elseif ($uri === 'inventory/public/woocommerce/shipping-methods' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new WooCommerceController($conn);
+  $controller->getShippingMethods();
+} elseif ($uri === 'inventory/public/woocommerce/brand/create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new WooCommerceController($conn);
+  $controller->createBrand();
+} elseif ($uri === 'inventory/public/woocommerce/tag/create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new WooCommerceController($conn);
+  $controller->createTag();
+} elseif ($uri === 'inventory/public/woocommerce/shipping-method/create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new WooCommerceController($conn);
+  $controller->createShippingMethod();
 } elseif ($uri === 'inventory/public/woocommerce/import/product' && $_SERVER['REQUEST_METHOD'] === 'POST') {
   AuthController::requireLogin();
   $controller = new WooCommerceController($conn);

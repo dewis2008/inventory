@@ -496,7 +496,7 @@ require_once __DIR__ . '/../layouts/header.php';
                     <td></td>
                     <td><span class="sku" style="font-size: 0.85em;"><?php echo htmlspecialchars($variation['sku']); ?></span></td>
                     <td></td>
-                    <td class="price" style="font-size: 0.9em;"><?php echo $currencySymbol . number_format($variation['price'], 2); ?></td>
+                    <td class="price" style="font-size: 0.9em;"><?php echo $currencySymbol . number_format($variation['regular_price'], 2); ?></td>
                     <td class="stock-cell">
                       <?php
                       $varStock = $variation['stock_quantity'] ?? 0;
@@ -919,7 +919,7 @@ require_once __DIR__ . '/../layouts/header.php';
                   <td></td>
                   <td><span class="sku" style="font-size: 0.85em;">${variation.sku}</span></td>
                   <td></td>
-                  <td class="price" style="font-size: 0.9em;">${window.CurrencyFormatter ? window.CurrencyFormatter.format(variation.price) : '$' + Number(variation.price).toFixed(2)}</td>
+                  <td class="price" style="font-size: 0.9em;">${window.CurrencyFormatter ? window.CurrencyFormatter.format(variation.regular_price) : '$' + Number(variation.regular_price).toFixed(2)}</td>
                   <td class="stock-cell">
                     <span class="stock-badge ${
                       (variation.stock_quantity || 0) <= lowThreshold
@@ -1553,7 +1553,29 @@ require_once __DIR__ . '/../layouts/header.php';
             `Created: ${data.created_count}, Updated: ${data.updated_count}, Failed: ${data.fail_count}`);
           setTimeout(() => location.reload(), 2000);
         } else {
-          showWooResult(false, data.message || 'Import failed');
+          // Check if it's a rate limit error
+          if (data.rate_limited) {
+            const resetTime = Math.ceil(data.reset_in);
+            let timeMessage;
+
+            if (resetTime <= 1) {
+              timeMessage = 'a few seconds';
+            } else if (resetTime < 60) {
+              timeMessage = `${resetTime} second${resetTime !== 1 ? 's' : ''}`;
+            } else {
+              const minutes = Math.ceil(resetTime / 60);
+              timeMessage = `${minutes} minute${minutes !== 1 ? 's' : ''}`;
+            }
+
+            Swal.fire({
+              icon: 'warning',
+              title: 'Rate Limit Exceeded',
+              html: `<p>${data.error}</p><p>Please try again in <strong>${timeMessage}</strong>.</p>`,
+              confirmButtonText: 'OK'
+            });
+          } else {
+            showWooResult(false, data.message || 'Import failed');
+          }
         }
       } catch (error) {
         showWooResult(false, 'Error: ' + error.message);
@@ -1595,7 +1617,29 @@ require_once __DIR__ . '/../layouts/header.php';
             `Success: ${data.success_count}, Failed: ${data.fail_count}`);
           setTimeout(() => location.reload(), 2000);
         } else {
-          showWooResult(false, data.message || 'Sync failed');
+          // Check if it's a rate limit error
+          if (data.rate_limited) {
+            const resetTime = Math.ceil(data.reset_in);
+            let timeMessage;
+
+            if (resetTime <= 1) {
+              timeMessage = 'a few seconds';
+            } else if (resetTime < 60) {
+              timeMessage = `${resetTime} second${resetTime !== 1 ? 's' : ''}`;
+            } else {
+              const minutes = Math.ceil(resetTime / 60);
+              timeMessage = `${minutes} minute${minutes !== 1 ? 's' : ''}`;
+            }
+
+            Swal.fire({
+              icon: 'warning',
+              title: 'Rate Limit Exceeded',
+              html: `<p>${data.error}</p><p>Please try again in <strong>${timeMessage}</strong>.</p>`,
+              confirmButtonText: 'OK'
+            });
+          } else {
+            showWooResult(false, data.message || 'Sync failed');
+          }
         }
       } catch (error) {
         showWooResult(false, 'Error: ' + error.message);
@@ -1666,7 +1710,29 @@ require_once __DIR__ . '/../layouts/header.php';
           window.selectionManager.handleCancel();
           setTimeout(() => location.reload(), 2000);
         } else {
-          showWooResult(false, data.message || 'Push failed');
+          // Check if it's a rate limit error
+          if (data.rate_limited) {
+            const resetTime = Math.ceil(data.reset_in);
+            let timeMessage;
+
+            if (resetTime <= 1) {
+              timeMessage = 'a few seconds';
+            } else if (resetTime < 60) {
+              timeMessage = `${resetTime} second${resetTime !== 1 ? 's' : ''}`;
+            } else {
+              const minutes = Math.ceil(resetTime / 60);
+              timeMessage = `${minutes} minute${minutes !== 1 ? 's' : ''}`;
+            }
+
+            Swal.fire({
+              icon: 'warning',
+              title: 'Rate Limit Exceeded',
+              html: `<p>${data.error}</p><p>Please try again in <strong>${timeMessage}</strong>.</p>`,
+              confirmButtonText: 'OK'
+            });
+          } else {
+            showWooResult(false, data.message || 'Push failed');
+          }
         }
       } catch (error) {
         showWooResult(false, 'Error: ' + error.message);

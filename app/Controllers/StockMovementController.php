@@ -119,14 +119,16 @@ class StockMovementController extends BaseController
           throw new Exception('Product, quantity, and movement type are required');
         }
 
-        // Create stock movement
+        // Create stock movement (with optional variation_id)
+        $variationId = !empty($_POST['variation_id']) ? intval($_POST['variation_id']) : null;
         $result = $this->stockMovementModel->createMovement(
           $userId,
           intval($_POST['product_id']),
           intval($_POST['quantity']),
           $_POST['type'],
           $_POST['reference'] ?? null,
-          $_POST['notes'] ?? null
+          $_POST['notes'] ?? null,
+          $variationId
         );
 
         // Log activity on success
@@ -157,7 +159,42 @@ class StockMovementController extends BaseController
 
     // Show form - get all products
     $products = $this->productModel->getAllProducts($userId);
-    $this->render('stock-movements/new.php', ['products' => $products]);
+    $this->render('stock-movements/new.php', ['products' => $products, 'baseUrl' => $this->baseUrl]);
+  }
+
+  /**
+   * Get variations for a product via AJAX
+   */
+  public function getVariations()
+  {
+    $userId = $this->requireAuth();
+
+    if (empty($_GET['product_id'])) {
+      header('Content-Type: application/json');
+      echo json_encode(['success' => false, 'message' => 'Product ID required']);
+      exit;
+    }
+
+    $productId = intval($_GET['product_id']);
+
+    try {
+      // Verify product belongs to user
+      $product = $this->productModel->getProductById($userId, $productId);
+      if (!$product) {
+        throw new Exception('Product not found');
+      }
+
+      // Get variations
+      $attributeModel = new \App\Models\ProductAttribute($this->conn);
+      $variations = $attributeModel->getProductVariations($productId);
+
+      header('Content-Type: application/json');
+      echo json_encode(['success' => true, 'variations' => $variations]);
+    } catch (Exception $e) {
+      header('Content-Type: application/json');
+      echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+    }
+    exit;
   }
 
   /**

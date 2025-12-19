@@ -15,6 +15,13 @@
 
   <form action="/inventory/public/products/create" method="POST" enctype="multipart/form-data" onsubmit="return handleFormSubmit(event)" novalidate>
 
+    <?php if (isset($_SESSION['form_error'])): ?>
+      <div class="alert alert-error" style="margin-bottom: 1.5rem; padding: 1rem; background: #fee2e2; border: 1px solid #ef4444; border-radius: 8px; color: #991b1b;">
+        <strong>Error:</strong> <?= htmlspecialchars($_SESSION['form_error']) ?>
+      </div>
+      <?php unset($_SESSION['form_error']); ?>
+    <?php endif; ?>
+
     <?php if (!empty($hasWooCommerce)): ?>
       <!-- ========================================
            WOOCOMMERCE MODE
@@ -84,8 +91,27 @@
           <div class="form-row">
             <div class="form-group">
               <label>Brand</label>
-              <input type="text" name="woo_brand" maxlength="100" placeholder="Enter brand name (e.g., Nike, Apple)" data-woo-field="true">
-              <small class="form-text">Product brand (optional, will be synced to WooCommerce)</small>
+              <div style="display: flex; gap: 8px; align-items: flex-start;">
+                <div style="flex: 1;">
+                  <select id="woo_brand_select" name="woo_brand" data-woo-field="true" style="width: 100%;">
+                    <option value="">No brand</option>
+                    <?php if (!empty($brands)): ?>
+                      <?php foreach ($brands as $brand): ?>
+                        <option value="<?php echo htmlspecialchars($brand); ?>">
+                          <?php echo htmlspecialchars($brand); ?>
+                        </option>
+                      <?php endforeach; ?>
+                    <?php endif; ?>
+                    <option value="__add_new__">+ Add New Brand</option>
+                  </select>
+                </div>
+              </div>
+              <small class="form-text">
+                Product brand (optional)<?php if (!empty($brands)): ?> (<?php echo count($brands); ?> configured)<?php endif; ?>
+                <a href="javascript:void(0)" onclick="refreshBrands()" style="margin-left: 10px; color: #1976d2;">
+                  <i class="fas fa-sync-alt"></i> Refresh from WooCommerce
+                </a>
+              </small>
             </div>
           </div>
 
@@ -297,8 +323,8 @@
       <!-- Shipping Tab -->
       <div id="woo-shipping" class="tab-pane">
         <div class="settings-group">
-          <h3><i class="fas fa-shipping-fast"></i> Shipping Details</h3>
-          <p class="help-text">Configure shipping information and weight</p>
+          <h3><i class="fas fa-shipping-fast"></i> Shipping Configuration</h3>
+          <p class="help-text">Configure shipping details, dimensions, and methods</p>
 
           <div class="form-row">
             <div class="form-group">
@@ -308,24 +334,28 @@
             </div>
             <div class="form-group">
               <label>Shipping Class</label>
-              <select name="woo_shipping_class" data-woo-field="true">
-                <option value="" selected>No shipping class</option>
-                <?php if (!empty($shippingClasses)): ?>
-                  <?php foreach ($shippingClasses as $class): ?>
-                    <option value="<?php echo htmlspecialchars($class['slug']); ?>">
-                      <?php echo htmlspecialchars($class['name']); ?>
-                    </option>
-                  <?php endforeach; ?>
-                <?php endif; ?>
-              </select>
-              <small class="form-text">Shipping class for rate calculation</small>
+              <div style="display: flex; gap: 8px; align-items: flex-start;">
+                <div style="flex: 1;">
+                  <select id="woo_shipping_class" name="woo_shipping_class" data-woo-field="true" style="width: 100%;">
+                    <option value="" selected>No shipping class</option>
+                    <?php if (!empty($shippingClasses)): ?>
+                      <?php foreach ($shippingClasses as $class): ?>
+                        <option value="<?php echo htmlspecialchars($class['slug']); ?>">
+                          <?php echo htmlspecialchars($class['name']); ?>
+                        </option>
+                      <?php endforeach; ?>
+                    <?php endif; ?>
+                  </select>
+                </div>
+              </div>
+              <small class="form-text">
+                Shipping class for rate calculation<?php if (!empty($shippingClasses)): ?> (<?php echo count($shippingClasses); ?> configured)<?php endif; ?>
+                <a href="javascript:void(0)" onclick="refreshShippingData()" style="margin-left: 10px; color: #1976d2;">
+                  <i class="fas fa-sync-alt"></i> Refresh from WooCommerce
+                </a>
+              </small>
             </div>
           </div>
-        </div>
-
-        <div class="settings-group">
-          <h3><i class="fas fa-ruler-combined"></i> Dimensions</h3>
-          <p class="help-text">Product measurements for shipping calculations</p>
 
           <div class="form-row">
             <div class="form-group">
@@ -344,6 +374,91 @@
               <small class="form-text">Product height in centimeters</small>
             </div>
           </div>
+
+          <div class="form-row">
+            <?php if (!empty($shippingMethods)): ?>
+              <div class="form-group">
+                <label>Shipping Methods</label>
+                <div style="display: flex; gap: 8px; align-items: flex-start;">
+                  <div style="flex: 1;">
+                    <select id="shippingMethodsSelect" class="form-control" onchange="showShippingMethodDetails(this.value)" style="width: 100%;">
+                      <option value="">Select to view method details...</option>
+                      <?php foreach ($shippingMethods as $idx => $method): ?>
+                        <option value="<?php echo $idx; ?>"
+                          data-zone="<?php echo htmlspecialchars($method['zone_name'] ?? 'Unknown Zone'); ?>"
+                          data-title="<?php echo htmlspecialchars($method['title'] ?? $method['method_title'] ?? 'Untitled Method'); ?>"
+                          data-method-id="<?php echo htmlspecialchars($method['method_id'] ?? ''); ?>"
+                          data-instance-id="<?php echo htmlspecialchars($method['instance_id'] ?? ''); ?>"
+                          data-enabled="<?php echo isset($method['enabled']) ? ($method['enabled'] ? '1' : '0') : '1'; ?>">
+                          <?php echo htmlspecialchars($method['zone_name'] ?? 'Unknown Zone'); ?> -
+                          <?php echo htmlspecialchars($method['title'] ?? $method['method_title'] ?? 'Untitled Method'); ?>
+                          <?php if (isset($method['enabled']) && !$method['enabled']): ?> (Disabled)<?php endif; ?>
+                        </option>
+                      <?php endforeach; ?>
+                    </select>
+                  </div>
+                </div>
+                <small class="form-text">
+                  Available shipping methods (<?php echo count($shippingMethods); ?> configured)
+                  <a href="javascript:void(0)" onclick="refreshShippingData()" style="margin-left: 10px; color: #1976d2;">
+                    <i class="fas fa-sync-alt"></i> Refresh from WooCommerce
+                  </a>
+                </small>
+              </div>
+            <?php endif; ?>
+            <div class="form-group"></div>
+          </div>
+
+          <!-- Method Details Display -->
+          <?php if (!empty($shippingMethods)): ?>
+            <div id="shippingMethodDetails" style="display: none; margin-bottom: 20px; background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%); border: 2px solid #1976d2; border-radius: 12px; padding: 20px;">
+              <h5 style="margin: 0 0 15px 0; color: #0d47a1; font-size: 15px;">
+                <i class="fas fa-info-circle"></i> Shipping Method Details
+              </h5>
+              <div style="display: grid; grid-template-columns: 140px 1fr; gap: 10px; font-size: 14px;">
+                <strong style="color: #475569;">Zone:</strong>
+                <span id="detailZone" style="color: #1e293b;"></span>
+
+                <strong style="color: #475569;">Method Name:</strong>
+                <span id="detailTitle" style="color: #1e293b;"></span>
+
+                <strong style="color: #475569;">Method Type:</strong>
+                <span id="detailMethodId" style="color: #1e293b;"></span>
+
+                <strong style="color: #475569;">Instance ID:</strong>
+                <span id="detailInstanceId" style="color: #1e293b; font-family: monospace;"></span>
+
+                <strong style="color: #475569;">Status:</strong>
+                <span id="detailEnabled"></span>
+              </div>
+            </div>
+
+            <script>
+              function showShippingMethodDetails(index) {
+                const detailsDiv = document.getElementById('shippingMethodDetails');
+                const select = document.getElementById('shippingMethodsSelect');
+
+                if (!index) {
+                  detailsDiv.style.display = 'none';
+                  return;
+                }
+
+                const option = select.options[select.selectedIndex];
+                document.getElementById('detailZone').textContent = option.getAttribute('data-zone');
+                document.getElementById('detailTitle').textContent = option.getAttribute('data-title');
+                document.getElementById('detailMethodId').textContent = option.getAttribute('data-method-id') || 'N/A';
+                document.getElementById('detailInstanceId').textContent = option.getAttribute('data-instance-id') || 'N/A';
+
+                const enabled = option.getAttribute('data-enabled') === '1';
+                const statusSpan = document.getElementById('detailEnabled');
+                statusSpan.innerHTML = enabled ?
+                  '<span style="color: #10b981; font-weight: 600;"><i class="fas fa-check-circle"></i> Enabled</span>' :
+                  '<span style="color: #ef4444; font-weight: 600;"><i class="fas fa-times-circle"></i> Disabled</span>';
+
+                detailsDiv.style.display = 'block';
+              }
+            </script>
+          <?php endif; ?>
         </div>
       </div>
 
@@ -370,8 +485,17 @@
 
           <div class="form-group">
             <label>Product Tags</label>
-            <input type="text" name="woo_tags" maxlength="500" placeholder="Enter tags separated by commas" data-woo-field="true">
-            <small class="form-text">Example: leather, shoes, oxford</small>
+            <select id="woo_tags_select" name="woo_tags" data-woo-field="true" multiple size="5">
+              <?php if (!empty($tags)): ?>
+                <?php foreach ($tags as $tag): ?>
+                  <option value="<?php echo htmlspecialchars($tag); ?>">
+                    <?php echo htmlspecialchars($tag); ?>
+                  </option>
+                <?php endforeach; ?>
+              <?php endif; ?>
+              <option value="__add_new__">+ Add New Tag</option>
+            </select>
+            <small class="form-text">Hold Ctrl/Cmd to select multiple tags</small>
           </div>
         </div>
 
@@ -570,10 +694,259 @@
   <?php if (!empty($suppliers)): ?>
     window.suppliers = <?php echo json_encode($suppliers); ?>;
   <?php endif; ?>
+
+  // Pass shipping classes and tax classes data to JavaScript for variable products
+  <?php if (!empty($shippingClasses)): ?>
+    window.shippingClasses = <?php echo json_encode($shippingClasses); ?>;
+  <?php endif; ?>
+
+  <?php if (!empty($taxClasses)): ?>
+    window.taxClasses = <?php echo json_encode($taxClasses); ?>;
+  <?php endif; ?>
 </script>
 <script src="<?php echo $baseUrl; ?>/js/form-validation-helpers.js"></script>
 <script>
   <?php echo SweetAlert::render(); ?>
+
+  function refreshShippingData() {
+    const button = event.target;
+    const originalText = button.innerHTML;
+
+    // Disable button and show loading
+    button.disabled = true;
+    button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Refreshing...';
+
+    fetch('<?php echo $baseUrl; ?>/products/refresh-shipping-data', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest'
+      }
+    })
+      .then(response => response.json())
+      .then(data => {
+        if (data.success) {
+          Swal.fire({
+            icon: 'success',
+            title: 'Success!',
+            text: `Shipping data refreshed successfully (${data.classes_count || 0} classes, ${data.methods_count || 0} methods)`,
+            timer: 2000,
+            showConfirmButton: false
+          });
+
+          // Update dropdowns without page reload
+          if (data.shipping_classes || data.shipping_methods) {
+            reloadShippingDropdowns(data.shipping_classes, data.shipping_methods);
+          }
+        } else {
+          // Check if it's a rate limit error
+          if (data.rate_limited) {
+            const resetTime = Math.ceil(data.reset_in);
+            let timeMessage;
+
+            if (resetTime <= 1) {
+              timeMessage = 'a few seconds';
+            } else if (resetTime < 60) {
+              timeMessage = `${resetTime} second${resetTime !== 1 ? 's' : ''}`;
+            } else {
+              const minutes = Math.ceil(resetTime / 60);
+              timeMessage = `${minutes} minute${minutes !== 1 ? 's' : ''}`;
+            }
+
+            Swal.fire({
+              icon: 'warning',
+              title: 'Rate Limit Exceeded',
+              html: `<p>${data.error}</p><p>Please try again in <strong>${timeMessage}</strong>.</p>`,
+              confirmButtonText: 'OK'
+            });
+          } else {
+            Swal.fire({
+              icon: 'error',
+              title: 'Error',
+              text: data.error || 'Failed to refresh shipping data'
+            });
+          }
+        }
+      })
+      .catch(error => {
+        console.error('Error:', error);
+        Swal.fire({
+          icon: 'error',
+          title: 'Error',
+          text: 'Network error occurred. Please try again.'
+        });
+      })
+      .finally(() => {
+        // Re-enable button and restore original text
+        button.disabled = false;
+        button.innerHTML = originalText;
+      });
+  }
+
+  function reloadShippingDropdowns(shippingClasses = null, shippingMethods = null) {
+    if (shippingClasses !== null) {
+      // Update the shipping class dropdown with new data
+      const shippingClassSelect = document.getElementById('woo_shipping_class');
+      if (shippingClassSelect) {
+        // Clear existing options except the first one
+        while (shippingClassSelect.options.length > 1) {
+          shippingClassSelect.remove(1);
+        }
+
+        // Add new shipping classes
+        shippingClasses.forEach(shippingClass => {
+          const option = document.createElement('option');
+          option.value = shippingClass.slug;
+          option.textContent = shippingClass.name;
+          shippingClassSelect.appendChild(option);
+        });
+
+        // Update the global window.shippingClasses variable
+        window.shippingClasses = shippingClasses;
+      }
+    }
+
+    if (shippingMethods !== null) {
+      // Update the shipping methods dropdown with new data
+      const shippingMethodsSelect = document.getElementById('shippingMethodsSelect');
+      if (shippingMethodsSelect) {
+        // Clear existing options except the first one
+        while (shippingMethodsSelect.options.length > 1) {
+          shippingMethodsSelect.remove(1);
+        }
+
+        // Add new shipping methods
+        shippingMethods.forEach((method, idx) => {
+          const option = document.createElement('option');
+          option.value = idx;
+          option.setAttribute('data-zone', method.zone_name || 'Unknown Zone');
+          option.setAttribute('data-title', method.title || method.method_title || 'Untitled Method');
+          option.setAttribute('data-method-id', method.method_id || '');
+          option.setAttribute('data-instance-id', method.instance_id || '');
+          option.setAttribute('data-enabled', method.enabled ? '1' : '0');
+          option.textContent = (method.zone_name || 'Unknown Zone') + ' - ' + (method.title || method.method_title || 'Untitled Method');
+          if (!method.enabled) {
+            option.textContent += ' (Disabled)';
+          }
+          shippingMethodsSelect.appendChild(option);
+        });
+
+        // Update the global window.shippingMethods variable
+        window.shippingMethods = shippingMethods;
+      }
+    }
+
+    if (shippingClasses === null && shippingMethods === null) {
+      // Fallback: Reload the page to get fresh data from cache
+      location.reload();
+    }
+  }
+
+  function refreshBrands() {
+    const button = event.target.closest('a');
+    const originalHTML = button.innerHTML;
+
+    // Disable button and show loading
+    button.style.pointerEvents = 'none';
+    button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Refreshing...';
+
+    fetch('<?php echo $baseUrl; ?>/products/refresh-brands', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest'
+      }
+    })
+      .then(response => response.json())
+      .then(data => {
+        if (data.success) {
+          Swal.fire({
+            icon: 'success',
+            title: 'Success!',
+            text: `Brands refreshed successfully (${data.count} brands)`,
+            timer: 2000,
+            showConfirmButton: false
+          });
+
+          // Update the brand dropdown
+          const brandSelect = document.getElementById('woo_brand_select');
+          if (brandSelect && data.brands) {
+            const currentValue = brandSelect.value;
+
+            // Clear existing options except "No brand" and "Add New Brand"
+            while (brandSelect.options.length > 1) {
+              if (brandSelect.options[1].value === '__add_new__') break;
+              brandSelect.remove(1);
+            }
+
+            // Add new brands before the "Add New Brand" option
+            const addNewOption = brandSelect.querySelector('option[value="__add_new__"]');
+            data.brands.forEach(brand => {
+              const option = document.createElement('option');
+              option.value = brand;
+              option.textContent = brand;
+              brandSelect.insertBefore(option, addNewOption);
+            });
+
+            // Restore previous selection if it still exists
+            if (currentValue && currentValue !== '__add_new__') {
+              const optionExists = Array.from(brandSelect.options).some(opt => opt.value === currentValue);
+              if (optionExists) {
+                brandSelect.value = currentValue;
+              }
+            }
+
+            // Update the count in the help text
+            const helpText = button.closest('.form-text');
+            if (helpText) {
+              const countText = data.count > 0 ? ` (${data.count} configured)` : '';
+              helpText.childNodes[0].textContent = `Product brand (optional)${countText}`;
+            }
+          }
+        } else {
+          // Check if it's a rate limit error
+          if (data.rate_limited) {
+            const resetTime = Math.ceil(data.reset_in);
+            let timeMessage;
+
+            if (resetTime <= 1) {
+              timeMessage = 'a few seconds';
+            } else if (resetTime < 60) {
+              timeMessage = `${resetTime} second${resetTime !== 1 ? 's' : ''}`;
+            } else {
+              const minutes = Math.ceil(resetTime / 60);
+              timeMessage = `${minutes} minute${minutes !== 1 ? 's' : ''}`;
+            }
+
+            Swal.fire({
+              icon: 'warning',
+              title: 'Rate Limit Exceeded',
+              html: `<p>${data.error}</p><p>Please try again in <strong>${timeMessage}</strong>.</p>`,
+              confirmButtonText: 'OK'
+            });
+          } else {
+            Swal.fire({
+              icon: 'error',
+              title: 'Error',
+              text: data.error || 'Failed to refresh brands'
+            });
+          }
+        }
+      })
+      .catch(error => {
+        console.error('Error refreshing brands:', error);
+        Swal.fire({
+          icon: 'error',
+          title: 'Error',
+          text: 'Failed to refresh brands. Please try again.'
+        });
+      })
+      .finally(() => {
+        // Re-enable button and restore original HTML
+        button.style.pointerEvents = 'auto';
+        button.innerHTML = originalHTML;
+      });
+  }
 
   function switchTab(tabId, btn) {
     const nav = btn.closest('.tabs-nav');
@@ -588,6 +961,18 @@
       pane.classList.add('active');
     }
   }
+
+  // Restore tab after refresh
+  window.addEventListener('DOMContentLoaded', function() {
+    const returnToTab = sessionStorage.getItem('returnToTab');
+    if (returnToTab) {
+      sessionStorage.removeItem('returnToTab');
+      const tabButton = document.querySelector(`button[onclick*="'${returnToTab}'"]`);
+      if (tabButton) {
+        switchTab(returnToTab, tabButton);
+      }
+    }
+  });
 
   function handleFormSubmit(e) {
     e.preventDefault();
@@ -634,8 +1019,8 @@
         return false;
       }
 
-      // Validate sale price if provided
-      if (wooSalePrice && parseFloat(wooSalePrice) > 0) {
+      // Validate sale price if provided (only for simple products, not variable)
+      if (wooProductType !== 'variable' && wooSalePrice && parseFloat(wooSalePrice) > 0) {
         if (parseFloat(wooSalePrice) >= parseFloat(wooRegularPrice)) {
           showValidationError('Sale price must be less than regular price', 'woo_sale_price');
           return false;
@@ -714,9 +1099,392 @@
       }
     <?php endif; ?>
 
+    // Validate attributes if they exist
+    if (typeof variableProductManager !== 'undefined') {
+      const attributeItems = document.querySelectorAll('.attribute-item');
+      let hasAttributeError = false;
+
+      attributeItems.forEach((item) => {
+        const attributeId = item.dataset.attributeId;
+        if (attributeId) {
+          // Validate attribute name
+          const nameValid = variableProductManager.validateAttributeName(attributeId);
+          // Validate attribute values
+          const valuesValid = variableProductManager.validateAttributeValues(attributeId);
+
+          if (!nameValid || !valuesValid) {
+            hasAttributeError = true;
+          }
+        }
+      });
+
+      if (hasAttributeError) {
+        // Switch to attributes tab to show errors
+        const attributesTabBtn = Array.from(document.querySelectorAll('.tab-btn')).find(btn =>
+          btn.textContent.trim().includes('Attributes'));
+        if (attributesTabBtn) {
+          attributesTabBtn.click();
+        }
+
+        // Scroll to first error
+        setTimeout(() => {
+          const firstError = document.querySelector('.attribute-name-error[style*="display: block"], .attribute-values-error[style*="display: block"]');
+          if (firstError) {
+            firstError.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        }, 100);
+
+        return false;
+      }
+
+      // Validate variations if they exist
+      const variationItems = document.querySelectorAll('.variation-item');
+      let hasVariationError = false;
+      let firstErrorInput = null;
+
+      variationItems.forEach((item) => {
+        const variationId = item.dataset.variationId;
+        if (variationId) {
+          const regularPriceInput = item.querySelector(`[name="variations[${variationId}][regular_price]"]`);
+          const salePriceInput = item.querySelector(`[name="variations[${variationId}][sale_price]"]`);
+          const salePriceError = item.querySelector('.variation-sale-price-error');
+          const regularPriceError = item.querySelector('.variation-regular-price-error');
+          const enabledCheckbox = item.querySelector(`[name="variations[${variationId}][enabled]"]`);
+
+          // Only validate if variation is enabled
+          const isEnabled = enabledCheckbox ? enabledCheckbox.checked : true;
+          if (!isEnabled) return;
+
+          // Clear previous errors
+          if (regularPriceError) {
+            regularPriceError.textContent = '';
+            regularPriceError.style.display = 'none';
+          }
+          if (regularPriceInput) {
+            regularPriceInput.classList.remove('invalid', 'error', 'has-error', 'valid', 'has-success');
+          }
+          if (salePriceError) {
+            salePriceError.textContent = '';
+            salePriceError.style.display = 'none';
+          }
+          if (salePriceInput) {
+            salePriceInput.classList.remove('invalid', 'error', 'has-error', 'valid', 'has-success');
+          }
+
+          // Validate that regular price is provided and greater than 0
+          if (regularPriceInput) {
+            const regularPrice = parseFloat(regularPriceInput.value);
+
+            if (!regularPriceInput.value || regularPriceInput.value.trim() === '' || isNaN(regularPrice) || regularPrice <= 0) {
+              const errorMsg = 'Regular price is required and must be greater than 0';
+              if (regularPriceError) {
+                regularPriceError.innerHTML = `<i class="fas fa-exclamation-circle"></i> ${errorMsg}`;
+                regularPriceError.style.display = 'block';
+              }
+              regularPriceInput.classList.add('invalid', 'error', 'has-error');
+              hasVariationError = true;
+              if (!firstErrorInput) firstErrorInput = regularPriceInput;
+            }
+          }
+
+          // Validate that sale price is less than regular price (only if both have values)
+          if (regularPriceInput && salePriceInput && salePriceInput.value && regularPriceInput.value) {
+            const regularPrice = parseFloat(regularPriceInput.value);
+            const salePrice = parseFloat(salePriceInput.value);
+
+            if (!isNaN(salePrice) && !isNaN(regularPrice) && salePrice >= regularPrice) {
+              const errorMsg = 'Sale price must be less than regular price';
+              if (salePriceError) {
+                salePriceError.innerHTML = `<i class="fas fa-exclamation-circle"></i> ${errorMsg}`;
+                salePriceError.style.display = 'block';
+              }
+              salePriceInput.classList.add('invalid', 'error', 'has-error');
+              hasVariationError = true;
+              if (!firstErrorInput) firstErrorInput = salePriceInput;
+            }
+          }
+        }
+      });
+
+      if (hasVariationError) {
+        // Switch to variations tab to show errors
+        const variationsTabBtn = Array.from(document.querySelectorAll('.tab-btn')).find(btn =>
+          btn.textContent.trim().includes('Variations'));
+        if (variationsTabBtn) {
+          variationsTabBtn.click();
+        }
+
+        // Scroll to first error
+        setTimeout(() => {
+          if (firstErrorInput) {
+            firstErrorInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        }, 100);
+
+        return false;
+      }
+    }
+
+    // Convert multi-select tags to comma-separated string
+    const tagsSelect = document.getElementById('woo_tags_select');
+    if (tagsSelect) {
+      const selectedTags = Array.from(tagsSelect.selectedOptions)
+        .map(opt => opt.value)
+        .filter(val => val !== '__add_new__')
+        .join(', ');
+
+      // Create or update hidden input with comma-separated tags
+      let tagsInput = form.querySelector('input[name="woo_tags"]');
+      if (!tagsInput) {
+        tagsInput = document.createElement('input');
+        tagsInput.type = 'hidden';
+        tagsInput.name = 'woo_tags';
+        form.appendChild(tagsInput);
+      }
+      tagsInput.value = selectedTags;
+
+      // Remove the select from form submission
+      tagsSelect.removeAttribute('name');
+    }
+
     // If all validations pass, submit the form
     form.submit();
     return true;
+  }
+
+
+
+  // Handle brand creation
+  const brandSelect = document.getElementById('woo_brand_select');
+
+  if (brandSelect) {
+    brandSelect.addEventListener('change', async function() {
+      if (this.value === '__add_new__') {
+        const result = await Swal.fire({
+          title: 'Add New Brand',
+          html: `
+          <div style="text-align: left; margin: 20px 0;">
+            <div style="margin-bottom: 15px;">
+              <label style="display: block; margin-bottom: 5px; font-weight: 600;">Brand Name *</label>
+              <input type="text" id="brand_name" class="swal2-input" placeholder="e.g., Nike, Apple, Samsung" style="margin: 0; width: 100%;">
+              <small style="color: #666; font-size: 12px;">The name of the brand</small>
+            </div>
+            <div>
+              <label style="display: block; margin-bottom: 5px; font-weight: 600;">Slug (optional)</label>
+              <input type="text" id="brand_slug" class="swal2-input" placeholder="e.g., nike, apple" style="margin: 0; width: 100%;">
+              <small style="color: #666; font-size: 12px;">URL-friendly version (auto-generated if empty)</small>
+            </div>
+          </div>
+        `,
+          showCancelButton: true,
+          confirmButtonText: 'Create & Sync to WooCommerce',
+          cancelButtonText: 'Cancel',
+          width: '600px',
+          preConfirm: () => {
+            const name = document.getElementById('brand_name').value.trim();
+            const slug = document.getElementById('brand_slug').value.trim();
+
+            if (!name) {
+              Swal.showValidationMessage('Please enter a brand name');
+              return false;
+            }
+
+            return {
+              name,
+              slug
+            };
+          }
+        });
+
+        if (result.isConfirmed) {
+          const {
+            name,
+            slug
+          } = result.value;
+
+          try {
+            Swal.fire({
+              title: 'Creating Brand...',
+              html: 'Please wait while we sync to WooCommerce',
+              allowOutsideClick: false,
+              didOpen: () => {
+                Swal.showLoading();
+              }
+            });
+
+            const response = await fetch('/inventory/public/woocommerce/brand/create', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({
+                name: name,
+                slug: slug || null
+              })
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+              Swal.fire({
+                icon: 'success',
+                title: 'Success!',
+                text: data.message || 'Brand created and synced to WooCommerce',
+                timer: 2000,
+                showConfirmButton: false
+              });
+
+              // Add the new brand to the dropdown and select it
+              const newOption = new Option(name, name, true, true);
+              brandSelect.insertBefore(newOption, brandSelect.lastElementChild);
+            } else {
+              Swal.fire({
+                icon: 'error',
+                title: 'Error',
+                text: data.message || 'Failed to create brand'
+              });
+
+              // Reset to previous selection
+              this.value = '';
+            }
+          } catch (error) {
+            console.error('Error creating brand:', error);
+            Swal.fire({
+              icon: 'error',
+              title: 'Error',
+              text: 'An error occurred while creating the brand'
+            });
+
+            // Reset to previous selection
+            this.value = '';
+          }
+        } else {
+          // User cancelled, reset selection
+          this.value = '';
+        }
+      }
+    });
+  }
+
+  // Handle tag creation
+  const tagsSelect = document.getElementById('woo_tags_select');
+
+  if (tagsSelect) {
+    tagsSelect.addEventListener('change', async function(e) {
+      const selectedOptions = Array.from(this.selectedOptions);
+      const hasAddNew = selectedOptions.some(opt => opt.value === '__add_new__');
+
+      if (hasAddNew) {
+        // Deselect the __add_new__ option
+        selectedOptions.forEach(opt => {
+          if (opt.value === '__add_new__') {
+            opt.selected = false;
+          }
+        });
+
+        const result = await Swal.fire({
+          title: 'Add New Tag',
+          html: `
+            <div style="text-align: left; margin: 20px 0;">
+              <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; font-weight: 600;">Tag Name *</label>
+                <input type="text" id="tag_name" class="swal2-input" placeholder="e.g., leather, vintage, summer" style="margin: 0; width: 100%;">
+                <small style="color: #666; font-size: 12px;">The tag name to add</small>
+              </div>
+              <div>
+                <label style="display: block; margin-bottom: 5px; font-weight: 600;">Slug (optional)</label>
+                <input type="text" id="tag_slug" class="swal2-input" placeholder="e.g., leather, vintage" style="margin: 0; width: 100%;">
+                <small style="color: #666; font-size: 12px;">URL-friendly version (auto-generated if empty)</small>
+              </div>
+              <div style="margin-top: 15px;">
+                <label style="display: block; margin-bottom: 5px; font-weight: 600;">Description (optional)</label>
+                <textarea id="tag_description" class="swal2-textarea" placeholder="Description of this tag" style="margin: 0; width: 100%; min-height: 60px;"></textarea>
+              </div>
+            </div>
+          `,
+          showCancelButton: true,
+          confirmButtonText: 'Create & Sync to WooCommerce',
+          cancelButtonText: 'Cancel',
+          width: '600px',
+          preConfirm: () => {
+            const name = document.getElementById('tag_name').value.trim();
+            const slug = document.getElementById('tag_slug').value.trim();
+            const description = document.getElementById('tag_description').value.trim();
+
+            if (!name) {
+              Swal.showValidationMessage('Please enter a tag name');
+              return false;
+            }
+
+            return {
+              name,
+              slug,
+              description
+            };
+          }
+        });
+
+        if (result.isConfirmed) {
+          const {
+            name,
+            slug,
+            description
+          } = result.value;
+
+          try {
+            Swal.fire({
+              title: 'Creating Tag...',
+              html: 'Please wait while we sync to WooCommerce',
+              allowOutsideClick: false,
+              didOpen: () => {
+                Swal.showLoading();
+              }
+            });
+
+            const response = await fetch('/inventory/public/woocommerce/tag/create', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({
+                name: name,
+                slug: slug || null,
+                description: description || null
+              })
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+              Swal.fire({
+                icon: 'success',
+                title: 'Success!',
+                text: data.message || 'Tag created and synced to WooCommerce',
+                timer: 2000,
+                showConfirmButton: false
+              });
+
+              // Add the new tag to the dropdown and select it
+              const newOption = new Option(name, name, true, true);
+              tagsSelect.insertBefore(newOption, tagsSelect.lastElementChild);
+            } else {
+              Swal.fire({
+                icon: 'error',
+                title: 'Error',
+                text: data.message || 'Failed to create tag'
+              });
+            }
+          } catch (error) {
+            console.error('Error creating tag:', error);
+            Swal.fire({
+              icon: 'error',
+              title: 'Error',
+              text: 'An error occurred while creating the tag'
+            });
+          }
+        }
+      }
+    });
   }
 </script>
 <script src="<?php echo $baseUrl; ?>/js/main-image-manager.js?v=<?php echo time(); ?>"></script>

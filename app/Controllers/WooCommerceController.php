@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\ProductAttribute;
 use App\Services\WooCommerceService;
 use App\Services\WebhookService;
+use App\Helpers\ApiRateLimiter;
 use Exception;
 
 /**
@@ -254,7 +255,24 @@ class WooCommerceController extends BaseController
   {
     $userId = $this->requireAuth();
 
+    // Check rate limit (shared across all WooCommerce operations)
+    $rateLimiter = new ApiRateLimiter($this->conn, $userId);
+    $rateLimit = $rateLimiter->isAllowed('woocommerce_refresh', 5, 60); // 5 requests per minute for all WooCommerce operations
+
+    if (!$rateLimit['allowed']) {
+      $this->jsonResponse([
+        'success' => false,
+        'error' => $rateLimit['message'],
+        'rate_limited' => true,
+        'reset_in' => $rateLimit['reset_in']
+      ], 429);
+      return;
+    }
+
     try {
+      // Record the API request
+      $rateLimiter->recordRequest('woocommerce_refresh');
+
       $input = json_decode(file_get_contents('php://input'), true);
 
       if (!$input || empty($input['product_id']) || empty($input['api_id'])) {
@@ -267,10 +285,16 @@ class WooCommerceController extends BaseController
         throw new Exception('Product not found');
       }
 
-      // Check if this product is a variation (should not be synced separately)
-      $variationInfo = $this->attributeModel->getVariationInfoByProduct($input['product_id'], $product['sku'], $userId);
-      if ($variationInfo && !isset($variationInfo['is_parent'])) {
-        throw new Exception('This is a variation product and cannot be synced separately. Sync the parent product instead.');
+      // First check if this product IS a parent (has variations)
+      $isParent = $this->attributeModel->getVariationInfoByProduct($input['product_id'], null, $userId);
+
+      // Only check SKU if it's not already confirmed as a parent
+      if (!$isParent || !isset($isParent['is_parent'])) {
+        // Check if this product is a variation child (should not be synced separately)
+        $variationInfo = $this->attributeModel->getVariationInfoByProduct(null, $product['sku'], $userId);
+        if ($variationInfo && !isset($variationInfo['is_parent'])) {
+          throw new Exception('This is a variation product and cannot be synced separately. Sync the parent product instead.');
+        }
       }
 
       // Get category details if product has a category
@@ -328,7 +352,24 @@ class WooCommerceController extends BaseController
   {
     $userId = $this->requireAuth();
 
+    // Check rate limit (shared across all WooCommerce operations)
+    $rateLimiter = new ApiRateLimiter($this->conn, $userId);
+    $rateLimit = $rateLimiter->isAllowed('woocommerce_refresh', 5, 60); // 5 requests per minute for all WooCommerce operations
+
+    if (!$rateLimit['allowed']) {
+      $this->jsonResponse([
+        'success' => false,
+        'error' => $rateLimit['message'],
+        'rate_limited' => true,
+        'reset_in' => $rateLimit['reset_in']
+      ], 429);
+      return;
+    }
+
     try {
+      // Record the API request
+      $rateLimiter->recordRequest('woocommerce_refresh');
+
       $input = json_decode(file_get_contents('php://input'), true);
 
       if (!$input || empty($input['product_ids']) || empty($input['api_id'])) {
@@ -438,7 +479,24 @@ class WooCommerceController extends BaseController
   {
     $userId = $this->requireAuth();
 
+    // Check rate limit (shared across all WooCommerce operations)
+    $rateLimiter = new ApiRateLimiter($this->conn, $userId);
+    $rateLimit = $rateLimiter->isAllowed('woocommerce_refresh', 5, 60); // 5 requests per minute for all WooCommerce operations
+
+    if (!$rateLimit['allowed']) {
+      $this->jsonResponse([
+        'success' => false,
+        'error' => $rateLimit['message'],
+        'rate_limited' => true,
+        'reset_in' => $rateLimit['reset_in']
+      ], 429);
+      return;
+    }
+
     try {
+      // Record the API request
+      $rateLimiter->recordRequest('woocommerce_refresh');
+
       $input = json_decode(file_get_contents('php://input'), true);
 
       if (!$input || empty($input['api_id'])) {
@@ -482,11 +540,19 @@ class WooCommerceController extends BaseController
       $skippedVariations = [];
 
       foreach ($products as $product) {
-        // Check if this product is a variation (should not be synced separately)
-        $variationInfo = $this->attributeModel->getVariationInfoByProduct($product['id'], $product['sku'], $userId);
-        if ($variationInfo && !isset($variationInfo['is_parent'])) {
-          $skippedVariations[] = $product['name'];
-          continue; // Skip variations
+        // First check if this product IS a parent (has variations)
+        $isParent = $this->attributeModel->getVariationInfoByProduct($product['id'], null, $userId);
+
+        // If it's a parent product, don't skip it
+        if ($isParent && isset($isParent['is_parent'])) {
+          // This is a parent product, sync it
+        } else {
+          // Check if this product is a variation child (should not be synced separately)
+          $variationInfo = $this->attributeModel->getVariationInfoByProduct(null, $product['sku'], $userId);
+          if ($variationInfo && !isset($variationInfo['is_parent'])) {
+            $skippedVariations[] = $product['name'];
+            continue; // Skip variation children
+          }
         }
 
         // Get category details if product has a category
@@ -542,7 +608,24 @@ class WooCommerceController extends BaseController
   {
     $userId = $this->requireAuth();
 
+    // Check rate limit (shared across all WooCommerce operations)
+    $rateLimiter = new ApiRateLimiter($this->conn, $userId);
+    $rateLimit = $rateLimiter->isAllowed('woocommerce_refresh', 5, 60); // 5 requests per minute for all WooCommerce operations
+
+    if (!$rateLimit['allowed']) {
+      $this->jsonResponse([
+        'success' => false,
+        'error' => $rateLimit['message'],
+        'rate_limited' => true,
+        'reset_in' => $rateLimit['reset_in']
+      ], 429);
+      return;
+    }
+
     try {
+      // Record the API request
+      $rateLimiter->recordRequest('woocommerce_refresh');
+
       $input = json_decode(file_get_contents('php://input'), true);
 
       if (!$input || empty($input['api_id']) || empty($input['product_ids'])) {
@@ -566,7 +649,7 @@ class WooCommerceController extends BaseController
 
       // Create WooCommerce service
       $enableImageSync = !empty($api['app_password']);
-      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null, $this->conn);
+      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null, $this->conn, $input['api_id'] ?? $api['id']);
 
       // Update WooCommerce store currency before syncing products
       $currencyUpdateResult = $service->updateStoreCurrency($currencyCode);
@@ -594,11 +677,19 @@ class WooCommerceController extends BaseController
           continue;
         }
 
-        // Check if this product is a variation (should not be synced separately)
-        $variationInfo = $this->attributeModel->getVariationInfoByProduct($productId, $product['sku'], $userId);
-        if ($variationInfo && !isset($variationInfo['is_parent'])) {
-          $skippedVariations[] = $product['name'];
-          continue; // Skip variations
+        // First check if this product IS a parent (has variations)
+        $isParent = $this->attributeModel->getVariationInfoByProduct($productId, null, $userId);
+
+        // If it's a parent product, don't skip it
+        if ($isParent && isset($isParent['is_parent'])) {
+          // This is a parent product, sync it
+        } else {
+          // Check if this product is a variation child (should not be synced separately)
+          $variationInfo = $this->attributeModel->getVariationInfoByProduct(null, $product['sku'], $userId);
+          if ($variationInfo && !isset($variationInfo['is_parent'])) {
+            $skippedVariations[] = $product['name'];
+            continue; // Skip variation children
+          }
         }
 
         // Get category details if product has a category
@@ -690,13 +781,393 @@ class WooCommerceController extends BaseController
   }
 
   /**
+   * Get shipping classes for a specific API
+   */
+  public function getShippingClasses()
+  {
+    $userId = $this->requireAuth();
+
+    // Check rate limit
+    $rateLimiter = new ApiRateLimiter($this->conn, $userId);
+    $rateLimit = $rateLimiter->isAllowed('get_shipping_classes', 10, 60); // 10 requests per minute
+
+    if (!$rateLimit['allowed']) {
+      $this->jsonResponse([
+        'success' => false,
+        'error' => $rateLimit['message'],
+        'rate_limited' => true,
+        'reset_in' => $rateLimit['reset_in']
+      ], 429);
+      return;
+    }
+
+    try {
+      // Record the API request
+      $rateLimiter->recordRequest('get_shipping_classes');
+
+      $input = json_decode(file_get_contents('php://input'), true);
+
+      if (!$input || empty($input['api_id'])) {
+        throw new Exception('API ID is required');
+      }
+
+      // Get API configuration
+      $api = $this->wooApiModel->getById($input['api_id']);
+      if (!$api) {
+        throw new Exception('API configuration not found');
+      }
+
+      if (!$api['is_active']) {
+        throw new Exception('API configuration is not active');
+      }
+
+      // Create WooCommerce service
+      $enableImageSync = !empty($api['app_password']);
+      $service = new WooCommerceService(
+        $api['store_url'],
+        $api['consumer_key'],
+        $api['consumer_secret'],
+        $api['app_password'],
+        $enableImageSync,
+        $api['app_username'] ?? null,
+        $this->conn,
+        $input['api_id']
+      );
+
+      // Get shipping classes from WooCommerce
+      $classes = $service->getShippingClasses();
+
+      // Save to cache
+      $wooShippingModel = new \App\Models\WooCommerceShipping($this->conn, $userId);
+      $wooShippingModel->saveShippingClasses($classes);
+
+      $this->jsonResponse([
+        'success' => true,
+        'classes' => $classes,
+        'count' => count($classes)
+      ]);
+    } catch (Exception $e) {
+      $this->jsonResponse([
+        'success' => false,
+        'message' => $e->getMessage()
+      ], 400);
+    }
+  }
+
+  /**
+   * Get shipping methods for a specific API
+   */
+  public function getShippingMethods()
+  {
+    $userId = $this->requireAuth();
+
+    // Check rate limit
+    $rateLimiter = new ApiRateLimiter($this->conn, $userId);
+    $rateLimit = $rateLimiter->isAllowed('get_shipping_methods', 10, 60); // 10 requests per minute
+
+    if (!$rateLimit['allowed']) {
+      $this->jsonResponse([
+        'success' => false,
+        'error' => $rateLimit['message'],
+        'rate_limited' => true,
+        'reset_in' => $rateLimit['reset_in']
+      ], 429);
+      return;
+    }
+
+    try {
+      // Record the API request
+      $rateLimiter->recordRequest('get_shipping_methods');
+
+      $input = json_decode(file_get_contents('php://input'), true);
+
+      if (!$input || empty($input['api_id'])) {
+        throw new Exception('API ID is required');
+      }
+
+      // Get API configuration
+      $api = $this->wooApiModel->getById($input['api_id']);
+      if (!$api) {
+        throw new Exception('API configuration not found');
+      }
+
+      if (!$api['is_active']) {
+        throw new Exception('API configuration is not active');
+      }
+
+      // Create WooCommerce service
+      $enableImageSync = !empty($api['app_password']);
+      $service = new WooCommerceService(
+        $api['store_url'],
+        $api['consumer_key'],
+        $api['consumer_secret'],
+        $api['app_password'],
+        $enableImageSync,
+        $api['app_username'] ?? null,
+        $this->conn,
+        $input['api_id']
+      );
+
+      // Get shipping methods from WooCommerce
+      $methodsResult = $service->getAllShippingMethods();
+
+      if (!$methodsResult['success']) {
+        throw new Exception($methodsResult['error'] ?? 'Failed to fetch shipping methods');
+      }
+
+      $methods = $methodsResult['data'];
+
+      // Save to cache
+      $wooShippingModel = new \App\Models\WooCommerceShipping($this->conn, $userId);
+      $wooShippingModel->saveShippingMethods($methods);
+
+      $this->jsonResponse([
+        'success' => true,
+        'methods' => $methods,
+        'count' => count($methods)
+      ]);
+    } catch (Exception $e) {
+      $this->jsonResponse([
+        'success' => false,
+        'message' => $e->getMessage()
+      ], 400);
+    }
+  }
+
+  /**
+   * Create a new shipping class and sync to WooCommerce
+   */
+  public function createShippingClass()
+  {
+    $userId = $this->requireAuth();
+
+    try {
+      $input = json_decode(file_get_contents('php://input'), true);
+
+      if (!$input || empty($input['name'])) {
+        throw new Exception('Shipping class name is required');
+      }
+
+      $name = $input['name'];
+      $slug = $input['slug'] ?? null;
+      $description = $input['description'] ?? null;
+
+      // Get active API configuration
+      $api = $this->wooApiModel->getActive();
+      if (!$api) {
+        throw new Exception('No active WooCommerce API configuration found');
+      }
+
+      // Create WooCommerce service
+      $enableImageSync = !empty($api['app_password']);
+      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null, $this->conn, $input['api_id'] ?? $api['id']);
+
+      // Create shipping class in WooCommerce
+      $result = $service->createShippingClass($name, $slug, $description);
+
+      if ($result['success']) {
+        $shippingClass = $result['shipping_class'];
+
+        $this->jsonResponse([
+          'success' => true,
+          'message' => $result['message'],
+          'name' => $shippingClass->name,
+          'slug' => $shippingClass->slug,
+          'id' => $shippingClass->id
+        ]);
+      } else {
+        throw new Exception($result['message']);
+      }
+    } catch (Exception $e) {
+      $this->jsonResponse([
+        'success' => false,
+        'message' => $e->getMessage()
+      ], 400);
+    }
+  }
+
+  /**
+   * Create a new brand and sync to WooCommerce
+   */
+  public function createBrand()
+  {
+    $userId = $this->requireAuth();
+
+    try {
+      $input = json_decode(file_get_contents('php://input'), true);
+
+      if (!$input || empty($input['name'])) {
+        throw new Exception('Brand name is required');
+      }
+
+      $name = $input['name'];
+      $slug = $input['slug'] ?? null;
+
+      // Get active API configuration
+      $api = $this->wooApiModel->getActive();
+      if (!$api) {
+        throw new Exception('No active WooCommerce API configuration found');
+      }
+
+      // Create WooCommerce service
+      $enableImageSync = !empty($api['app_password']);
+      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null, $this->conn, $input['api_id'] ?? $api['id']);
+
+      // Create brand in WooCommerce
+      $result = $service->createBrand($name, $slug);
+
+      if ($result['success']) {
+        $brand = $result['brand'];
+
+        $this->jsonResponse([
+          'success' => true,
+          'message' => $result['message'],
+          'name' => $brand->name,
+          'slug' => $brand->slug,
+          'id' => $brand->id
+        ]);
+      } else {
+        throw new Exception($result['message']);
+      }
+    } catch (Exception $e) {
+      $this->jsonResponse([
+        'success' => false,
+        'message' => $e->getMessage()
+      ], 400);
+    }
+  }
+
+  /**
+   * Create a new tag and sync to WooCommerce
+   */
+  public function createTag()
+  {
+    $userId = $this->requireAuth();
+
+    try {
+      $input = json_decode(file_get_contents('php://input'), true);
+
+      if (!$input || empty($input['name'])) {
+        throw new Exception('Tag name is required');
+      }
+
+      $name = $input['name'];
+      $slug = $input['slug'] ?? null;
+      $description = $input['description'] ?? null;
+
+      // Get active API configuration
+      $api = $this->wooApiModel->getActive();
+      if (!$api) {
+        throw new Exception('No active WooCommerce API configuration found');
+      }
+
+      // Create WooCommerce service
+      $enableImageSync = !empty($api['app_password']);
+      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null, $this->conn, $input['api_id'] ?? $api['id']);
+
+      // Create tag in WooCommerce
+      $result = $service->createTag($name, $slug, $description);
+
+      if ($result['success']) {
+        $tag = $result['tag'];
+
+        $this->jsonResponse([
+          'success' => true,
+          'message' => $result['message'],
+          'name' => $tag->name,
+          'slug' => $tag->slug,
+          'id' => $tag->id
+        ]);
+      } else {
+        throw new Exception($result['message']);
+      }
+    } catch (Exception $e) {
+      $this->jsonResponse([
+        'success' => false,
+        'message' => $e->getMessage()
+      ], 400);
+    }
+  }
+
+  /**
+   * Create a new shipping method in WooCommerce
+   */
+  public function createShippingMethod()
+  {
+    $userId = $this->requireAuth();
+
+    try {
+      $input = json_decode(file_get_contents('php://input'), true);
+
+      if (!$input || empty($input['zone_id']) || empty($input['method_type']) || empty($input['title'])) {
+        throw new Exception('Zone ID, method type, and title are required');
+      }
+
+      $zoneId = $input['zone_id'];
+      $methodType = $input['method_type'];
+      $title = $input['title'];
+      $enabled = $input['enabled'] ?? true;
+
+      // Get active API configuration
+      $api = $this->wooApiModel->getActive();
+      if (!$api) {
+        throw new Exception('No active WooCommerce API configuration found');
+      }
+
+      // Create WooCommerce service
+      $enableImageSync = !empty($api['app_password']);
+      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null, $this->conn, $input['api_id'] ?? $api['id']);
+
+      // Create shipping method in WooCommerce
+      $result = $service->createShippingMethod($zoneId, $methodType, $title, $enabled);
+
+      if ($result['success']) {
+        $method = $result['method'];
+
+        $this->jsonResponse([
+          'success' => true,
+          'message' => $result['message'],
+          'instance_id' => $method->instance_id ?? null,
+          'method_id' => $method->method_id ?? $methodType,
+          'title' => $title,
+          'zone_id' => $zoneId
+        ]);
+      } else {
+        throw new Exception($result['message']);
+      }
+    } catch (Exception $e) {
+      $this->jsonResponse([
+        'success' => false,
+        'message' => $e->getMessage()
+      ], 400);
+    }
+  }
+
+  /**
    * Import a single product from WooCommerce to inventory
    */
   public function importFromWooCommerce()
   {
     $userId = $this->requireAuth();
 
+    // Check rate limit (shared across all WooCommerce operations)
+    $rateLimiter = new ApiRateLimiter($this->conn, $userId);
+    $rateLimit = $rateLimiter->isAllowed('woocommerce_refresh', 5, 60); // 5 requests per minute for all WooCommerce operations
+
+    if (!$rateLimit['allowed']) {
+      $this->jsonResponse([
+        'success' => false,
+        'error' => $rateLimit['message'],
+        'rate_limited' => true,
+        'reset_in' => $rateLimit['reset_in']
+      ], 429);
+      return;
+    }
+
     try {
+      // Record the API request
+      $rateLimiter->recordRequest('woocommerce_refresh');
+
       $input = json_decode(file_get_contents('php://input'), true);
 
       if (!$input || empty($input['woo_product_id']) || empty($input['api_id'])) {
@@ -715,7 +1186,7 @@ class WooCommerceController extends BaseController
 
       // Get product from WooCommerce
       $enableImageSync = !empty($api['app_password']);
-      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null, $this->conn);
+      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null, $this->conn, $input['api_id'] ?? $api['id']);
       $wooResult = $service->importProduct($input['woo_product_id']);
 
       if (!$wooResult['success']) {
@@ -814,7 +1285,24 @@ class WooCommerceController extends BaseController
   {
     $userId = $this->requireAuth();
 
+    // Check rate limit (shared across all WooCommerce operations)
+    $rateLimiter = new ApiRateLimiter($this->conn, $userId);
+    $rateLimit = $rateLimiter->isAllowed('woocommerce_refresh', 5, 60); // 5 requests per minute for all WooCommerce operations
+
+    if (!$rateLimit['allowed']) {
+      $this->jsonResponse([
+        'success' => false,
+        'error' => $rateLimit['message'],
+        'rate_limited' => true,
+        'reset_in' => $rateLimit['reset_in']
+      ], 429);
+      return;
+    }
+
     try {
+      // Record the API request
+      $rateLimiter->recordRequest('woocommerce_refresh');
+
       $input = json_decode(file_get_contents('php://input'), true);
 
       if (!$input || empty($input['api_id'])) {
@@ -832,7 +1320,7 @@ class WooCommerceController extends BaseController
       }
 
       // Get products from WooCommerce
-      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], null, false, $api['app_username'] ?? null, $this->conn);
+      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], null, false, $api['app_username'] ?? null, $this->conn, $id ?? $api['id']);
 
       $page = 1;
       $perPage = 100;
@@ -1072,7 +1560,24 @@ class WooCommerceController extends BaseController
   {
     $userId = $this->requireAuth();
 
+    // Check rate limit (shared across all WooCommerce operations)
+    $rateLimiter = new ApiRateLimiter($this->conn, $userId);
+    $rateLimit = $rateLimiter->isAllowed('woocommerce_refresh', 5, 60); // 5 requests per minute for all WooCommerce operations
+
+    if (!$rateLimit['allowed']) {
+      $this->jsonResponse([
+        'success' => false,
+        'error' => $rateLimit['message'],
+        'rate_limited' => true,
+        'reset_in' => $rateLimit['reset_in']
+      ], 429);
+      return;
+    }
+
     try {
+      // Record the API request
+      $rateLimiter->recordRequest('woocommerce_refresh');
+
       $input = json_decode(file_get_contents('php://input'), true);
 
       if (!$input || empty($input['product_id'])) {
@@ -1100,7 +1605,7 @@ class WooCommerceController extends BaseController
 
       // Get product from WooCommerce
       $enableImageSync = !empty($api['app_password']);
-      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null, $this->conn);
+      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null, $this->conn, $input['api_id'] ?? $api['id']);
       $wooResult = $service->importProduct($syncStatus['woo_id']);
 
       if (!$wooResult['success']) {

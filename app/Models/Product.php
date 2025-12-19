@@ -288,7 +288,6 @@ class Product
         'status',
         'product_type',
         'featured',
-        'virtual',
         'tax_status',
         'tax_class',
         'weight',
@@ -326,7 +325,6 @@ class Product
         $data['status'] ?? 'active',
         $data['product_type'] ?? 'simple',
         !empty($data['featured']) ? 1 : 0,
-        !empty($data['virtual']) ? 1 : 0,
         $data['tax_status'] ?? 'taxable',
         $data['tax_class'] ?? '',
         $data['weight'] ?? null,
@@ -481,7 +479,7 @@ class Product
                   price = ?, sale_price = ?, sale_date_from = ?, sale_date_to = ?,
                   stock = ?, low_stock_amount = ?, enable_low_stock_alert = ?, description = ?, short_description = ?,
                   image = ?, gallery_images = ?, status = ?, product_type = ?,
-                  featured = ?, virtual = ?, tax_status = ?, tax_class = ?,
+                  featured = ?, tax_status = ?, tax_class = ?,
                   weight = ?, length = ?, width = ?, height = ?, shipping_class = ?,
                   purchase_note = ?, tags = ?, reviews_allowed = ?, sold_individually = ?, backorders = ?
               WHERE id = ?";
@@ -506,7 +504,6 @@ class Product
         $data['status'] ?? 'active',
         $data['product_type'] ?? 'simple',
         !empty($data['featured']) ? 1 : 0,
-        !empty($data['virtual']) ? 1 : 0,
         $data['tax_status'] ?? 'taxable',
         $data['tax_class'] ?? '',
         $data['weight'] ?? null,
@@ -1019,7 +1016,6 @@ class Product
       $backorders = $wooProduct['backorders'] ?? 'no';
       $productType = $wooProduct['product_type'] ?? 'simple';
       $featured = !empty($wooProduct['featured']) ? 1 : 0;
-      $virtual = !empty($wooProduct['virtual']) ? 1 : 0;
       $taxStatus = $wooProduct['tax_status'] ?? 'taxable';
       $taxClass = $wooProduct['tax_class'] ?? '';
       $reviewsAllowed = !empty($wooProduct['reviews_allowed']) ? 1 : 0;
@@ -1063,7 +1059,6 @@ class Product
         'backorders',
         'product_type',
         'featured',
-        'virtual',
         'tax_status',
         'tax_class',
         'reviews_allowed',
@@ -1099,7 +1094,6 @@ class Product
         $backorders,
         $productType,
         $featured,
-        $virtual,
         $taxStatus,
         $taxClass,
         $reviewsAllowed,
@@ -1161,7 +1155,6 @@ class Product
       $backorders = $wooProduct['backorders'] ?? $currentProduct['backorders'];
       $productType = $wooProduct['product_type'] ?? $currentProduct['product_type'];
       $featured = isset($wooProduct['featured']) ? (int)$wooProduct['featured'] : $currentProduct['featured'];
-      $virtual = isset($wooProduct['virtual']) ? (int)$wooProduct['virtual'] : $currentProduct['virtual'];
       $taxStatus = $wooProduct['tax_status'] ?? $currentProduct['tax_status'];
       $taxClass = $wooProduct['tax_class'] ?? $currentProduct['tax_class'];
       $reviewsAllowed = isset($wooProduct['reviews_allowed']) ? (int)$wooProduct['reviews_allowed'] : $currentProduct['reviews_allowed'];
@@ -1188,7 +1181,7 @@ class Product
                   price = ?, stock = ?, description = ?, image = ?, gallery_images = ?, status = ?,
                   shipping_class = ?, backorders = ?,
                   short_description = ?, sale_price = ?, sale_date_from = ?, sale_date_to = ?,
-                  low_stock_amount = ?, enable_low_stock_alert = ?, product_type = ?, featured = ?, virtual = ?,
+                  low_stock_amount = ?, enable_low_stock_alert = ?, product_type = ?, featured = ?,
                   tax_status = ?, tax_class = ?, reviews_allowed = ?, sold_individually = ?,
                   weight = ?, length = ?, width = ?, height = ?, purchase_note = ?, tags = ?
               WHERE id = ? AND user_id = ?";
@@ -1216,7 +1209,6 @@ class Product
         $enableLowStockAlert,
         $productType,
         $featured,
-        $virtual,
         $taxStatus,
         $taxClass,
         $reviewsAllowed,
@@ -1264,6 +1256,59 @@ class Product
     } catch (\Exception $e) {
       // Log error but don't fail the product update
       error_log("Error checking low stock alert: " . $e->getMessage());
+    }
+  }
+
+  /**
+   * Update parent product stock from all variations
+   * For variable products, the parent stock should be the sum of all variation stocks
+   *
+   * @param int $userId
+   * @param int $productId
+   * @return bool Success status
+   */
+  public function updateParentStockFromVariations($userId, $productId)
+  {
+    try {
+      // Get product to verify it's a variable product
+      $product = $this->getProductById($userId, $productId);
+
+      if (!$product) {
+        error_log("Product not found: $productId");
+        return false;
+      }
+
+      // Only update if it's a variable product
+      if ($product['product_type'] !== 'variable') {
+        return true; // Not an error, just not applicable
+      }
+
+      // Calculate total stock from all variations
+      $sql = "SELECT COALESCE(SUM(pv.stock_quantity), 0) as total_stock
+              FROM product_variations pv
+              JOIN products p ON pv.parent_id = p.id
+              WHERE pv.parent_id = ? AND p.user_id = ?";
+
+      $stmt = $this->conn->prepare($sql);
+      $stmt->execute([$productId, $userId]);
+      $result = $stmt->fetch(PDO::FETCH_ASSOC);
+
+      $totalStock = (int)$result['total_stock'];
+
+      // Update parent product stock
+      $updateSql = "UPDATE products
+                    SET stock = ?
+                    WHERE id = ? AND user_id = ?";
+
+      $updateStmt = $this->conn->prepare($updateSql);
+      $updateStmt->execute([$totalStock, $productId, $userId]);
+
+      error_log("Updated parent product $productId stock to $totalStock (sum of all variations)");
+
+      return true;
+    } catch (\Exception $e) {
+      error_log("Error updating parent stock from variations: " . $e->getMessage());
+      return false;
     }
   }
 }

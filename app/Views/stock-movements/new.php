@@ -17,13 +17,21 @@
       <select name="product_id" id="product_id" required>
         <option value="">Select Product</option>
         <?php foreach ($products as $product): ?>
-          <option value="<?php echo $product['id']; ?>">
+          <option value="<?php echo $product['id']; ?>" data-product-type="<?php echo $product['product_type'] ?? 'simple'; ?>">
             <?php echo htmlspecialchars($product['name']); ?>
             (Current Stock: <?php echo $product['stock']; ?>)
           </option>
         <?php endforeach; ?>
       </select>
       <small class="form-text">Please select a product</small>
+    </div>
+
+    <div class="form-group" id="variation-selector" style="display: none;">
+      <label for="variation_id">Variation (Optional)</label>
+      <select name="variation_id" id="variation_id">
+        <option value="">Product Level (No Variation)</option>
+      </select>
+      <small class="form-text">Select a specific variation or leave as "Product Level"</small>
     </div>
 
     <div class="form-group">
@@ -231,11 +239,14 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
     const quantityInput = document.querySelector('input[name="quantity"]');
     const referenceInput = document.querySelector('input[name="reference"]');
     const notesInput = document.querySelector('textarea[name="notes"]');
+    const variationSelector = document.getElementById('variation-selector');
+    const variationSelect = document.getElementById('variation_id');
 
-    // Real-time product validation
+    // Real-time product validation and variation loading
     if (productSelect) {
       productSelect.addEventListener('change', function() {
         validateProductField(this);
+        loadProductVariations(this.value);
       });
     }
 
@@ -444,6 +455,134 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
     errorElement.textContent = message;
     input.parentElement.appendChild(errorElement);
   }
+
+  // Load variations for a product
+  async function loadProductVariations(productId) {
+    const variationSelector = document.getElementById('variation-selector');
+    const variationSelect = document.getElementById('variation_id');
+
+    if (!productId) {
+      variationSelector.style.display = 'none';
+      variationSelect.innerHTML = '<option value="">Product Level (No Variation)</option>';
+      return;
+    }
+
+    // Check if product is variable
+    const productOption = document.querySelector(`#product_id option[value="${productId}"]`);
+    const productType = productOption?.getAttribute('data-product-type');
+
+    if (productType !== 'variable') {
+      variationSelector.style.display = 'none';
+      variationSelect.innerHTML = '<option value="">Product Level (No Variation)</option>';
+      return;
+    }
+
+    // Fetch variations
+    try {
+      const response = await fetch(`<?php echo $baseUrl; ?>/stock-movements/get-variations?product_id=${productId}`);
+      const data = await response.json();
+
+      if (data.success && data.variations && data.variations.length > 0) {
+        variationSelect.innerHTML = '<option value="">Product Level (No Variation)</option>';
+
+        data.variations.forEach(variation => {
+          const option = document.createElement('option');
+          option.value = variation.id;
+          option.setAttribute('data-stock', variation.stock_quantity);
+
+          // Build variation description
+          let label = '';
+          if (variation.attributes && variation.attributes.length > 0) {
+            const attrs = variation.attributes.map(a => a.value).join(', ');
+            label = attrs;
+          }
+          if (variation.sku) {
+            label += ` (SKU: ${variation.sku})`;
+          }
+          label += ` - Stock: ${variation.stock_quantity}`;
+
+          option.textContent = label;
+          variationSelect.appendChild(option);
+        });
+
+        variationSelector.style.display = 'block';
+      } else {
+        variationSelector.style.display = 'none';
+        variationSelect.innerHTML = '<option value="">Product Level (No Variation)</option>';
+      }
+    } catch (error) {
+      console.error('Error loading variations:', error);
+      variationSelector.style.display = 'none';
+    }
+  }
+
+  // Update quantity validation to check variation stock
+  const originalValidateQuantity = validateQuantityField;
+  validateQuantityField = function(input) {
+    const value = input.value.trim();
+    const errorElement = input.parentElement.querySelector('.validation-error');
+
+    // Remove existing error
+    if (errorElement) {
+      errorElement.remove();
+    }
+
+    // Remove error classes
+    input.classList.remove('error', 'has-error', 'valid', 'has-success');
+
+    if (value === '') {
+      return true; // Empty is handled by required validation
+    }
+
+    const quantityNum = parseInt(value);
+    if (isNaN(quantityNum) || quantityNum < 1) {
+      showFieldError(input, 'Quantity must be at least 1');
+      input.classList.add('error', 'has-error');
+      return false;
+    }
+
+    if (quantityNum > 999999) {
+      showFieldError(input, 'Quantity must not exceed 999,999');
+      input.classList.add('error', 'has-error');
+      return false;
+    }
+
+    // Check stock availability for "out" movements
+    const typeSelect = document.querySelector('select[name="type"]');
+    const productSelect = document.querySelector('select[name="product_id"]');
+    const variationSelect = document.getElementById('variation_id');
+
+    if (typeSelect && typeSelect.value === 'out' && productSelect && productSelect.value) {
+      let currentStock = 0;
+
+      // Check if variation is selected
+      if (variationSelect && variationSelect.value) {
+        const selectedVariation = variationSelect.querySelector(`option[value="${variationSelect.value}"]`);
+        if (selectedVariation) {
+          currentStock = parseInt(selectedVariation.getAttribute('data-stock') || 0);
+        }
+      } else {
+        // Use product stock
+        const selectedProduct = productSelect.querySelector(`option[value="${productSelect.value}"]`);
+        if (selectedProduct) {
+          const stockText = selectedProduct.textContent;
+          const stockMatch = stockText.match(/Current Stock:\s*(\d+)/);
+          if (stockMatch) {
+            currentStock = parseInt(stockMatch[1]);
+          }
+        }
+      }
+
+      if (quantityNum > currentStock) {
+        showFieldError(input, `Insufficient stock. Available: ${currentStock}`);
+        input.classList.add('error', 'has-error');
+        return false;
+      }
+    }
+
+    input.classList.add('valid', 'has-success');
+    return true;
+  };
 </script>
 
 <?php include __DIR__ . '/../layouts/footer.php'; ?>

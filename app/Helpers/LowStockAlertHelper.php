@@ -293,4 +293,153 @@ class LowStockAlertHelper
       error_log("Error checking alert for product {$productId}: " . $e->getMessage());
     }
   }
+
+  /**
+   * Send low stock email for a variation
+   * This method bypasses global alert checks and sends based on variation-specific settings
+   *
+   * @param string $variationName Display name for the variation
+   * @param string $variationSku SKU of the variation
+   * @param int $currentStock Current stock level
+   * @param int $threshold Alert threshold
+   * @return bool Success status
+   */
+  public function sendLowStockEmail($variationName, $variationSku, $currentStock, $threshold)
+  {
+    try {
+      // Get user email
+      $userStmt = $this->conn->prepare("SELECT email, first_name, last_name FROM users WHERE id = ?");
+      $userStmt->execute([$this->userId]);
+      $user = $userStmt->fetch();
+
+      if (!$user || empty($user['email'])) {
+        error_log("Cannot send low stock alert: User email not found for user ID {$this->userId}");
+        return false;
+      }
+
+      $userName = trim(($user['first_name'] ?? '') . ' ' . ($user['last_name'] ?? '')) ?: 'User';
+      $userEmail = $user['email'];
+
+      // Prepare email content
+      $productName = htmlspecialchars($variationName);
+      $productSku = htmlspecialchars($variationSku ?: 'N/A');
+
+      $subject = "⚠️ Low Stock Alert: {$productName}";
+
+      $message = "
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset='UTF-8'>
+    <style>
+        body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+        .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+        .header { background-color: #f44336; color: white; padding: 20px; text-align: center; border-radius: 5px 5px 0 0; }
+        .content { background-color: #f9f9f9; padding: 30px; border: 1px solid #ddd; border-top: none; }
+        .product-info { background-color: white; padding: 15px; margin: 20px 0; border-left: 4px solid #f44336; }
+        .product-info h3 { margin-top: 0; color: #f44336; }
+        .info-row { margin: 10px 0; }
+        .info-label { font-weight: bold; color: #555; }
+        .stock-warning { background-color: #fff3cd; border: 1px solid #ffc107; padding: 15px; margin: 20px 0; border-radius: 5px; }
+        .footer { text-align: center; padding: 20px; color: #777; font-size: 12px; }
+        .btn { display: inline-block; padding: 10px 20px; background-color: #667eea; color: white; text-decoration: none; border-radius: 5px; margin: 10px 0; }
+        .variation-badge { display: inline-block; background-color: #667eea; color: white; padding: 3px 8px; border-radius: 3px; font-size: 11px; margin-left: 5px; }
+    </style>
+</head>
+<body>
+    <div class='container'>
+        <div class='header'>
+            <h1 style='margin: 0;'>⚠️ Low Stock Alert - Variation</h1>
+        </div>
+        <div class='content'>
+            <p>Hello {$userName},</p>
+            <p>This is an automated alert to inform you that one of your product variations has reached a low stock level.</p>
+
+            <div class='product-info'>
+                <h3>Variation Details <span class='variation-badge'>VARIATION</span></h3>
+                <div class='info-row'>
+                    <span class='info-label'>Product/Variation:</span> {$productName}
+                </div>
+                <div class='info-row'>
+                    <span class='info-label'>SKU:</span> {$productSku}
+                </div>
+                <div class='info-row'>
+                    <span class='info-label'>Current Stock:</span> <strong style='color: #f44336;'>{$currentStock} units</strong>
+                </div>
+                <div class='info-row'>
+                    <span class='info-label'>Alert Threshold:</span> {$threshold} units
+                </div>
+            </div>
+
+            <div class='stock-warning'>
+                <strong>⚠️ Action Required:</strong> Please reorder this product variation to avoid stockouts and ensure continuous availability for your customers.
+            </div>
+
+            <p style='text-align: center;'>
+                <a href='" . ($_ENV['APP_URL'] ?? 'http://localhost') . "/inventory/public/products' class='btn'>View Products</a>
+            </p>
+
+            <p>Best regards,<br>Your Inventory Management System</p>
+        </div>
+        <div class='footer'>
+            <p>This is an automated notification. Please do not reply to this email.</p>
+            <p>You can manage variation alert settings when editing the product.</p>
+        </div>
+    </div>
+</body>
+</html>";
+
+      // Send email
+      $emailHelper = new EmailHelper();
+      $result = $emailHelper->sendEmail(
+        $userEmail,
+        $userName,
+        $subject,
+        $message
+      );
+
+      if ($result) {
+        // Log the alert
+        $this->logVariationAlert($variationName, $variationSku, $currentStock, $threshold);
+        return true;
+      }
+
+      return false;
+    } catch (\Exception $e) {
+      error_log("Failed to send variation low stock alert: " . $e->getMessage());
+      return false;
+    }
+  }
+
+  /**
+   * Log variation alert to activity log
+   *
+   * @param string $variationName
+   * @param string $sku
+   * @param int $stock
+   * @param int $threshold
+   */
+  private function logVariationAlert($variationName, $sku, $stock, $threshold)
+  {
+    try {
+      // Check if user_id column exists
+      $hasUserIdColumn = $this->checkUserIdColumnExists();
+
+      $itemName = "{$variationName} (SKU: {$sku}) - Stock: {$stock}/{$threshold}";
+
+      if ($hasUserIdColumn) {
+        $sql = "INSERT INTO activity_log (user_id, item_type, item_name, action)
+                VALUES (?, ?, ?, ?)";
+        $stmt = $this->conn->prepare($sql);
+        $stmt->execute([$this->userId, 'alert', $itemName, 'Low Stock Alert - Variation']);
+      } else {
+        $sql = "INSERT INTO activity_log (item_type, item_name, action)
+                VALUES (?, ?, ?)";
+        $stmt = $this->conn->prepare($sql);
+        $stmt->execute(['alert', $itemName, 'Low Stock Alert - Variation']);
+      }
+    } catch (\Exception $e) {
+      error_log("Failed to log variation alert: " . $e->getMessage());
+    }
+  }
 }

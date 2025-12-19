@@ -50,38 +50,57 @@ class ProductAttribute
       return [];
     }
 
-    $sql = "INSERT IGNORE INTO product_attribute_terms (attribute_id, name, slug, description, order_index) 
-            VALUES (?, ?, ?, ?, ?)";
-
-    $stmt = $this->conn->prepare($sql);
     $termIds = [];
     $order = 0;
 
     foreach ($values as $value) {
-      $slug = $this->generateSlug($value);
-      $stmt->execute([
-        $attributeId,
-        $value,
-        $slug,
-        '',
-        $order++
-      ]);
-      $lastId = $this->conn->lastInsertId();
-      // If INSERT IGNORE skipped the insert, fetch the existing term ID
-      if ($lastId == 0) {
-        $selectSql = "SELECT pat.id FROM product_attribute_terms pat
-                      JOIN product_attributes pa ON pat.attribute_id = pa.id
-                      WHERE pat.attribute_id = ? AND pat.slug = ? AND pa.user_id = (SELECT user_id FROM product_attributes WHERE id = ?)";
-        $selectStmt = $this->conn->prepare($selectSql);
-        $selectStmt->execute([$attributeId, $slug, $attributeId]);
-        $existingTerm = $selectStmt->fetch(PDO::FETCH_ASSOC);
-        if ($existingTerm) {
-          $lastId = $existingTerm['id'];
+      // Trim the value to remove extra whitespace but preserve case
+      $trimmedValue = trim($value);
+      $slug = $this->generateSlug($trimmedValue);
+
+      // Log for debugging
+      error_log("Creating/updating attribute term - Original: '$value', Trimmed: '$trimmedValue', Slug: '$slug'");
+
+      // Check if a term with this slug already exists for this attribute
+      $selectSql = "SELECT pat.id, pat.name FROM product_attribute_terms pat
+                    JOIN product_attributes pa ON pat.attribute_id = pa.id
+                    WHERE pat.attribute_id = ? AND pat.slug = ? AND pa.user_id = (SELECT user_id FROM product_attributes WHERE id = ?)";
+      $selectStmt = $this->conn->prepare($selectSql);
+      $selectStmt->execute([$attributeId, $slug, $attributeId]);
+      $existingTerm = $selectStmt->fetch(PDO::FETCH_ASSOC);
+
+      if ($existingTerm) {
+        // Term exists - update the name if it's different (to preserve case changes)
+        if ($existingTerm['name'] !== $trimmedValue) {
+          error_log("Updating existing term ID {$existingTerm['id']} name from '{$existingTerm['name']}' to '$trimmedValue'");
+          $updateSql = "UPDATE product_attribute_terms pat
+                        JOIN product_attributes pa ON pat.attribute_id = pa.id
+                        SET pat.name = ?, pat.order_index = ?
+                        WHERE pat.id = ?
+                        AND pa.user_id = (SELECT user_id FROM product_attributes WHERE id = ?)";
+          $updateStmt = $this->conn->prepare($updateSql);
+          $updateStmt->execute([$trimmedValue, $order, $existingTerm['id'], $attributeId]);
+        }
+        $termIds[] = $existingTerm['id'];
+      } else {
+        // Term doesn't exist - create new one
+        $insertSql = "INSERT INTO product_attribute_terms (attribute_id, name, slug, description, order_index)
+                      VALUES (?, ?, ?, ?, ?)";
+        $insertStmt = $this->conn->prepare($insertSql);
+        $insertStmt->execute([
+          $attributeId,
+          $trimmedValue,  // Use trimmed value to preserve original case
+          $slug,
+          '',
+          $order
+        ]);
+        $lastId = $this->conn->lastInsertId();
+        if ($lastId > 0) {
+          $termIds[] = $lastId;
         }
       }
-      if ($lastId > 0) {
-        $termIds[] = $lastId;
-      }
+
+      $order++;
     }
 
     return $termIds;
@@ -137,18 +156,18 @@ class ProductAttribute
     };
 
     $sql = "INSERT INTO product_variations
-            (parent_id, woocommerce_variation_id, sku, price, regular_price, sale_price,
+            (parent_id, woocommerce_variation_id, sku, regular_price, sale_price,
              sale_date_from, sale_date_to, stock_quantity, stock_status, manage_stock, backorders,
-             weight, length, width, height, shipping_class, supplier_id, image, description, enabled)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+             low_stock_amount, enable_low_stock_alert,
+             weight, length, width, height, shipping_class, tax_class, image, description, enabled)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
     $stmt = $this->conn->prepare($sql);
     $stmt->execute([
       $parentId,
       $data['woocommerce_variation_id'] ?? null,
       $data['sku'] ?? null,
-      $data['price'] ?? $data['regular_price'] ?? 0,
-      $data['regular_price'] ?? 0,
+      $toNumericOrNull($data['regular_price'] ?? null),
       $toNumericOrNull($data['sale_price'] ?? null),
       $data['sale_date_from'] ?? null,
       $data['sale_date_to'] ?? null,
@@ -156,12 +175,14 @@ class ProductAttribute
       $data['stock_status'] ?? 'instock',
       $data['manage_stock'] ?? 1,
       $data['backorders'] ?? 'no',
+      $data['low_stock_amount'] ?? null,
+      $data['enable_low_stock_alert'] ?? 0,
       $toNumericOrNull($data['weight'] ?? null),
       $toNumericOrNull($data['length'] ?? null),
       $toNumericOrNull($data['width'] ?? null),
       $toNumericOrNull($data['height'] ?? null),
       $data['shipping_class'] ?? null,
-      $toNumericOrNull($data['supplier_id'] ?? null),
+      $data['tax_class'] ?? null,
       $data['image'] ?? null,
       $data['description'] ?? null,
       $data['enabled'] ?? 1
@@ -335,21 +356,28 @@ class ProductAttribute
       return ($value === '' || $value === null) ? null : $value;
     };
 
+    // Get the parent product ID first
+    $parentSql = "SELECT parent_id FROM product_variations WHERE id = ?";
+    $parentStmt = $this->conn->prepare($parentSql);
+    $parentStmt->execute([$variationId]);
+    $parentResult = $parentStmt->fetch(PDO::FETCH_ASSOC);
+    $parentId = $parentResult['parent_id'] ?? null;
+
     $sql = "UPDATE product_variations pv
             JOIN products p ON pv.parent_id = p.id
-            SET pv.sku = ?, pv.price = ?, pv.regular_price = ?, pv.sale_price = ?,
+            SET pv.sku = ?, pv.regular_price = ?, pv.sale_price = ?,
             pv.sale_date_from = ?, pv.sale_date_to = ?,
             pv.stock_quantity = ?, pv.stock_status = ?, pv.manage_stock = ?, pv.backorders = ?,
-            pv.weight = ?, pv.length = ?, pv.width = ?, pv.height = ?, pv.shipping_class = ?,
-            pv.supplier_id = ?, pv.image = ?, pv.description = ?, pv.enabled = ?
+            pv.low_stock_amount = ?, pv.enable_low_stock_alert = ?,
+            pv.weight = ?, pv.length = ?, pv.width = ?, pv.height = ?, pv.shipping_class = ?, pv.tax_class = ?,
+            pv.image = ?, pv.description = ?, pv.enabled = ?
             WHERE pv.id = ?
             AND p.user_id = (SELECT user_id FROM products WHERE id = pv.parent_id)";
 
     $stmt = $this->conn->prepare($sql);
-    return $stmt->execute([
+    $result = $stmt->execute([
       $data['sku'] ?? null,
-      $data['price'] ?? $data['regular_price'] ?? 0,
-      $data['regular_price'] ?? 0,
+      $toNumericOrNull($data['regular_price'] ?? null),
       $toNumericOrNull($data['sale_price'] ?? null),
       $data['sale_date_from'] ?? null,
       $data['sale_date_to'] ?? null,
@@ -357,17 +385,36 @@ class ProductAttribute
       $data['stock_status'] ?? 'instock',
       $data['manage_stock'] ?? 1,
       $data['backorders'] ?? 'no',
+      $data['low_stock_amount'] ?? null,
+      $data['enable_low_stock_alert'] ?? 0,
       $toNumericOrNull($data['weight'] ?? null),
       $toNumericOrNull($data['length'] ?? null),
       $toNumericOrNull($data['width'] ?? null),
       $toNumericOrNull($data['height'] ?? null),
       $data['shipping_class'] ?? null,
-      $toNumericOrNull($data['supplier_id'] ?? null),
+      $data['tax_class'] ?? null,
       !empty($data['image']) ? $data['image'] : null,
       $data['description'] ?? null,
       $data['enabled'] ?? 1,
       $variationId
     ]);
+
+    // Update parent product stock from all variations if stock was changed
+    if ($result && $parentId && isset($data['stock_quantity'])) {
+      // Get user_id from parent product
+      $userSql = "SELECT user_id FROM products WHERE id = ?";
+      $userStmt = $this->conn->prepare($userSql);
+      $userStmt->execute([$parentId]);
+      $userResult = $userStmt->fetch(PDO::FETCH_ASSOC);
+      $userId = $userResult['user_id'] ?? null;
+
+      if ($userId) {
+        $productModel = new Product($this->conn);
+        $productModel->updateParentStockFromVariations($userId, $parentId);
+      }
+    }
+
+    return $result;
   }
 
   /**

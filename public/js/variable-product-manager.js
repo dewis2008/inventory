@@ -77,6 +77,62 @@ class VariableProductManager {
       // Hide variation checkboxes by default if no selector
       this.hideVariationCheckboxes();
     }
+
+    // Add form submit listener to expand variations with errors
+    this.setupFormValidation();
+  }
+
+  setupFormValidation() {
+    const form = document.querySelector("form");
+    if (!form) return;
+
+    form.addEventListener("submit", () => {
+      // Give a small delay to allow HTML5 validation to mark invalid fields
+      setTimeout(() => {
+        this.expandVariationsWithErrors();
+      }, 10);
+    });
+
+    // Also listen for invalid events on the form to catch HTML5 validation failures
+    form.addEventListener("invalid", () => {
+      setTimeout(() => {
+        this.expandVariationsWithErrors();
+      }, 10);
+    }, true);
+  }
+
+  expandVariationsWithErrors() {
+    const variationItems = document.querySelectorAll(".variation-item");
+
+    variationItems.forEach((variation) => {
+      // Check for validation errors in this variation
+      const hasInvalidField = variation.querySelector(".invalid, .error, .has-error, :invalid");
+
+      // Check if any error messages are visible
+      const errorDivs = variation.querySelectorAll(
+        ".variation-sale-price-error, .variation-regular-price-error"
+      );
+      let hasError = false;
+      errorDivs.forEach((errorDiv) => {
+        if (errorDiv.style.display === "block" && errorDiv.textContent.trim() !== "") {
+          hasError = true;
+        }
+      });
+
+      // If there's an error, expand the variation
+      if (hasInvalidField || hasError) {
+        const content = variation.querySelector(".variation-content");
+        const icon = variation.querySelector(".toggle-icon");
+
+        if (content && content.style.display === "none") {
+          content.style.display = "block";
+          if (icon) {
+            icon.classList.remove("fa-chevron-down");
+            icon.classList.add("fa-chevron-up");
+          }
+        }
+      }
+    });
   }
 
   loadExistingData() {
@@ -120,6 +176,12 @@ class VariableProductManager {
         if (valuesInput && attr.terms) {
           const values = attr.terms.map((t) => t.name).join(" | ");
           valuesInput.value = values;
+
+          // Validate the loaded values
+          const attributeId = lastAttribute.dataset.attributeId;
+          if (attributeId) {
+            this.validateAttributeValues(attributeId);
+          }
         }
         if (visibleCheckbox) visibleCheckbox.checked = attr.is_visible == 1;
         if (variationCheckbox)
@@ -155,12 +217,13 @@ class VariableProductManager {
           stock_quantity: variation.stock_quantity,
           stock_status: variation.stock_status,
           backorders: variation.backorders,
+          low_stock_amount: variation.low_stock_amount,
           weight: variation.weight,
           length: variation.length,
           width: variation.width,
           height: variation.height,
           shipping_class: variation.shipping_class,
-          supplier_id: variation.supplier_id,
+          tax_class: variation.tax_class,
           image: variation.image,
           description: variation.description,
         };
@@ -174,12 +237,28 @@ class VariableProductManager {
           }
         });
 
+        // Set enable_low_stock_alert checkbox
+        const lowStockAlertCheckbox = lastVariation.querySelector(
+          `[name="variations[${variationId}][enable_low_stock_alert]"]`
+        );
+        if (lowStockAlertCheckbox) {
+          lowStockAlertCheckbox.checked = variation.enable_low_stock_alert == 1;
+        }
+
         // Set enabled checkbox
         const enabledCheckbox = lastVariation.querySelector(
           `[name="variations[${variationId}][enabled]"]`
         );
         if (enabledCheckbox) {
           enabledCheckbox.checked = variation.enabled == 1;
+        }
+
+        // Set WooCommerce variation ID if available
+        const wooVariationIdInput = lastVariation.querySelector(
+          `[name="variations[${variationId}][woocommerce_variation_id]"]`
+        );
+        if (wooVariationIdInput && variation.woocommerce_variation_id) {
+          wooVariationIdInput.value = variation.woocommerce_variation_id;
         }
 
         // Show existing image preview if available
@@ -577,10 +656,10 @@ class VariableProductManager {
             <p class="help-text">Create individual variations for each combination of attributes</p>
           </div>
           <div style="display: flex; gap: 0.5rem;">
-            <button type="button" class="btn-secondary" id="generate-variations-btn">
+            <button type="button" class="btn btn-secondary" id="generate-variations-btn">
               <i class="fas fa-magic"></i> Generate Variations
             </button>
-            <button type="button" class="btn-secondary" id="add-variation-btn">
+            <button type="button" class="btn btn-secondary" id="add-variation-btn">
               <i class="fas fa-plus"></i> Add Variation
             </button>
           </div>
@@ -644,6 +723,7 @@ class VariableProductManager {
             <label>Attribute Name *</label>
             <input type="text" name="attributes[${attributeId}][name]" placeholder="e.g., Color, Size" required class="attribute-name-input" data-attribute-id="${attributeId}">
             <small class="form-text">Give this attribute a name (e.g., Size, Color, Material)</small>
+            <div class="attribute-name-error" style="color: #ef4444; font-size: 0.875rem; margin-top: 0.25rem; display: none;"></div>
           </div>
         </div>
 
@@ -651,6 +731,7 @@ class VariableProductManager {
           <label>Values *</label>
           <input type="text" name="attributes[${attributeId}][values]" placeholder="Enter values separated by | (e.g., Small | Medium | Large)" required class="attribute-values-input" data-attribute-id="${attributeId}">
           <small class="form-text">Separate values with | (e.g., Red | Blue | Green)</small>
+          <div class="attribute-values-error" style="color: #ef4444; font-size: 0.875rem; margin-top: 0.25rem; display: none;"></div>
         </div>
 
         <div class="form-row">
@@ -698,11 +779,135 @@ class VariableProductManager {
     );
 
     if (nameInput) {
+      nameInput.addEventListener("input", () =>
+        this.validateAttributeName(attributeId)
+      );
       nameInput.addEventListener("change", () => this.updateVariationForms());
     }
     if (valuesInput) {
+      valuesInput.addEventListener("input", () =>
+        this.validateAttributeValues(attributeId)
+      );
       valuesInput.addEventListener("change", () => this.updateVariationForms());
     }
+  }
+
+  validateAttributeName(attributeId) {
+    const nameInput = document.querySelector(
+      `input[data-attribute-id="${attributeId}"].attribute-name-input`
+    );
+    if (!nameInput) return true;
+
+    const errorDiv = nameInput.parentElement.querySelector(
+      ".attribute-name-error"
+    );
+    if (!errorDiv) return true;
+
+    const value = nameInput.value.trim();
+
+    // Check if name is empty
+    if (!value || value === "") {
+      errorDiv.textContent =
+        "Attribute name cannot be empty. Please provide a name for this attribute.";
+      errorDiv.style.display = "block";
+      nameInput.style.borderColor = "#ef4444";
+      nameInput.setCustomValidity("Attribute name cannot be empty");
+      return false;
+    }
+
+    // Clear error if validation passes
+    errorDiv.textContent = "";
+    errorDiv.style.display = "none";
+    nameInput.style.borderColor = "";
+    nameInput.setCustomValidity("");
+    return true;
+  }
+
+  validateAttributeValues(attributeId) {
+    const valuesInput = document.querySelector(
+      `input[data-attribute-id="${attributeId}"].attribute-values-input`
+    );
+    if (!valuesInput) return true;
+
+    const errorDiv = valuesInput.parentElement.querySelector(
+      ".attribute-values-error"
+    );
+    if (!errorDiv) return true;
+
+    const value = valuesInput.value;
+
+    // Check if value is empty
+    if (!value || value.trim() === "") {
+      errorDiv.textContent =
+        "Attribute values cannot be empty. Please provide at least one value.";
+      errorDiv.style.display = "block";
+      valuesInput.style.borderColor = "#ef4444";
+      valuesInput.setCustomValidity("Attribute values cannot be empty");
+      return false;
+    }
+
+    // List of invalid separators - only pipe (|) is allowed
+    const invalidSeparators = [
+      { char: ",", name: "comma" },
+      { char: ";", name: "semicolon" },
+      { char: ":", name: "colon" },
+      { char: "/", name: "forward slash" },
+      { char: "\\", name: "backslash" },
+      { char: "&", name: "ampersand" },
+      { char: "+", name: "plus sign" },
+      { char: "~", name: "tilde" },
+      { char: "`", name: "backtick" },
+      { char: "#", name: "hash" },
+      { char: "@", name: "at sign" },
+      { char: "!", name: "exclamation mark" },
+      { char: "$", name: "dollar sign" },
+      { char: "%", name: "percent sign" },
+      { char: "^", name: "caret" },
+      { char: "*", name: "asterisk" },
+      { char: "(", name: "opening parenthesis" },
+      { char: ")", name: "closing parenthesis" },
+      { char: "[", name: "opening bracket" },
+      { char: "]", name: "closing bracket" },
+      { char: "{", name: "opening brace" },
+      { char: "}", name: "closing brace" },
+      { char: "<", name: "less than" },
+      { char: ">", name: "greater than" },
+      { char: "?", name: "question mark" },
+      { char: '"', name: "double quote" },
+      { char: "'", name: "single quote" },
+    ];
+
+    // Check for invalid separators
+    for (const sep of invalidSeparators) {
+      if (value.includes(sep.char)) {
+        errorDiv.textContent = `Invalid separator '${sep.char}' (${sep.name}) found. Only pipe (|) is allowed to separate attribute values.`;
+        errorDiv.style.display = "block";
+        valuesInput.style.borderColor = "#ef4444";
+        valuesInput.setCustomValidity("Invalid separator found");
+        return false;
+      }
+    }
+
+    // Check for empty values after splitting (e.g., "||" or "Red||Blue")
+    const values = value
+      .split("|")
+      .map((v) => v.trim())
+      .filter((v) => v);
+    if (values.length === 0) {
+      errorDiv.textContent =
+        "Attribute contains only empty values. Please provide valid attribute values.";
+      errorDiv.style.display = "block";
+      valuesInput.style.borderColor = "#ef4444";
+      valuesInput.setCustomValidity("Only empty values found");
+      return false;
+    }
+
+    // Clear error if validation passes
+    errorDiv.textContent = "";
+    errorDiv.style.display = "none";
+    valuesInput.style.borderColor = "";
+    valuesInput.setCustomValidity("");
+    return true;
   }
 
   removeAttribute(attributeId) {
@@ -774,27 +979,20 @@ class VariableProductManager {
               <input type="checkbox" name="variations[${variationId}][enabled]" value="1" checked>
               Enabled
             </label>
-            ${
-              dbVariationId
-                ? `
-            <button type="button" class="btn btn-sm" style="background: #10b981; color: white;" onclick="event.stopPropagation(); variableProductManager.saveVariation(${variationId})">
-              <i class="fas fa-save"></i> Save
-            </button>`
-                : ""
-            }
-            <button type="button" class="btn-danger btn-sm" onclick="event.stopPropagation(); variableProductManager.removeVariation(${variationId})">
-              <i class="fas fa-trash"></i>
+            <button type="button" class="btn btn-danger btn-sm" onclick="event.stopPropagation(); variableProductManager.removeVariation(${variationId})">
+              <i class="fas fa-trash"></i> Remove
             </button>
-            <i class="fas fa-chevron-up toggle-icon"></i>
+            <i class="fas fa-chevron-down toggle-icon"></i>
           </div>
         </div>
 
-        <div class="variation-content" style="display: block;">
+        <div class="variation-content" style="display: none;">
           ${
             dbVariationId
               ? `<input type="hidden" name="variations[${variationId}][id]" value="${dbVariationId}">`
               : ""
           }
+          <input type="hidden" name="variations[${variationId}][woocommerce_variation_id]" class="woocommerce-variation-id" value="">
           ${
             attributeFieldsHTML
               ? '<div class="form-row">' + attributeFieldsHTML + "</div>"
@@ -807,12 +1005,15 @@ class VariableProductManager {
               <input type="text" name="variations[${variationId}][sku]" placeholder="Variation SKU">
             </div>
             <div class="form-group">
-              <label>Regular Price *</label>
-              <input type="number" step="0.01" name="variations[${variationId}][regular_price]" placeholder="0.00" required>
+              <label>Regular Price</label>
+              <input type="number" step="0.01" name="variations[${variationId}][regular_price]" placeholder="0.00" class="variation-regular-price">
+              <div class="variation-regular-price-error" style="color: #ef4444; font-size: 0.875rem; margin-top: 0.25rem; display: none;"></div>
             </div>
             <div class="form-group">
               <label>Sale Price</label>
-              <input type="number" step="0.01" name="variations[${variationId}][sale_price]" placeholder="0.00">
+              <input type="number" step="0.01" name="variations[${variationId}][sale_price]" placeholder="0.00" class="variation-sale-price">
+              <small class="form-text">Must be less than regular price. Sale schedule inherited from parent product.</small>
+              <div class="variation-sale-price-error" style="color: #ef4444; font-size: 0.875rem; margin-top: 0.25rem; display: none;"></div>
             </div>
           </div>
 
@@ -841,6 +1042,20 @@ class VariableProductManager {
 
           <div class="form-row">
             <div class="form-group">
+              <label>Low Stock Threshold</label>
+              <input type="number" name="variations[${variationId}][low_stock_amount]" min="0" max="999999" placeholder="Leave empty for default">
+              <small class="form-text">Set a custom low stock threshold for this variation</small>
+            </div>
+            <div class="form-group" style="display: flex; align-items: center; padding-top: 1.5rem;">
+              <label style="margin: 0;">
+                <input type="checkbox" name="variations[${variationId}][enable_low_stock_alert]" value="1">
+                Enable low stock alerts for this variation
+              </label>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
               <label>Weight (kg)</label>
               <input type="number" step="0.01" name="variations[${variationId}][weight]" placeholder="0.00">
             </div>
@@ -864,11 +1079,19 @@ class VariableProductManager {
               ${this.renderShippingClassSelect(variationId)}
             </div>
             <div class="form-group">
+              <label>Tax Class</label>
+              ${this.renderTaxClassSelect(variationId)}
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
               <label>Variation Image</label>
               <input type="file" name="variations[${variationId}][image_file]" accept="image/*" class="variation-image-upload" data-variation-id="${variationId}">
               <input type="hidden" name="variations[${variationId}][image]" class="variation-image-url">
               <div class="variation-image-preview" style="margin-top: 0.5rem;"></div>
             </div>
+            <div class="form-group"></div>
           </div>
 
           <div class="form-group">
@@ -904,6 +1127,97 @@ class VariableProductManager {
       imageUpload.addEventListener("change", (e) =>
         this.handleVariationImageUpload(e, variationId)
       );
+    }
+
+    // Add price validation
+    const salePriceInput = variation.querySelector(
+      `[name="variations[${variationId}][sale_price]"]`
+    );
+    const regularPriceInput = variation.querySelector(
+      `[name="variations[${variationId}][regular_price]"]`
+    );
+    const salePriceError = variation.querySelector(
+      ".variation-sale-price-error"
+    );
+    const regularPriceError = variation.querySelector(
+      ".variation-regular-price-error"
+    );
+
+    if (salePriceInput && regularPriceInput) {
+      // Validate regular price
+      const validateRegularPrice = () => {
+        const regularPrice = parseFloat(regularPriceInput.value);
+
+        // Clear all validation states (both error and valid)
+        regularPriceInput.classList.remove("invalid", "error", "has-error", "valid", "has-success");
+        regularPriceInput.setCustomValidity("");
+        if (regularPriceError) {
+          regularPriceError.textContent = "";
+          regularPriceError.style.display = "none";
+        }
+
+        // Validate that regular price is provided and greater than 0
+        if (
+          !regularPriceInput.value ||
+          regularPriceInput.value.trim() === "" ||
+          isNaN(regularPrice) ||
+          regularPrice <= 0
+        ) {
+          const errorMsg =
+            "Regular price is required and must be greater than 0";
+          regularPriceInput.classList.add("invalid", "error", "has-error");
+          regularPriceInput.setCustomValidity(errorMsg);
+          if (regularPriceError) {
+            regularPriceError.innerHTML = `<i class="fas fa-exclamation-circle"></i> ${errorMsg}`;
+            regularPriceError.style.display = "block";
+          }
+          return false;
+        }
+
+        return true;
+      };
+
+      // Validate sale price is less than regular price
+      const validateSalePrice = () => {
+        const salePrice = parseFloat(salePriceInput.value);
+        const regularPrice = parseFloat(regularPriceInput.value);
+
+        // Clear all validation states (both error and valid)
+        salePriceInput.classList.remove("invalid", "error", "has-error", "valid", "has-success");
+        salePriceInput.setCustomValidity("");
+        if (salePriceError) {
+          salePriceError.textContent = "";
+          salePriceError.style.display = "none";
+        }
+
+        // Validate sale price is less than regular price (only if both have values)
+        if (salePrice && regularPrice && salePrice >= regularPrice) {
+          const errorMsg = "Sale price must be less than regular price";
+          salePriceInput.classList.add("invalid", "error", "has-error");
+          salePriceInput.setCustomValidity(errorMsg);
+          if (salePriceError) {
+            salePriceError.innerHTML = `<i class="fas fa-exclamation-circle"></i> ${errorMsg}`;
+            salePriceError.style.display = "block";
+          }
+          return false;
+        }
+
+        return true;
+      };
+
+      const validateAllPrices = () => {
+        validateRegularPrice();
+        validateSalePrice();
+      };
+
+      regularPriceInput.addEventListener("input", validateAllPrices);
+      regularPriceInput.addEventListener("blur", validateRegularPrice);
+      salePriceInput.addEventListener("input", validateSalePrice);
+
+      // Trigger validation immediately if field already has a value
+      if (regularPriceInput.value || salePriceInput.value) {
+        validateAllPrices();
+      }
     }
   }
 
@@ -990,6 +1304,33 @@ class VariableProductManager {
     } else {
       // Fallback to text input if no shipping classes available
       return `<input type="text" name="variations[${variationId}][shipping_class]" placeholder="e.g., standard, express">`;
+    }
+  }
+
+  renderTaxClassSelect(variationId) {
+    if (
+      typeof window.taxClasses !== "undefined" &&
+      window.taxClasses &&
+      window.taxClasses.length > 0
+    ) {
+      let optionsHTML =
+        '<option value="">Standard (inherits from parent)</option>';
+      window.taxClasses.forEach((taxClass) => {
+        // Handle both object and string formats
+        const value =
+          typeof taxClass === "object" ? taxClass.slug || "" : taxClass;
+        const label =
+          typeof taxClass === "object"
+            ? taxClass.name || taxClass.slug
+            : taxClass;
+        // Skip "Standard" if it's explicitly in the list since we already added it
+        if (value === "" && label === "Standard") return;
+        optionsHTML += `<option value="${value}">${label}</option>`;
+      });
+      return `<select name="variations[${variationId}][tax_class]">${optionsHTML}</select>`;
+    } else {
+      // Fallback to select with just standard option
+      return `<select name="variations[${variationId}][tax_class]"><option value="">Standard (inherits from parent)</option></select>`;
     }
   }
 
@@ -1182,155 +1523,6 @@ class VariableProductManager {
       const variationId = variation.dataset.variationId;
       // You could refresh the variation form here if needed
     });
-  }
-
-  async saveVariation(variationId) {
-    const variationElement = document.querySelector(
-      `.variation-item[data-variation-id="${variationId}"]`
-    );
-
-    if (!variationElement) {
-      await Swal.fire({
-        title: "Error",
-        text: "Variation not found",
-        icon: "error",
-        confirmButtonText: "OK",
-      });
-      return;
-    }
-
-    const dbVariationId = variationElement.dataset.dbVariationId;
-
-    if (!dbVariationId) {
-      await Swal.fire({
-        title: "Error",
-        text: "This variation has not been saved to the database yet. Please save the product first.",
-        icon: "warning",
-        confirmButtonText: "OK",
-      });
-      return;
-    }
-
-    // Collect variation data
-    const variationData = {
-      id: dbVariationId,
-      sku:
-        variationElement.querySelector(
-          `[name="variations[${variationId}][sku]"]`
-        )?.value || "",
-      regular_price:
-        variationElement.querySelector(
-          `[name="variations[${variationId}][regular_price]"]`
-        )?.value || "0",
-      sale_price:
-        variationElement.querySelector(
-          `[name="variations[${variationId}][sale_price]"]`
-        )?.value || "",
-      stock_quantity:
-        variationElement.querySelector(
-          `[name="variations[${variationId}][stock_quantity]"]`
-        )?.value || "0",
-      stock_status:
-        variationElement.querySelector(
-          `[name="variations[${variationId}][stock_status]"]`
-        )?.value || "instock",
-      backorders:
-        variationElement.querySelector(
-          `[name="variations[${variationId}][backorders]"]`
-        )?.value || "no",
-      weight:
-        variationElement.querySelector(
-          `[name="variations[${variationId}][weight]"]`
-        )?.value || "",
-      length:
-        variationElement.querySelector(
-          `[name="variations[${variationId}][length]"]`
-        )?.value || "",
-      width:
-        variationElement.querySelector(
-          `[name="variations[${variationId}][width]"]`
-        )?.value || "",
-      height:
-        variationElement.querySelector(
-          `[name="variations[${variationId}][height]"]`
-        )?.value || "",
-      shipping_class:
-        variationElement.querySelector(
-          `[name="variations[${variationId}][shipping_class]"]`
-        )?.value || "",
-      image:
-        variationElement.querySelector(
-          `[name="variations[${variationId}][image]"]`
-        )?.value || "",
-      description:
-        variationElement.querySelector(
-          `[name="variations[${variationId}][description]"]`
-        )?.value || "",
-      enabled: variationElement.querySelector(
-        `[name="variations[${variationId}][enabled]"]`
-      )?.checked
-        ? 1
-        : 0,
-    };
-
-    // Collect attribute values
-    const attributeSelects = variationElement.querySelectorAll(
-      ".variation-attribute-select"
-    );
-    const attributes = [];
-    attributeSelects.forEach((select) => {
-      const attributeName = select.name.match(
-        /\[attributes\]\[([^\]]+)\]/
-      )?.[1];
-      if (attributeName && select.value) {
-        attributes.push({
-          name: attributeName,
-          value: select.value,
-        });
-      }
-    });
-    variationData.attributes = attributes;
-
-    try {
-      const response = await fetch(
-        `/inventory/public/products/variation/${dbVariationId}`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(variationData),
-        }
-      );
-
-      const result = await response.json();
-
-      if (result.success) {
-        await Swal.fire({
-          title: "Success!",
-          text: "Variation updated successfully",
-          icon: "success",
-          confirmButtonText: "OK",
-          timer: 2000,
-          timerProgressBar: true,
-        });
-      } else {
-        await Swal.fire({
-          title: "Error",
-          text: result.message || "Failed to update variation",
-          icon: "error",
-          confirmButtonText: "OK",
-        });
-      }
-    } catch (error) {
-      console.error("Error saving variation:", error);
-      await Swal.fire({
-        title: "Error",
-        text: "An error occurred while saving the variation",
-        icon: "error",
-        confirmButtonText: "OK",
-      });
-    }
   }
 }
 

@@ -7,11 +7,14 @@ use App\Models\Category;
 use App\Models\Supplier;
 use App\Models\ProductAttribute;
 use App\Models\WooCommerceAPI;
+use App\Models\WooCommerceShipping;
+use App\Models\WooCommerceCache;
 use App\Services\WooCommerceService;
 use App\Helpers\PaginationBuilder;
 use App\Helpers\ValidationHelper;
 use App\Helpers\ActivityLogger;
 use App\Helpers\ImageUploader;
+use App\Helpers\ApiRateLimiter;
 use Exception;
 
 /**
@@ -27,6 +30,8 @@ class ProductController extends BaseController
   private $supplierModel;
   private $wooApiModel;
   private $attributeModel;
+  private $wooShippingModel;
+  private $wooCacheModel;
 
   /**
    * Constructor
@@ -42,6 +47,8 @@ class ProductController extends BaseController
     $this->attributeModel = new ProductAttribute($conn);
     $userId = $_SESSION['user_id'] ?? null;
     $this->wooApiModel = new WooCommerceAPI($conn, $userId);
+    $this->wooShippingModel = new WooCommerceShipping($conn, $userId);
+    $this->wooCacheModel = new WooCommerceCache($conn, $userId);
   }
 
   /**
@@ -103,15 +110,8 @@ class ProductController extends BaseController
           }
         }
 
-        // Get supplier from variation if set, otherwise inherit from parent
-        if (!empty($variationInfo['supplier_id'])) {
-          $varSupplier = $this->supplierModel->getSupplierById($userId, $variationInfo['supplier_id']);
-          if ($varSupplier) {
-            $product['supplier_name'] = $varSupplier['name'];
-            $product['supplier_id'] = $variationInfo['supplier_id'];
-          }
-        } elseif ($parentProduct && !empty($parentProduct['supplier_id'])) {
-          // Inherit supplier from parent if variation doesn't have one
+        // Inherit supplier from parent product
+        if ($parentProduct && !empty($parentProduct['supplier_id'])) {
           $parentSupplier = $this->supplierModel->getSupplierById($userId, $parentProduct['supplier_id']);
           if ($parentSupplier) {
             $product['supplier_name'] = $parentSupplier['name'];
@@ -178,7 +178,11 @@ class ProductController extends BaseController
           'Product created successfully'
         );
       } catch (Exception $e) {
-        $this->handleError($e, "{$this->baseUrl}/products/new");
+        // Store error in session for inline display
+        $_SESSION['form_error'] = $e->getMessage();
+        $_SESSION['form_data'] = $_POST;
+        header("Location: {$this->baseUrl}/products/new");
+        exit();
       }
     }
 
@@ -188,10 +192,47 @@ class ProductController extends BaseController
     $hasWooCommerce = $this->hasWooCommerceAPI();
 
     $shippingClasses = [];
+    $shippingMethods = [];
+    $shippingMethodsError = null;
+    $brands = [];
+    $tags = [];
+    $taxClasses = [];
     if ($hasWooCommerce) {
-      $wooService = $this->getWooService();
-      if ($wooService) {
-        $shippingClasses = $wooService->getShippingClasses();
+      // Ensure cache tables exist
+      $this->wooShippingModel->createShippingClassesTableIfNotExists();
+      $this->wooShippingModel->createShippingMethodsTableIfNotExists();
+      $this->wooCacheModel->createBrandsTableIfNotExists();
+      $this->wooCacheModel->createTagsTableIfNotExists();
+      $this->wooCacheModel->createTaxClassesTableIfNotExists();
+
+      // Load from cache (database) - much faster than API calls
+      $shippingClasses = $this->wooShippingModel->getShippingClasses();
+      $shippingMethods = $this->wooShippingModel->getShippingMethods();
+      $brands = $this->wooCacheModel->getBrands();
+      $tags = $this->wooCacheModel->getTags();
+      $taxClasses = $this->wooCacheModel->getTaxClasses();
+
+      // If cache is empty, fetch from API and cache it
+      if (empty($shippingClasses) || empty($brands) || empty($tags) || empty($taxClasses)) {
+        $wooService = $this->getWooService();
+        if ($wooService) {
+          if (empty($shippingClasses)) {
+            $shippingClasses = $wooService->getShippingClasses();
+            $this->wooShippingModel->saveShippingClasses($shippingClasses);
+          }
+          if (empty($brands)) {
+            $brands = $wooService->getBrands();
+            $this->wooCacheModel->saveBrands($brands);
+          }
+          if (empty($tags)) {
+            $tags = $wooService->getTags();
+            $this->wooCacheModel->saveTags($tags);
+          }
+          if (empty($taxClasses)) {
+            $taxClasses = $wooService->getTaxClasses();
+            $this->wooCacheModel->saveTaxClasses($taxClasses);
+          }
+        }
       }
     }
 
@@ -199,7 +240,12 @@ class ProductController extends BaseController
       'categories' => $categories,
       'suppliers' => $suppliers,
       'hasWooCommerce' => $hasWooCommerce,
-      'shippingClasses' => $shippingClasses
+      'shippingClasses' => $shippingClasses,
+      'shippingMethods' => $shippingMethods,
+      'shippingMethodsError' => $shippingMethodsError,
+      'brands' => $brands,
+      'tags' => $tags,
+      'taxClasses' => $taxClasses
     ]);
   }
 
@@ -220,17 +266,23 @@ class ProductController extends BaseController
       $this->redirectWithError("{$this->baseUrl}/products", 'Product not found');
     }
 
-    // Check if this product's SKU corresponds to a variation
+    // Check if this product's SKU corresponds to a variation child (not the parent)
     // If so, redirect to parent product edit with variations tab
-    $variationInfo = $this->attributeModel->getVariationInfoByProduct($id, $product['sku'], $userId);
+    if (!empty($product['sku'])) {
+      $variationInfo = $this->attributeModel->getVariationInfoByProduct(null, $product['sku'], $userId);
 
-    if ($variationInfo && !isset($variationInfo['is_parent'])) {
-      // This is a variation child product - redirect to parent with variations tab
-      $parentId = $variationInfo['parent_product_id'];
-      $_SESSION['swal_info'] = true;
-      $_SESSION['swal_message'] = 'This is a variation product. Showing parent product with variations tab.';
-      $this->redirect("{$this->baseUrl}/products/edit/{$parentId}?tab=variations&variation_id={$variationInfo['id']}");
-      return;
+      if ($variationInfo && !isset($variationInfo['is_parent']) && isset($variationInfo['parent_product_id'])) {
+        // This is a variation child product - redirect to parent with variations tab
+        $parentId = $variationInfo['parent_product_id'];
+
+        // Only redirect if parent is different from current product (prevent loop)
+        if ($parentId != $id) {
+          $_SESSION['swal_info'] = true;
+          $_SESSION['swal_message'] = 'This is a variation product. Showing parent product with variations tab.';
+          $this->redirect("{$this->baseUrl}/products/edit/{$parentId}?tab=variations&variation_id={$variationInfo['id']}");
+          return;
+        }
+      }
     }
 
     if ($this->isPostRequest()) {
@@ -256,7 +308,11 @@ class ProductController extends BaseController
           'Product updated successfully'
         );
       } catch (Exception $e) {
-        $this->handleError($e, "{$this->baseUrl}/products/edit/{$id}");
+        // Store error in session for inline display
+        $_SESSION['form_error'] = $e->getMessage();
+        $_SESSION['form_data'] = $_POST;
+        header("Location: {$this->baseUrl}/products/edit/{$id}");
+        exit();
       }
     }
 
@@ -266,10 +322,47 @@ class ProductController extends BaseController
     $hasWooCommerce = $this->hasWooCommerceAPI();
 
     $shippingClasses = [];
+    $shippingMethods = [];
+    $shippingMethodsError = null;
+    $brands = [];
+    $tags = [];
+    $taxClasses = [];
     if ($hasWooCommerce) {
-      $wooService = $this->getWooService();
-      if ($wooService) {
-        $shippingClasses = $wooService->getShippingClasses();
+      // Ensure cache tables exist
+      $this->wooShippingModel->createShippingClassesTableIfNotExists();
+      $this->wooShippingModel->createShippingMethodsTableIfNotExists();
+      $this->wooCacheModel->createBrandsTableIfNotExists();
+      $this->wooCacheModel->createTagsTableIfNotExists();
+      $this->wooCacheModel->createTaxClassesTableIfNotExists();
+
+      // Load from cache (database) - much faster than API calls
+      $shippingClasses = $this->wooShippingModel->getShippingClasses();
+      $shippingMethods = $this->wooShippingModel->getShippingMethods();
+      $brands = $this->wooCacheModel->getBrands();
+      $tags = $this->wooCacheModel->getTags();
+      $taxClasses = $this->wooCacheModel->getTaxClasses();
+
+      // If cache is empty, fetch from API and cache it
+      if (empty($shippingClasses) || empty($brands) || empty($tags) || empty($taxClasses)) {
+        $wooService = $this->getWooService();
+        if ($wooService) {
+          if (empty($shippingClasses)) {
+            $shippingClasses = $wooService->getShippingClasses();
+            $this->wooShippingModel->saveShippingClasses($shippingClasses);
+          }
+          if (empty($brands)) {
+            $brands = $wooService->getBrands();
+            $this->wooCacheModel->saveBrands($brands);
+          }
+          if (empty($tags)) {
+            $tags = $wooService->getTags();
+            $this->wooCacheModel->saveTags($tags);
+          }
+          if (empty($taxClasses)) {
+            $taxClasses = $wooService->getTaxClasses();
+            $this->wooCacheModel->saveTaxClasses($taxClasses);
+          }
+        }
       }
     }
 
@@ -287,6 +380,11 @@ class ProductController extends BaseController
       'suppliers' => $suppliers,
       'hasWooCommerce' => $hasWooCommerce,
       'shippingClasses' => $shippingClasses,
+      'shippingMethods' => $shippingMethods,
+      'shippingMethodsError' => $shippingMethodsError,
+      'brands' => $brands,
+      'tags' => $tags,
+      'taxClasses' => $taxClasses,
       'productAttributes' => $productAttributes,
       'productVariations' => $productVariations
     ]);
@@ -751,19 +849,24 @@ class ProductController extends BaseController
     }
 
     // Validate numeric fields
-    if ($error = ValidationHelper::validateNumeric($price, 'Price', 0)) {
-      throw new Exception($error);
+    // Skip price validation for variable products (variations define their own prices)
+    if ($product_type !== 'variable') {
+      if ($error = ValidationHelper::validateNumeric($price, 'Price', 0)) {
+        throw new Exception($error);
+      }
     }
     if ($error = ValidationHelper::validateNumeric($stock, 'Stock', 0)) {
       throw new Exception($error);
     }
 
-    // Validate sale price if provided
-    if ($sale_price !== null && $sale_price < 0) {
-      throw new Exception('Sale price cannot be negative');
-    }
-    if ($sale_price !== null && $sale_price > $price) {
-      throw new Exception('Sale price cannot be higher than regular price');
+    // Validate sale price if provided (skip for variable products - variations handle their own pricing)
+    if ($product_type !== 'variable') {
+      if ($sale_price !== null && $sale_price < 0) {
+        throw new Exception('Sale price cannot be negative');
+      }
+      if ($sale_price !== null && $sale_price > $price) {
+        throw new Exception('Sale price cannot be higher than regular price');
+      }
     }
 
     // Validate dimensions if provided
@@ -877,29 +980,62 @@ class ProductController extends BaseController
   }
 
   /**
+   * Validate attribute values string for proper separator usage
+   *
+   * @param string $valuesString The attribute values string to validate
+   * @param string $attributeName The attribute name (for error messages)
+   * @throws Exception If invalid separators are found or if values are empty
+   */
+  private function validateAttributeValuesSeparator($valuesString, $attributeName)
+  {
+    // Check if values string is empty
+    if (empty(trim($valuesString))) {
+      throw new Exception("Attribute '{$attributeName}' cannot have empty values. Please provide at least one value.");
+    }
+
+    // List of invalid separators - only pipe (|) is allowed
+    $invalidSeparators = [',', ';', ':', '/', '\\', '&', '+', '~', '`', '#', '@', '!', '$', '%', '^', '*', '(', ')', '[', ']', '{', '}', '<', '>', '?', '"', "'"];
+
+    foreach ($invalidSeparators as $separator) {
+      if (strpos($valuesString, $separator) !== false) {
+        throw new Exception("Attribute '{$attributeName}' contains invalid separator '{$separator}'. Only pipe (|) is allowed as a separator for attribute values.");
+      }
+    }
+
+    // Check for empty values after splitting (e.g., "||" or "Red||Blue")
+    $values = array_map('trim', explode('|', $valuesString));
+    $values = array_filter($values); // Remove empty values
+
+    if (empty($values)) {
+      throw new Exception("Attribute '{$attributeName}' contains only empty values. Please provide valid attribute values.");
+    }
+  }
+
+  /**
    * Handle product attributes and variations
    * Called after product is created/updated
-   * 
+   *
    * @param int $productId Product ID
    * @param int $userId User ID
    * @param string $productType Product type (simple, variable, etc.)
    */
   private function handleProductAttributes($productId, $userId, $productType = 'simple')
   {
-    // Check if attributes data exists in POST
-    if (empty($_POST['attributes']) || !is_array($_POST['attributes'])) {
-      error_log("No attributes data found in POST or not an array");
-      error_log("POST data: " . print_r($_POST, true));
-      return;
-    }
-
     try {
-      error_log("Processing attributes for product ID: $productId");
-      error_log("Attributes data: " . print_r($_POST['attributes'], true));
-
-      // Clear existing product attributes and variations
+      // Always clear existing product attributes and variations first
+      // This ensures that deleted attributes/variations are removed from the database
+      error_log("Clearing existing attributes and variations for product ID: $productId");
       $this->attributeModel->deleteProductVariations($productId);
       $this->attributeModel->deleteProductAttributes($productId);
+
+      // Check if attributes data exists in POST
+      if (empty($_POST['attributes']) || !is_array($_POST['attributes'])) {
+        error_log("No attributes data found in POST - product will have no attributes/variations");
+        return;
+      }
+
+      error_log("Processing attributes for product ID: $productId");
+      error_log("Attributes data: " . print_r($_POST['attributes'], true));
 
       $attributeMap = [];
 
@@ -907,13 +1043,17 @@ class ProductController extends BaseController
       foreach ($_POST['attributes'] as $attrData) {
         error_log("Processing attribute: " . print_r($attrData, true));
 
-        if (empty($attrData['name']) || empty($attrData['values'])) {
-          error_log("Skipping attribute - missing name or values");
-          continue;
+        // Get attribute name and values first
+        $attributeName = isset($attrData['name']) ? trim($attrData['name']) : '';
+        $valuesString = isset($attrData['values']) ? trim($attrData['values']) : '';
+
+        // Validate attribute name is not empty
+        if (empty($attributeName)) {
+          throw new Exception("Attribute name cannot be empty. Please provide a name for all attributes.");
         }
 
-        $attributeName = trim($attrData['name']);
-        $valuesString = trim($attrData['values']);
+        // Validate that attribute values only use pipe (|) as separator (this will also check for empty values)
+        $this->validateAttributeValuesSeparator($valuesString, $attributeName);
 
         // Split values by pipe separator
         $values = array_map('trim', explode('|', $valuesString));
@@ -966,6 +1106,13 @@ class ProductController extends BaseController
         $variationImageUploader = new ImageUploader('products');
 
         foreach ($_POST['variations'] as $variationKey => $varData) {
+          // Validate sale price is less than regular price
+          if (!empty($varData['sale_price']) && !empty($varData['regular_price'])) {
+            if (floatval($varData['sale_price']) >= floatval($varData['regular_price'])) {
+              throw new Exception("Variation $variationKey: Sale price must be less than regular price");
+            }
+          }
+
           // Handle variation image upload (input name: variations[<key>][image_file])
           $variationImageFile = $this->getVariationImageFileFromRequest($variationKey);
           if ($variationImageFile) {
@@ -980,6 +1127,8 @@ class ProductController extends BaseController
             'sku' => $varData['sku'] ?? null,
             'regular_price' => $varData['regular_price'] ?? 0,
             'sale_price' => $varData['sale_price'] ?? null,
+            'sale_date_from' => $varData['sale_date_from'] ?? null,
+            'sale_date_to' => $varData['sale_date_to'] ?? null,
             'stock_quantity' => $varData['stock_quantity'] ?? 0,
             'stock_status' => $varData['stock_status'] ?? 'instock',
             'weight' => $varData['weight'] ?? null,
@@ -987,11 +1136,14 @@ class ProductController extends BaseController
             'width' => $varData['width'] ?? null,
             'height' => $varData['height'] ?? null,
             'shipping_class' => $varData['shipping_class'] ?? null,
-            'supplier_id' => $varData['supplier_id'] ?? null,
+            'tax_class' => $varData['tax_class'] ?? null,
             'image' => $varData['image'] ?? null,
             'description' => $varData['description'] ?? null,
             'enabled' => !empty($varData['enabled']) ? 1 : 0,
-            'backorders' => $varData['backorders'] ?? 'no'
+            'backorders' => $varData['backorders'] ?? 'no',
+            'low_stock_amount' => !empty($varData['low_stock_amount']) ? intval($varData['low_stock_amount']) : null,
+            'enable_low_stock_alert' => isset($varData['enable_low_stock_alert']) ? 1 : 0,
+            'woocommerce_variation_id' => !empty($varData['woocommerce_variation_id']) ? intval($varData['woocommerce_variation_id']) : null
           ]);
 
           // Set variation attributes
@@ -1008,6 +1160,10 @@ class ProductController extends BaseController
             }
           }
         }
+
+        // After all variations are created/updated, sync the parent product stock
+        error_log("Syncing parent product stock from variations for product ID: $productId");
+        $this->productModel->updateParentStockFromVariations($userId, $productId);
       }
     } catch (Exception $e) {
       error_log("Error handling variable product: " . $e->getMessage());
@@ -1040,5 +1196,201 @@ class ProductController extends BaseController
       'error' => $error,
       'size' => $_FILES['variations']['size'][$variationKey]['image_file'] ?? 0
     ];
+  }
+
+  /**
+   * AJAX endpoint to refresh shipping classes and methods
+   */
+  public function refreshShippingData()
+  {
+    $userId = $this->requireAuth();
+
+    if (!$this->isAjaxRequest()) {
+      $this->jsonResponse(['success' => false, 'error' => 'Invalid request'], 400);
+      return;
+    }
+
+    // Check rate limit (shared across all WooCommerce refresh operations)
+    $rateLimiter = new ApiRateLimiter($this->conn, $userId);
+    $rateLimit = $rateLimiter->isAllowed('woocommerce_refresh', 5, 60); // 5 requests per minute for all refresh operations
+
+    if (!$rateLimit['allowed']) {
+      $this->jsonResponse([
+        'success' => false,
+        'error' => $rateLimit['message'],
+        'rate_limited' => true,
+        'reset_in' => $rateLimit['reset_in']
+      ], 429);
+      return;
+    }
+
+    $hasWooCommerce = $this->hasWooCommerceAPI();
+    if (!$hasWooCommerce) {
+      $this->jsonResponse(['success' => false, 'error' => 'WooCommerce not configured'], 400);
+      return;
+    }
+
+    $wooService = $this->getWooService();
+    if (!$wooService) {
+      $this->jsonResponse(['success' => false, 'error' => 'WooCommerce service not available'], 500);
+      return;
+    }
+
+    try {
+      // Record the API request
+      $rateLimiter->recordRequest('woocommerce_refresh', 5, 60);
+
+      // Create tables if they don't exist
+      $this->wooShippingModel->createShippingClassesTableIfNotExists();
+      $this->wooShippingModel->createShippingMethodsTableIfNotExists();
+
+      // Fetch shipping classes
+      $shippingClasses = $wooService->getShippingClasses();
+      $classesResult = $this->wooShippingModel->saveShippingClasses($shippingClasses);
+
+      // Fetch shipping methods
+      $shippingResult = $wooService->getAllShippingMethods();
+      $methods = [];
+      if (is_array($shippingResult) && isset($shippingResult['success']) && $shippingResult['success']) {
+        $methods = $shippingResult['data'];
+      } elseif (is_array($shippingResult)) {
+        $methods = $shippingResult;
+      }
+      $methodsResult = $this->wooShippingModel->saveShippingMethods($methods);
+
+      $this->jsonResponse([
+        'success' => true,
+        'message' => 'Shipping data refreshed successfully',
+        'classes_count' => $classesResult['count'] ?? 0,
+        'methods_count' => $methodsResult['count'] ?? 0,
+        'shipping_classes' => $shippingClasses,
+        'shipping_methods' => $methods
+      ]);
+    } catch (Exception $e) {
+      error_log("Error refreshing shipping data: " . $e->getMessage());
+      $this->jsonResponse(['success' => false, 'error' => 'Failed to refresh shipping data: ' . $e->getMessage()], 500);
+    }
+  }
+
+  /**
+   * AJAX endpoint to refresh brands from WooCommerce
+   */
+  public function refreshBrands()
+  {
+    $userId = $this->requireAuth();
+
+    if (!$this->isAjaxRequest()) {
+      $this->jsonResponse(['success' => false, 'error' => 'Invalid request'], 400);
+      return;
+    }
+
+    // Check rate limit (shared across all WooCommerce refresh operations)
+    $rateLimiter = new ApiRateLimiter($this->conn, $userId);
+    $rateLimit = $rateLimiter->isAllowed('woocommerce_refresh', 5, 60); // 5 requests per minute for all refresh operations
+
+    if (!$rateLimit['allowed']) {
+      $this->jsonResponse([
+        'success' => false,
+        'error' => $rateLimit['message'],
+        'rate_limited' => true,
+        'reset_in' => $rateLimit['reset_in']
+      ], 429);
+      return;
+    }
+
+    $hasWooCommerce = $this->hasWooCommerceAPI();
+    if (!$hasWooCommerce) {
+      $this->jsonResponse(['success' => false, 'error' => 'WooCommerce not configured'], 400);
+      return;
+    }
+
+    $wooService = $this->getWooService();
+    if (!$wooService) {
+      $this->jsonResponse(['success' => false, 'error' => 'WooCommerce service not available'], 500);
+      return;
+    }
+
+    try {
+      // Record the API request
+      $rateLimiter->recordRequest('woocommerce_refresh', 5, 60);
+
+      // Create table if it doesn't exist
+      $this->wooCacheModel->createBrandsTableIfNotExists();
+
+      // Fetch brands from WooCommerce
+      $brands = $wooService->getBrands();
+      $result = $this->wooCacheModel->saveBrands($brands);
+
+      $this->jsonResponse([
+        'success' => true,
+        'message' => 'Brands refreshed successfully',
+        'count' => $result['count'] ?? 0,
+        'brands' => $brands
+      ]);
+    } catch (Exception $e) {
+      error_log("Error refreshing brands: " . $e->getMessage());
+      $this->jsonResponse(['success' => false, 'error' => 'Failed to refresh brands: ' . $e->getMessage()], 500);
+    }
+  }
+
+  /**
+   * AJAX endpoint to refresh tags from WooCommerce
+   */
+  public function refreshTags()
+  {
+    $userId = $this->requireAuth();
+
+    if (!$this->isAjaxRequest()) {
+      $this->jsonResponse(['success' => false, 'error' => 'Invalid request'], 400);
+      return;
+    }
+
+    // Check rate limit (shared across all WooCommerce refresh operations)
+    $rateLimiter = new ApiRateLimiter($this->conn, $userId);
+    $rateLimit = $rateLimiter->isAllowed('woocommerce_refresh', 5, 60); // 5 requests per minute for all refresh operations
+
+    if (!$rateLimit['allowed']) {
+      $this->jsonResponse([
+        'success' => false,
+        'error' => $rateLimit['message'],
+        'rate_limited' => true,
+        'reset_in' => $rateLimit['reset_in']
+      ], 429);
+      return;
+    }
+
+    $hasWooCommerce = $this->hasWooCommerceAPI();
+    if (!$hasWooCommerce) {
+      $this->jsonResponse(['success' => false, 'error' => 'WooCommerce not configured'], 400);
+      return;
+    }
+
+    $wooService = $this->getWooService();
+    if (!$wooService) {
+      $this->jsonResponse(['success' => false, 'error' => 'WooCommerce service not available'], 500);
+      return;
+    }
+
+    try {
+      // Record the API request
+      $rateLimiter->recordRequest('woocommerce_refresh', 5, 60);
+
+      // Create table if it doesn't exist
+      $this->wooCacheModel->createTagsTableIfNotExists();
+
+      // Fetch tags from WooCommerce
+      $tags = $wooService->getTags();
+      $result = $this->wooCacheModel->saveTags($tags);
+
+      $this->jsonResponse([
+        'success' => true,
+        'message' => 'Tags refreshed successfully',
+        'count' => $result['count'] ?? 0,
+        'tags' => $tags
+      ]);
+    } catch (Exception $e) {
+      error_log("Error refreshing tags: " . $e->getMessage());
+      $this->jsonResponse(['success' => false, 'error' => 'Failed to refresh tags: ' . $e->getMessage()], 500);
+    }
   }
 }

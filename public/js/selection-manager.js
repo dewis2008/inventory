@@ -191,6 +191,11 @@ class SelectionManager {
       return;
     }
 
+    // Skip variation rows - they should not be selectable
+    if (element.classList.contains("variation-row")) {
+      return;
+    }
+
     // Toggle selection
     element.classList.toggle("selected");
 
@@ -482,11 +487,13 @@ class SelectionManager {
   }
 
   getAllElements() {
-    return document.querySelectorAll(
+    const elements = document.querySelectorAll(
       this.state.currentView === "table"
         ? this.options.tableRowSelector
         : this.options.cardSelector
     );
+    // Filter out variation rows
+    return Array.from(elements).filter(el => !el.classList.contains("variation-row"));
   }
 
   getVisibleElements() {
@@ -497,6 +504,11 @@ class SelectionManager {
 
     // Use reliable method to check visibility
     return Array.from(document.querySelectorAll(selector)).filter((el) => {
+      // Skip variation rows
+      if (el.classList.contains("variation-row")) {
+        return false;
+      }
+
       const style = window.getComputedStyle(el);
       const isVisible =
         style.display !== "none" &&
