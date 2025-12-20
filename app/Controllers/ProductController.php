@@ -298,6 +298,13 @@ class ProductController extends BaseController
           // Handle product attributes (for all product types)
           $this->handleProductAttributes($id, $userId, $productData['product_type']);
 
+          // Mark this product as updated from app to prevent webhook processing
+          $product = $this->productModel->getProductById($userId, $id);
+          if (!empty($product['woocommerce_product_id'])) {
+            \App\Services\WebhookService::markAppUpdate('product', $product['woocommerce_product_id']);
+            error_log("Marked product {$product['woocommerce_product_id']} as app update to prevent webhook loop");
+          }
+
           ActivityLogger::log('product', $productData['name'], 'updated', null, $userId);
         }
 
@@ -831,6 +838,7 @@ class ProductController extends BaseController
     $reviews_allowed = isset($_POST[$prefix . 'reviews_allowed']) ? 1 : 0;
     $sold_individually = isset($_POST[$prefix . 'sold_individually']) ? 1 : 0;
     $backorders = $_POST['woo_backorders'] ?? 'no';
+    $stock_status = $_POST['woo_stock_status'] ?? 'instock';
 
     // Validate required fields
     if ($error = ValidationHelper::validateRequired($name, 'Product name')) {
@@ -908,6 +916,7 @@ class ProductController extends BaseController
       'sale_date_from' => $sale_date_from,
       'sale_date_to' => $sale_date_to,
       'stock' => $stock,
+      'stock_status' => $stock_status,
       'low_stock_amount' => $low_stock_amount,
       'enable_low_stock_alert' => $enable_low_stock_alert,
       'category_id' => $category,
@@ -1028,6 +1037,11 @@ class ProductController extends BaseController
       $this->attributeModel->deleteProductVariations($productId);
       $this->attributeModel->deleteProductAttributes($productId);
 
+      // Debug: Check what's in POST
+      error_log("handleProductAttributes - Product Type: $productType");
+      error_log("handleProductAttributes - Has attributes in POST: " . (!empty($_POST['attributes']) ? 'YES' : 'NO'));
+      error_log("handleProductAttributes - Has variations in POST: " . (!empty($_POST['variations']) ? 'YES (' . count($_POST['variations']) . ')' : 'NO'));
+
       // Check if attributes data exists in POST
       if (empty($_POST['attributes']) || !is_array($_POST['attributes'])) {
         error_log("No attributes data found in POST - product will have no attributes/variations");
@@ -1103,9 +1117,11 @@ class ProductController extends BaseController
 
       // Process variations only for variable products
       if ($productType === 'variable' && !empty($_POST['variations']) && is_array($_POST['variations'])) {
+        error_log("handleProductAttributes - Processing " . count($_POST['variations']) . " variations for product ID: $productId");
         $variationImageUploader = new ImageUploader('products');
 
         foreach ($_POST['variations'] as $variationKey => $varData) {
+          error_log("handleProductAttributes - Processing variation $variationKey: " . json_encode($varData));
           // Validate sale price is less than regular price
           if (!empty($varData['sale_price']) && !empty($varData['regular_price'])) {
             if (floatval($varData['sale_price']) >= floatval($varData['regular_price'])) {
@@ -1122,9 +1138,36 @@ class ProductController extends BaseController
             }
           }
 
+          // Generate SKU if empty: use parent SKU + attribute values
+          $variationSku = !empty($varData['sku']) ? trim($varData['sku']) : '';
+          if (empty($variationSku) && !empty($varData['attributes'])) {
+            // Get parent product SKU
+            $parentProduct = $this->productModel->getProductById($userId, $productId);
+            $parentSku = $parentProduct['sku'] ?? '';
+
+            // Build attribute suffix
+            $attributeSuffix = [];
+            foreach ($varData['attributes'] as $attrName => $attrValue) {
+              if (!empty($attrValue)) {
+                $sanitizedValue = strtoupper(preg_replace('/[^A-Z0-9]/i', '', $attrValue));
+                $attributeSuffix[] = $sanitizedValue;
+              }
+            }
+
+            // Generate SKU
+            if (!empty($attributeSuffix)) {
+              if (!empty($parentSku)) {
+                $variationSku = $parentSku . '-' . implode('-', $attributeSuffix);
+              } else {
+                $variationSku = implode('-', $attributeSuffix);
+              }
+              error_log("handleProductAttributes - Auto-generated SKU for variation: $variationSku");
+            }
+          }
+
           // Create the variation
           $variationId = $this->attributeModel->createVariation($productId, [
-            'sku' => $varData['sku'] ?? null,
+            'sku' => $variationSku,
             'regular_price' => $varData['regular_price'] ?? 0,
             'sale_price' => $varData['sale_price'] ?? null,
             'sale_date_from' => $varData['sale_date_from'] ?? null,
@@ -1145,6 +1188,8 @@ class ProductController extends BaseController
             'enable_low_stock_alert' => isset($varData['enable_low_stock_alert']) ? 1 : 0,
             'woocommerce_variation_id' => !empty($varData['woocommerce_variation_id']) ? intval($varData['woocommerce_variation_id']) : null
           ]);
+
+          error_log("handleProductAttributes - Created variation with ID: $variationId");
 
           // Set variation attributes
           if (!empty($varData['attributes']) && is_array($varData['attributes'])) {

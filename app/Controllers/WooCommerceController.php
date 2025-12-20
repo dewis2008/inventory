@@ -334,6 +334,11 @@ class WooCommerceController extends BaseController
       // Update product with WooCommerce sync status if successful
       if ($result['success']) {
         $this->updateProductWooStatus($input['product_id'], $input['api_id'], $result['woo_id'] ?? null, $product);
+
+        // Mark this product as updated from app to prevent webhook processing
+        if (!empty($result['woo_id'])) {
+          \App\Services\WebhookService::markAppUpdate('product', $result['woo_id']);
+        }
       }
 
       $this->jsonResponse($result);
@@ -445,6 +450,11 @@ class WooCommerceController extends BaseController
         if ($result['success']) {
           $successCount++;
           $this->updateProductWooStatus($product['id'], $input['api_id'], $result['woo_id'] ?? null, $product);
+
+          // Mark this product as updated from app to prevent webhook processing
+          if (!empty($result['woo_id'])) {
+            \App\Services\WebhookService::markAppUpdate('product', $result['woo_id']);
+          }
         } else {
           $failCount++;
         }
@@ -574,6 +584,11 @@ class WooCommerceController extends BaseController
         if ($result['success']) {
           $successCount++;
           $this->updateProductWooStatus($product['id'], $input['api_id'], $result['woo_id'] ?? null, $product);
+
+          // Mark this product as updated from app to prevent webhook processing
+          if (!empty($result['woo_id'])) {
+            \App\Services\WebhookService::markAppUpdate('product', $result['woo_id']);
+          }
         } else {
           $failCount++;
         }
@@ -711,6 +726,11 @@ class WooCommerceController extends BaseController
         if ($result['success']) {
           $successCount++;
           $this->updateProductWooStatus($productId, $input['api_id'], $result['woo_id'] ?? null, $product);
+
+          // Mark this product as updated from app to prevent webhook processing
+          if (!empty($result['woo_id'])) {
+            \App\Services\WebhookService::markAppUpdate('product', $result['woo_id']);
+          }
         } else {
           $failCount++;
         }
@@ -1370,6 +1390,7 @@ class WooCommerceController extends BaseController
             'price' => $wooProduct->regular_price ?? 0,
             'sale_price' => !empty($wooProduct->sale_price) ? $wooProduct->sale_price : null,
             'stock' => $wooProduct->stock_quantity ?? 0,
+            'stock_status' => $product['stock_status'] ?? 'instock',
             'low_stock_amount' => !empty($wooProduct->low_stock_amount) ? $wooProduct->low_stock_amount : null,
             'status' => $service->mapWooStatusToLocal($wooProduct->status ?? 'draft'),
             'product_type' => $wooProduct->type ?? 'simple',

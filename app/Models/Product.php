@@ -278,6 +278,7 @@ class Product
         'sale_date_from',
         'sale_date_to',
         'stock',
+        'stock_status',
         'low_stock_amount',
         'enable_low_stock_alert',
         'category_id',
@@ -315,6 +316,7 @@ class Product
         $data['sale_date_from'] ?? null,
         $data['sale_date_to'] ?? null,
         $data['stock'],
+        $data['stock_status'] ?? 'instock',
         $data['low_stock_amount'] ?? null,
         $data['enable_low_stock_alert'] ?? 0,
         $data['category_id'] ?? null,
@@ -477,7 +479,7 @@ class Product
       $sql = "UPDATE products
               SET name = ?, sku = ?, category_id = ?, supplier_id = ?, brand = ?,
                   price = ?, sale_price = ?, sale_date_from = ?, sale_date_to = ?,
-                  stock = ?, low_stock_amount = ?, enable_low_stock_alert = ?, description = ?, short_description = ?,
+                  stock = ?, stock_status = ?, low_stock_amount = ?, enable_low_stock_alert = ?, description = ?, short_description = ?,
                   image = ?, gallery_images = ?, status = ?, product_type = ?,
                   featured = ?, tax_status = ?, tax_class = ?,
                   weight = ?, length = ?, width = ?, height = ?, shipping_class = ?,
@@ -495,6 +497,7 @@ class Product
         $data['sale_date_from'] ?? null,
         $data['sale_date_to'] ?? null,
         $data['stock'],
+        $data['stock_status'] ?? 'instock',
         $data['low_stock_amount'] ?? null,
         $data['enable_low_stock_alert'] ?? 0,
         $data['description'] ?? '',
@@ -1008,6 +1011,7 @@ class Product
       $saleDateFrom = $wooProduct['sale_date_from'] ?? null;
       $saleDateTo = $wooProduct['sale_date_to'] ?? null;
       $stock = intval($wooProduct['stock'] ?? 0);
+      $stockStatus = $wooProduct['stock_status'] ?? 'instock';
       $lowStockAmount = !empty($wooProduct['low_stock_amount']) ? intval($wooProduct['low_stock_amount']) : null;
       $enableLowStockAlert = !empty($wooProduct['enable_low_stock_alert']) ? 1 : 0;
       $status = $wooProduct['status'] ?? 'active';
@@ -1046,6 +1050,7 @@ class Product
         'sale_price',
         'sale_date_from',
         'sale_date_to',
+        'stock_status',
         'stock',
         'low_stock_amount',
         'enable_low_stock_alert',
@@ -1082,6 +1087,7 @@ class Product
         $saleDateFrom,
         $saleDateTo,
         $stock,
+        $stockStatus,
         $lowStockAmount,
         $enableLowStockAlert,
         $categoryId,
@@ -1146,7 +1152,13 @@ class Product
       $salePrice = isset($wooProduct['sale_price']) ? (float)$wooProduct['sale_price'] : $currentProduct['sale_price'];
       $saleDateFrom = $wooProduct['sale_date_from'] ?? $currentProduct['sale_date_from'];
       $saleDateTo = $wooProduct['sale_date_to'] ?? $currentProduct['sale_date_to'];
-      $stock = intval($wooProduct['stock'] ?? $currentProduct['stock']);
+
+      // Only update stock if provided (not null) - when stock_status is outofstock, webhook sends null to preserve local stock
+      $stock = isset($wooProduct['stock']) && $wooProduct['stock'] !== null
+        ? intval($wooProduct['stock'])
+        : $currentProduct['stock'];
+
+      $stockStatus = $wooProduct['stock_status'] ?? 'instock';
       $lowStockAmount = isset($wooProduct['low_stock_amount']) ? (int)$wooProduct['low_stock_amount'] : $currentProduct['low_stock_amount'];
       $enableLowStockAlert = isset($wooProduct['enable_low_stock_alert']) ? (int)$wooProduct['enable_low_stock_alert'] : ($currentProduct['enable_low_stock_alert'] ?? 0);
       $status = $wooProduct['status'] ?? $currentProduct['status'];
@@ -1178,7 +1190,7 @@ class Product
 
       $sql = "UPDATE products
               SET woocommerce_product_id = ?, name = ?, sku = ?, category_id = ?, supplier_id = ?, brand = ?,
-                  price = ?, stock = ?, description = ?, image = ?, gallery_images = ?, status = ?,
+                  price = ?, stock = ?, stock_status = ?, description = ?, image = ?, gallery_images = ?, status = ?,
                   shipping_class = ?, backorders = ?,
                   short_description = ?, sale_price = ?, sale_date_from = ?, sale_date_to = ?,
                   low_stock_amount = ?, enable_low_stock_alert = ?, product_type = ?, featured = ?,
@@ -1195,6 +1207,7 @@ class Product
         $brand,
         $price,
         $stock,
+        $stockStatus,
         $description,
         $image,
         $galleryImages,

@@ -356,12 +356,17 @@ class ProductAttribute
       return ($value === '' || $value === null) ? null : $value;
     };
 
-    // Get the parent product ID first
-    $parentSql = "SELECT parent_id FROM product_variations WHERE id = ?";
+    // Get the parent product ID and user_id first with user_id security check
+    $parentSql = "SELECT pv.parent_id, p.user_id
+                  FROM product_variations pv
+                  JOIN products p ON pv.parent_id = p.id
+                  WHERE pv.id = ?
+                  AND p.user_id IS NOT NULL";
     $parentStmt = $this->conn->prepare($parentSql);
     $parentStmt->execute([$variationId]);
     $parentResult = $parentStmt->fetch(PDO::FETCH_ASSOC);
     $parentId = $parentResult['parent_id'] ?? null;
+    $userId = $parentResult['user_id'] ?? null;
 
     $sql = "UPDATE product_variations pv
             JOIN products p ON pv.parent_id = p.id
@@ -400,18 +405,10 @@ class ProductAttribute
     ]);
 
     // Update parent product stock from all variations if stock was changed
-    if ($result && $parentId && isset($data['stock_quantity'])) {
-      // Get user_id from parent product
-      $userSql = "SELECT user_id FROM products WHERE id = ?";
-      $userStmt = $this->conn->prepare($userSql);
-      $userStmt->execute([$parentId]);
-      $userResult = $userStmt->fetch(PDO::FETCH_ASSOC);
-      $userId = $userResult['user_id'] ?? null;
-
-      if ($userId) {
-        $productModel = new Product($this->conn);
-        $productModel->updateParentStockFromVariations($userId, $parentId);
-      }
+    if ($result && $parentId && $userId && isset($data['stock_quantity'])) {
+      // We already have user_id from the earlier query
+      $productModel = new Product($this->conn);
+      $productModel->updateParentStockFromVariations($userId, $parentId);
     }
 
     return $result;

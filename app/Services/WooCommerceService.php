@@ -20,6 +20,7 @@ class WooCommerceService
   private $appPassword;
   private $enableImageSync = false; // Disabled by default - enable after setting up Application Passwords
   private $attributeModel;
+  private $conn;
 
   public function __construct($storeUrl, $consumerKey, $consumerSecret, $appPassword = null, $enableImageSync = false, $appUsername = null, $conn = null)
   {
@@ -33,6 +34,7 @@ class WooCommerceService
 
     // Initialize ProductAttribute model if connection provided
     if ($conn) {
+      $this->conn = $conn;
       $this->attributeModel = new ProductAttribute($conn);
     }
 
@@ -362,6 +364,12 @@ class WooCommerceService
         ];
       }
 
+      // Get stock status
+      $stockStatus = $product['woo_stock_status'] ?? $product['stock_status'] ?? 'instock';
+
+      // If stock status is outofstock, set stock quantity to 0 in WooCommerce
+      $stockQuantity = ($stockStatus === 'outofstock') ? 0 : (int)$product['stock'];
+
       // Prepare product data with all WooCommerce fields
       $productData = [
         'name' => $product['name'],
@@ -369,8 +377,8 @@ class WooCommerceService
         'description' => strip_tags($product['description'] ?? ''),
         'short_description' => strip_tags($product['short_description'] ?? ''),
         'regular_price' => (string)$product['price'],
-        'manage_stock' => true,
-        'stock_quantity' => (int)$product['stock'],
+        'manage_stock' => true,  // Set to true to enable stock management
+        'stock_quantity' => $stockQuantity,
         'backorders' => $product['backorders'] ?? 'no',
         'status' => $product['status'] === 'published' ? 'publish'
           : (in_array($product['status'], ['draft', 'pending']) ? $product['status']
@@ -382,6 +390,10 @@ class WooCommerceService
         'reviews_allowed' => !empty($product['reviews_allowed']),
         'sold_individually' => !empty($product['sold_individually'])
       ];
+
+      // Add stock status
+      $productData['stock_status'] = $stockStatus;
+
 
       // Add currency if provided
       if (!empty($product['currency'])) {
@@ -593,6 +605,10 @@ class WooCommerceService
           $targetWooId = $existingProduct['id'];
         }
       }
+
+      // Debug: Log what we're sending to WooCommerce
+      error_log("DEBUG SYNC - Product: {$product['name']}, Stock Status: {$stockStatus}, Stock Quantity being sent: {$stockQuantity}");
+      error_log("DEBUG SYNC - Payload stock_quantity: " . ($productData['stock_quantity'] ?? 'NOT SET') . ", stock_status: " . ($productData['stock_status'] ?? 'NOT SET'));
 
       if ($targetWooId) {
         // Update existing product
@@ -1253,6 +1269,23 @@ class WooCommerceService
     } catch (Exception $e) {
       error_log("Error finding category by name: " . $e->getMessage());
       return null;
+    }
+  }
+
+  /**
+   * Get parent product SKU
+   */
+  private function getParentProductSku($productId)
+  {
+    try {
+      $sql = "SELECT sku FROM products WHERE id = ?";
+      $stmt = $this->conn->prepare($sql);
+      $stmt->execute([$productId]);
+      $result = $stmt->fetch(\PDO::FETCH_ASSOC);
+      return $result['sku'] ?? '';
+    } catch (\Exception $e) {
+      error_log("Error getting parent product SKU: " . $e->getMessage());
+      return '';
     }
   }
 
@@ -1961,10 +1994,15 @@ class WooCommerceService
         }
       }
 
+      error_log("Variation Deletion Check - Local variations count: " . count($variations));
+      error_log("Variation Deletion Check - Local WooCommerce variation IDs: " . json_encode($localWooVariationIds));
+      error_log("Variation Deletion Check - WooCommerce variations count: " . count($wooVariations));
+
       // Delete variations from WooCommerce that no longer exist in local database
       $deletedCount = 0;
       foreach ($wooVariations as $wooVar) {
         $wooVarId = $wooVar->id ?? null;
+        error_log("Variation Deletion Check - Checking WooCommerce variation ID: {$wooVarId}");
         if ($wooVarId && !in_array($wooVarId, $localWooVariationIds)) {
           try {
             error_log("Deleting variation from WooCommerce - ID: {$wooVarId} (no longer exists in app)");
@@ -1974,6 +2012,8 @@ class WooCommerceService
           } catch (\Exception $e) {
             error_log("⚠ Failed to delete variation {$wooVarId} from WooCommerce: " . $e->getMessage());
           }
+        } else {
+          error_log("Variation Deletion Check - Keeping WooCommerce variation ID: {$wooVarId} (exists in app)");
         }
       }
 
@@ -1997,15 +2037,64 @@ class WooCommerceService
 
       foreach ($variations as $variation) {
         try {
-          // Prepare SKU - if empty, let WooCommerce auto-generate it
+          // Prepare SKU - make it unique by appending attribute values
           $variationSku = !empty($variation['sku']) ? trim($variation['sku']) : '';
+
+          // Build attribute suffix for SKU uniqueness
+          $attributeSuffix = [];
+          if (!empty($variation['attributes']) && is_array($variation['attributes'])) {
+            foreach ($variation['attributes'] as $attr) {
+              $value = $attr['value'] ?? $attr['term_name'] ?? '';
+              if (!empty($value)) {
+                // Sanitize and uppercase the value for SKU
+                $sanitizedValue = strtoupper(preg_replace('/[^A-Z0-9]/i', '', $value));
+                $attributeSuffix[] = $sanitizedValue;
+              }
+            }
+          }
+
+          // Generate SKU: If base SKU exists, append attributes; otherwise use parent SKU + attributes
+          // But only if the SKU doesn't already contain the attribute suffix
+          if (!empty($attributeSuffix)) {
+            $suffix = implode('-', $attributeSuffix);
+
+            if (!empty($variationSku)) {
+              // Check if SKU already ends with the attribute suffix (to avoid duplicates)
+              if (!preg_match('/-' . preg_quote($suffix, '/') . '$/i', $variationSku)) {
+                // Base SKU exists but doesn't have suffix - append it
+                $variationSku .= '-' . $suffix;
+                error_log("Variation SKU Generation - Appended suffix to base SKU: $variationSku");
+              } else {
+                error_log("Variation SKU Generation - SKU already has suffix, using as-is: $variationSku");
+              }
+            } else {
+              // No base SKU - use parent product SKU or generate from attributes
+              $parentSku = $this->getParentProductSku($productId);
+              if (!empty($parentSku)) {
+                $variationSku = $parentSku . '-' . $suffix;
+                error_log("Variation SKU Generation - Using parent SKU '$parentSku' with suffix: $variationSku");
+              } else {
+                // Fallback: just use attribute values
+                $variationSku = $suffix;
+                error_log("Variation SKU Generation - Using attribute-only SKU: $variationSku");
+              }
+            }
+          } else {
+            error_log("Variation SKU Generation - No attribute suffix available, SKU: " . ($variationSku ?: 'empty'));
+          }
+
+          // Get stock status for variation
+          $varStockStatus = $variation['stock_status'] ?? 'instock';
+
+          // If stock status is outofstock, set stock quantity to 0 in WooCommerce
+          $varStockQuantity = ($varStockStatus === 'outofstock') ? 0 : (int)($variation['stock_quantity'] ?? 0);
 
           $variationData = [
             'regular_price' => (string)($variation['regular_price'] ?? '0'),
             'sale_price' => !empty($variation['sale_price']) ? (string)$variation['sale_price'] : '',
-            'stock_quantity' => (int)($variation['stock_quantity'] ?? 0),
-            'stock_status' => $variation['stock_status'] ?? 'instock',
-            'manage_stock' => !empty($variation['manage_stock']),
+            'stock_quantity' => $varStockQuantity,
+            'stock_status' => $varStockStatus,
+            'manage_stock' => true,  // Set to true to enable stock management for variations
             'backorders' => $variation['backorders'] ?? 'no',
             'weight' => !empty($variation['weight']) ? (string)$variation['weight'] : '',
             'dimensions' => [
@@ -2108,10 +2197,10 @@ class WooCommerceService
               $newWooVariationId = $result->id ?? null;
 
               if ($newWooVariationId) {
-                // Update local database with new WooCommerce variation ID
+                // Update local database with new WooCommerce variation ID and unique SKU
                 $this->attributeModel->updateVariation($variation['id'], [
                   'woocommerce_variation_id' => $newWooVariationId,
-                  'sku' => $variation['sku'],
+                  'sku' => $variationSku,
                   'regular_price' => $variation['regular_price'],
                   'sale_price' => $variation['sale_price'],
                   'stock_quantity' => $variation['stock_quantity'],
@@ -2126,6 +2215,10 @@ class WooCommerceService
                   'enabled' => $variation['enabled']
                 ]);
                 error_log("Created new variation with WooCommerce ID: {$newWooVariationId}");
+
+                // Mark this variation as updated from app to prevent webhook processing
+                \App\Services\WebhookService::markAppUpdate('variation', $newWooVariationId);
+
                 $syncedCount++;
               }
             }
@@ -2203,10 +2296,10 @@ class WooCommerceService
                   error_log("  ⚠ WARNING: Image was sent but not confirmed in response");
                 }
 
-                // Update local database with WooCommerce variation ID
+                // Update local database with WooCommerce variation ID and unique SKU
                 $this->attributeModel->updateVariation($variation['id'], [
                   'woocommerce_variation_id' => $existingWooVariationId,
-                  'sku' => $variation['sku'],
+                  'sku' => $variationSku,
                   'regular_price' => $variation['regular_price'],
                   'sale_price' => $variation['sale_price'],
                   'stock_quantity' => $variation['stock_quantity'],
@@ -2220,6 +2313,10 @@ class WooCommerceService
                   'description' => $variation['description'],
                   'enabled' => $variation['enabled']
                 ]);
+
+                // Mark this variation as updated from app to prevent webhook processing
+                \App\Services\WebhookService::markAppUpdate('variation', $existingWooVariationId);
+
                 $syncedCount++;
               } catch (\Exception $e) {
                 $errorMsg = "Failed to update existing variation {$existingWooVariationId}: " . $e->getMessage();
@@ -2245,29 +2342,31 @@ class WooCommerceService
                 } elseif (isset($variationData['image']) && is_array($variationData['image'])) {
                   error_log("  ⚠ WARNING: Image was sent but not confirmed in response");
                 }
-              }
-            }
 
-            if ($newWooVariationId) {
-              // Update local database with new WooCommerce variation ID
-              $this->attributeModel->updateVariation($variation['id'], [
-                'woocommerce_variation_id' => $newWooVariationId,
-                'sku' => $variation['sku'],
-                'regular_price' => $variation['regular_price'],
-                'sale_price' => $variation['sale_price'],
-                'stock_quantity' => $variation['stock_quantity'],
-                'stock_status' => $variation['stock_status'],
-                'manage_stock' => $variation['manage_stock'],
-                'weight' => $variation['weight'],
-                'length' => $variation['length'],
-                'width' => $variation['width'],
-                'height' => $variation['height'],
-                'image' => $variation['image'],
-                'description' => $variation['description'],
-                'enabled' => $variation['enabled']
-              ]);
-              error_log("Created new variation with WooCommerce ID: {$newWooVariationId}");
-              $syncedCount++;
+                // Update local database with new WooCommerce variation ID and unique SKU
+                $this->attributeModel->updateVariation($variation['id'], [
+                  'woocommerce_variation_id' => $newWooVariationId,
+                  'sku' => $variationSku,
+                  'regular_price' => $variation['regular_price'],
+                  'sale_price' => $variation['sale_price'],
+                  'stock_quantity' => $variation['stock_quantity'],
+                  'stock_status' => $variation['stock_status'],
+                  'manage_stock' => $variation['manage_stock'],
+                  'weight' => $variation['weight'],
+                  'length' => $variation['length'],
+                  'width' => $variation['width'],
+                  'height' => $variation['height'],
+                  'image' => $variation['image'],
+                  'description' => $variation['description'],
+                  'enabled' => $variation['enabled']
+                ]);
+                error_log("Created new variation with WooCommerce ID: {$newWooVariationId}");
+
+                // Mark this variation as updated from app to prevent webhook processing
+                \App\Services\WebhookService::markAppUpdate('variation', $newWooVariationId);
+
+                $syncedCount++;
+              }
             }
           }
         } catch (\Exception $e) {

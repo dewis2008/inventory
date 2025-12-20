@@ -54,6 +54,15 @@ class WebhookService
     public function processWebhook(array $headers, string $payload): array
     {
         try {
+            // Check if this webhook should be ignored (triggered by our own app update)
+            if ($this->shouldIgnoreWebhook($payload)) {
+                error_log("Webhook Debug - Ignoring webhook triggered by app update");
+                return [
+                    'success' => true,
+                    'message' => 'Webhook ignored - triggered by app update (one-way sync from shop only)'
+                ];
+            }
+
             // Helper to find header case-insensitively
             $findHeader = function ($name) use ($headers) {
                 // Direct match
@@ -372,6 +381,16 @@ class WebhookService
             return $value;
         };
 
+        // Get stock status from WooCommerce
+        $stockStatus = $wooProduct['stock_status'] ?? 'instock';
+
+        // Only import stock_quantity if stock_status is NOT outofstock
+        // When outofstock, we keep the existing local stock (because the 0 in WooCommerce is just for display)
+        $stock = null; // null means "don't update this field"
+        if ($stockStatus !== 'outofstock') {
+            $stock = $wooProduct['stock_quantity'] ?? 0;
+        }
+
         $data = [
             'woocommerce_product_id' => $wooProduct['id'] ?? null,
             'name' => $wooProduct['name'] ?? '',
@@ -380,7 +399,8 @@ class WebhookService
             'short_description' => strip_tags($wooProduct['short_description'] ?? ''),
             'price' => !empty($wooProduct['regular_price']) ? $wooProduct['regular_price'] : '0.00',
             'sale_price' => $toNumericOrNull($wooProduct['sale_price'] ?? null),
-            'stock' => $wooProduct['stock_quantity'] ?? 0,
+            'stock' => $stock,
+            'stock_status' => $stockStatus,
             'low_stock_amount' => $toNumericOrNull($wooProduct['low_stock_amount'] ?? null),
             'status' => $this->mapStatus($wooProduct['status'] ?? 'draft'),
             'product_type' => $wooProduct['type'] ?? 'simple',
@@ -910,6 +930,93 @@ class WebhookService
                 'success' => false,
                 'message' => 'Failed to delete variation: ' . $e->getMessage()
             ];
+        }
+    }
+
+    /**
+     * Check if webhook should be ignored based on recent app updates
+     * This prevents circular sync loops - webhooks should only sync FROM shop TO app, not the reverse
+     */
+    private function shouldIgnoreWebhook(string $payload): bool
+    {
+        // Decode payload to get product/variation ID
+        $data = json_decode($payload, true);
+        if (!$data || !isset($data['id'])) {
+            return false;
+        }
+
+        $resourceId = $data['id'];
+        $resourceType = isset($data['parent_id']) && $data['parent_id'] > 0 ? 'variation' : 'product';
+
+        // Check if this resource was recently updated from the app
+        // We use a cache file to track recent app updates
+        $cacheDir = __DIR__ . '/../../storage/cache';
+        $cacheFile = $cacheDir . '/woo_app_updates.json';
+
+        if (!file_exists($cacheFile)) {
+            return false;
+        }
+
+        $recentUpdates = json_decode(file_get_contents($cacheFile), true);
+        if (!$recentUpdates || !is_array($recentUpdates)) {
+            return false;
+        }
+
+        $key = "{$resourceType}_{$resourceId}";
+
+        // Check if this resource was updated from app in the last 10 seconds
+        if (isset($recentUpdates[$key])) {
+            $updateTime = $recentUpdates[$key];
+            $timeDiff = time() - $updateTime;
+
+            if ($timeDiff < 10) {
+                error_log("Webhook Debug - Resource $key was updated from app $timeDiff seconds ago - ignoring webhook");
+                return true;
+            }
+
+            // Clean up old entry
+            unset($recentUpdates[$key]);
+        }
+
+        // Clean up entries older than 30 seconds
+        foreach ($recentUpdates as $k => $timestamp) {
+            if (time() - $timestamp > 30) {
+                unset($recentUpdates[$k]);
+            }
+        }
+
+        // Save cleaned up cache
+        @file_put_contents($cacheFile, json_encode($recentUpdates));
+
+        return false;
+    }
+
+    /**
+     * Mark a resource as updated from the app (to prevent webhook processing)
+     */
+    public static function markAppUpdate(string $resourceType, int $resourceId): void
+    {
+        // Use a writable directory for cache file
+        $cacheDir = __DIR__ . '/../../storage/cache';
+        if (!is_dir($cacheDir)) {
+            @mkdir($cacheDir, 0755, true);
+        }
+
+        $cacheFile = $cacheDir . '/woo_app_updates.json';
+
+        $recentUpdates = [];
+        if (file_exists($cacheFile)) {
+            $recentUpdates = json_decode(file_get_contents($cacheFile), true) ?: [];
+        }
+
+        $key = "{$resourceType}_{$resourceId}";
+        $recentUpdates[$key] = time();
+
+        error_log("Webhook Debug - Marking $key as app update to prevent webhook processing");
+
+        // Use @ to suppress warnings, check result instead
+        if (@file_put_contents($cacheFile, json_encode($recentUpdates)) === false) {
+            error_log("Webhook Debug - WARNING: Could not write to cache file: $cacheFile");
         }
     }
 }
