@@ -253,12 +253,6 @@ class StockMovementController extends BaseController
         }
 
         return ['records' => $records, 'total' => $total];
-      },
-      function ($movements) {
-        return \App\Helpers\DataNormalizer::normalizeArray(
-          $movements,
-          \App\Helpers\DataNormalizer::getStockMovementSchema()
-        );
       }
     );
   }

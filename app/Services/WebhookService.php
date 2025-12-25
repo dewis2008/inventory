@@ -12,7 +12,6 @@ use App\Services\WooCommerceService;
 class WebhookService
 {
     private $webhookLogModel;
-    private $webhookModel;
     private $productModel;
     private $attributeModel;
     private $conn;
@@ -23,7 +22,6 @@ class WebhookService
         $this->conn = getMasterConnection();
 
         $this->webhookLogModel = new WebhookLog($userId);
-        $this->webhookModel = new WooCommerceWebhook($userId);
         $this->productModel = new Product($this->conn);
         $this->attributeModel = new ProductAttribute($this->conn);
     }

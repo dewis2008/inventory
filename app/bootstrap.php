@@ -10,6 +10,14 @@ require_once __DIR__ . '/../config/security.php';
 // Apply security headers to all responses
 \SecurityConfig::applySecurityHeaders();
 
+putenv('ENVIRONMENT=testing');
+
+// Load Composer's autoloader
+require_once __DIR__ . '/../vendor/autoload.php';
+
+// Load application bootstrap
+require_once __DIR__ . '/../app/bootstrap.php';
+
 /**
  * Helper function to autoload classes
  */
@@ -51,7 +59,7 @@ function endPerformanceTimer($start, $operation = '')
 }
 
 // Set error reporting based on environment
-if (getenv('ENVIRONMENT') === 'production') {
+if (getenv('ENVIRONMENT') === 'testing') {
   error_reporting(E_ERROR | E_WARNING | E_PARSE);
   ini_set('display_errors', 0);
   ini_set('log_errors', 1);

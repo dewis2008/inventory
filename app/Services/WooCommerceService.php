@@ -47,10 +47,10 @@ class WooCommerceService
     error_log("  - Attribute Model: " . ($this->attributeModel ? 'Initialized' : 'Not initialized'));
 
     if (!$this->enableImageSync) {
-      error_log("⚠️  WARNING: Image sync is DISABLED. Images will NOT be uploaded to WooCommerce.");
+      error_log("WARNING: Image sync is DISABLED. Images will NOT be uploaded to WooCommerce.");
       error_log("   → To enable image sync: Configure Application Password in Settings → WooCommerce");
     } elseif (empty($this->appUsername)) {
-      error_log("⚠️  WARNING: App Username is required for image uploads but not set.");
+      error_log("WARNING: App Username is required for image uploads but not set.");
       error_log("   → Add your WordPress username in Settings → WooCommerce → Application Username");
     }
 
@@ -79,7 +79,7 @@ class WooCommerceService
   public function setImageSync($enable)
   {
     $this->enableImageSync = $enable;
-    error_log($enable ? "✓ Image sync enabled" : "ℹ️  Image sync disabled");
+    error_log($enable ? "✓ Image sync enabled" : "Image sync disabled");
   }
 
   /**
