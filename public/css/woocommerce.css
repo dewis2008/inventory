@@ -1124,16 +1124,20 @@
 .swal2-wide {
   max-width: 600px !important;
   width: 90% !important;
+  padding: 2rem !important;
 }
 
 .swal2-wide .swal2-html-container {
   margin: 0 !important;
-  padding: 0 !important;
+  padding: 1.5rem 0 !important;
+  overflow: visible !important;
+  max-height: none !important;
 }
 
 .swal2-wide label {
   cursor: pointer !important;
   transition: all 0.2s ease !important;
+  margin: 0 !important;
 }
 
 .swal2-wide label:hover {
@@ -1144,6 +1148,7 @@
   cursor: pointer !important;
   width: 18px !important;
   height: 18px !important;
+  flex-shrink: 0 !important;
 }
 
 .swal2-wide input[type="text"].swal2-input {

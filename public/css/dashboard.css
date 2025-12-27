@@ -9,19 +9,22 @@ body {
   background: #f8fafc;
   margin: 0;
   padding: 0;
+  overflow-x: hidden;
 }
 
 /* Main Layout */
 .main-dashboard {
   margin-left: 250px;
   min-height: 100vh;
-  width: calc(100vw - 250px);
+  max-width: calc(100vw - 250px);
   background: #f8fafc;
+  overflow-x: hidden;
 }
 
 .dashboard-container {
-  padding: 2rem;
+  padding: 1.5rem;
   max-width: 100%;
+  overflow-x: hidden;
 }
 
 /* Dashboard Header */
@@ -85,6 +88,7 @@ body {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 1.25rem;
+  width: 100%;
 }
 
 .stat-card {
@@ -97,6 +101,7 @@ body {
   gap: 1rem;
   transition: all 0.3s ease;
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+  min-width: 0;
 }
 
 .stat-card:hover {
@@ -225,6 +230,7 @@ body {
   display: grid;
   grid-template-columns: 1.6fr 1fr;
   gap: 1.5rem;
+  width: 100%;
 }
 
 /* Content Cards */
@@ -235,6 +241,7 @@ body {
   padding: 1.75rem;
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
   transition: all 0.3s ease;
+  min-width: 0;
 }
 
 .content-card:hover {
@@ -879,6 +886,7 @@ body {
   .main-dashboard {
     margin-left: 0;
     width: 100%;
+    max-width: 100%;
     padding-top: 50px;
   }
 

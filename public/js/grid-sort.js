@@ -810,8 +810,8 @@ class GridSorter {
             <td></td>
             <td class="price" style="font-size: 0.9em;">${
               window.CurrencyFormatter
-                ? window.CurrencyFormatter.format(variation.price)
-                : "$" + Number(variation.price).toFixed(2)
+                ? window.CurrencyFormatter.format(variation.regular_price)
+                : "$" + Number(variation.regular_price || 0).toFixed(2)
             }</td>
             <td class="stock-cell">
               <span class="stock-badge ${

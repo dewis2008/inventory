@@ -566,23 +566,23 @@ class SelectionManager {
       const optionResult = await Swal.fire({
         title: `Delete ${selectedIds.length} ${itemName} from WooCommerce?`,
         html: `
-          <div style="text-align: left; margin: 20px 0;">
-            <p style="margin-bottom: 15px; color: #666;">Choose how you want to delete these ${selectedIds.length} products:</p>
+          <div style="text-align: left;">
+            <p style="margin-bottom: 20px; color: #666; font-size: 15px;">Choose how you want to delete these ${selectedIds.length} products:</p>
             <div style="margin-bottom: 15px;">
-              <label style="display: flex; align-items: flex-start; cursor: pointer; padding: 12px; border: 2px solid #e2e8f0; border-radius: 8px; background: #f8f9fa;">
-                <input type="radio" name="bulk_delete_option" value="local" checked style="margin-right: 10px; margin-top: 4px;">
+              <label style="display: flex; align-items: flex-start; cursor: pointer; padding: 15px; border: 2px solid #e2e8f0; border-radius: 10px; background: #f8f9fa;">
+                <input type="radio" name="bulk_delete_option" value="local" checked style="margin-right: 12px; margin-top: 4px;">
                 <div>
-                  <strong style="display: block; color: #2d3748; margin-bottom: 4px;">Delete from App Only</strong>
-                  <small style="color: #718096;">Products will remain in your WooCommerce store</small>
+                  <strong style="display: block; color: #2d3748; margin-bottom: 5px; font-size: 15px;">Delete from App Only</strong>
+                  <small style="color: #718096; font-size: 13px;">Products will remain in your WooCommerce store</small>
                 </div>
               </label>
             </div>
             <div>
-              <label style="display: flex; align-items: flex-start; cursor: pointer; padding: 12px; border: 2px solid #e2e8f0; border-radius: 8px; background: #fff3cd;">
-                <input type="radio" name="bulk_delete_option" value="both" style="margin-right: 10px; margin-top: 4px;">
+              <label style="display: flex; align-items: flex-start; cursor: pointer; padding: 15px; border: 2px solid #f0ad4e; border-radius: 10px; background: #fff3cd;">
+                <input type="radio" name="bulk_delete_option" value="both" style="margin-right: 12px; margin-top: 4px;">
                 <div>
-                  <strong style="display: block; color: #856404; margin-bottom: 4px;">Delete from App AND WooCommerce Store</strong>
-                  <small style="color: #856404;">⚠️ Products will be permanently removed from both locations</small>
+                  <strong style="display: block; color: #856404; margin-bottom: 5px; font-size: 15px;">Delete from App AND WooCommerce Store</strong>
+                  <small style="color: #856404; font-size: 13px;">⚠️ Products will be permanently removed from both locations</small>
                 </div>
               </label>
             </div>
@@ -613,44 +613,45 @@ class SelectionManager {
 
       deleteFromWooCommerce = optionResult.value === 'both';
 
-      // Step 2: Confirm with "DELETE" text
-      const confirmResult = await Swal.fire({
-        title: deleteFromWooCommerce ? 'Confirm Permanent Deletion' : 'Confirm Local Deletion',
-        html: `
-          <div style="text-align: left; margin: 20px 0;">
-            <p style="margin-bottom: 15px; color: #666;">
-              ${deleteFromWooCommerce
-                ? `<strong style="color: #dc3545;">⚠️ WARNING:</strong> This will permanently delete ${selectedIds.length} products from both your app and WooCommerce store!`
-                : `This will remove ${selectedIds.length} products from your app only. They will remain in your WooCommerce store.`}
-            </p>
-            <p style="margin-bottom: 10px; color: #666;">Type <strong>DELETE</strong> to confirm:</p>
-            <input type="text" id="bulk-delete-confirmation" class="swal2-input" placeholder="Type DELETE" style="margin: 0; text-transform: uppercase;">
-          </div>
-        `,
-        icon: deleteFromWooCommerce ? 'error' : 'warning',
-        showCancelButton: true,
-        confirmButtonText: 'Delete',
-        cancelButtonText: 'Cancel',
-        reverseButtons: true,
-        allowOutsideClick: false,
-        confirmButtonColor: '#dc3545',
-        preConfirm: () => {
-          const confirmationInput = document.getElementById('bulk-delete-confirmation');
-          if (confirmationInput.value.toUpperCase() !== 'DELETE') {
-            Swal.showValidationMessage('You must type DELETE to confirm');
-            return false;
+      // Step 2: Only require "DELETE" confirmation if deleting from both locations
+      if (deleteFromWooCommerce) {
+        const confirmResult = await Swal.fire({
+          title: 'Confirm Permanent Deletion',
+          html: `
+            <div style="text-align: left; margin: 20px 0;">
+              <p style="margin-bottom: 15px; color: #666;">
+                <strong style="color: #dc3545;">⚠️ WARNING:</strong> This will permanently delete ${selectedIds.length} products from both your app and WooCommerce store!
+              </p>
+              <p style="margin-bottom: 10px; color: #666;">Type <strong>DELETE</strong> to confirm:</p>
+              <input type="text" id="bulk-delete-confirmation" class="swal2-input" placeholder="Type DELETE" style="margin: 0; text-transform: uppercase;">
+            </div>
+          `,
+          icon: 'error',
+          showCancelButton: true,
+          confirmButtonText: 'Delete',
+          cancelButtonText: 'Cancel',
+          reverseButtons: true,
+          allowOutsideClick: false,
+          confirmButtonColor: '#dc3545',
+          preConfirm: () => {
+            const confirmationInput = document.getElementById('bulk-delete-confirmation');
+            if (confirmationInput.value.toUpperCase() !== 'DELETE') {
+              Swal.showValidationMessage('You must type DELETE to confirm');
+              return false;
+            }
+            return true;
+          },
+          didOpen: () => {
+            const input = document.getElementById('bulk-delete-confirmation');
+            input.focus();
           }
-          return true;
-        },
-        didOpen: () => {
-          const input = document.getElementById('bulk-delete-confirmation');
-          input.focus();
-        }
-      });
+        });
 
-      if (!confirmResult.isConfirmed) {
-        return;
+        if (!confirmResult.isConfirmed) {
+          return;
+        }
       }
+      // If local-only deletion, proceed without typing confirmation
     } else {
       // Regular confirmation dialog for non-WooCommerce items
       const { isConfirmed } = await Swal.fire({

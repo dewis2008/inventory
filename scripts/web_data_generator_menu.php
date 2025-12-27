@@ -198,39 +198,34 @@ function generateCategories($conn, $userId, $count)
 {
   $categoryModel = new Category($conn);
   $categoryNames = [
-    'Electronics',
-    'Clothing',
-    'Home & Garden',
-    'Sports & Outdoors',
-    'Books',
-    'Toys & Games',
-    'Health & Beauty',
-    'Automotive',
-    'Food & Beverages',
-    'Jewelry',
-    'Office Supplies',
-    'Pet Supplies',
-    'Kitchen & Dining',
-    'Tools & Hardware',
-    'Baby & Kids',
-    'Music & Instruments',
-    'Art & Crafts',
-    'Furniture',
-    'Appliances',
-    'Travel & Luggage',
     'Shoes',
-    'Watches',
-    'Gaming',
-    'Photography',
-    'Fitness'
+    'Pants',
+    'Shirts',
+    'T-Shirts',
+    'Jackets',
+    'Coats',
+    'Dresses',
+    'Skirts',
+    'Shorts',
+    'Jeans',
+    'Sweaters',
+    'Hoodies',
+    'Activewear',
+    'Underwear',
+    'Socks',
+    'Accessories',
+    'Hats',
+    'Belts',
+    'Scarves',
+    'Gloves'
   ];
 
   $descriptions = [
-    'High-quality products for everyday use',
-    'Premium collection of items',
-    'Durable and reliable products',
-    'Latest trends and innovations',
-    'Professional grade equipment'
+    'Comfortable and stylish clothing for everyday wear',
+    'Premium quality apparel collection',
+    'Durable and fashionable clothing items',
+    'Latest fashion trends and styles',
+    'Professional and casual wear options'
   ];
 
   // Get existing category names to avoid duplicates
@@ -283,18 +278,18 @@ function generateSuppliers($conn, $userId, $count)
 {
   $supplierModel = new Supplier($conn);
   $companyNames = [
-    'TechCorp Solutions',
-    'Global Supply Co',
-    'Premium Vendors Ltd',
-    'Quality Distributors',
-    'Industrial Partners',
-    'Metro Wholesale',
-    'Elite Suppliers Inc',
-    'Reliable Goods Co',
-    'Modern Trading',
-    'Advanced Systems',
-    'Smart Solutions Ltd',
-    'Dynamic Enterprises'
+    'Fashion Forward Apparel',
+    'Urban Threads Co',
+    'Premium Garments Ltd',
+    'StyleCraft Distributors',
+    'Trendy Textiles Inc',
+    'Metro Fashion Wholesale',
+    'Elite Clothing Suppliers',
+    'Modern Wear Co',
+    'Classic Garments Ltd',
+    'Fashion Hub Trading',
+    'Urban Style Solutions',
+    'Global Apparel Partners'
   ];
 
   $domains = ['gmail.com', 'company.com', 'business.net', 'supplier.org'];
@@ -383,20 +378,34 @@ function generateProducts($conn, $userId, $count)
   $existingNames = array_column($existingProducts, 'name');
   $existingSkus = array_column($existingProducts, 'sku');
 
-  $productNames = [
-    'Premium Widget',
-    'Deluxe Gadget',
-    'Professional Tool',
-    'Advanced Device',
-    'Smart Item',
-    'Quality Product',
-    'Essential Component',
-    'Modern Solution',
-    'Innovative Equipment'
+  // Clothing-specific product data
+  $clothingTypes = [
+    'Shoes' => ['Running Sneakers', 'Leather Boots', 'Canvas Shoes', 'Dress Shoes', 'Sandals', 'Loafers', 'High Heels', 'Slip-Ons'],
+    'Pants' => ['Chino Pants', 'Cargo Pants', 'Dress Pants', 'Khakis', 'Corduroy Pants', 'Linen Pants'],
+    'Shirts' => ['Oxford Shirt', 'Flannel Shirt', 'Dress Shirt', 'Casual Shirt', 'Denim Shirt', 'Polo Shirt'],
+    'T-Shirts' => ['Crew Neck T-Shirt', 'V-Neck T-Shirt', 'Graphic Tee', 'Henley Shirt', 'Long Sleeve Tee'],
+    'Jackets' => ['Bomber Jacket', 'Denim Jacket', 'Leather Jacket', 'Windbreaker', 'Blazer', 'Varsity Jacket'],
+    'Coats' => ['Trench Coat', 'Pea Coat', 'Overcoat', 'Parka', 'Raincoat', 'Winter Coat'],
+    'Dresses' => ['Cocktail Dress', 'Maxi Dress', 'Sundress', 'Wrap Dress', 'A-Line Dress', 'Shift Dress'],
+    'Skirts' => ['Pencil Skirt', 'A-Line Skirt', 'Pleated Skirt', 'Mini Skirt', 'Maxi Skirt'],
+    'Shorts' => ['Denim Shorts', 'Cargo Shorts', 'Athletic Shorts', 'Board Shorts', 'Chino Shorts'],
+    'Jeans' => ['Skinny Jeans', 'Straight Leg Jeans', 'Bootcut Jeans', 'Relaxed Fit Jeans', 'Distressed Jeans'],
+    'Sweaters' => ['Cardigan', 'Pullover Sweater', 'Turtleneck', 'V-Neck Sweater', 'Cable Knit Sweater'],
+    'Hoodies' => ['Zip-Up Hoodie', 'Pullover Hoodie', 'Graphic Hoodie', 'Athletic Hoodie'],
+    'Activewear' => ['Yoga Pants', 'Track Pants', 'Sports Bra', 'Compression Shirt', 'Running Shorts'],
+    'Underwear' => ['Boxer Briefs', 'Briefs', 'Boyshorts', 'Bikini Underwear', 'Trunks'],
+    'Socks' => ['Crew Socks', 'Ankle Socks', 'Dress Socks', 'Athletic Socks', 'Wool Socks'],
+    'Accessories' => ['Leather Belt', 'Canvas Belt', 'Wool Scarf', 'Silk Scarf', 'Beanie', 'Baseball Cap'],
+    'Hats' => ['Baseball Cap', 'Beanie', 'Fedora', 'Bucket Hat', 'Panama Hat', 'Trucker Hat'],
+    'Belts' => ['Leather Belt', 'Canvas Belt', 'Braided Belt', 'Reversible Belt', 'Web Belt'],
+    'Scarves' => ['Wool Scarf', 'Silk Scarf', 'Cotton Scarf', 'Cashmere Scarf', 'Infinity Scarf'],
+    'Gloves' => ['Leather Gloves', 'Wool Gloves', 'Touchscreen Gloves', 'Winter Gloves', 'Driving Gloves']
   ];
 
-  $adjectives = ['Pro', 'Max', 'Plus', 'Ultra', 'Super', 'Elite', 'Deluxe'];
-  $versions = ['2024', 'X', 'Pro', 'Lite', 'XL', 'Mini', 'Advanced'];
+  $brands = ['Nike', 'Adidas', 'Zara', 'H&M', 'Uniqlo', 'Gap', 'Levi\'s', 'Calvin Klein', 'Tommy Hilfiger', 'Ralph Lauren', 'Gucci', 'Prada'];
+  $colors = ['Black', 'White', 'Navy', 'Gray', 'Blue', 'Red', 'Green', 'Brown', 'Beige', 'Khaki', 'Burgundy', 'Olive'];
+  $sizes = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
+  $materials = ['Cotton', '100% Cotton', 'Polyester', 'Wool', 'Denim', 'Leather', 'Linen', 'Silk', 'Canvas'];
 
   $successCount = 0;
   $results = [];
@@ -406,28 +415,64 @@ function generateProducts($conn, $userId, $count)
   while ($successCount < $count && $attempts < $maxAttempts) {
     $attempts++;
 
-    $baseName = $productNames[array_rand($productNames)];
-    $adjective = $adjectives[array_rand($adjectives)];
-    $version = $versions[array_rand($versions)];
-    $suffix = rand(100, 9999);
-    $name = "{$baseName} {$adjective} {$version} {$suffix}";
+    // Pick a random category from available categories
+    $category = $categories[array_rand($categories)];
+    $categoryName = $category['name'];
+    $categoryId = $category['id'];
+
+    // Get clothing type based on category, or use a random one if not found
+    $clothingItems = $clothingTypes[$categoryName] ?? $clothingTypes[array_rand($clothingTypes)];
+    $clothingItem = $clothingItems[array_rand($clothingItems)];
+
+    // Generate realistic product details
+    $brand = $brands[array_rand($brands)];
+    $color = $colors[array_rand($colors)];
+    $material = $materials[array_rand($materials)];
+
+    // Create product name: Brand + Color + Clothing Item
+    $name = "{$brand} {$color} {$clothingItem}";
 
     // Check if name already exists
     if (in_array($name, $existingNames)) {
       continue; // Skip this iteration and try again
     }
 
-    $sku = 'SKU-' . strtoupper(substr(md5($name . time() . $attempts), 0, 8));
+    $sku = 'CLO-' . strtoupper(substr(md5($name . time() . $attempts), 0, 8));
 
     // Check if SKU already exists
     if (in_array($sku, $existingSkus)) {
       continue; // Skip this iteration and try again
     }
 
-    $description = "High-quality {$baseName} designed for professional use.";
-    $price = number_format(rand(10, 5000) + (rand(0, 99) / 100), 2, '.', '');
-    $stock = rand(0, 500);
-    $categoryId = $categories[array_rand($categories)]['id'];
+    $description = "{$material} {$clothingItem} in {$color}. Perfect for {$categoryName} collection.";
+
+    // Realistic clothing prices
+    $priceRanges = [
+      'Shoes' => [40, 250],
+      'Pants' => [30, 150],
+      'Shirts' => [25, 120],
+      'T-Shirts' => [15, 60],
+      'Jackets' => [60, 300],
+      'Coats' => [80, 400],
+      'Dresses' => [40, 200],
+      'Skirts' => [25, 100],
+      'Shorts' => [20, 80],
+      'Jeans' => [40, 150],
+      'Sweaters' => [35, 150],
+      'Hoodies' => [30, 100],
+      'Activewear' => [25, 120],
+      'Underwear' => [10, 40],
+      'Socks' => [5, 25],
+      'Accessories' => [15, 80],
+      'Hats' => [15, 60],
+      'Belts' => [20, 100],
+      'Scarves' => [15, 80],
+      'Gloves' => [15, 70]
+    ];
+
+    $priceRange = $priceRanges[$categoryName] ?? [20, 100];
+    $price = number_format(rand($priceRange[0], $priceRange[1]) + (rand(0, 99) / 100), 2, '.', '');
+    $stock = rand(0, 200);
     $supplierId = $suppliers[array_rand($suppliers)]['id'];
     $status = rand(1, 10) > 2 ? 'active' : 'inactive';
 
@@ -527,10 +572,28 @@ function generateStockMovements($conn, $userId, $count)
     $result = $stockMovementModel->createMovement($userId, $productId, $quantity, $type, $reference, $note);
 
     if ($result['success']) {
+      // Generate random date within the last 7 months (approximately 210 days)
+      // Distribute evenly across the time period
+      $daysAgo = rand(1, 210);
+      $hoursVariation = rand(0, 23);
+      $minutesVariation = rand(0, 59);
+      $secondsVariation = rand(0, 59);
+
+      // Calculate the exact timestamp
+      $randomTimestamp = strtotime("-{$daysAgo} days -{$hoursVariation} hours -{$minutesVariation} minutes -{$secondsVariation} seconds");
+      $randomDate = date('Y-m-d H:i:s', $randomTimestamp);
+
+      // Update the created_at timestamp for this movement
+      $movementId = $result['data']['id'] ?? null;
+      if ($movementId) {
+        $stmt = $conn->prepare("UPDATE stock_movements SET created_at = ? WHERE id = ? AND user_id = ?");
+        $stmt->execute([$randomDate, $movementId, $userId]);
+      }
+
       $successCount++;
       $existingReferences[] = $reference; // Add to existing references to prevent duplicates in this batch
       $typeIcon = $type === 'in' ? '📈' : '📉';
-      $results[] = "{$typeIcon} Movement: {$type} {$quantity} units - {$productName}";
+      $results[] = "{$typeIcon} Movement: {$type} {$quantity} units - {$productName} ({$randomDate})";
 
       // Update product stock for next iteration
       if ($type === 'in') {

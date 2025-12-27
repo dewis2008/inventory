@@ -714,7 +714,7 @@
 
     // Disable button and show loading
     button.disabled = true;
-    button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Refreshing...';
+    button.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Refreshing';
 
     fetch('<?php echo $baseUrl; ?>/products/refresh-shipping-data', {
       method: 'POST',
@@ -848,7 +848,7 @@
 
     // Disable button and show loading
     button.style.pointerEvents = 'none';
-    button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Refreshing...';
+    button.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Refreshing';
 
     fetch('<?php echo $baseUrl; ?>/products/refresh-brands', {
       method: 'POST',

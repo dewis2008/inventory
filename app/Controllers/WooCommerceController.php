@@ -333,7 +333,7 @@ class WooCommerceController extends BaseController
 
       // Update product with WooCommerce sync status if successful
       if ($result['success']) {
-        $this->updateProductWooStatus($input['product_id'], $input['api_id'], $result['woo_id'] ?? null, $product);
+        $this->updateProductWooStatus($input['product_id'], $input['api_id'], $result['woo_id'] ?? null, $product, $result['hash'] ?? null);
 
         // Mark this product as updated from app to prevent webhook processing
         if (!empty($result['woo_id'])) {
@@ -449,7 +449,7 @@ class WooCommerceController extends BaseController
 
         if ($result['success']) {
           $successCount++;
-          $this->updateProductWooStatus($product['id'], $input['api_id'], $result['woo_id'] ?? null, $product);
+          $this->updateProductWooStatus($product['id'], $input['api_id'], $result['woo_id'] ?? null, $product, $result['hash'] ?? null);
 
           // Mark this product as updated from app to prevent webhook processing
           if (!empty($result['woo_id'])) {
@@ -583,7 +583,7 @@ class WooCommerceController extends BaseController
 
         if ($result['success']) {
           $successCount++;
-          $this->updateProductWooStatus($product['id'], $input['api_id'], $result['woo_id'] ?? null, $product);
+          $this->updateProductWooStatus($product['id'], $input['api_id'], $result['woo_id'] ?? null, $product, $result['hash'] ?? null);
 
           // Mark this product as updated from app to prevent webhook processing
           if (!empty($result['woo_id'])) {
@@ -725,7 +725,7 @@ class WooCommerceController extends BaseController
 
         if ($result['success']) {
           $successCount++;
-          $this->updateProductWooStatus($productId, $input['api_id'], $result['woo_id'] ?? null, $product);
+          $this->updateProductWooStatus($productId, $input['api_id'], $result['woo_id'] ?? null, $product, $result['hash'] ?? null);
 
           // Mark this product as updated from app to prevent webhook processing
           if (!empty($result['woo_id'])) {
@@ -1662,16 +1662,23 @@ class WooCommerceController extends BaseController
   /**
    * Update product WooCommerce sync status
    */
-  private function updateProductWooStatus($productId, $apiId, $wooId = null, $product = null)
+  private function updateProductWooStatus($productId, $apiId, $wooId = null, $product = null, $hash = null)
   {
     try {
       // Store WooCommerce sync info in settings
       $settingKey = "woo_sync_{$productId}";
-      $settingValue = json_encode([
+      $syncData = [
         'api_id' => $apiId,
         'woo_id' => $wooId,
         'synced_at' => date('Y-m-d H:i:s')
-      ]);
+      ];
+
+      // Store hash if provided (for change detection)
+      if ($hash !== null) {
+        $syncData['hash'] = $hash;
+      }
+
+      $settingValue = json_encode($syncData);
 
       $sql = "INSERT INTO settings (setting_key, setting_value, data_type, user_id)
               VALUES (?, ?, 'json', ?)

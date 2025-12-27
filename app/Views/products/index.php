@@ -636,8 +636,8 @@ require_once __DIR__ . '/../layouts/header.php';
     </div>
     <div class="modal-body" id="product-details-content">
       <div class="loading-spinner">
-        <i class="fas fa-spinner fa-spin"></i>
-        <p>Loading product details...</p>
+        <i class="fas fa-circle-notch fa-spin" style="color: #3498db;"></i>
+        <p>Loading product details</p>
       </div>
     </div>
   </div>
@@ -1149,8 +1149,8 @@ require_once __DIR__ . '/../layouts/header.php';
         // Show loading state
         modalContent.innerHTML = `
           <div class="loading-spinner">
-            <i class="fas fa-spinner fa-spin"></i>
-            <p>Loading product details...</p>
+            <i class="fas fa-circle-notch fa-spin" style="color: #3498db;"></i>
+            <p>Loading product details</p>
           </div>
         `;
 
@@ -1480,10 +1480,10 @@ require_once __DIR__ . '/../layouts/header.php';
     })();
 
     // Helper: Show loading notification
-    function showWooLoading(message = 'Syncing...') {
+    function showWooLoading(message = 'Syncing') {
       Swal.fire({
         title: message,
-        html: '<div style="padding: 20px;"><i class="fas fa-spinner fa-spin fa-3x"></i></div>',
+        html: '<div style="padding: 30px;"><i class="fas fa-circle-notch fa-spin fa-3x" style="color: #3498db;"></i></div>',
         showConfirmButton: false,
         allowOutsideClick: false,
         customClass: {
@@ -1533,7 +1533,7 @@ require_once __DIR__ . '/../layouts/header.php';
 
       if (!result.isConfirmed) return;
 
-      showWooLoading('Importing from WooCommerce...<br>This may take a while...');
+      showWooLoading('Importing from WooCommerce');
 
       try {
         const response = await fetch('/inventory/public/woocommerce/import/all', {
@@ -1597,7 +1597,7 @@ require_once __DIR__ . '/../layouts/header.php';
 
       if (!result.isConfirmed) return;
 
-      showWooLoading('Syncing all products to WooCommerce...<br>Please wait...');
+      showWooLoading('Syncing Products to WooCommerce');
 
       try {
         const response = await fetch('/inventory/public/woocommerce/sync/all', {
@@ -1686,7 +1686,7 @@ require_once __DIR__ . '/../layouts/header.php';
 
       if (!result.isConfirmed) return;
 
-      showWooLoading(`Pushing ${selectedIds.length} product(s) to WooCommerce...<br>Please wait...`);
+      showWooLoading(`Syncing ${selectedIds.length} Selected Product${selectedIds.length > 1 ? 's' : ''}`);
 
       try {
         const response = await fetch('/inventory/public/woocommerce/sync/selected', {

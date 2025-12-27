@@ -4,11 +4,13 @@
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/validation.css">
 
 <div class="main">
-  <h1><i class="fas fa-truck"></i> Add New Supplier</h1>
-  <div class="page-subtitle">
-    <i class="fas fa-info-circle"></i>
-    <span>Create a new supplier for your products</span>
+  <div class="header">
+    <div class="header-title">
+      <h1><i class="fas fa-truck"></i> Add New Supplier</h1>
+      <p>Create a new supplier for your products</p>
+    </div>
   </div>
+
   <form action="/inventory/public/suppliers/create" method="POST" enctype="multipart/form-data" onsubmit="return handleFormSubmit(event)" novalidate>
     <h3><i class="fas fa-info-circle"></i> Supplier Information</h3>
     <div class="form-group">

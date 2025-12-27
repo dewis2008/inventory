@@ -85,29 +85,52 @@ class Product
 
       if (isset($filter['stock_status']) && $filter['stock_status'] === 'low') {
         $threshold = $this->getLowStockThreshold($userId);
-        // Use product-specific threshold if set, otherwise use global threshold
-        $sql .= " AND p.stock <= COALESCE(p.low_stock_amount, ?)";
+        // Include products with low stock OR products that have low stock variations
+        $sql .= " AND (p.stock <= COALESCE(p.low_stock_amount, ?)
+                      OR EXISTS (
+                        SELECT 1 FROM product_variations pv
+                        WHERE pv.parent_id = p.id
+                        AND pv.stock_quantity <= COALESCE(pv.low_stock_amount, ?)
+                      ))";
+        $params[] = $threshold;
         $params[] = $threshold;
       }
     }
 
     // Apply sorting
     if ($sort && is_array($sort) && !empty($sort['column']) && !empty($sort['direction'])) {
-      $validColumns = [
-        'name' => 'p.name',
-        'sku' => 'p.sku',
-        'price' => 'p.price',
-        'stock' => 'p.stock',
-        'category' => 'c.name',
-        'supplier' => 's.name',
-        'status' => 'p.status',
-        'created_at' => 'p.created_at'
-      ];
-
-      $column = $validColumns[$sort['column']] ?? 'p.created_at';
       $direction = strtoupper($sort['direction']) === 'ASC' ? 'ASC' : 'DESC';
 
-      $sql .= " ORDER BY {$column} {$direction}";
+      // Special handling for price sorting to include variation prices
+      if ($sort['column'] === 'price') {
+        // Use the minimum price from variations if they exist, otherwise use product price
+        $sql .= " ORDER BY COALESCE(
+                    (SELECT MIN(pv.regular_price)
+                     FROM product_variations pv
+                     WHERE pv.parent_id = p.id),
+                    p.price
+                  ) {$direction}";
+      } elseif ($sort['column'] === 'stock') {
+        // Use the minimum stock from variations if they exist, otherwise use product stock
+        $sql .= " ORDER BY COALESCE(
+                    (SELECT MIN(pv.stock_quantity)
+                     FROM product_variations pv
+                     WHERE pv.parent_id = p.id),
+                    p.stock
+                  ) {$direction}";
+      } else {
+        $validColumns = [
+          'name' => 'p.name',
+          'sku' => 'p.sku',
+          'category' => 'c.name',
+          'supplier' => 's.name',
+          'status' => 'p.status',
+          'created_at' => 'p.created_at'
+        ];
+
+        $column = $validColumns[$sort['column']] ?? 'p.created_at';
+        $sql .= " ORDER BY {$column} {$direction}";
+      }
     } else {
       // Default sorting
       $sql .= " ORDER BY p.created_at DESC";
@@ -926,13 +949,25 @@ class Product
       // Special case: if no filters are enabled, show no results
       if (isset($filter['show_no_filters']) && $filter['show_no_filters']) {
         $sql .= " AND 1=0";  // This will always return no results
-      } elseif (isset($filter['show_active']) || isset($filter['show_inactive'])) {
+      } elseif (
+        isset($filter['show_active']) || isset($filter['show_inactive']) ||
+        isset($filter['show_published']) || isset($filter['show_draft']) || isset($filter['show_pending'])
+      ) {
         $conditions = [];
         if (!empty($filter['show_active'])) {
           $conditions[] = "p.status = 'active'";
         }
         if (!empty($filter['show_inactive'])) {
           $conditions[] = "p.status = 'inactive'";
+        }
+        if (!empty($filter['show_published'])) {
+          $conditions[] = "p.status = 'published'";
+        }
+        if (!empty($filter['show_draft'])) {
+          $conditions[] = "p.status = 'draft'";
+        }
+        if (!empty($filter['show_pending'])) {
+          $conditions[] = "p.status = 'pending'";
         }
         if ($conditions) {
           $sql .= " AND (" . implode(" OR ", $conditions) . ")";
@@ -942,8 +977,14 @@ class Product
       // Apply stock filter
       if (isset($filter['stock_status']) && $filter['stock_status'] === 'low') {
         $threshold = $this->getLowStockThreshold($userId);
-        // Use product-specific threshold if set, otherwise use global threshold
-        $sql .= " AND p.stock <= COALESCE(p.low_stock_amount, ?)";
+        // Include products with low stock OR products that have low stock variations
+        $sql .= " AND (p.stock <= COALESCE(p.low_stock_amount, ?)
+                      OR EXISTS (
+                        SELECT 1 FROM product_variations pv
+                        WHERE pv.parent_id = p.id
+                        AND pv.stock_quantity <= COALESCE(pv.low_stock_amount, ?)
+                      ))";
+        $params[] = $threshold;
         $params[] = $threshold;
       }
     }

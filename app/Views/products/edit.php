@@ -760,7 +760,7 @@
 
     // Disable button and show loading
     button.disabled = true;
-    button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Refreshing...';
+    button.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Refreshing';
 
     fetch('<?php echo $baseUrl; ?>/products/refresh-shipping-data', {
       method: 'POST',
@@ -894,7 +894,7 @@
 
     // Disable button and show loading
     button.style.pointerEvents = 'none';
-    button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Refreshing...';
+    button.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Refreshing';
 
     fetch('<?php echo $baseUrl; ?>/products/refresh-brands', {
       method: 'POST',
@@ -1291,8 +1291,8 @@
     sessionStorage.removeItem('suppressNextAlert');
 
     Swal.fire({
-      title: 'Updating Product...',
-      html: '<div style="padding: 20px;"><i class="fas fa-spinner fa-spin fa-3x"></i></div>',
+      title: 'Updating Product',
+      html: '<div style="padding: 30px;"><i class="fas fa-circle-notch fa-spin fa-3x" style="color: #3498db;"></i></div>',
       showConfirmButton: false,
       allowOutsideClick: false,
       allowEscapeKey: false

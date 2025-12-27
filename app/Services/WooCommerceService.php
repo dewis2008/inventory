@@ -349,6 +349,63 @@ class WooCommerceService
   }
 
   /**
+   * Generate hash of product data for change detection
+   * Only includes fields that are synced to WooCommerce
+   */
+  private function generateProductHash($product, $category = null)
+  {
+    // Create array of all syncable fields
+    $syncFields = [
+      'name' => $product['name'] ?? '',
+      'sku' => $product['sku'] ?? '',
+      'description' => strip_tags($product['description'] ?? ''),
+      'short_description' => strip_tags($product['short_description'] ?? ''),
+      'price' => (string)($product['price'] ?? ''),
+      'stock' => (int)($product['stock'] ?? 0),
+      'stock_status' => $product['woo_stock_status'] ?? $product['stock_status'] ?? 'instock',
+      'backorders' => $product['backorders'] ?? 'no',
+      'status' => $product['status'] ?? 'active',
+      'product_type' => $product['product_type'] ?? 'simple',
+      'featured' => !empty($product['featured']),
+      'tax_status' => $product['tax_status'] ?? 'taxable',
+      'tax_class' => $product['tax_class'] ?? '',
+      'reviews_allowed' => !empty($product['reviews_allowed']),
+      'sold_individually' => !empty($product['sold_individually']),
+      'currency' => $product['currency'] ?? '',
+      'sale_price' => $product['sale_price'] ?? '',
+      'sale_date_from' => $product['sale_date_from'] ?? '',
+      'sale_date_to' => $product['sale_date_to'] ?? '',
+      'low_stock_amount' => $product['low_stock_amount'] ?? '',
+      'weight' => $product['weight'] ?? '',
+      'length' => $product['length'] ?? '',
+      'width' => $product['width'] ?? '',
+      'height' => $product['height'] ?? '',
+      'shipping_class' => $product['shipping_class'] ?? '',
+      'purchase_note' => $product['purchase_note'] ?? '',
+      'tags' => $product['tags'] ?? '',
+      'brand' => $product['brand'] ?? '',
+      'image' => $product['image'] ?? '',
+      'gallery_images' => $product['gallery_images'] ?? '',
+      'category' => $category ? $category['name'] : '',
+      'updated_at' => $product['updated_at'] ?? ''
+    ];
+
+    // Include attributes if available
+    if ($this->attributeModel && !empty($product['id'])) {
+      try {
+        $userId = $product['user_id'] ?? null;
+        $attributes = $this->attributeModel->getProductAttributes($product['id'], $userId);
+        $syncFields['attributes'] = json_encode($attributes);
+      } catch (Exception $e) {
+        $syncFields['attributes'] = '';
+      }
+    }
+
+    // Generate MD5 hash of serialized fields
+    return md5(json_encode($syncFields));
+  }
+
+  /**
    * Sync a product to WooCommerce
    */
   public function syncProduct($product, $category = null, $wooId = null)
@@ -362,6 +419,46 @@ class WooCommerceService
           'success' => false,
           'message' => 'Validation failed: ' . $validation['message']
         ];
+      }
+
+      // OPTIMIZATION: Check if product needs syncing EARLY (before building payload or API calls)
+      // This saves time by skipping unchanged products immediately
+      if (!empty($product['id']) && $this->conn) {
+        $currentHash = $this->generateProductHash($product, $category);
+
+        // Get last sync info from settings
+        try {
+          $userId = $product['user_id'] ?? null;
+          if ($userId) {
+            $sql = "SELECT setting_value FROM settings WHERE setting_key = ? AND user_id = ?";
+            $stmt = $this->conn->prepare($sql);
+            $stmt->execute(["woo_sync_{$product['id']}", $userId]);
+            $result = $stmt->fetch(\PDO::FETCH_ASSOC);
+
+            if ($result) {
+              $syncData = json_decode($result['setting_value'], true);
+              $lastHash = $syncData['hash'] ?? null;
+              $lastWooId = $syncData['woo_id'] ?? null;
+
+              // If hash matches AND we have a WooCommerce ID, product hasn't changed - skip sync
+              if ($lastHash === $currentHash && $lastWooId) {
+                error_log("⚡ SKIP SYNC - Product '{$product['name']}' (ID: {$product['id']}) unchanged since last sync");
+                return [
+                  'success' => true,
+                  'message' => 'Product unchanged, sync skipped',
+                  'woo_id' => $lastWooId,
+                  'action' => 'skipped',
+                  'hash' => $currentHash
+                ];
+              } elseif ($lastHash !== $currentHash) {
+                error_log("🔄 SYNC NEEDED - Product '{$product['name']}' (ID: {$product['id']}) has changes (hash mismatch)");
+              }
+            }
+          }
+        } catch (Exception $e) {
+          error_log("Warning: Could not check sync hash early: " . $e->getMessage());
+          // Continue with sync if hash check fails
+        }
       }
 
       // Get stock status
@@ -631,11 +728,15 @@ class WooCommerceService
           $this->syncProductVariations($product['id'], $targetWooId);
         }
 
+        // Generate and return hash for change detection
+        $currentHash = $this->generateProductHash($product, $category);
+
         return [
           'success' => true,
           'message' => 'Product updated in WooCommerce',
           'woo_id' => $targetWooId,
-          'action' => 'updated'
+          'action' => 'updated',
+          'hash' => $currentHash
         ];
       } else {
         // Create new product
@@ -660,11 +761,15 @@ class WooCommerceService
           $this->syncProductVariations($product['id'], $wooId);
         }
 
+        // Generate and return hash for change detection
+        $currentHash = $this->generateProductHash($product, $category);
+
         return [
           'success' => true,
           'message' => 'Product created in WooCommerce',
           'woo_id' => $wooId,
-          'action' => 'created'
+          'action' => 'created',
+          'hash' => $currentHash
         ];
       }
     } catch (\Automattic\WooCommerce\HttpClient\HttpClientException $e) {

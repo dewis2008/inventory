@@ -4,11 +4,13 @@
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/validation.css">
 
 <div class="main">
-  <h1><i class="fas fa-folder"></i> Add New Category</h1>
-  <div class="page-subtitle">
-    <i class="fas fa-info-circle"></i>
-    <span>Create a new category to organize your products</span>
+  <div class="header">
+    <div class="header-title">
+      <h1><i class="fas fa-folder"></i> Add New Category</h1>
+      <p>Create a new category to organize your products</p>
+    </div>
   </div>
+
   <form method="POST" action="/inventory/public/categories/create" enctype="multipart/form-data" onsubmit="return handleFormSubmit(event)" novalidate>
     <h3><i class="fas fa-info-circle"></i> Category Information</h3>
     <div class="form-group">

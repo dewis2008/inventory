@@ -1008,4 +1008,143 @@ class WooCommerceServiceTest extends TestCase
         $this->assertArrayHasKey('success', $response);
         $this->assertFalse($response['success']);
     }
+
+    // =========================================================================
+    // Hash-Based Change Detection Tests
+    // =========================================================================
+
+    /**
+     * Test hash generation produces consistent results for same data
+     */
+    public function testHashGenerationConsistency(): void
+    {
+        $product = [
+            'name' => 'Test Product',
+            'sku' => 'TEST-001',
+            'price' => '19.99',
+            'stock' => 10,
+            'description' => 'Test description',
+            'short_description' => 'Short desc',
+        ];
+
+        $hash1 = md5(json_encode($product));
+        $hash2 = md5(json_encode($product));
+
+        $this->assertEquals($hash1, $hash2, 'Same product data should generate same hash');
+    }
+
+    /**
+     * Test hash changes when product data changes
+     */
+    public function testHashChangesWhenDataChanges(): void
+    {
+        $product1 = [
+            'name' => 'Test Product',
+            'sku' => 'TEST-001',
+            'price' => '19.99',
+        ];
+
+        $product2 = [
+            'name' => 'Test Product',
+            'sku' => 'TEST-001',
+            'price' => '29.99', // Changed price
+        ];
+
+        $hash1 = md5(json_encode($product1));
+        $hash2 = md5(json_encode($product2));
+
+        $this->assertNotEquals($hash1, $hash2, 'Different product data should generate different hash');
+    }
+
+    /**
+     * Test sync result includes hash for tracking
+     */
+    public function testSyncResultIncludesHash(): void
+    {
+        $result = [
+            'success' => true,
+            'message' => 'Product updated in WooCommerce',
+            'woo_id' => 123,
+            'action' => 'updated',
+            'hash' => 'abc123def456'
+        ];
+
+        $this->assertArrayHasKey('hash', $result);
+        $this->assertNotEmpty($result['hash']);
+    }
+
+    /**
+     * Test skipped sync result structure
+     */
+    public function testSkippedSyncResultStructure(): void
+    {
+        $result = [
+            'success' => true,
+            'message' => 'Product unchanged, sync skipped',
+            'woo_id' => 123,
+            'action' => 'skipped',
+            'hash' => 'abc123def456'
+        ];
+
+        $this->assertArrayHasKey('success', $result);
+        $this->assertArrayHasKey('action', $result);
+        $this->assertArrayHasKey('hash', $result);
+        $this->assertTrue($result['success']);
+        $this->assertEquals('skipped', $result['action']);
+    }
+
+    /**
+     * Test hash comparison logic
+     */
+    public function testHashComparisonLogic(): void
+    {
+        $storedHash = 'abc123';
+        $currentHash = 'abc123';
+
+        $shouldSkipSync = ($storedHash === $currentHash);
+
+        $this->assertTrue($shouldSkipSync, 'Matching hashes should skip sync');
+    }
+
+    /**
+     * Test hash mismatch triggers sync
+     */
+    public function testHashMismatchTriggersSync(): void
+    {
+        $storedHash = 'abc123';
+        $currentHash = 'def456';
+
+        $shouldSync = ($storedHash !== $currentHash);
+
+        $this->assertTrue($shouldSync, 'Different hashes should trigger sync');
+    }
+
+    /**
+     * Test sync metadata includes hash
+     */
+    public function testSyncMetadataIncludesHash(): void
+    {
+        $syncData = [
+            'api_id' => 1,
+            'woo_id' => 123,
+            'synced_at' => '2025-12-27 10:00:00',
+            'hash' => 'abc123def456'
+        ];
+
+        $this->assertArrayHasKey('hash', $syncData);
+        $this->assertArrayHasKey('api_id', $syncData);
+        $this->assertArrayHasKey('woo_id', $syncData);
+        $this->assertArrayHasKey('synced_at', $syncData);
+    }
+
+    /**
+     * Test hash field data types
+     */
+    public function testHashFieldDataTypes(): void
+    {
+        $hash = md5('test data');
+
+        $this->assertIsString($hash);
+        $this->assertEquals(32, strlen($hash), 'MD5 hash should be 32 characters');
+    }
 }

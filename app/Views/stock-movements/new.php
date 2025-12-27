@@ -4,10 +4,11 @@
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/validation.css">
 
 <div class="main">
-  <h1><i class="fas fa-exchange-alt"></i> New Stock Movement</h1>
-  <div class="page-subtitle">
-    <i class="fas fa-info-circle"></i>
-    <span>Record a new inventory movement (stock in/out)</span>
+  <div class="header">
+    <div class="header-title">
+      <h1><i class="fas fa-exchange-alt"></i> New Stock Movement</h1>
+      <p>Record a new inventory movement (stock in/out)</p>
+    </div>
   </div>
 
   <form method="POST" action="/inventory/public/stock-movements/create" class="standard-form" onsubmit="return handleFormSubmit(event)" novalidate>

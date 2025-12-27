@@ -48,25 +48,28 @@ class Dashboard
     $period = new DatePeriod(
       $start,
       new DateInterval('P1M'),
-      $end
+      $end->modify('+1 day') // Include current month
     );
 
-    // Initialize all months with zero
+    // Initialize all months with zero, maintaining order by yearMonth
     $monthData = [];
     foreach ($period as $date) {
+      $yearMonth = $date->format('Y-m');
       $month = $date->format('M');
-      $monthData[$month] = 0;
+      $monthData[$yearMonth] = ['month' => $month, 'total' => 0];
     }
 
     // Fill in actual data
     foreach ($result as $row) {
-      $monthData[$row['month']] = intval($row['total']);
+      if (isset($monthData[$row['yearMonth']])) {
+        $monthData[$row['yearMonth']]['total'] = intval($row['total']);
+      }
     }
 
     // Maintain chronological order
-    foreach ($monthData as $month => $total) {
-      $salesData['labels'][] = $month;
-      $salesData['data'][] = $total;
+    foreach ($monthData as $data) {
+      $salesData['labels'][] = $data['month'];
+      $salesData['data'][] = $data['total'];
     }
 
     return $salesData;
@@ -98,7 +101,7 @@ class Dashboard
     // Get threshold from settings
     $threshold = $this->getLowStockThreshold($userId);
 
-    // Use product-specific threshold if set, otherwise use global threshold
+    // Count low stock simple/variable products
     $query = "SELECT COUNT(*) as count
              FROM products p
              WHERE p.stock <= COALESCE(p.low_stock_amount, ?) AND p.user_id = ?";
@@ -107,8 +110,22 @@ class Dashboard
     $stmt->bindValue(1, $threshold, PDO::PARAM_INT);
     $stmt->bindValue(2, $userId, PDO::PARAM_INT);
     $stmt->execute();
+    $productCount = $stmt->fetch(PDO::FETCH_ASSOC)['count'];
 
-    return $stmt->fetch(PDO::FETCH_ASSOC)['count'];
+    // Count low stock variations
+    $variationQuery = "SELECT COUNT(*) as count
+                       FROM product_variations pv
+                       JOIN products p ON pv.parent_id = p.id
+                       WHERE pv.stock_quantity <= COALESCE(pv.low_stock_amount, ?)
+                       AND p.user_id = ?";
+
+    $stmt = $this->conn->prepare($variationQuery);
+    $stmt->bindValue(1, $threshold, PDO::PARAM_INT);
+    $stmt->bindValue(2, $userId, PDO::PARAM_INT);
+    $stmt->execute();
+    $variationCount = $stmt->fetch(PDO::FETCH_ASSOC)['count'];
+
+    return $productCount + $variationCount;
   }
 
   /**
