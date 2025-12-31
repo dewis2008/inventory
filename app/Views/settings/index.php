@@ -158,6 +158,10 @@ $avatarUrl = !empty($currentUser['avatar']) ? $currentUser['avatar'] : $baseUrl 
 
         <!-- Confirmation Form -->
         <form id="deleteAccountForm" method="POST" action="/inventory/public/account/delete">
+          <?php
+          require_once __DIR__ . '/../../Middleware/CsrfMiddleware.php';
+          echo \App\Middleware\CsrfMiddleware::getTokenField();
+          ?>
           <div class="delete-modal-section">
             <h4><i class="fas fa-shield-alt"></i> Confirm deletion</h4>
 

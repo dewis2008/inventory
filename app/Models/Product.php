@@ -686,6 +686,26 @@ class Product
         $stmt->execute(["woo_sync_{$id}", $userId]);
       }
 
+      // Delete product variations (this will also delete variation images)
+      $attributeModel = new ProductAttribute($this->conn);
+      $attributeModel->deleteProductVariations($id);
+      $attributeModel->deleteProductAttributes($id);
+
+      // Delete product images from filesystem
+      if (!empty($product['image'])) {
+        $this->imageUploader->delete($product['image']);
+      }
+
+      // Delete gallery images from filesystem
+      if (!empty($product['gallery_images'])) {
+        $galleryImages = json_decode($product['gallery_images'], true);
+        if (is_array($galleryImages)) {
+          foreach ($galleryImages as $galleryImage) {
+            $this->imageUploader->delete($galleryImage);
+          }
+        }
+      }
+
       // Delete related stock movements first
       $sql = "DELETE FROM stock_movements WHERE product_id = ? AND user_id = ?";
       $params = [$id, $userId];
@@ -732,8 +752,8 @@ class Product
 
       $placeholders = str_repeat('?,', count($ids) - 1) . '?';
 
-      // First, fetch the product details before deletion for activity logging
-      $sql = "SELECT id, name FROM products WHERE id IN ($placeholders) AND user_id = ?";
+      // First, fetch the product details before deletion for activity logging and image deletion
+      $sql = "SELECT id, name, image, gallery_images FROM products WHERE id IN ($placeholders) AND user_id = ?";
       $params = array_merge($ids, [$userId]);
 
       $stmt = $this->conn->prepare($sql);
@@ -799,6 +819,31 @@ class Product
           $sql = "DELETE FROM settings WHERE setting_key = ? AND user_id = ?";
           $stmt = $this->conn->prepare($sql);
           $stmt->execute(["woo_sync_{$productId}", $userId]);
+        }
+      }
+
+      // Delete product variations and attributes (this will also delete variation images)
+      $attributeModel = new ProductAttribute($this->conn);
+      foreach ($ids as $productId) {
+        $attributeModel->deleteProductVariations($productId);
+        $attributeModel->deleteProductAttributes($productId);
+      }
+
+      // Delete product images from filesystem
+      foreach ($productsToDelete as $productToDelete) {
+        // Delete main image
+        if (!empty($productToDelete['image'])) {
+          $this->imageUploader->delete($productToDelete['image']);
+        }
+
+        // Delete gallery images
+        if (!empty($productToDelete['gallery_images'])) {
+          $galleryImages = json_decode($productToDelete['gallery_images'], true);
+          if (is_array($galleryImages)) {
+            foreach ($galleryImages as $galleryImage) {
+              $this->imageUploader->delete($galleryImage);
+            }
+          }
         }
       }
 

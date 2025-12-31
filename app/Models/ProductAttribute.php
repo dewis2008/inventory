@@ -419,8 +419,27 @@ class ProductAttribute
    */
   public function deleteProductVariations($productId)
   {
-    $sql = "DELETE pv FROM product_variations pv 
-            INNER JOIN products p ON pv.parent_id = p.id 
+    // First, get all variations to delete their images
+    $selectSql = "SELECT pv.image FROM product_variations pv
+                  INNER JOIN products p ON pv.parent_id = p.id
+                  WHERE pv.parent_id = ? AND p.user_id = (SELECT user_id FROM products WHERE id = ?)";
+    $selectStmt = $this->conn->prepare($selectSql);
+    $selectStmt->execute([$productId, $productId]);
+    $variations = $selectStmt->fetchAll(PDO::FETCH_ASSOC);
+
+    // Delete variation images from filesystem
+    if (!empty($variations)) {
+      $imageUploader = new \App\Helpers\ImageUploader('products');
+      foreach ($variations as $variation) {
+        if (!empty($variation['image'])) {
+          $imageUploader->delete($variation['image']);
+        }
+      }
+    }
+
+    // Now delete the variation records
+    $sql = "DELETE pv FROM product_variations pv
+            INNER JOIN products p ON pv.parent_id = p.id
             WHERE pv.parent_id = ? AND p.user_id = (SELECT user_id FROM products WHERE id = ?)";
     $stmt = $this->conn->prepare($sql);
     return $stmt->execute([$productId, $productId]);
