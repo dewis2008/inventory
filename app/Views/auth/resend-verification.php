@@ -73,6 +73,11 @@
         <?php endif; ?>
 
         <form method="POST" action="/inventory/public/resend-verification" id="resendVerificationForm">
+          <?php
+          require_once __DIR__ . '/../../../vendor/autoload.php';
+          require_once __DIR__ . '/../../Middleware/CsrfMiddleware.php';
+          echo \App\Middleware\CsrfMiddleware::getTokenField();
+          ?>
           <div class="form-group">
             <label for="email">Email Address</label>
             <div class="input-group">

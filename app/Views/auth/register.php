@@ -68,6 +68,11 @@
         <?php endif; ?>
 
         <form method="POST" action="/inventory/public/register" id="registerForm">
+          <?php
+          require_once __DIR__ . '/../../../vendor/autoload.php';
+          require_once __DIR__ . '/../../Middleware/CsrfMiddleware.php';
+          echo \App\Middleware\CsrfMiddleware::getTokenField();
+          ?>
           <div class="row">
             <div class="col-md-6">
               <div class="form-group">

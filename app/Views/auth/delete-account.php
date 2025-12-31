@@ -243,6 +243,11 @@
       </div>
 
       <form method="POST" action="/inventory/public/account/delete" id="deleteForm">
+        <?php
+        require_once __DIR__ . '/../../../vendor/autoload.php';
+          require_once __DIR__ . '/../../Middleware/CsrfMiddleware.php';
+        echo \App\Middleware\CsrfMiddleware::getTokenField();
+        ?>
         <div class="form-group">
           <label for="confirmation" class="form-label">
             <i class="fas fa-keyboard me-2"></i>Type <span class="danger-text">"DELETE"</span> to confirm

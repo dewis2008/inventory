@@ -536,6 +536,161 @@ class ProductAttribute
   }
 
   /**
+   * Batch fetch variations for multiple products
+   * Solves N+1 query problem by fetching all variations in one query
+   *
+   * @param array $productIds Array of product IDs
+   * @return array Associative array with product_id as key and variations array as value
+   */
+  public function getBatchProductVariations($productIds)
+  {
+    if (empty($productIds)) {
+      return [];
+    }
+
+    try {
+      // Build IN clause
+      $placeholders = str_repeat('?,', count($productIds) - 1) . '?';
+
+      $sql = "SELECT pv.*, pv.parent_id as product_id
+              FROM product_variations pv
+              WHERE pv.parent_id IN ($placeholders)
+              ORDER BY pv.parent_id, pv.id";
+
+      $stmt = $this->conn->prepare($sql);
+      $stmt->execute($productIds);
+      $allVariations = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+      // Batch fetch attributes for all variations
+      $variationIds = array_column($allVariations, 'id');
+      $variationAttributes = [];
+
+      if (!empty($variationIds)) {
+        $attrPlaceholders = str_repeat('?,', count($variationIds) - 1) . '?';
+        $attrSql = "SELECT pvav.variation_id, pvav.attribute_id, pvav.value, pa.name as attribute_name
+                    FROM product_variation_attribute_values pvav
+                    JOIN product_attributes pa ON pvav.attribute_id = pa.id
+                    WHERE pvav.variation_id IN ($attrPlaceholders)";
+
+        $attrStmt = $this->conn->prepare($attrSql);
+        $attrStmt->execute($variationIds);
+        $attributes = $attrStmt->fetchAll(PDO::FETCH_ASSOC);
+
+        // Group attributes by variation ID
+        foreach ($attributes as $attr) {
+          $variationAttributes[$attr['variation_id']][] = $attr;
+        }
+      }
+
+      // Group variations by product ID and add attributes
+      $productVariations = [];
+      foreach ($allVariations as $variation) {
+        $productId = $variation['product_id'];
+        $variationId = $variation['id'];
+
+        // Add attributes to this variation
+        $variation['attributes'] = $variationAttributes[$variationId] ?? [];
+
+        if (!isset($productVariations[$productId])) {
+          $productVariations[$productId] = [];
+        }
+        $productVariations[$productId][] = $variation;
+      }
+
+      // Fill in empty arrays for products without variations
+      foreach ($productIds as $productId) {
+        if (!isset($productVariations[$productId])) {
+          $productVariations[$productId] = [];
+        }
+      }
+
+      return $productVariations;
+    } catch (Exception $e) {
+      error_log("Error fetching batch product variations: " . $e->getMessage());
+      return array_fill_keys($productIds, []);
+    }
+  }
+
+  /**
+   * Batch fetch variation info for multiple products
+   * Solves N+1 query problem
+   *
+   * @param array $products Array of products with 'id' and 'sku' keys
+   * @param int $userId User ID
+   * @return array Associative array with product_id as key and variation info as value
+   */
+  public function getBatchVariationInfo($products, $userId)
+  {
+    if (empty($products)) {
+      return [];
+    }
+
+    try {
+      $productIds = array_column($products, 'id');
+      $skus = array_column($products, 'sku');
+
+      // Build query to find all variation info in one go
+      $placeholders = str_repeat('?,', count($productIds) - 1) . '?';
+
+      $sql = "SELECT
+                pv.id as variation_id,
+                pv.parent_id as parent_product_id,
+                pv.sku as variation_sku,
+                p.id as product_id,
+                p.sku as product_sku,
+                'is_variation' as type
+              FROM product_variations pv
+              JOIN products p ON p.sku = pv.sku
+              WHERE p.id IN ($placeholders) AND p.user_id = ?
+
+              UNION
+
+              SELECT
+                NULL as variation_id,
+                p.id as parent_product_id,
+                NULL as variation_sku,
+                p.id as product_id,
+                p.sku as product_sku,
+                'is_parent' as type
+              FROM products p
+              WHERE p.id IN ($placeholders)
+                AND p.user_id = ?
+                AND p.product_type = 'variable'";
+
+      $params = array_merge($productIds, [$userId], $productIds, [$userId]);
+      $stmt = $this->conn->prepare($sql);
+      $stmt->execute($params);
+      $results = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+      // Map results to product IDs
+      $variationInfo = [];
+      foreach ($results as $row) {
+        $productId = $row['product_id'];
+
+        if ($row['type'] === 'is_variation') {
+          $variationInfo[$productId] = [
+            'parent_product_id' => $row['parent_product_id'],
+            'variation_id' => $row['variation_id'],
+            'is_variation' => true
+          ];
+        } elseif ($row['type'] === 'is_parent') {
+          // Only set if not already set as variation
+          if (!isset($variationInfo[$productId])) {
+            $variationInfo[$productId] = [
+              'is_parent' => true
+            ];
+          }
+        }
+      }
+
+      return $variationInfo;
+    } catch (Exception $e) {
+      error_log("Error fetching batch variation info: " . $e->getMessage());
+      return [];
+    }
+  }
+
+  /**
    * Get variation by WooCommerce variation ID
    */
   public function getVariationByWooCommerceId($woocommerceVariationId, $parentId = null)

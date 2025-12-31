@@ -70,7 +70,12 @@ class Category
       $column = $validColumns[$sort['column']] ?? 'c.created_at';
       $direction = strtoupper($sort['direction']) === 'ASC' ? 'ASC' : 'DESC';
 
-      $sql .= " ORDER BY {$column} {$direction}";
+      // Build ORDER BY clause without string interpolation
+      if ($direction === 'ASC') {
+        $sql .= " ORDER BY " . $column . " ASC";
+      } else {
+        $sql .= " ORDER BY " . $column . " DESC";
+      }
     } else {
       $sql .= " ORDER BY c.name ASC";
     }

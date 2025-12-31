@@ -87,40 +87,82 @@ class ProductController extends BaseController
       $sort
     );
 
-    // Add WooCommerce sync status to each product
-    foreach ($products as &$product) {
-      $product['woo_synced'] = $this->productModel->isWooSynced($userId, $product['id']);
-      $product['woo_sync_info'] = $this->productModel->getWooSyncStatus($userId, $product['id']);
+    // PERFORMANCE OPTIMIZATION: Batch fetch all related data to avoid N+1 queries
+    if (!empty($products)) {
+      $productIds = array_column($products, 'id');
 
-      // Fetch variations if product is variable
-      if (isset($product['product_type']) && $product['product_type'] === 'variable') {
-        $product['variations'] = $this->attributeModel->getProductVariations($product['id']);
-      }
+      // Batch fetch WooCommerce sync statuses (1 query instead of N)
+      $wooSyncStatuses = $this->productModel->getBatchWooSyncStatus($userId, $productIds);
 
-      // Check if this product is a variation and adjust display
-      $variationInfo = $this->attributeModel->getVariationInfoByProduct($product['id'], $product['sku'], $userId);
-      if ($variationInfo && !isset($variationInfo['is_parent'])) {
-        $product['status'] = 'published';
-        // Get parent product's category
-        $parentProduct = $this->productModel->getProductById($userId, $variationInfo['parent_product_id']);
-        if ($parentProduct && !empty($parentProduct['category_id'])) {
-          $parentCategory = $this->categoryModel->getCategoryById($userId, $parentProduct['category_id']);
-          if ($parentCategory) {
-            $product['category_name'] = $parentCategory['name'];
-          }
-        }
+      // Batch fetch variations for variable products (1 query instead of N)
+      $allVariations = $this->attributeModel->getBatchProductVariations($productIds);
 
-        // Inherit supplier from parent product
-        if ($parentProduct && !empty($parentProduct['supplier_id'])) {
-          $parentSupplier = $this->supplierModel->getSupplierById($userId, $parentProduct['supplier_id']);
-          if ($parentSupplier) {
-            $product['supplier_name'] = $parentSupplier['name'];
-            $product['supplier_id'] = $parentProduct['supplier_id'];
-          }
+      // Batch fetch variation info (1 query instead of N)
+      $allVariationInfo = $this->attributeModel->getBatchVariationInfo($products, $userId);
+
+      // Collect parent product IDs that need to be fetched
+      $parentProductIds = [];
+      foreach ($allVariationInfo as $productId => $varInfo) {
+        if (isset($varInfo['parent_product_id']) && $varInfo['parent_product_id']) {
+          $parentProductIds[] = $varInfo['parent_product_id'];
         }
       }
+
+      // Batch fetch parent products if needed
+      $parentProducts = [];
+      if (!empty($parentProductIds)) {
+        $parentProductIds = array_unique($parentProductIds);
+        foreach ($parentProductIds as $parentId) {
+          $parentProduct = $this->productModel->getProductById($userId, $parentId);
+          if ($parentProduct) {
+            $parentProducts[$parentId] = $parentProduct;
+          }
+        }
+      }
+
+      // Now apply the data to each product
+      foreach ($products as &$product) {
+        $productId = $product['id'];
+
+        // Add WooCommerce sync status
+        $product['woo_sync_info'] = $wooSyncStatuses[$productId] ?? null;
+        $product['woo_synced'] = $product['woo_sync_info'] !== null;
+
+        // Add variations if product is variable
+        if (isset($product['product_type']) && $product['product_type'] === 'variable') {
+          $product['variations'] = $allVariations[$productId] ?? [];
+        }
+
+        // Check if this product is a variation and adjust display
+        $variationInfo = $allVariationInfo[$productId] ?? null;
+        if ($variationInfo && !isset($variationInfo['is_parent'])) {
+          $product['status'] = 'published';
+
+          // Get parent product's category
+          $parentProductId = $variationInfo['parent_product_id'] ?? null;
+          if ($parentProductId && isset($parentProducts[$parentProductId])) {
+            $parentProduct = $parentProducts[$parentProductId];
+
+            if (!empty($parentProduct['category_id'])) {
+              $parentCategory = $this->categoryModel->getCategoryById($userId, $parentProduct['category_id']);
+              if ($parentCategory) {
+                $product['category_name'] = $parentCategory['name'];
+              }
+            }
+
+            // Inherit supplier from parent product
+            if (!empty($parentProduct['supplier_id'])) {
+              $parentSupplier = $this->supplierModel->getSupplierById($userId, $parentProduct['supplier_id']);
+              if ($parentSupplier) {
+                $product['supplier_name'] = $parentSupplier['name'];
+                $product['supplier_id'] = $parentProduct['supplier_id'];
+              }
+            }
+          }
+        }
+      }
+      unset($product); // Break the reference
     }
-    unset($product); // Break the reference
 
     // Get categories and suppliers for dropdowns
     $categories = $this->categoryModel->getAllCategories($userId);

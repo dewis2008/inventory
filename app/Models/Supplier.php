@@ -53,7 +53,12 @@ class Supplier
     $column = $validColumns[$sortColumn] ?? 's.name';
     $direction = strtoupper($sortDirection) === 'DESC' ? 'DESC' : 'ASC';
 
-    $sql .= " ORDER BY {$column} {$direction}";
+    // Build ORDER BY clause without string interpolation
+    if ($direction === 'ASC') {
+      $sql .= " ORDER BY " . $column . " ASC";
+    } else {
+      $sql .= " ORDER BY " . $column . " DESC";
+    }
 
     if ($limit !== null && $offset !== null) {
       $sql .= " LIMIT ? OFFSET ?";
@@ -111,7 +116,12 @@ class Supplier
     $column = $validColumns[$sortColumn] ?? 's.name';
     $direction = strtoupper($sortDirection) === 'DESC' ? 'DESC' : 'ASC';
 
-    $sql .= " ORDER BY {$column} {$direction}";
+    // Build ORDER BY clause without string interpolation
+    if ($direction === 'ASC') {
+      $sql .= " ORDER BY " . $column . " ASC";
+    } else {
+      $sql .= " ORDER BY " . $column . " DESC";
+    }
 
     if ($limit !== null && $offset !== null) {
       $sql .= " LIMIT ? OFFSET ?";

@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use App\Helpers\RateLimiter;
 use App\Helpers\EmailHelper;
+use App\Middleware\CsrfMiddleware;
 use Exception;
 use League\OAuth2\Client\Provider\Google;
 use League\OAuth2\Client\Provider\Facebook;
@@ -125,6 +126,9 @@ class AuthController
       header('Location: /inventory/public/login');
       exit();
     }
+
+    // Validate CSRF token
+    CsrfMiddleware::requireValidToken();
 
     // Get login credentials - email only
     $email = trim($_POST['email'] ?? '');
@@ -259,6 +263,9 @@ class AuthController
       header('Location: /inventory/public/register');
       exit();
     }
+
+    // Validate CSRF token
+    CsrfMiddleware::requireValidToken();
 
     // Sanitize and retrieve form inputs
     $email = trim($_POST['email'] ?? '');
@@ -634,6 +641,9 @@ class AuthController
       header('Location: /inventory/public/login');
       exit();
     }
+
+    // Validate CSRF token
+    CsrfMiddleware::requireValidToken();
 
     $confirmation = $_POST['confirmation'] ?? '';
 
@@ -1074,6 +1084,9 @@ class AuthController
       exit();
     }
 
+    // Validate CSRF token
+    CsrfMiddleware::requireValidToken();
+
     $email = trim($_POST['email'] ?? '');
 
     // Validate input
@@ -1180,6 +1193,9 @@ class AuthController
       header('Location: /inventory/public/reset-password');
       exit();
     }
+
+    // Validate CSRF token
+    CsrfMiddleware::requireValidToken();
 
     $code = trim($_POST['code'] ?? '');
     $password = $_POST['password'] ?? '';
@@ -1509,6 +1525,9 @@ class AuthController
       header('Location: /inventory/public/resend-verification');
       exit();
     }
+
+    // Validate CSRF token
+    CsrfMiddleware::requireValidToken();
 
     $email = trim($_POST['email'] ?? '');
 

@@ -112,6 +112,11 @@
         </div>
 
         <form method="POST" action="/inventory/public/login" id="loginForm" autocomplete="off">
+          <?php
+          require_once __DIR__ . '/../../../vendor/autoload.php';
+          require_once __DIR__ . '/../../Middleware/CsrfMiddleware.php';
+          echo \App\Middleware\CsrfMiddleware::getTokenField();
+          ?>
           <div class="form-group">
             <label for="email">Email</label>
             <div class="input-group">

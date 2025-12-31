@@ -104,20 +104,38 @@ class Product
       // Special handling for price sorting to include variation prices
       if ($sort['column'] === 'price') {
         // Use the minimum price from variations if they exist, otherwise use product price
-        $sql .= " ORDER BY COALESCE(
-                    (SELECT MIN(pv.regular_price)
-                     FROM product_variations pv
-                     WHERE pv.parent_id = p.id),
-                    p.price
-                  ) {$direction}";
+        if ($direction === 'ASC') {
+          $sql .= " ORDER BY COALESCE(
+                      (SELECT MIN(pv.regular_price)
+                       FROM product_variations pv
+                       WHERE pv.parent_id = p.id),
+                      p.price
+                    ) ASC";
+        } else {
+          $sql .= " ORDER BY COALESCE(
+                      (SELECT MIN(pv.regular_price)
+                       FROM product_variations pv
+                       WHERE pv.parent_id = p.id),
+                      p.price
+                    ) DESC";
+        }
       } elseif ($sort['column'] === 'stock') {
         // Use the minimum stock from variations if they exist, otherwise use product stock
-        $sql .= " ORDER BY COALESCE(
-                    (SELECT MIN(pv.stock_quantity)
-                     FROM product_variations pv
-                     WHERE pv.parent_id = p.id),
-                    p.stock
-                  ) {$direction}";
+        if ($direction === 'ASC') {
+          $sql .= " ORDER BY COALESCE(
+                      (SELECT MIN(pv.stock_quantity)
+                       FROM product_variations pv
+                       WHERE pv.parent_id = p.id),
+                      p.stock
+                    ) ASC";
+        } else {
+          $sql .= " ORDER BY COALESCE(
+                      (SELECT MIN(pv.stock_quantity)
+                       FROM product_variations pv
+                       WHERE pv.parent_id = p.id),
+                      p.stock
+                    ) DESC";
+        }
       } else {
         $validColumns = [
           'name' => 'p.name',
@@ -129,7 +147,13 @@ class Product
         ];
 
         $column = $validColumns[$sort['column']] ?? 'p.created_at';
-        $sql .= " ORDER BY {$column} {$direction}";
+
+        // Build ORDER BY clause without string interpolation
+        if ($direction === 'ASC') {
+          $sql .= " ORDER BY " . $column . " ASC";
+        } else {
+          $sql .= " ORDER BY " . $column . " DESC";
+        }
       }
     } else {
       // Default sorting
@@ -909,6 +933,64 @@ class Product
   public function isWooSynced($userId, $productId)
   {
     return $this->getWooSyncStatus($userId, $productId) !== null;
+  }
+
+  /**
+   * Batch fetch WooCommerce sync status for multiple products
+   * Solves N+1 query problem by fetching all sync statuses in one query
+   *
+   * @param int $userId User ID
+   * @param array $productIds Array of product IDs
+   * @return array Associative array with product_id as key and sync status as value
+   */
+  public function getBatchWooSyncStatus($userId, $productIds)
+  {
+    if (empty($productIds)) {
+      return [];
+    }
+
+    try {
+      // Build IN clause with placeholders
+      $placeholders = str_repeat('?,', count($productIds) - 1) . '?';
+
+      // Build the LIKE patterns for each product
+      $likeConditions = [];
+      $params = [$userId];
+
+      foreach ($productIds as $productId) {
+        $likeConditions[] = "setting_key = ?";
+        $params[] = "woo_sync_{$productId}";
+      }
+
+      $sql = "SELECT setting_key, setting_value FROM settings
+              WHERE user_id = ? AND (" . implode(' OR ', $likeConditions) . ")";
+
+      $stmt = $this->conn->prepare($sql);
+      $stmt->execute($params);
+      $results = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+
+      // Map results to product IDs
+      $syncStatuses = [];
+      foreach ($results as $row) {
+        // Extract product ID from setting_key (format: woo_sync_{productId})
+        if (preg_match('/woo_sync_(\d+)/', $row['setting_key'], $matches)) {
+          $productId = (int)$matches[1];
+          $syncStatuses[$productId] = json_decode($row['setting_value'], true);
+        }
+      }
+
+      // Fill in null for products without sync status
+      foreach ($productIds as $productId) {
+        if (!isset($syncStatuses[$productId])) {
+          $syncStatuses[$productId] = null;
+        }
+      }
+
+      return $syncStatuses;
+    } catch (Exception $e) {
+      error_log("Error fetching batch WooCommerce sync status: " . $e->getMessage());
+      return array_fill_keys($productIds, null);
+    }
   }
 
   /**

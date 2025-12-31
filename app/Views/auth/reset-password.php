@@ -73,6 +73,11 @@
         <?php endif; ?>
 
         <form method="POST" action="/inventory/public/reset-password/verify" id="resetPasswordForm">
+          <?php
+          require_once __DIR__ . '/../../../vendor/autoload.php';
+          require_once __DIR__ . '/../../Middleware/CsrfMiddleware.php';
+          echo \App\Middleware\CsrfMiddleware::getTokenField();
+          ?>
           <div class="form-group">
             <label for="code">Verification Code</label>
             <div class="input-group">
