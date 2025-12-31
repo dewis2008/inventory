@@ -633,6 +633,34 @@ class ProductController extends BaseController
   }
 
   /**
+   * Get variation details
+   * AJAX endpoint for displaying variation information
+   *
+   * @param int $variationId Variation ID
+   */
+  public function variationDetails($variationId)
+  {
+    $userId = $this->requireAuth();
+
+    try {
+      // Get variation by ID with user_id security filter (includes attributes)
+      $variation = $this->attributeModel->getVariationById($variationId, $userId);
+
+      if (!$variation) {
+        $this->jsonError('Variation not found or access denied', 404);
+        return;
+      }
+
+      // Attributes are already included in $variation from getVariationById()
+      $this->jsonSuccess(['variation' => $variation]);
+    } catch (Exception $e) {
+      error_log('Variation Details Error: ' . $e->getMessage());
+      error_log('Stack trace: ' . $e->getTraceAsString());
+      $this->jsonError('Error fetching variation details: ' . $e->getMessage(), 500);
+    }
+  }
+
+  /**
    * Check for duplicate product name or SKU
    * AJAX endpoint for real-time validation during create/edit
    * Optionally excludes a specific product ID (useful when editing)

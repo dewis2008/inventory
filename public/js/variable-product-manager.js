@@ -979,6 +979,9 @@ class VariableProductManager {
               <input type="checkbox" name="variations[${variationId}][enabled]" value="1" checked>
               Enabled
             </label>
+            ${dbVariationId ? `<button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation(); variableProductManager.showVariationDetails(${dbVariationId})">
+              <i class="fas fa-info-circle"></i> Details
+            </button>` : ''}
             <button type="button" class="btn btn-danger btn-sm" onclick="event.stopPropagation(); variableProductManager.removeVariation(${variationId})">
               <i class="fas fa-trash"></i> Remove
             </button>
@@ -1523,6 +1526,13 @@ class VariableProductManager {
       const variationId = variation.dataset.variationId;
       // You could refresh the variation form here if needed
     });
+  }
+
+  showVariationDetails(variationId) {
+    // Open the variation details modal
+    if (window.openVariationDetails) {
+      window.openVariationDetails(variationId);
+    }
   }
 }
 

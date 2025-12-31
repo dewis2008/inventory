@@ -478,11 +478,22 @@ class ProductAttribute
   /**
    * Get variation by ID
    */
-  public function getVariationById($variationId)
+  public function getVariationById($variationId, $userId = null)
   {
-    $sql = "SELECT * FROM product_variations WHERE id = ?";
+    $sql = "SELECT pv.* FROM product_variations pv
+            JOIN products p ON pv.parent_id = p.id
+            WHERE pv.id = ?";
+
+    $params = [$variationId];
+
+    // Add user_id filter if provided (for security)
+    if ($userId !== null) {
+      $sql .= " AND p.user_id = ?";
+      $params[] = $userId;
+    }
+
     $stmt = $this->conn->prepare($sql);
-    $stmt->execute([$variationId]);
+    $stmt->execute($params);
     $variation = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if ($variation) {

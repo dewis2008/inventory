@@ -4,6 +4,7 @@
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/form-modern.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/validation.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/variable-products.css">
+<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/details-modal.css">
 
 <div class="main">
   <div class="header">
@@ -1661,6 +1662,206 @@
     });
   }
 </script>
+<!-- Variation Details Modal -->
+<div id="variation-details-modal" class="details-modal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2><i class="fas fa-cube"></i> Variation Details</h2>
+      <span class="close">&times;</span>
+    </div>
+    <div class="modal-body" id="variation-details-content">
+      <!-- Content will be loaded here -->
+    </div>
+  </div>
+</div>
+
+<script>
+  // Variation Details Modal Functions
+  window.openVariationDetails = function(variationId) {
+    const modal = document.getElementById('variation-details-modal');
+    const modalContent = document.getElementById('variation-details-content');
+
+    // Show modal
+    modal.classList.add('show');
+    document.body.classList.add('no-scroll');
+
+    // Show loading state
+    modalContent.innerHTML = '<div class="modal-loading"><i class="fas fa-spinner fa-spin"></i><p>Loading variation details...</p></div>';
+
+    // Fetch variation details
+    fetch(`<?php echo $baseUrl; ?>/products/variations/${variationId}`)
+      .then(response => response.json())
+      .then(data => {
+        if (data.success && data.variation) {
+          displayVariationDetails(data.variation);
+        } else {
+          modalContent.innerHTML = '<div class="modal-error"><i class="fas fa-exclamation-triangle"></i><p>Failed to load variation details</p></div>';
+        }
+      })
+      .catch(error => {
+        console.error('Error fetching variation details:', error);
+        modalContent.innerHTML = '<div class="modal-error"><i class="fas fa-exclamation-triangle"></i><p>Error loading variation details</p></div>';
+      });
+  };
+
+  function displayVariationDetails(variation) {
+    const modalContent = document.getElementById('variation-details-content');
+
+    // Build attributes display
+    let attributesHTML = '';
+    if (variation.attributes && variation.attributes.length > 0) {
+      attributesHTML = '<div class="meta-item full-width"><label>Attributes:</label><div class="attribute-badges">';
+      variation.attributes.forEach(attr => {
+        const termValue = attr.term_name || attr.term_value || attr.value || '';
+        attributesHTML += `<span class="attribute-badge"><strong>${attr.attribute_name}:</strong> ${termValue}</span>`;
+      });
+      attributesHTML += '</div></div>';
+    }
+
+    modalContent.innerHTML = `
+      <div class="product-details-grid">
+        <div class="product-image-section">
+          <img src="${variation.image || 'https://placehold.co/300x300'}"
+               alt="Variation Image"
+               class="product-detail-image">
+        </div>
+        <div class="product-info-section">
+          <div class="product-header">
+            <h3>Variation #${variation.id}</h3>
+            <span class="status-badge ${variation.enabled == 1 ? 'published' : 'draft'}">
+              ${variation.enabled == 1 ? 'Enabled' : 'Disabled'}
+            </span>
+          </div>
+
+          <div class="product-meta-grid">
+            ${attributesHTML}
+
+            <div class="meta-item">
+              <label>SKU:</label>
+              <span>${variation.sku || 'N/A'}</span>
+            </div>
+            <div class="meta-item">
+              <label>Regular Price:</label>
+              <span class="price-value">${window.CurrencyFormatter ? window.CurrencyFormatter.format(variation.regular_price || 0) : '$' + Number(variation.regular_price || 0).toFixed(2)}</span>
+            </div>
+            ${variation.sale_price ? `
+              <div class="meta-item">
+                <label>Sale Price:</label>
+                <span class="price-value sale-price">${window.CurrencyFormatter ? window.CurrencyFormatter.format(variation.sale_price) : '$' + Number(variation.sale_price).toFixed(2)}</span>
+              </div>
+            ` : ''}
+            <div class="meta-item">
+              <label>Stock Quantity:</label>
+              <span><i class="fas fa-box"></i> ${variation.stock_quantity || 0} units</span>
+            </div>
+            <div class="meta-item">
+              <label>Stock Status:</label>
+              <span class="${variation.stock_status === 'instock' ? 'text-success' : 'text-danger'}">
+                ${variation.stock_status === 'instock' ? 'In Stock' : variation.stock_status === 'outofstock' ? 'Out of Stock' : 'On Backorder'}
+              </span>
+            </div>
+            ${variation.manage_stock == 1 ? `
+              <div class="meta-item">
+                <label>Manage Stock:</label>
+                <span class="text-success"><i class="fas fa-check-circle"></i> Yes</span>
+              </div>
+            ` : ''}
+            ${variation.low_stock_amount ? `
+              <div class="meta-item">
+                <label>Low Stock Threshold:</label>
+                <span>${variation.low_stock_amount} units</span>
+              </div>
+            ` : ''}
+            ${variation.enable_low_stock_alert == 1 ? `
+              <div class="meta-item">
+                <label>Low Stock Alert:</label>
+                <span class="text-success"><i class="fas fa-check-circle"></i> Enabled</span>
+              </div>
+            ` : ''}
+            ${variation.backorders ? `
+              <div class="meta-item">
+                <label>Backorders:</label>
+                <span>${variation.backorders === 'no' ? 'Not Allowed' : variation.backorders === 'notify' ? 'Allowed with Notification' : 'Allowed'}</span>
+              </div>
+            ` : ''}
+            ${variation.weight || variation.length || variation.width || variation.height ? `
+              <div class="meta-item full-width">
+                <label>Dimensions & Weight:</label>
+                <span>
+                  ${variation.weight ? `Weight: ${variation.weight} kg` : ''}
+                  ${variation.length || variation.width || variation.height ? ` | Size: ${variation.length || '?'} × ${variation.width || '?'} × ${variation.height || '?'} cm` : ''}
+                </span>
+              </div>
+            ` : ''}
+            ${variation.shipping_class ? `
+              <div class="meta-item">
+                <label>Shipping Class:</label>
+                <span>${variation.shipping_class}</span>
+              </div>
+            ` : ''}
+            ${variation.tax_class ? `
+              <div class="meta-item">
+                <label>Tax Class:</label>
+                <span>${variation.tax_class}</span>
+              </div>
+            ` : ''}
+            ${variation.woocommerce_variation_id ? `
+              <div class="meta-item">
+                <label>WooCommerce ID:</label>
+                <span>${variation.woocommerce_variation_id}</span>
+              </div>
+            ` : ''}
+          </div>
+
+          ${variation.description ? `
+            <div class="product-description">
+              <label>Description:</label>
+              <p>${variation.description}</p>
+            </div>
+          ` : ''}
+
+          <div class="modal-actions">
+            <button class="btn btn-primary" onclick="window.location.href='<?php echo $baseUrl; ?>/products/edit/${variation.parent_id}?tab=variations&variation_id=${variation.id}'">
+              <i class="fas fa-edit"></i> Edit
+            </button>
+            <button class="btn btn-secondary" onclick="closeVariationDetailsModal()">
+              <i class="fas fa-times"></i> Close
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  window.closeVariationDetailsModal = function() {
+    const modal = document.getElementById('variation-details-modal');
+    modal.classList.remove('show');
+    document.body.classList.remove('no-scroll');
+  };
+
+  // Event listeners for modal
+  document.addEventListener('DOMContentLoaded', function() {
+    const modal = document.getElementById('variation-details-modal');
+    const closeBtn = modal.querySelector('.close');
+
+    closeBtn.addEventListener('click', closeVariationDetailsModal);
+
+    // Close modal when clicking outside
+    modal.addEventListener('click', function(e) {
+      if (e.target === modal) {
+        closeVariationDetailsModal();
+      }
+    });
+
+    // Close modal with Escape key
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape' && modal.classList.contains('show')) {
+        closeVariationDetailsModal();
+      }
+    });
+  });
+</script>
+
 <script src="<?php echo $baseUrl; ?>/js/main-image-manager.js?v=<?php echo time(); ?>"></script>
 <script src="<?php echo $baseUrl; ?>/js/gallery-manager.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/variable-product-manager.js"></script>
