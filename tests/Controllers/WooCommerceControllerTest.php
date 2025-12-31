@@ -40,7 +40,7 @@ class WooCommerceControllerTest extends TestCase
         $_COOKIE = [];
 
         // Create mock PDO connection
-        $this->mockConnection = $this->createMock(PDO::class);
+        $this->mockConnection = $this->createStub(PDO::class);
 
         // Create controller instance
         $this->controller = new WooCommerceController($this->mockConnection);

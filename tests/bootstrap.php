@@ -9,6 +9,7 @@ require_once __DIR__ . '/../vendor/autoload.php';
 
 // Define test mode constant
 define('TEST_MODE', true);
+define('PHPUNIT_RUNNING', true);
 
 // Start session for tests
 if (session_status() === PHP_SESSION_NONE) {

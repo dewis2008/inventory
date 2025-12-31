@@ -19,34 +19,6 @@ class Currency
   }
 
   /**
-   * Create currencies table if it doesn't exist
-   */
-  public function createTableIfNotExists()
-  {
-    $sql = "CREATE TABLE IF NOT EXISTS currencies (
-      id INT AUTO_INCREMENT PRIMARY KEY,
-      code VARCHAR(3) NOT NULL UNIQUE,
-      symbol VARCHAR(10) NOT NULL,
-      name VARCHAR(100) NOT NULL,
-      is_active TINYINT(1) DEFAULT 1,
-      display_order INT DEFAULT 0,
-      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-      INDEX idx_is_active (is_active),
-      INDEX idx_display_order (display_order),
-      INDEX idx_code (code)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
-
-    try {
-      $this->conn->exec($sql);
-      return true;
-    } catch (Exception $e) {
-      error_log("Error creating currencies table: " . $e->getMessage());
-      return false;
-    }
-  }
-
-  /**
    * Get all active currencies ordered by display_order
    */
   public function getAll($activeOnly = true)

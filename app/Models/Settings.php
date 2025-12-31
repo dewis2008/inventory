@@ -21,31 +21,6 @@ class Settings
   }
 
   /**
-   * Create settings table if it doesn't exist
-   */
-  public function createTableIfNotExists()
-  {
-    $sql = "CREATE TABLE IF NOT EXISTS settings (
-      id INT AUTO_INCREMENT PRIMARY KEY,
-      setting_key VARCHAR(100) NOT NULL,
-      setting_value TEXT,
-      data_type VARCHAR(20) DEFAULT 'string',
-      user_id INT NULL,
-      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-      UNIQUE KEY unique_setting (setting_key, user_id)
-    )";
-
-    try {
-      $this->conn->exec($sql);
-      return true;
-    } catch (Exception $e) {
-      error_log("Error creating settings table: " . $e->getMessage());
-      return false;
-    }
-  }
-
-  /**
    * Get a setting value
    */
   public function get($key, $default = null)
@@ -65,7 +40,10 @@ class Settings
 
       return $this->castValue($result['setting_value'], $result['data_type']);
     } catch (Exception $e) {
-      error_log("Error getting setting {$key}: " . $e->getMessage());
+      // Only log if not in test environment
+      if (!defined('PHPUNIT_RUNNING')) {
+        error_log("Error getting setting {$key}: " . $e->getMessage());
+      }
       return $default;
     }
   }
@@ -97,7 +75,10 @@ class Settings
 
       return $settings;
     } catch (Exception $e) {
-      error_log("Error getting all settings: " . $e->getMessage());
+      // Only log if not in test environment
+      if (!defined('PHPUNIT_RUNNING')) {
+        error_log("Error getting all settings: " . $e->getMessage());
+      }
       return [];
     }
   }

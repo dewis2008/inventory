@@ -25,31 +25,6 @@ class ApiRateLimiter
   }
 
   /**
-   * Create api_rate_limit_buckets table if it doesn't exist
-   * Uses token bucket algorithm - stores only last update time and token count
-   */
-  public function createTableIfNotExists()
-  {
-    $sql = "CREATE TABLE IF NOT EXISTS api_rate_limit_buckets (
-      id INT AUTO_INCREMENT PRIMARY KEY,
-      user_id INT NOT NULL,
-      endpoint VARCHAR(255) NOT NULL,
-      tokens FLOAT NOT NULL DEFAULT 0,
-      last_update TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-      UNIQUE KEY unique_user_endpoint (user_id, endpoint),
-      INDEX idx_user_id (user_id)
-    )";
-
-    try {
-      $this->conn->exec($sql);
-      return true;
-    } catch (Exception $e) {
-      error_log("Error creating api_rate_limit_buckets table: " . $e->getMessage());
-      return false;
-    }
-  }
-
-  /**
    * Check if request is allowed under rate limit
    * Token Bucket Algorithm:
    * - Tokens regenerate over time
@@ -64,8 +39,6 @@ class ApiRateLimiter
   public function isAllowed($endpoint, $maxRequests = self::DEFAULT_MAX_REQUESTS, $windowSeconds = self::DEFAULT_WINDOW_SECONDS)
   {
     try {
-      // Ensure table exists
-      $this->createTableIfNotExists();
 
       $currentTime = time();
 

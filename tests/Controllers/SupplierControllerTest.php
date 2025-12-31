@@ -38,7 +38,7 @@ class SupplierControllerTest extends TestCase
         $_COOKIE = [];
 
         // Create mock PDO connection
-        $this->mockConnection = $this->createMock(PDO::class);
+        $this->mockConnection = $this->createStub(PDO::class);
 
         // Create controller instance
         $this->controller = new SupplierController($this->mockConnection);
@@ -69,7 +69,7 @@ class SupplierControllerTest extends TestCase
      */
     public function testSupplierControllerCanBeInstantiated(): void
     {
-        $mockConnection = $this->createMock(PDO::class);
+        $mockConnection = $this->createStub(PDO::class);
         $controller = new SupplierController($mockConnection);
 
         $this->assertInstanceOf(SupplierController::class, $controller);

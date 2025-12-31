@@ -27,36 +27,6 @@ class WooCommerceAPI
   }
 
   /**
-   * Create woocommerce_apis table if it doesn't exist
-   * Note: VARCHAR(500) for encrypted fields to accommodate base64 + nonce + tag
-   */
-  public function createTableIfNotExists()
-  {
-    $sql = "CREATE TABLE IF NOT EXISTS woocommerce_apis (
-      id INT AUTO_INCREMENT PRIMARY KEY,
-      name VARCHAR(100) NOT NULL,
-      store_url VARCHAR(255) NOT NULL,
-      consumer_key VARCHAR(500) NOT NULL,
-      consumer_secret VARCHAR(500) NOT NULL,
-      app_username VARCHAR(191) NULL,
-      app_password VARCHAR(500) NULL,
-      is_active BOOLEAN DEFAULT 1,
-      user_id INT NULL,
-      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-      UNIQUE KEY unique_api (name, user_id)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
-
-    try {
-      $this->conn->exec($sql);
-      return true;
-    } catch (Exception $e) {
-      error_log("Error creating woocommerce_apis table: " . $e->getMessage());
-      return false;
-    }
-  }
-
-  /**
    * Add a new WooCommerce API configuration
    * SECURITY: Automatically encrypts sensitive credentials before saving
    */

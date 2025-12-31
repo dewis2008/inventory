@@ -25,7 +25,7 @@ class ProductTest extends TestCase
         parent::setUp();
 
         // Create mock PDO connection
-        $this->mockConnection = $this->createMock(PDO::class);
+        $this->mockConnection = $this->createStub(PDO::class);
 
         // Create product instance
         $this->product = new Product($this->mockConnection);
@@ -49,7 +49,7 @@ class ProductTest extends TestCase
      */
     public function testProductCanBeInstantiated(): void
     {
-        $mockConnection = $this->createMock(PDO::class);
+        $mockConnection = $this->createStub(PDO::class);
         $product = new Product($mockConnection);
 
         $this->assertInstanceOf(Product::class, $product);

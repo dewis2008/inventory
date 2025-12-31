@@ -21,54 +21,6 @@ class WooCommerceCache
   }
 
   /**
-   * Create woocommerce_brands table if it doesn't exist
-   */
-  public function createBrandsTableIfNotExists()
-  {
-    $sql = "CREATE TABLE IF NOT EXISTS woocommerce_brands (
-      id INT AUTO_INCREMENT PRIMARY KEY,
-      name VARCHAR(255) NOT NULL,
-      user_id INT NULL,
-      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-      UNIQUE KEY unique_brand (name, user_id),
-      INDEX idx_user_id (user_id)
-    )";
-
-    try {
-      $this->conn->exec($sql);
-      return true;
-    } catch (Exception $e) {
-      error_log("Error creating woocommerce_brands table: " . $e->getMessage());
-      return false;
-    }
-  }
-
-  /**
-   * Create woocommerce_tags table if it doesn't exist
-   */
-  public function createTagsTableIfNotExists()
-  {
-    $sql = "CREATE TABLE IF NOT EXISTS woocommerce_tags (
-      id INT AUTO_INCREMENT PRIMARY KEY,
-      name VARCHAR(255) NOT NULL,
-      user_id INT NULL,
-      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-      UNIQUE KEY unique_tag (name, user_id),
-      INDEX idx_user_id (user_id)
-    )";
-
-    try {
-      $this->conn->exec($sql);
-      return true;
-    } catch (Exception $e) {
-      error_log("Error creating woocommerce_tags table: " . $e->getMessage());
-      return false;
-    }
-  }
-
-  /**
    * Save brands to database
    */
   public function saveBrands($brands)
@@ -240,31 +192,6 @@ class WooCommerceCache
       return $ageMinutes <= $maxAgeMinutes;
     } catch (Exception $e) {
       error_log("Error checking tags cache: " . $e->getMessage());
-      return false;
-    }
-  }
-
-  /**
-   * Create woocommerce_tax_classes table if it doesn't exist
-   */
-  public function createTaxClassesTableIfNotExists()
-  {
-    $sql = "CREATE TABLE IF NOT EXISTS woocommerce_tax_classes (
-      id INT AUTO_INCREMENT PRIMARY KEY,
-      slug VARCHAR(255) NOT NULL,
-      name VARCHAR(255) NOT NULL,
-      user_id INT NULL,
-      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-      UNIQUE KEY unique_tax_class (slug, user_id),
-      INDEX idx_user_id (user_id)
-    )";
-
-    try {
-      $this->conn->exec($sql);
-      return true;
-    } catch (Exception $e) {
-      error_log("Error creating woocommerce_tax_classes table: " . $e->getMessage());
       return false;
     }
   }

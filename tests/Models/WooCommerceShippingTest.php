@@ -28,10 +28,10 @@ class WooCommerceShippingTest extends TestCase
         parent::setUp();
 
         // Create mock PDO connection
-        $this->mockConnection = $this->createMock(PDO::class);
+        $this->mockConnection = $this->createStub(PDO::class);
 
         // Create mock PDO statement
-        $this->mockStatement = $this->createMock(PDOStatement::class);
+        $this->mockStatement = $this->createStub(PDOStatement::class);
 
         // Create WooCommerceShipping instance
         $this->wooCommerceShipping = new WooCommerceShipping($this->mockConnection, $this->userId);
@@ -54,7 +54,7 @@ class WooCommerceShippingTest extends TestCase
      */
     public function testWooCommerceShippingCanBeInstantiated(): void
     {
-        $mockConnection = $this->createMock(PDO::class);
+        $mockConnection = $this->createStub(PDO::class);
         $shipping = new WooCommerceShipping($mockConnection);
 
         $this->assertInstanceOf(WooCommerceShipping::class, $shipping);
@@ -65,7 +65,7 @@ class WooCommerceShippingTest extends TestCase
      */
     public function testWooCommerceShippingCanBeInstantiatedWithUserId(): void
     {
-        $mockConnection = $this->createMock(PDO::class);
+        $mockConnection = $this->createStub(PDO::class);
         $shipping = new WooCommerceShipping($mockConnection, 123);
 
         $this->assertInstanceOf(WooCommerceShipping::class, $shipping);

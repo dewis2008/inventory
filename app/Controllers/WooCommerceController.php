@@ -32,9 +32,6 @@ class WooCommerceController extends BaseController
     $this->categoryModel = new Category($conn);
     $this->attributeModel = new ProductAttribute($conn);
     $this->webhookService = new WebhookService($userId);
-
-    // Ensure table exists
-    $this->wooApiModel->createTableIfNotExists();
   }
 
   /**

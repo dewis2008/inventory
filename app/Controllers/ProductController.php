@@ -198,13 +198,6 @@ class ProductController extends BaseController
     $tags = [];
     $taxClasses = [];
     if ($hasWooCommerce) {
-      // Ensure cache tables exist
-      $this->wooShippingModel->createShippingClassesTableIfNotExists();
-      $this->wooShippingModel->createShippingMethodsTableIfNotExists();
-      $this->wooCacheModel->createBrandsTableIfNotExists();
-      $this->wooCacheModel->createTagsTableIfNotExists();
-      $this->wooCacheModel->createTaxClassesTableIfNotExists();
-
       // Load from cache (database) - much faster than API calls
       $shippingClasses = $this->wooShippingModel->getShippingClasses();
       $shippingMethods = $this->wooShippingModel->getShippingMethods();
@@ -335,13 +328,6 @@ class ProductController extends BaseController
     $tags = [];
     $taxClasses = [];
     if ($hasWooCommerce) {
-      // Ensure cache tables exist
-      $this->wooShippingModel->createShippingClassesTableIfNotExists();
-      $this->wooShippingModel->createShippingMethodsTableIfNotExists();
-      $this->wooCacheModel->createBrandsTableIfNotExists();
-      $this->wooCacheModel->createTagsTableIfNotExists();
-      $this->wooCacheModel->createTaxClassesTableIfNotExists();
-
       // Load from cache (database) - much faster than API calls
       $shippingClasses = $this->wooShippingModel->getShippingClasses();
       $shippingMethods = $this->wooShippingModel->getShippingMethods();
@@ -1313,10 +1299,6 @@ class ProductController extends BaseController
       // Record the API request
       $rateLimiter->recordRequest('woocommerce_refresh', 5, 60);
 
-      // Create tables if they don't exist
-      $this->wooShippingModel->createShippingClassesTableIfNotExists();
-      $this->wooShippingModel->createShippingMethodsTableIfNotExists();
-
       // Fetch shipping classes
       $shippingClasses = $wooService->getShippingClasses();
       $classesResult = $this->wooShippingModel->saveShippingClasses($shippingClasses);
@@ -1387,9 +1369,6 @@ class ProductController extends BaseController
       // Record the API request
       $rateLimiter->recordRequest('woocommerce_refresh', 5, 60);
 
-      // Create table if it doesn't exist
-      $this->wooCacheModel->createBrandsTableIfNotExists();
-
       // Fetch brands from WooCommerce
       $brands = $wooService->getBrands();
       $result = $this->wooCacheModel->saveBrands($brands);
@@ -1447,9 +1426,6 @@ class ProductController extends BaseController
     try {
       // Record the API request
       $rateLimiter->recordRequest('woocommerce_refresh', 5, 60);
-
-      // Create table if it doesn't exist
-      $this->wooCacheModel->createTagsTableIfNotExists();
 
       // Fetch tags from WooCommerce
       $tags = $wooService->getTags();

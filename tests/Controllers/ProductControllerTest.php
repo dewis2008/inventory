@@ -38,7 +38,7 @@ class ProductControllerTest extends TestCase
         $_COOKIE = [];
 
         // Create mock PDO connection
-        $this->mockConnection = $this->createMock(PDO::class);
+        $this->mockConnection = $this->createStub(PDO::class);
 
         // Create controller instance
         $this->controller = new ProductController($this->mockConnection);
@@ -69,7 +69,7 @@ class ProductControllerTest extends TestCase
      */
     public function testProductControllerCanBeInstantiated(): void
     {
-        $mockConnection = $this->createMock(PDO::class);
+        $mockConnection = $this->createStub(PDO::class);
         $controller = new ProductController($mockConnection);
 
         $this->assertInstanceOf(ProductController::class, $controller);

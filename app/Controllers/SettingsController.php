@@ -28,11 +28,7 @@ class SettingsController extends BaseController
     $this->settingsModel = new Settings($conn, $userId);
     $this->currencyModel = new Currency($conn);
 
-    // Ensure settings table exists
-    $this->settingsModel->createTableIfNotExists();
-
-    // Ensure currencies table exists and is seeded
-    $this->currencyModel->createTableIfNotExists();
+    // Seed currencies if empty
     $this->currencyModel->seedIfEmpty();
   }
 

@@ -39,7 +39,7 @@ class SettingsControllerTest extends TestCase
         $_COOKIE = [];
 
         // Create mock PDO connection
-        $this->mockConnection = $this->createMock(PDO::class);
+        $this->mockConnection = $this->createStub(PDO::class);
     }
 
     /**

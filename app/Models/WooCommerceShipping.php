@@ -21,62 +21,6 @@ class WooCommerceShipping
   }
 
   /**
-   * Create woocommerce_shipping_classes table if it doesn't exist
-   */
-  public function createShippingClassesTableIfNotExists()
-  {
-    $sql = "CREATE TABLE IF NOT EXISTS woocommerce_shipping_classes (
-      id INT AUTO_INCREMENT PRIMARY KEY,
-      class_data JSON NOT NULL,
-      name VARCHAR(255) NOT NULL,
-      slug VARCHAR(255) NOT NULL,
-      user_id INT NULL,
-      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-      UNIQUE KEY unique_class (slug, user_id),
-      INDEX idx_user_id (user_id),
-      INDEX idx_slug (slug)
-    )";
-
-    try {
-      $this->conn->exec($sql);
-      return true;
-    } catch (Exception $e) {
-      error_log("Error creating woocommerce_shipping_classes table: " . $e->getMessage());
-      return false;
-    }
-  }
-
-  /**
-   * Create woocommerce_shipping_methods table if it doesn't exist
-   */
-  public function createShippingMethodsTableIfNotExists()
-  {
-    $sql = "CREATE TABLE IF NOT EXISTS woocommerce_shipping_methods (
-      id INT AUTO_INCREMENT PRIMARY KEY,
-      method_data JSON NOT NULL,
-      zone_name VARCHAR(255),
-      method_id VARCHAR(255) NOT NULL,
-      title VARCHAR(255) NOT NULL,
-      enabled BOOLEAN DEFAULT 1,
-      user_id INT NULL,
-      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-      INDEX idx_user_id (user_id),
-      INDEX idx_zone_name (zone_name),
-      INDEX idx_method_id (method_id)
-    )";
-
-    try {
-      $this->conn->exec($sql);
-      return true;
-    } catch (Exception $e) {
-      error_log("Error creating woocommerce_shipping_methods table: " . $e->getMessage());
-      return false;
-    }
-  }
-
-  /**
    * Save shipping classes to database
    */
   public function saveShippingClasses($classes)

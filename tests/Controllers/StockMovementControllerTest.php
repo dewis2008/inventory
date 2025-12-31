@@ -38,7 +38,7 @@ class StockMovementControllerTest extends TestCase
         $_COOKIE = [];
 
         // Create mock PDO connection
-        $this->mockConnection = $this->createMock(PDO::class);
+        $this->mockConnection = $this->createStub(PDO::class);
 
         // Create controller instance
         $this->controller = new StockMovementController($this->mockConnection);
@@ -69,7 +69,7 @@ class StockMovementControllerTest extends TestCase
      */
     public function testStockMovementControllerCanBeInstantiated(): void
     {
-        $mockConnection = $this->createMock(PDO::class);
+        $mockConnection = $this->createStub(PDO::class);
         $controller = new StockMovementController($mockConnection);
 
         $this->assertInstanceOf(StockMovementController::class, $controller);

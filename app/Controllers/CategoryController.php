@@ -306,7 +306,6 @@ class CategoryController extends BaseController
     foreach ($categories as &$category) {
       // Skip if we've seen this ID before (prevents duplicates)
       if (in_array($category['id'], $seenIds)) {
-        error_log("Duplicate category ID detected and skipped: " . $category['id']);
         continue;
       }
 

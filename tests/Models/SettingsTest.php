@@ -29,10 +29,10 @@ class SettingsTest extends TestCase
         parent::setUp();
 
         // Create mock PDO connection
-        $this->mockConnection = $this->createMock(PDO::class);
+        $this->mockConnection = $this->createStub(PDO::class);
 
         // Create mock PDO statement
-        $this->mockStatement = $this->createMock(PDOStatement::class);
+        $this->mockStatement = $this->createStub(PDOStatement::class);
 
         // Create settings instance
         $this->settings = new Settings($this->mockConnection, $this->userId);
@@ -55,7 +55,7 @@ class SettingsTest extends TestCase
      */
     public function testSettingsCanBeInstantiated(): void
     {
-        $mockConnection = $this->createMock(PDO::class);
+        $mockConnection = $this->createStub(PDO::class);
         $settings = new Settings($mockConnection);
 
         $this->assertInstanceOf(Settings::class, $settings);
@@ -66,7 +66,7 @@ class SettingsTest extends TestCase
      */
     public function testSettingsCanBeInstantiatedWithUserId(): void
     {
-        $mockConnection = $this->createMock(PDO::class);
+        $mockConnection = $this->createStub(PDO::class);
         $settings = new Settings($mockConnection, 123);
 
         $this->assertInstanceOf(Settings::class, $settings);
@@ -77,7 +77,7 @@ class SettingsTest extends TestCase
      */
     public function testSettingsCanBeInstantiatedWithoutUserId(): void
     {
-        $mockConnection = $this->createMock(PDO::class);
+        $mockConnection = $this->createStub(PDO::class);
         $settings = new Settings($mockConnection, null);
 
         $this->assertInstanceOf(Settings::class, $settings);

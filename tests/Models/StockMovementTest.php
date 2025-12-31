@@ -28,10 +28,10 @@ class StockMovementTest extends TestCase
         parent::setUp();
 
         // Create mock PDO connection
-        $this->mockConnection = $this->createMock(PDO::class);
+        $this->mockConnection = $this->createStub(PDO::class);
 
         // Create mock PDO statement
-        $this->mockStatement = $this->createMock(PDOStatement::class);
+        $this->mockStatement = $this->createStub(PDOStatement::class);
 
         // Create stock movement instance
         $this->stockMovement = new StockMovement($this->mockConnection);
@@ -54,7 +54,7 @@ class StockMovementTest extends TestCase
      */
     public function testStockMovementCanBeInstantiated(): void
     {
-        $mockConnection = $this->createMock(PDO::class);
+        $mockConnection = $this->createStub(PDO::class);
         $stockMovement = new StockMovement($mockConnection);
 
         $this->assertInstanceOf(StockMovement::class, $stockMovement);

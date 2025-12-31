@@ -25,7 +25,7 @@ class CurrencyTest extends TestCase
         parent::setUp();
 
         // Create mock PDO connection
-        $this->mockConnection = $this->createMock(PDO::class);
+        $this->mockConnection = $this->createStub(PDO::class);
 
         // Create currency instance
         $this->currency = new Currency($this->mockConnection);
@@ -48,7 +48,7 @@ class CurrencyTest extends TestCase
      */
     public function testCurrencyCanBeInstantiated(): void
     {
-        $mockConnection = $this->createMock(PDO::class);
+        $mockConnection = $this->createStub(PDO::class);
         $currency = new Currency($mockConnection);
 
         $this->assertInstanceOf(Currency::class, $currency);

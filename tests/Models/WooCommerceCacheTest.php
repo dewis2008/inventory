@@ -28,10 +28,10 @@ class WooCommerceCacheTest extends TestCase
         parent::setUp();
 
         // Create mock PDO connection
-        $this->mockConnection = $this->createMock(PDO::class);
+        $this->mockConnection = $this->createStub(PDO::class);
 
         // Create mock PDO statement
-        $this->mockStatement = $this->createMock(PDOStatement::class);
+        $this->mockStatement = $this->createStub(PDOStatement::class);
 
         // Create WooCommerceCache instance
         $this->wooCommerceCache = new WooCommerceCache($this->mockConnection, $this->userId);
@@ -54,7 +54,7 @@ class WooCommerceCacheTest extends TestCase
      */
     public function testWooCommerceCacheCanBeInstantiated(): void
     {
-        $mockConnection = $this->createMock(PDO::class);
+        $mockConnection = $this->createStub(PDO::class);
         $cache = new WooCommerceCache($mockConnection);
 
         $this->assertInstanceOf(WooCommerceCache::class, $cache);
@@ -65,7 +65,7 @@ class WooCommerceCacheTest extends TestCase
      */
     public function testWooCommerceCacheCanBeInstantiatedWithUserId(): void
     {
-        $mockConnection = $this->createMock(PDO::class);
+        $mockConnection = $this->createStub(PDO::class);
         $cache = new WooCommerceCache($mockConnection, 123);
 
         $this->assertInstanceOf(WooCommerceCache::class, $cache);

@@ -40,10 +40,10 @@ class CategoryControllerTest extends TestCase
         $_COOKIE = [];
 
         // Create mock PDO connection
-        $this->mockConnection = $this->createMock(PDO::class);
+        $this->mockConnection = $this->createStub(PDO::class);
 
         // Create mock Category model
-        $this->mockCategory = $this->createMock(Category::class);
+        $this->mockCategory = $this->createStub(Category::class);
 
         // Create controller instance (we'll test protected methods via reflection)
         $this->controller = new CategoryController($this->mockConnection);
@@ -83,7 +83,7 @@ class CategoryControllerTest extends TestCase
         ];
 
         // Mock the getProductCount method
-        $mockCategory = $this->createMock(Category::class);
+        $mockCategory = $this->createStub(Category::class);
         $mockCategory->method('getProductCount')
             ->willReturn(5);
 
@@ -116,7 +116,7 @@ class CategoryControllerTest extends TestCase
         ];
 
         // Mock the getProductCount method to return different counts
-        $mockCategory = $this->createMock(Category::class);
+        $mockCategory = $this->createStub(Category::class);
         $mockCategory->method('getProductCount')
             ->willReturnMap([
                 [1, 1, 10],  // Category 1 has 10 products
@@ -145,7 +145,7 @@ class CategoryControllerTest extends TestCase
         $_SESSION['user_id'] = 1;
 
         $categories = [];
-        $mockCategory = $this->createMock(Category::class);
+        $mockCategory = $this->createStub(Category::class);
 
         $result = $this->invokeProtectedMethod('processCategories', [
             $categories,
@@ -174,7 +174,7 @@ class CategoryControllerTest extends TestCase
             ],
         ];
 
-        $mockCategory = $this->createMock(Category::class);
+        $mockCategory = $this->createStub(Category::class);
         $mockCategory->method('getProductCount')->willReturn(5);
 
         // Inject the mock category model
@@ -207,7 +207,7 @@ class CategoryControllerTest extends TestCase
             ['id' => 1], // Missing name, description, image
         ];
 
-        $mockCategory = $this->createMock(Category::class);
+        $mockCategory = $this->createStub(Category::class);
         $mockCategory->method('getProductCount')->willReturn(0);
 
         // Inject the mock category model
@@ -271,7 +271,7 @@ class CategoryControllerTest extends TestCase
             ['id' => 1, 'name' => 'Category 1', 'description' => '', 'image' => ''],
         ];
 
-        $mockCategory = $this->createMock(Category::class);
+        $mockCategory = $this->createStub(Category::class);
         $mockCategory->method('getProductCount')->willReturn(0);
 
         // Inject the mock category model
@@ -305,7 +305,7 @@ class CategoryControllerTest extends TestCase
             ['id' => 2, 'name' => 'Duplicate 3', 'description' => '', 'image' => ''],
         ];
 
-        $mockCategory = $this->createMock(Category::class);
+        $mockCategory = $this->createStub(Category::class);
         $mockCategory->method('getProductCount')->willReturn(0);
 
         // Inject the mock category model
@@ -337,7 +337,7 @@ class CategoryControllerTest extends TestCase
             ['id' => 1, 'name' => 'Category 1', 'description' => '', 'image' => ''],
         ];
 
-        $mockCategory = $this->createMock(Category::class);
+        $mockCategory = $this->createStub(Category::class);
         $mockCategory->method('getProductCount')->willReturn(0);
 
         // Inject the mock category model
@@ -364,7 +364,7 @@ class CategoryControllerTest extends TestCase
             ['id' => 1, 'name' => 'Empty Cat', 'description' => '', 'image' => '', 'product_count' => null],
         ];
 
-        $mockCategory = $this->createMock(Category::class);
+        $mockCategory = $this->createStub(Category::class);
         $sort = ['column' => 'product_count', 'direction' => 'asc'];
 
         $result = $this->invokeProtectedMethod('processCategories', [
@@ -419,7 +419,7 @@ class CategoryControllerTest extends TestCase
      */
     public function testCategoryControllerCanBeInstantiated(): void
     {
-        $mockConnection = $this->createMock(PDO::class);
+        $mockConnection = $this->createStub(PDO::class);
         $controller = new CategoryController($mockConnection);
 
         $this->assertInstanceOf(CategoryController::class, $controller);

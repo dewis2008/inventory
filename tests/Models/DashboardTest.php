@@ -25,7 +25,7 @@ class DashboardTest extends TestCase
         parent::setUp();
 
         // Create mock PDO connection
-        $this->mockConnection = $this->createMock(PDO::class);
+        $this->mockConnection = $this->createStub(PDO::class);
 
         // Create dashboard instance
         $this->dashboard = new Dashboard($this->mockConnection);
@@ -48,7 +48,7 @@ class DashboardTest extends TestCase
      */
     public function testDashboardCanBeInstantiated(): void
     {
-        $mockConnection = $this->createMock(PDO::class);
+        $mockConnection = $this->createStub(PDO::class);
         $dashboard = new Dashboard($mockConnection);
 
         $this->assertInstanceOf(Dashboard::class, $dashboard);

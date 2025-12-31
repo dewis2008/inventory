@@ -25,7 +25,7 @@ class CategoryTest extends TestCase
         parent::setUp();
 
         // Create mock PDO connection
-        $this->mockConnection = $this->createMock(PDO::class);
+        $this->mockConnection = $this->createStub(PDO::class);
 
         // Create category instance
         $this->category = new Category($this->mockConnection);
@@ -48,7 +48,7 @@ class CategoryTest extends TestCase
      */
     public function testCategoryCanBeInstantiated(): void
     {
-        $mockConnection = $this->createMock(PDO::class);
+        $mockConnection = $this->createStub(PDO::class);
         $category = new Category($mockConnection);
 
         $this->assertInstanceOf(Category::class, $category);

@@ -43,7 +43,7 @@ class DashboardControllerTest extends TestCase
         $_COOKIE = [];
 
         // Create mock PDO connection
-        $this->mockConnection = $this->createMock(PDO::class);
+        $this->mockConnection = $this->createStub(PDO::class);
 
         // Create controller instance
         $this->controller = new DashboardController($this->mockConnection);
@@ -74,7 +74,7 @@ class DashboardControllerTest extends TestCase
      */
     public function testDashboardControllerCanBeInstantiated(): void
     {
-        $mockConnection = $this->createMock(PDO::class);
+        $mockConnection = $this->createStub(PDO::class);
         $controller = new DashboardController($mockConnection);
 
         $this->assertInstanceOf(DashboardController::class, $controller);

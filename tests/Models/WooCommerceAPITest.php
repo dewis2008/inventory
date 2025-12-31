@@ -28,10 +28,10 @@ class WooCommerceAPITest extends TestCase
         parent::setUp();
 
         // Create mock PDO connection
-        $this->mockConnection = $this->createMock(PDO::class);
+        $this->mockConnection = $this->createStub(PDO::class);
 
         // Create mock PDO statement
-        $this->mockStatement = $this->createMock(PDOStatement::class);
+        $this->mockStatement = $this->createStub(PDOStatement::class);
 
         // Create WooCommerceAPI instance
         $this->wooCommerceAPI = new WooCommerceAPI($this->mockConnection, $this->userId);
@@ -54,7 +54,7 @@ class WooCommerceAPITest extends TestCase
      */
     public function testWooCommerceAPICanBeInstantiated(): void
     {
-        $mockConnection = $this->createMock(PDO::class);
+        $mockConnection = $this->createStub(PDO::class);
         $wooCommerceAPI = new WooCommerceAPI($mockConnection);
 
         $this->assertInstanceOf(WooCommerceAPI::class, $wooCommerceAPI);
@@ -65,7 +65,7 @@ class WooCommerceAPITest extends TestCase
      */
     public function testWooCommerceAPICanBeInstantiatedWithUserId(): void
     {
-        $mockConnection = $this->createMock(PDO::class);
+        $mockConnection = $this->createStub(PDO::class);
         $wooCommerceAPI = new WooCommerceAPI($mockConnection, 123);
 
         $this->assertInstanceOf(WooCommerceAPI::class, $wooCommerceAPI);
@@ -76,7 +76,7 @@ class WooCommerceAPITest extends TestCase
      */
     public function testWooCommerceAPICanBeInstantiatedWithoutUserId(): void
     {
-        $mockConnection = $this->createMock(PDO::class);
+        $mockConnection = $this->createStub(PDO::class);
         $wooCommerceAPI = new WooCommerceAPI($mockConnection, null);
 
         $this->assertInstanceOf(WooCommerceAPI::class, $wooCommerceAPI);
