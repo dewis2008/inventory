@@ -1390,7 +1390,7 @@ class WooCommerceController extends BaseController
             'price' => $wooProduct->regular_price ?? 0,
             'sale_price' => !empty($wooProduct->sale_price) ? $wooProduct->sale_price : null,
             'stock' => $wooProduct->stock_quantity ?? 0,
-            'stock_status' => $product['stock_status'] ?? 'instock',
+            'stock_status' => $wooProduct->stock_status ?? 'instock',
             'low_stock_amount' => !empty($wooProduct->low_stock_amount) ? $wooProduct->low_stock_amount : null,
             'status' => $service->mapWooStatusToLocal($wooProduct->status ?? 'draft'),
             'product_type' => $wooProduct->type ?? 'simple',
