@@ -248,7 +248,6 @@
             }
           });
         } catch (e) {
-          console.log('Error loading saved form data:', e);
         }
       }
     }

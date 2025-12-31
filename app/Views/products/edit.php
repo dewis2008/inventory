@@ -1391,7 +1391,6 @@
             btn.textContent.trim().includes('Variations'));
 
         if (variationsTabBtn) {
-          console.log('Found variations tab button, clicking it');
           variationsTabBtn.click();
 
           // If a specific variation ID is provided, scroll to and highlight it
@@ -1416,12 +1415,10 @@
                   variationRow.style.border = '1px solid #e2e8f0';
                 }, 1500);
               } else {
-                console.log('Variation row not found for ID:', variationId);
               }
             }, 800);
           }
         } else {
-          console.log('Variations tab button not found');
         }
       }, 1000);
     }

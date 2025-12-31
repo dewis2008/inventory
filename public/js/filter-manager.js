@@ -53,6 +53,9 @@ class FilterManager {
     // Update checkbox states based on URL params
     this.updateCheckboxes();
 
+    // Save initial filter state to localStorage for sidenav restoration
+    this.saveFiltersToLocalStorage();
+
     // Add click listener for filter toggle
     if (this.elements.filterToggle && this.elements.filterDropdown) {
       this.elements.filterToggle.addEventListener("click", () => {
@@ -149,6 +152,14 @@ class FilterManager {
     return param === "1" || param.toLowerCase() === "true";
   }
 
+  // Save filter state to localStorage for sidenav restoration
+  saveFiltersToLocalStorage() {
+    const prefix = this.options.storagePrefix;
+    localStorage.setItem(`${prefix}ShowActive`, this.filter.showActive ? "1" : "0");
+    localStorage.setItem(`${prefix}ShowInactive`, this.filter.showInactive ? "1" : "0");
+    localStorage.setItem(`${prefix}StockStatus`, this.filter.showLowStock ? "low" : "");
+  }
+
   // Update checkboxes based on the filter state
   updateCheckboxes() {
     if (this.elements.showActive) {
@@ -223,6 +234,9 @@ class FilterManager {
     this.filter.showActive = showActive;
     this.filter.showInactive = showInactive;
     this.filter.showLowStock = showLowStock;
+
+    // Save to localStorage so sidenav can restore them
+    this.saveFiltersToLocalStorage();
 
     // Are we using AJAX?
     if (this.options.useFormSubmission) {
@@ -343,6 +357,9 @@ class FilterManager {
     this.filter.showActive = true;
     this.filter.showInactive = true;
     this.filter.showLowStock = false;
+
+    // Save to localStorage so sidenav can restore them
+    this.saveFiltersToLocalStorage();
 
     // Close dropdown if open
     if (this.elements.filterDropdown) {

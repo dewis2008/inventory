@@ -479,10 +479,11 @@ class GridSorter {
             </span>
           </td>
           <td>
-            <span class="status-badge ${category.status}">
+            <span class="status-badge ${category.status || 'active'}">
               ${
-                category.status.charAt(0).toUpperCase() +
-                category.status.slice(1)
+                category.status
+                  ? category.status.charAt(0).toUpperCase() + category.status.slice(1)
+                  : 'Active'
               }
             </span>
           </td>
@@ -524,10 +525,11 @@ class GridSorter {
             <h3>${category.name}</h3>
             <p>${category.description || "No description"}</p>
             <div class="category-meta">
-              <span class="status-badge ${category.status}">
+              <span class="status-badge ${category.status || 'active'}">
                 ${
-                  category.status.charAt(0).toUpperCase() +
-                  category.status.slice(1)
+                  category.status
+                    ? category.status.charAt(0).toUpperCase() + category.status.slice(1)
+                    : 'Active'
                 }
               </span>
             </div>
@@ -689,7 +691,9 @@ class GridSorter {
           (product) => `
         <tr data-product-id="${product.id}" class="${
             (product.status || "active") === "inactive" ? "inactive" : ""
-          } ${selectedItems.has(product.id.toString()) ? "selected" : ""}">
+          } ${selectedItems.has(product.id.toString()) ? "selected" : ""} ${
+            product.variations && product.variations.length > 0 ? "parent-product-row" : ""
+          }" ${product.variations && product.variations.length > 0 ? 'data-has-variations="true"' : ""}>
           <td class="product-image">
             <div class="selection-indicator">
               <i class="fas fa-check"></i>
@@ -698,7 +702,11 @@ class GridSorter {
               product.image || "https://placehold.co/300x300"
             }" alt="${product.name}">
           </td>
-          <td>${product.name}${
+          <td>${
+            product.variations && product.variations.length > 0
+              ? '<span class="variation-toggle" style="cursor: pointer; margin-right: 8px;"><i class="fas fa-chevron-right"></i></span>'
+              : ''
+          }${product.name}${
             product.woo_synced
               ? `<img src="${
                   (window.appConfig && window.appConfig.baseUrl) ||
@@ -715,26 +723,31 @@ class GridSorter {
               : "$" + Number(product.price).toFixed(2)
           }</td>
           <td class="stock-cell">
-            <span class="stock-badge ${
-              product.stock <= 25
-                ? "low-stock"
-                : product.stock <= 50
-                ? "medium-stock"
-                : ""
-            }">
-              <i class="fas fa-box"></i> ${product.stock || 0}
-              ${
-                product.stock <= 25
-                  ? '<span class="reorder-warning">Low Stock</span>'
-                  : product.stock <= 50
-                  ? '<span class="medium-warning">Medium Stock</span>'
-                  : '<span class="instock-warning">In Stock</span>'
-              }
-            </span>
+            ${
+              product.variations && product.variations.length > 0
+                ? '<span class="stock-badge" style="color: #64748b;"><i class="fas fa-layer-group"></i> See variations</span>'
+                : `<span class="stock-badge ${
+                    product.stock <= 25
+                      ? "low-stock"
+                      : product.stock <= 50
+                      ? "medium-stock"
+                      : ""
+                  }">
+                    <i class="fas fa-box"></i> ${product.stock || 0}
+                    ${
+                      product.stock <= 25
+                        ? '<span class="reorder-warning">Low Stock</span>'
+                        : product.stock <= 50
+                        ? '<span class="medium-warning">Medium Stock</span>'
+                        : '<span class="instock-warning">In Stock</span>'
+                    }
+                  </span>`
+            }
           </td>
           <td>
-            <span class="status-badge ${product.status}">
+            <span class="status-badge ${product.status || 'active'}">
               ${(() => {
+                if (!product.status) return 'Active';
                 const status = product.status.toLowerCase();
                 if (status === "published") return "Published";
                 if (status === "pending") return "Pending";
@@ -768,7 +781,7 @@ class GridSorter {
             ? product.variations
                 .map(
                   (variation) => `
-          <tr class="variation-row" style="background-color: #f8fafc;">
+          <tr class="variation-row" data-parent-id="${product.id}" style="background-color: #f8fafc; display: none;">
             <td class="product-image" style="padding-left: 3rem;">
               <div style="display: flex; align-items: center;">
                 <i class="fas fa-level-up-alt fa-rotate-90" style="margin-right: 10px; color: #94a3b8;"></i>
@@ -1073,10 +1086,11 @@ class GridSorter {
             </span>
           </td>
           <td>
-            <span class="status-badge ${supplier.status}">
+            <span class="status-badge ${supplier.status || 'active'}">
               ${
-                supplier.status.charAt(0).toUpperCase() +
-                supplier.status.slice(1)
+                supplier.status
+                  ? supplier.status.charAt(0).toUpperCase() + supplier.status.slice(1)
+                  : 'Active'
               }
             </span>
           </td>
@@ -1128,10 +1142,11 @@ class GridSorter {
               <span class="product-count">
                 <i class="fas fa-box"></i> ${supplier.product_count}
               </span>
-              <span class="status-badge ${supplier.status}">
+              <span class="status-badge ${supplier.status || 'active'}">
                 ${
-                  supplier.status.charAt(0).toUpperCase() +
-                  supplier.status.slice(1)
+                  supplier.status
+                    ? supplier.status.charAt(0).toUpperCase() + supplier.status.slice(1)
+                    : 'Active'
                 }
               </span>
             </div>
@@ -1363,13 +1378,11 @@ class GridSorter {
     const cachedData = this.getCachedData(cacheKey);
 
     if (cachedData) {
-      console.log("GridSorter: Using cached data for", url);
       return Promise.resolve(cachedData);
     }
 
     // Check if request is already pending
     if (this.pendingRequests.has(cacheKey)) {
-      console.log("GridSorter: Request already pending for", url);
       return this.pendingRequests.get(cacheKey);
     }
 
@@ -1457,7 +1470,6 @@ class GridSorter {
   clearCache() {
     this.cache.clear();
     this.pendingRequests.clear();
-    console.log("GridSorter: Cache cleared");
   }
 
   /**

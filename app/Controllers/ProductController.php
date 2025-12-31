@@ -95,7 +95,7 @@ class ProductController extends BaseController
       $wooSyncStatuses = $this->productModel->getBatchWooSyncStatus($userId, $productIds);
 
       // Batch fetch variations for variable products (1 query instead of N)
-      $allVariations = $this->attributeModel->getBatchProductVariations($productIds);
+      $allVariations = $this->attributeModel->getBatchProductVariations($productIds, $userId);
 
       // Batch fetch variation info (1 query instead of N)
       $allVariationInfo = $this->attributeModel->getBatchVariationInfo($products, $userId);

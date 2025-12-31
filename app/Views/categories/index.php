@@ -336,7 +336,7 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
   window.gridSortConfig = {
     ajaxEndpoint: '/inventory/public/categories/search-ajax',
     entityType: 'categories',
-    storagePrefix: 'category'
+    storagePrefix: 'categories'
   };
 </script>
 <script src="<?php echo $baseUrl; ?>/js/grid-sort.js"></script>
@@ -391,7 +391,7 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 
       // Initialize rows per page with a callback that triggers search or filter
       new RowsPerPage({
-        storagePrefix: 'category',
+        storagePrefix: 'categories',
         onChange: function() {
           // Update the hidden per_page input
           document.getElementById('per_page_input').value = this.getRowsPerPage();
@@ -409,7 +409,7 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 
       // Initialize filter manager
       window.filterManager = new FilterManager({
-        storagePrefix: 'category',
+        storagePrefix: 'categories',
         itemSelector: '.categories-table tbody tr, .category-card',
         containerSelector: '.content-wrapper',
         baseUrl: '<?php echo $baseUrl; ?>',
@@ -423,7 +423,6 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
         storagePrefix: 'category',
         paginationSelector: '.pagination',
         onResultsReceived: function(data) {
-          console.log("Categories search results received:", data);
 
           // Validate the received data
           if (!data.categories || !Array.isArray(data.categories)) {
@@ -456,7 +455,6 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 
           // IMPORTANT: Check if we're in selection mode before replacing content
           const wasInSelectionMode = document.querySelector('.main')?.classList.contains('selection-mode');
-          console.log("Selection mode was:", wasInSelectionMode ? "active" : "inactive");
 
           // Get references to both no-results messages
           const filterNoResultsMessage = document.querySelector('.no-results-message');
@@ -604,13 +602,11 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 
             // Restore selection mode if it was active
             if (wasInSelectionMode && window.selectionManager) {
-              console.log("Restoring selection mode after search");
 
               if (typeof window.selectionManager.reapplySelectionMode === 'function') {
                 window.selectionManager.reapplySelectionMode();
               } else {
                 // Handle older versions that don't have the reapplySelectionMode method
-                console.log("Manual restoration of selection mode");
                 document.querySelector(".main").classList.add("selection-mode");
 
                 const toolbar = document.querySelector(".selection-toolbar");
@@ -687,7 +683,6 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
         rows.forEach(row => {
           const id = row.getAttribute('data-category-id');
           if (seenIds.has(id)) {
-            console.log('Removing duplicate category row with ID:', id);
             row.remove();
           } else {
             seenIds.add(id);
@@ -704,7 +699,6 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
         cards.forEach(card => {
           const id = card.getAttribute('data-category-id');
           if (seenIds.has(id)) {
-            console.log('Removing duplicate category card with ID:', id);
             card.remove();
           } else {
             seenIds.add(id);

@@ -70,8 +70,8 @@ document.addEventListener("DOMContentLoaded", function () {
         // Map section paths to localStorage keys used by RowsPerPage
         const storageKeyByPath = {
           "/inventory/public/products": "productsRowsPerPage",
-          "/inventory/public/categories": "categoryRowsPerPage",
-          "/inventory/public/suppliers": "supplierRowsPerPage",
+          "/inventory/public/categories": "categoriesRowsPerPage",
+          "/inventory/public/suppliers": "suppliersRowsPerPage",
           "/inventory/public/stock-movements": "stockMovementsRowsPerPage",
         };
 
@@ -97,17 +97,11 @@ document.addEventListener("DOMContentLoaded", function () {
             url.searchParams.set("show_out", showOut);
           }
 
-          // Preserve sort preferences - check both table and grid preferences
-          const tableSortPref = localStorage.getItem(
-            "stockMovementsTableSortPreference"
-          );
-          const gridSortPref = localStorage.getItem(
-            "stockMovementsGridSortPreference"
-          );
-          const sortPref = tableSortPref || gridSortPref;
+          // Preserve sort preferences
+          const sortPref = localStorage.getItem("stockMovementsSortPreference");
 
-          if (sortPref && sortPref.includes("_")) {
-            const [sortColumn, sortDirection] = sortPref.split("_");
+          if (sortPref && sortPref.includes("-")) {
+            const [sortColumn, sortDirection] = sortPref.split("-");
             url.searchParams.set("sort_column", sortColumn);
             url.searchParams.set("sort_direction", sortDirection);
           }
@@ -126,17 +120,11 @@ document.addEventListener("DOMContentLoaded", function () {
             url.searchParams.set("show_inactive", showInactive);
           }
 
-          // Preserve sort preferences - check both table and grid preferences
-          const tableSortPref = localStorage.getItem(
-            "supplierTableSortPreference"
-          );
-          const gridSortPref = localStorage.getItem(
-            "supplierGridSortPreference"
-          );
-          const sortPref = tableSortPref || gridSortPref;
+          // Preserve sort preferences
+          const sortPref = localStorage.getItem("suppliersSortPreference");
 
-          if (sortPref && sortPref.includes("_")) {
-            const [sortColumn, sortDirection] = sortPref.split("_");
+          if (sortPref && sortPref.includes("-")) {
+            const [sortColumn, sortDirection] = sortPref.split("-");
             url.searchParams.set("sort_column", sortColumn);
             url.searchParams.set("sort_direction", sortDirection);
           }
@@ -155,17 +143,11 @@ document.addEventListener("DOMContentLoaded", function () {
             url.searchParams.set("show_inactive", showInactive);
           }
 
-          // Preserve sort preferences - check both table and grid preferences
-          const tableSortPref = localStorage.getItem(
-            "categoryTableSortPreference"
-          );
-          const gridSortPref = localStorage.getItem(
-            "categoryGridSortPreference"
-          );
-          const sortPref = tableSortPref || gridSortPref;
+          // Preserve sort preferences
+          const sortPref = localStorage.getItem("categoriesSortPreference");
 
-          if (sortPref && sortPref.includes("_")) {
-            const [sortColumn, sortDirection] = sortPref.split("_");
+          if (sortPref && sortPref.includes("-")) {
+            const [sortColumn, sortDirection] = sortPref.split("-");
             url.searchParams.set("sort_column", sortColumn);
             url.searchParams.set("sort_direction", sortDirection);
           }
@@ -188,17 +170,11 @@ document.addEventListener("DOMContentLoaded", function () {
             url.searchParams.set("stock_status", stockStatus);
           }
 
-          // Preserve sort preferences - check both table and grid preferences
-          const tableSortPref = localStorage.getItem(
-            "productTableSortPreference"
-          );
-          const gridSortPref = localStorage.getItem(
-            "productGridSortPreference"
-          );
-          const sortPref = tableSortPref || gridSortPref;
+          // Preserve sort preferences
+          const sortPref = localStorage.getItem("productsSortPreference");
 
-          if (sortPref && sortPref.includes("_")) {
-            const [sortColumn, sortDirection] = sortPref.split("_");
+          if (sortPref && sortPref.includes("-")) {
+            const [sortColumn, sortDirection] = sortPref.split("-");
             url.searchParams.set("sort_column", sortColumn);
             url.searchParams.set("sort_direction", sortDirection);
           }

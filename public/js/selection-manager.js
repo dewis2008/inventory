@@ -551,7 +551,7 @@ class SelectionManager {
     const hasWooCommerce = isProductsPage && typeof window.hasWooCommerce !== 'undefined' && window.hasWooCommerce;
 
     // Debug logging
-    console.log('Bulk Delete Debug:', {
+    console.log({
       itemType,
       isProductsPage,
       hasWooCommerce,
@@ -924,7 +924,6 @@ class SelectionManager {
   reapplySelectionMode() {
     if (!this.state.isSelectionMode) return;
 
-    console.log("SelectionManager: Reapplying selection mode");
 
     // Update UI elements
     document.querySelector(".main").classList.add("selection-mode");

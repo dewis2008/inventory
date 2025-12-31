@@ -328,7 +328,7 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
   window.gridSortConfig = {
     ajaxEndpoint: '/inventory/public/suppliers/search-ajax',
     entityType: 'suppliers',
-    storagePrefix: 'supplier'
+    storagePrefix: 'suppliers'
   };
 </script>
 <script src="<?php echo $baseUrl; ?>/js/grid-sort.js"></script>
@@ -450,24 +450,15 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
       });
 
       // Debug logging
-      console.log('=== SUPPLIER SELECTION DEBUG ===');
-      console.log('Total supplier rows in DOM:', document.querySelectorAll('.suppliers-table tbody tr').length);
-      console.log('Total supplier cards in DOM:', document.querySelectorAll('.supplier-card').length);
-      console.log('Table view display:', document.getElementById('table-view')?.style.display);
-      console.log('Grid view display:', document.getElementById('grid-view')?.style.display);
-      console.log('Current view preference:', localStorage.getItem('supplierPreferredView') || 'table');
 
       // Test one supplier element
       const firstRow = document.querySelector('.suppliers-table tbody tr');
       if (firstRow) {
-        console.log('First supplier data-supplier-id:', firstRow.dataset.supplierId);
-        console.log('First supplier offsetParent:', firstRow.offsetParent);
-        console.log('First supplier visibility:', window.getComputedStyle(firstRow).display);
       }
 
       // Initialize rows per page
       new RowsPerPage({
-        storagePrefix: 'supplier',
+        storagePrefix: 'suppliers',
         onChange: function() {
           document.getElementById('per_page_input').value = this.getRowsPerPage();
           document.getElementById('filter-form').submit();
@@ -476,7 +467,7 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 
       // Initialize filter manager with supplier-specific settings
       window.filterManager = new FilterManager({
-        storagePrefix: 'supplier',
+        storagePrefix: 'suppliers',
         itemSelector: '.suppliers-table tbody tr, .suppliers-grid .supplier-card',
         containerSelector: '.content-wrapper',
         activeId: 'show-active',
@@ -663,13 +654,11 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 
               // Restore selection mode if it was active
               if (wasInSelectionMode && window.selectionManager) {
-                console.log("Restoring selection mode after search");
 
                 if (typeof window.selectionManager.reapplySelectionMode === 'function') {
                   window.selectionManager.reapplySelectionMode();
                 } else {
                   // Handle older versions that don't have the reapplySelectionMode method
-                  console.log("Manual restoration of selection mode");
                   document.querySelector(".main").classList.add("selection-mode");
 
                   const toolbar = document.querySelector(".selection-toolbar");

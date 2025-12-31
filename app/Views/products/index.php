@@ -388,7 +388,7 @@ require_once __DIR__ . '/../layouts/header.php';
           </thead>
           <tbody>
             <?php foreach ($products as $product): ?>
-              <tr data-product-id="<?php echo $product['id']; ?>" class="<?php echo ($product['status'] ?? 'active') === 'inactive' ? 'inactive' : ''; ?>">
+              <tr data-product-id="<?php echo $product['id']; ?>" class="<?php echo ($product['status'] ?? 'active') === 'inactive' ? 'inactive' : ''; ?> <?php echo !empty($product['variations']) ? 'parent-product-row' : ''; ?>" <?php echo !empty($product['variations']) ? 'data-has-variations="true"' : ''; ?>>
                 <td class="product-image">
                   <div class="selection-indicator">
                     <i class="fas fa-check"></i>
@@ -397,6 +397,11 @@ require_once __DIR__ . '/../layouts/header.php';
                     alt="<?php echo htmlspecialchars($product['name']); ?>">
                 </td>
                 <td>
+                  <?php if (!empty($product['variations'])): ?>
+                    <span class="variation-toggle" style="cursor: pointer; margin-right: 8px;">
+                      <i class="fas fa-chevron-right"></i>
+                    </span>
+                  <?php endif; ?>
                   <?php echo htmlspecialchars($product['name']); ?>
                   <?php if (!empty($product['woo_synced'])): ?>
                     <img src="<?php echo $baseUrl; ?>/images/WooCommerce_logo.svg.png"
@@ -411,21 +416,28 @@ require_once __DIR__ . '/../layouts/header.php';
                 <td class="price"><?php echo $currencySymbol . number_format($product['price'], 2); ?></td>
                 <td class="stock-cell">
                   <?php
-                  // Use product-specific threshold if set, otherwise use global threshold
-                  $productThreshold = !empty($product['low_stock_amount']) ? $product['low_stock_amount'] : $lowStockThreshold;
-                  $isLowStock = $product['stock'] <= $productThreshold;
-                  $isMediumStock = $product['stock'] <= ($productThreshold * 2);
+                  // Don't show stock count for parent products with variations
+                  if (!empty($product['variations'])): ?>
+                    <span class="stock-badge" style="color: #64748b;">
+                      <i class="fas fa-layer-group"></i> See variations
+                    </span>
+                  <?php else:
+                    // Use product-specific threshold if set, otherwise use global threshold
+                    $productThreshold = !empty($product['low_stock_amount']) ? $product['low_stock_amount'] : $lowStockThreshold;
+                    $isLowStock = $product['stock'] <= $productThreshold;
+                    $isMediumStock = $product['stock'] <= ($productThreshold * 2);
                   ?>
-                  <span class="stock-badge <?php echo $isLowStock ? 'low-stock' : ($isMediumStock ? 'medium-stock' : ''); ?>">
-                    <i class="fas fa-box"></i> <?php echo htmlspecialchars($product['stock'] ?? 0); ?>
-                    <?php if ($isLowStock): ?>
-                      <span class="reorder-warning">Low Stock</span>
-                    <?php elseif ($isMediumStock): ?>
-                      <span class="medium-warning">Medium Stock</span>
-                    <?php else: ?>
-                      <span class="instock-warning">In Stock</span>
-                    <?php endif; ?>
-                  </span>
+                    <span class="stock-badge <?php echo $isLowStock ? 'low-stock' : ($isMediumStock ? 'medium-stock' : ''); ?>">
+                      <i class="fas fa-box"></i> <?php echo htmlspecialchars($product['stock'] ?? 0); ?>
+                      <?php if ($isLowStock): ?>
+                        <span class="reorder-warning">Low Stock</span>
+                      <?php elseif ($isMediumStock): ?>
+                        <span class="medium-warning">Medium Stock</span>
+                      <?php else: ?>
+                        <span class="instock-warning">In Stock</span>
+                      <?php endif; ?>
+                    </span>
+                  <?php endif; ?>
                 </td>
                 <td>
                   <span class="status-badge <?php echo htmlspecialchars($product['status']); ?>">
@@ -464,7 +476,7 @@ require_once __DIR__ . '/../layouts/header.php';
               </tr>
               <?php if (!empty($product['variations'])): ?>
                 <?php foreach ($product['variations'] as $variation): ?>
-                  <tr class="variation-row" style="background-color: #f8fafc;">
+                  <tr class="variation-row" data-parent-id="<?php echo $product['id']; ?>" style="background-color: #f8fafc; display: none;">
                     <td class="product-image" style="padding-left: 3rem;">
                       <div style="display: flex; align-items: center;">
                         <i class="fas fa-level-up-alt fa-rotate-90" style="margin-right: 10px; color: #94a3b8;"></i>
@@ -559,23 +571,101 @@ require_once __DIR__ . '/../layouts/header.php';
                 <div class="product-supplier">
                   <i class="fas fa-truck"></i> <?php echo htmlspecialchars($product['supplier_name']); ?>
                 </div>
+              <?php else: ?>
+                <div class="product-supplier-placeholder"></div>
               <?php endif; ?>
               <p><?php echo htmlspecialchars($product['description']); ?></p>
-              <div class="inventory-status">
-                <?php
-                // Use product-specific threshold if set, otherwise use global threshold
-                $productThreshold = !empty($product['low_stock_amount']) ? $product['low_stock_amount'] : $lowStockThreshold;
-                ?>
-                <div class="stock-bar">
-                  <div class="stock-level"
-                    data-stock="<?php echo $product['stock']; ?>"
-                    data-threshold="<?php echo $productThreshold; ?>"></div>
+              <?php if (empty($product['variations'])): ?>
+                <div class="inventory-status">
+                  <?php
+                  // Use product-specific threshold if set, otherwise use global threshold
+                  $productThreshold = !empty($product['low_stock_amount']) ? $product['low_stock_amount'] : $lowStockThreshold;
+                  ?>
+                  <div class="stock-bar">
+                    <div class="stock-level"
+                      data-stock="<?php echo $product['stock']; ?>"
+                      data-threshold="<?php echo $productThreshold; ?>"></div>
+                  </div>
+                  <div class="stock-info">
+                    <span class="stock-count"><?php echo $product['stock']; ?> in stock</span>
+                    <span class="stock-status-text"></span>
+                  </div>
                 </div>
-                <div class="stock-info">
-                  <span class="stock-count"><?php echo $product['stock']; ?> in stock</span>
-                  <span class="stock-status-text"></span>
+              <?php endif; ?>
+
+              <?php if (!empty($product['variations'])): ?>
+                <div class="product-variations">
+                  <div class="variations-header">
+                    <i class="fas fa-layer-group"></i>
+                    <strong><?php echo count($product['variations']); ?> Variations</strong>
+                  </div>
+                  <div class="variations-list">
+                    <?php foreach ($product['variations'] as $variation): ?>
+                      <div class="variation-item">
+                        <div class="variation-top">
+                          <div class="variation-image">
+                            <?php if (!empty($variation['image'])):
+                              $varImg = $variation['image'];
+                              if (!str_starts_with($varImg, 'http') && !str_starts_with($varImg, '/')) {
+                                $varImg = $baseUrl . '/' . $varImg;
+                              }
+                            ?>
+                              <img src="<?php echo htmlspecialchars($varImg); ?>" alt="Variation">
+                            <?php else: ?>
+                              <div class="variation-placeholder">
+                                <i class="fas fa-image"></i>
+                              </div>
+                            <?php endif; ?>
+                          </div>
+                          <div class="variation-info">
+                            <div class="variation-attributes">
+                              <?php
+                              $attrStrings = [];
+                              if (!empty($variation['attributes'])) {
+                                foreach ($variation['attributes'] as $attr) {
+                                  $val = $attr['term_name'] ?? ($attr['value'] ?? '');
+                                  if ($val) {
+                                    $attrStrings[] = '<span class="attr-name">' . htmlspecialchars($attr['attribute_name']) . ':</span> <span class="attr-value">' . htmlspecialchars($val) . '</span>';
+                                  }
+                                }
+                              }
+                              echo !empty($attrStrings) ? implode(', ', $attrStrings) : 'Standard';
+                              ?>
+                            </div>
+                            <span class="variation-sku">SKU: <?php echo htmlspecialchars($variation['sku']); ?></span>
+                          </div>
+                        </div>
+                        <div class="variation-bottom">
+                          <span class="variation-price"><?php echo $currencySymbol . number_format($variation['regular_price'], 2); ?></span>
+                          <div class="variation-stock">
+                            <?php
+                            $varStock = $variation['stock_quantity'] ?? 0;
+                            $varIsLowStock = $varStock <= $lowStockThreshold;
+                            $varIsMediumStock = $varStock <= ($lowStockThreshold * 2);
+                            ?>
+                            <span class="stock-badge <?php echo $varIsLowStock ? 'low-stock' : ($varIsMediumStock ? 'medium-stock' : ''); ?>">
+                              <i class="fas fa-box"></i> <?php echo htmlspecialchars($varStock); ?>
+                              <?php if ($varIsLowStock): ?>
+                                <span class="stock-label">Low</span>
+                              <?php elseif ($varIsMediumStock): ?>
+                                <span class="stock-label">Medium</span>
+                              <?php else: ?>
+                                <span class="stock-label">In Stock</span>
+                              <?php endif; ?>
+                            </span>
+                          </div>
+                          <div class="variation-actions">
+                            <button class="btn btn-small product-details-btn" data-product-id="<?php echo $variation['id']; ?>" data-is-variation="true" title="View Details">
+                              <i class="fas fa-info-circle"></i>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    <?php endforeach; ?>
+                  </div>
                 </div>
-              </div>
+              <?php endif; ?>
+
               <div class="product-actions">
                 <button class="btn btn-small product-details-btn" data-product-id="<?php echo $product['id']; ?>">
                   <i class="fas fa-info-circle"></i> Details
@@ -696,7 +786,7 @@ require_once __DIR__ . '/../layouts/header.php';
   window.gridSortConfig = {
     ajaxEndpoint: '/inventory/public/products/search-ajax',
     entityType: 'products',
-    storagePrefix: 'product'
+    storagePrefix: 'products'
   };
 </script>
 <script src="<?php echo $baseUrl; ?>/js/grid-sort.js"></script>
@@ -706,6 +796,15 @@ require_once __DIR__ . '/../layouts/header.php';
     if (window.CurrencyFormatter && typeof window.CurrencyFormatter.updateAll === 'function') {
       window.CurrencyFormatter.updateAll();
     }
+    // Reinitialize variation collapse after sorting with a small delay to ensure DOM is ready
+    setTimeout(function() {
+      if (typeof window.initVariationCollapse === 'function') {
+        console.log('Reinitializing variation collapse after sort');
+        window.initVariationCollapse();
+      } else {
+        console.error('window.initVariationCollapse is not defined!');
+      }
+    }, 100);
   });
   document.addEventListener('DOMContentLoaded', function() {
     if (window.CurrencyFormatter && typeof window.CurrencyFormatter.updateAll === 'function') {
@@ -891,10 +990,16 @@ require_once __DIR__ . '/../layouts/header.php';
                 <td>${product.supplier_name || 'No Supplier'}</td>
                 <td class="price">${window.CurrencyFormatter ? window.CurrencyFormatter.format(product.price) : '$' + Number(product.price).toFixed(2)}</td>
                 <td class="stock-cell">
-                  <span class="stock-badge ${product.stock <= lowThreshold ? 'low-stock' : product.stock <= mediumThreshold ? 'medium-stock' : ''}">
-                    <i class="fas fa-box"></i> ${product.stock || 0}
-                    ${product.stock <= lowThreshold ? '<span class="reorder-warning">Low Stock</span>' : product.stock <= mediumThreshold ? '<span class="medium-warning">Medium Stock</span>' : '<span class="instock-warning">In Stock</span>'}
-                  </span>
+                  ${product.variations && product.variations.length > 0 ? `
+                    <span class="stock-badge" style="color: #64748b;">
+                      <i class="fas fa-layer-group"></i> See variations
+                    </span>
+                  ` : `
+                    <span class="stock-badge ${product.stock <= lowThreshold ? 'low-stock' : product.stock <= mediumThreshold ? 'medium-stock' : ''}">
+                      <i class="fas fa-box"></i> ${product.stock || 0}
+                      ${product.stock <= lowThreshold ? '<span class="reorder-warning">Low Stock</span>' : product.stock <= mediumThreshold ? '<span class="medium-warning">Medium Stock</span>' : '<span class="instock-warning">In Stock</span>'}
+                    </span>
+                  `}
                 </td>
                 <td>
                   <span class="status-badge ${product.status}">
@@ -990,15 +1095,17 @@ require_once __DIR__ . '/../layouts/header.php';
                     <span class="price">${window.CurrencyFormatter ? window.CurrencyFormatter.format(product.price) : '$' + Number(product.price).toFixed(2)}</span>
                   </div>
                   <p>${product.description || 'No description'}</p>
-                  <div class="inventory-status">
-                    <div class="stock-bar">
-                      <div class="stock-level" data-stock="${product.stock}" data-threshold="${product.low_stock_amount || '<?php echo $lowStockThreshold; ?>'}"></div>
+                  ${!product.variations || product.variations.length === 0 ? `
+                    <div class="inventory-status">
+                      <div class="stock-bar">
+                        <div class="stock-level" data-stock="${product.stock}" data-threshold="${product.low_stock_amount || '<?php echo $lowStockThreshold; ?>'}"></div>
+                      </div>
+                      <div class="stock-info">
+                        <span class="stock-count">${product.stock} in stock</span>
+                        <span class="stock-status-text"></span>
+                      </div>
                     </div>
-                    <div class="stock-info">
-                      <span class="stock-count">${product.stock} in stock</span>
-                      <span class="stock-status-text"></span>
-                    </div>
-                  </div>
+                  ` : ''}
                   <div class="product-actions">
                     <button class="btn btn-small product-details-btn" data-product-id="${product.id}">
                       <i class="fas fa-info-circle"></i> Details
@@ -1043,7 +1150,6 @@ require_once __DIR__ . '/../layouts/header.php';
 
             // Restore selection mode if it was active
             if (wasInSelectionMode && window.selectionManager) {
-              console.log("Restoring selection mode after search");
               if (typeof window.selectionManager.reapplySelectionMode === 'function') {
                 window.selectionManager.reapplySelectionMode();
               } else {
@@ -1079,7 +1185,7 @@ require_once __DIR__ . '/../layouts/header.php';
 
       // Initialize filter manager
       window.filterManager = new FilterManager({
-        storagePrefix: 'product',
+        storagePrefix: 'products',
         itemSelector: '.products-table tbody tr, .product-card',
         containerSelector: '.content-wrapper',
         lowStockThreshold: <?php echo (int)$lowStockThreshold; ?>,
@@ -1330,15 +1436,17 @@ require_once __DIR__ . '/../layouts/header.php';
                   <label>Product Type:</label>
                   <span>${product.product_type || 'Simple'}</span>
                 </div>
-                <div class="meta-item">
-                  <label>Stock Level:</label>
-                  <div class="stock-info-detailed">
-                    <span class="stock-badge ${stockStatus}">
-                      <i class="fas fa-box"></i> ${product.stock} units
-                    </span>
-                    <span class="stock-status-text">${stockText}</span>
+                ${product.product_type !== 'variable' ? `
+                  <div class="meta-item">
+                    <label>Stock Level:</label>
+                    <div class="stock-info-detailed">
+                      <span class="stock-badge ${stockStatus}">
+                        <i class="fas fa-box"></i> ${product.stock} units
+                      </span>
+                      <span class="stock-status-text">${stockText}</span>
+                    </div>
                   </div>
-                </div>
+                ` : ''}
                 <div class="meta-item">
                   <label>Stock Status:</label>
                   <span class="${product.stock_status === 'instock' ? 'text-success' : 'text-danger'}">${product.stock_status === 'instock' ? 'In Stock' : 'Out of Stock'}</span>
@@ -1904,14 +2012,12 @@ require_once __DIR__ . '/../layouts/header.php';
       }
     })
       .then(response => {
-        console.log('Response status:', response.status);
         if (!response.ok) {
           throw new Error(`HTTP error! status: ${response.status}`);
         }
         return response.json();
       })
       .then(data => {
-        console.log('Variation data received:', data);
         if (data.success && data.variation) {
           displayVariationDetails(data.variation);
         } else {
@@ -2083,14 +2189,145 @@ require_once __DIR__ . '/../layouts/header.php';
   });
 </script>
 
+<script>
+  // Variation collapse/expand functionality with localStorage
+  // Define globally so it can be called from gridSortComplete event
+  const VARIATION_STORAGE_KEY = 'productVariationsExpandedState';
+
+  // Get expanded state from localStorage
+  function getExpandedState() {
+    try {
+      const stored = localStorage.getItem(VARIATION_STORAGE_KEY);
+      return stored ? JSON.parse(stored) : {};
+    } catch (e) {
+      console.error('Error reading variation state from localStorage:', e);
+      return {};
+    }
+  }
+
+  // Save expanded state to localStorage
+  function saveExpandedState(productId, isExpanded) {
+    try {
+      const state = getExpandedState();
+      if (isExpanded) {
+        state[productId] = true;
+      } else {
+        delete state[productId];
+      }
+      localStorage.setItem(VARIATION_STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {
+      console.error('Error saving variation state to localStorage:', e);
+    }
+  }
+
+  // Make function globally available
+  window.initVariationCollapse = function() {
+    // Find all parent product rows with variations
+    const parentRows = document.querySelectorAll('.parent-product-row');
+    const expandedState = getExpandedState();
+
+    console.log('initVariationCollapse called, found', parentRows.length, 'parent rows');
+
+    parentRows.forEach(function(parentRow) {
+      const productId = parentRow.dataset.productId;
+      const toggleIcon = parentRow.querySelector('.variation-toggle');
+
+      if (!toggleIcon) {
+        console.log('No toggle icon found for product', productId);
+        return;
+      }
+
+      console.log('Setting up variation collapse for product', productId);
+
+      // Remove any existing listeners by cloning the element
+      const newToggle = toggleIcon.cloneNode(true);
+      toggleIcon.parentNode.replaceChild(newToggle, toggleIcon);
+
+      // Restore saved state from localStorage
+      if (expandedState[productId]) {
+        const variationRows = document.querySelectorAll(`.variation-row[data-parent-id="${productId}"]`);
+        const icon = newToggle.querySelector('i');
+
+        variationRows.forEach(function(row) {
+          row.style.display = '';
+        });
+        icon.classList.remove('fa-chevron-right');
+        icon.classList.add('fa-chevron-down');
+      }
+
+      // Add click handler to the entire row (excluding action buttons)
+      parentRow.style.cursor = 'pointer';
+
+      const clickHandler = function(e) {
+        console.log('Parent row clicked for product', productId);
+        // Don't toggle if clicking on action buttons, links, or inputs
+        if (e.target.closest('.product-actions') ||
+            e.target.closest('a') ||
+            e.target.closest('button') ||
+            e.target.closest('.selection-indicator')) {
+          console.log('Click ignored - clicked on excluded element');
+          return;
+        }
+
+        console.log('Toggling variations for product', productId);
+        toggleVariations(productId, newToggle);
+      };
+
+      // Add click handler to the row
+      parentRow.addEventListener('click', clickHandler);
+
+      // Also add click handler specifically to the toggle icon for better UX
+      newToggle.addEventListener('click', function(e) {
+        e.stopPropagation();
+        toggleVariations(productId, newToggle);
+      });
+    });
+  }
+
+  function toggleVariations(parentId, toggleIcon) {
+    // Find all variation rows for this parent
+    const variationRows = document.querySelectorAll(`.variation-row[data-parent-id="${parentId}"]`);
+    const icon = toggleIcon.querySelector('i');
+
+    if (!variationRows.length) return;
+
+    // Check current state
+    const isCollapsed = variationRows[0].style.display === 'none';
+
+    variationRows.forEach(function(row) {
+      if (isCollapsed) {
+        // Expand
+        row.style.display = '';
+        icon.classList.remove('fa-chevron-right');
+        icon.classList.add('fa-chevron-down');
+      } else {
+        // Collapse
+        row.style.display = 'none';
+        icon.classList.remove('fa-chevron-down');
+        icon.classList.add('fa-chevron-right');
+      }
+    });
+
+    // Save state to localStorage
+    saveExpandedState(parentId, isCollapsed);
+  }
+
+  // Initialize on page load
+  document.addEventListener('DOMContentLoaded', function() {
+    window.initVariationCollapse();
+  });
+
+  // Also reinitialize after AJAX updates
+  document.addEventListener('ajaxSearchResultsRendered', function() {
+    window.initVariationCollapse();
+  });
+</script>
+
 <?php
 require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 ?>
 <script>
   // Debug: Check if session variables exist
-  console.log('Session swal_success:', <?php echo isset($_SESSION['swal_success']) ? 'true' : 'false'; ?>);
-  console.log('Session swal_message:', <?php echo isset($_SESSION['swal_message']) ? '"' . addslashes($_SESSION['swal_message'] ?? '') . '"' : 'null'; ?>);
-  console.log('Session suppress flag:', sessionStorage.getItem('suppressNextAlert'));
 
   <?php echo SweetAlert::render(); ?>
 </script>

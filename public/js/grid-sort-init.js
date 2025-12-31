@@ -46,7 +46,6 @@
         entityType: config.entityType,
         storagePrefix: storagePrefix,
       });
-      console.log(`GridSorter initialized for ${config.entityType}`);
     }
   });
 })();

@@ -540,9 +540,10 @@ class ProductAttribute
    * Solves N+1 query problem by fetching all variations in one query
    *
    * @param array $productIds Array of product IDs
+   * @param int $userId User ID for security filtering
    * @return array Associative array with product_id as key and variations array as value
    */
-  public function getBatchProductVariations($productIds)
+  public function getBatchProductVariations($productIds, $userId)
   {
     if (empty($productIds)) {
       return [];
@@ -554,11 +555,14 @@ class ProductAttribute
 
       $sql = "SELECT pv.*, pv.parent_id as product_id
               FROM product_variations pv
+              INNER JOIN products p ON pv.parent_id = p.id
               WHERE pv.parent_id IN ($placeholders)
+                AND p.user_id = ?
               ORDER BY pv.parent_id, pv.id";
 
+      $params = array_merge($productIds, [$userId]);
       $stmt = $this->conn->prepare($sql);
-      $stmt->execute($productIds);
+      $stmt->execute($params);
       $allVariations = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
       // Batch fetch attributes for all variations
@@ -570,10 +574,14 @@ class ProductAttribute
         $attrSql = "SELECT pvav.variation_id, pvav.attribute_id, pvav.value, pa.name as attribute_name
                     FROM product_variation_attribute_values pvav
                     JOIN product_attributes pa ON pvav.attribute_id = pa.id
-                    WHERE pvav.variation_id IN ($attrPlaceholders)";
+                    JOIN product_variations pv ON pvav.variation_id = pv.id
+                    JOIN products p ON pv.parent_id = p.id
+                    WHERE pvav.variation_id IN ($attrPlaceholders)
+                      AND p.user_id = ?";
 
+        $attrParams = array_merge($variationIds, [$userId]);
         $attrStmt = $this->conn->prepare($attrSql);
-        $attrStmt->execute($variationIds);
+        $attrStmt->execute($attrParams);
         $attributes = $attrStmt->fetchAll(PDO::FETCH_ASSOC);
 
         // Group attributes by variation ID

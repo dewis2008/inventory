@@ -75,7 +75,6 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
 
     // Prevent double submission
     if (isSubmitting) {
-      console.log('Form submission already in progress, ignoring...');
       return false;
     }
 
@@ -124,7 +123,6 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
       const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif'];
       const maxSize = 5 * 1024 * 1024; // 5MB
 
-      console.log('Image validation:', {
         name: image.name,
         size: image.size,
         type: image.type
@@ -225,7 +223,6 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
       return false;
     }
 
-    console.log('Submitting form with data:', {
       name: formData.get('name'),
       description: formData.get('description'),
       image: formData.get('image')?.name || 'No image'

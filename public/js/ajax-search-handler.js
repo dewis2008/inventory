@@ -3,8 +3,8 @@ class AjaxSearchHandler {
     this.options = {
       searchInputSelector: "#searchProducts",
       searchEndpoint: "/inventory/public/products/search-ajax",
-      minLength: 1,
-      debounceTime: 300,
+      minLength: 0,
+      debounceTime: 150,
       onResultsReceived: null,
       storagePrefix: "default",
       paginationSelector: ".pagination",
@@ -17,7 +17,7 @@ class AjaxSearchHandler {
         "Search input element not found:",
         this.options.searchInputSelector
       );
-      console.log(
+      console.error(
         "Available elements with search in id:",
         Array.from(document.querySelectorAll('[id*="search"]')).map(
           (el) => el.id

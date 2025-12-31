@@ -27,7 +27,6 @@ class VariableProductManager {
   }
 
   setup() {
-    console.log("Variable Product Manager setup started");
 
     // Always show the Attributes tab
     this.showAttributesTab();
@@ -41,7 +40,6 @@ class VariableProductManager {
     );
 
     if (this.productTypeSelector) {
-      console.log(
         "Product type selector found:",
         this.productTypeSelector.name,
         "Value:",
@@ -50,19 +48,16 @@ class VariableProductManager {
 
       // Listen for product type changes to show/hide variations tab
       this.productTypeSelector.addEventListener("change", (e) => {
-        console.log("Product type changed to:", e.target.value);
         this.handleProductTypeChange(e.target.value);
       });
 
       // Check initial state
       const initialType = this.productTypeSelector.value;
-      console.log("Initial product type:", initialType);
 
       // Load existing attributes for all product types
       this.loadExistingData();
 
       if (initialType === "variable") {
-        console.log("Variable product - showing variations tab");
         this.showVariationsTab();
         this.showVariationsSection();
         this.showVariationCheckboxes();
@@ -71,7 +66,6 @@ class VariableProductManager {
         this.hideVariationCheckboxes();
       }
     } else {
-      console.log("Product type selector not found");
       // Still load existing data even if no product type selector
       this.loadExistingData();
       // Hide variation checkboxes by default if no selector
@@ -362,15 +356,12 @@ class VariableProductManager {
   }
 
   showAttributesTab() {
-    console.log("showAttributesTab called");
 
     // Check if tab already exists
     if (this.attributesTabButton) {
-      console.log("Attributes tab button already exists");
       return;
     }
 
-    console.log("Creating attributes tab button and content");
 
     // Create the tab button
     this.createAttributesTabButton();
@@ -380,16 +371,13 @@ class VariableProductManager {
   }
 
   showVariationsTab() {
-    console.log("showVariationsTab called");
 
     // Check if tab already exists
     if (this.variationsTabButton) {
-      console.log("Variations tab button already exists - showing it");
       this.variationsTabButton.style.display = "flex";
       return;
     }
 
-    console.log("Creating variations tab button and content");
 
     // Create the tab button
     this.createVariationsTabButton();
@@ -399,10 +387,8 @@ class VariableProductManager {
   }
 
   hideVariationsTab() {
-    console.log("hideVariationsTab called");
 
     if (this.variationsTabButton) {
-      console.log("Hiding variations tab button");
       this.variationsTabButton.style.display = "none";
 
       // If the variations tab is currently active, switch to another tab
@@ -456,7 +442,6 @@ class VariableProductManager {
       tabsNav.appendChild(this.attributesTabButton);
     }
 
-    console.log("Attributes tab button created");
   }
 
   createVariationsTabButton() {
@@ -493,7 +478,6 @@ class VariableProductManager {
       tabsNav.appendChild(this.variationsTabButton);
     }
 
-    console.log("Variations tab button created");
   }
 
   manualSwitchTab(tabId, btn) {
@@ -527,7 +511,6 @@ class VariableProductManager {
     }
 
     const allTabPanes = form.querySelectorAll(".tab-pane");
-    console.log("Found tab panes:", allTabPanes.length);
 
     const lastTabPane = allTabPanes[allTabPanes.length - 1];
 
@@ -537,7 +520,6 @@ class VariableProductManager {
     this.attributesTab.className = "tab-pane";
 
     const htmlContent = this.getAttributesTabHTML();
-    console.log(
       "Generated Attributes HTML content length:",
       htmlContent.length
     );
@@ -546,18 +528,14 @@ class VariableProductManager {
 
     // Insert after the last tab pane
     if (lastTabPane && lastTabPane.parentNode) {
-      console.log("Inserting attributes tab after last tab pane");
       lastTabPane.parentNode.insertBefore(
         this.attributesTab,
         lastTabPane.nextSibling
       );
     } else {
-      console.log("Appending attributes tab to form");
       form.appendChild(this.attributesTab);
     }
 
-    console.log("Attributes tab element:", this.attributesTab);
-    console.log(
       "Attributes tab in DOM:",
       document.getElementById("attributes-tab")
     );
@@ -565,10 +543,8 @@ class VariableProductManager {
     // Bind event listeners after a short delay to ensure DOM is ready
     setTimeout(() => {
       this.bindAttributesTabEvents();
-      console.log("Attributes event listeners bound");
     }, 100);
 
-    console.log("Attributes tab content created");
   }
 
   createVariationsTabContent() {
@@ -580,7 +556,6 @@ class VariableProductManager {
     }
 
     const allTabPanes = form.querySelectorAll(".tab-pane");
-    console.log("Found tab panes:", allTabPanes.length);
 
     const lastTabPane = allTabPanes[allTabPanes.length - 1];
 
@@ -590,7 +565,6 @@ class VariableProductManager {
     this.variationsTab.className = "tab-pane";
 
     const htmlContent = this.getVariationsTabHTML();
-    console.log(
       "Generated Variations HTML content length:",
       htmlContent.length
     );
@@ -599,18 +573,14 @@ class VariableProductManager {
 
     // Insert after the last tab pane
     if (lastTabPane && lastTabPane.parentNode) {
-      console.log("Inserting variations tab after last tab pane");
       lastTabPane.parentNode.insertBefore(
         this.variationsTab,
         lastTabPane.nextSibling
       );
     } else {
-      console.log("Appending variations tab to form");
       form.appendChild(this.variationsTab);
     }
 
-    console.log("Variations tab element:", this.variationsTab);
-    console.log(
       "Variations tab in DOM:",
       document.getElementById("variations-tab")
     );
@@ -618,10 +588,8 @@ class VariableProductManager {
     // Bind event listeners after a short delay to ensure DOM is ready
     setTimeout(() => {
       this.bindVariationsTabEvents();
-      console.log("Variations event listeners bound");
     }, 100);
 
-    console.log("Variations tab content created");
   }
 
   getAttributesTabHTML() {

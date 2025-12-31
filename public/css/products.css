@@ -398,6 +398,45 @@
   border-left: 3px solid #1976d2;
 }
 
+/* Parent Product Row - Collapsible */
+.products-table tbody tr.parent-product-row {
+  position: relative;
+}
+
+.products-table tbody tr.parent-product-row:hover {
+  background: rgba(25, 118, 210, 0.05);
+}
+
+/* Variation Toggle Icon */
+.variation-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  transition: all 0.2s ease;
+  color: #1976d2;
+}
+
+.variation-toggle:hover {
+  background: rgba(25, 118, 210, 0.1);
+}
+
+.variation-toggle i {
+  font-size: 0.75rem;
+  transition: transform 0.2s ease;
+}
+
+/* Variation Row */
+.products-table tbody tr.variation-row {
+  transition: all 0.3s ease;
+}
+
+.products-table tbody tr.variation-row:hover {
+  background: rgba(25, 118, 210, 0.02);
+}
+
 /* Table Image */
 .products-table .product-image {
   width: 60px;
@@ -647,6 +686,12 @@
   font-weight: 600;
   color: #1e293b;
   line-height: 1.4;
+  min-height: 2.8rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .product-meta {
@@ -670,11 +715,17 @@
   font-size: 0.8125rem;
   color: #1e40af;
   font-weight: 500;
+  min-height: 2.125rem;
 }
 
 .product-supplier i {
   font-size: 0.875rem;
   color: #3b82f6;
+}
+
+.product-supplier-placeholder {
+  height: 2.125rem;
+  margin: 0.5rem 0;
 }
 
 .product-info p {
@@ -687,6 +738,8 @@
   line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  min-height: 2.5rem;
+  max-height: 2.5rem;
 }
 
 /* Grid Stock Bar */
@@ -694,7 +747,7 @@
   background: rgba(100, 116, 139, 0.05);
   padding: 0.75rem;
   border-radius: 8px;
-  margin-top: auto;
+  margin-top: 0.5rem;
 }
 
 .stock-bar {
@@ -752,6 +805,210 @@
 .product-info .product-actions .btn-small {
   flex: 1;
   justify-content: center;
+}
+
+/* ============================================
+   PRODUCT VARIATIONS IN GRID VIEW
+   ============================================ */
+
+.product-variations {
+  margin-top: 0.625rem;
+  padding-top: 0.625rem;
+  border-top: 1px solid rgba(226, 232, 240, 0.6);
+}
+
+.variations-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  padding: 0.375rem 0.625rem;
+  background: linear-gradient(135deg, rgba(25, 118, 210, 0.08) 0%, rgba(21, 101, 192, 0.04) 100%);
+  border-radius: 6px;
+  margin-bottom: 0.5rem;
+  font-size: 0.6875rem;
+  color: #1976d2;
+  border: 1px solid rgba(25, 118, 210, 0.15);
+  font-weight: 600;
+}
+
+.variations-header i {
+  font-size: 0.75rem;
+}
+
+.variations-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.variation-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 0.625rem;
+  background: rgba(248, 250, 252, 0.9);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  border-radius: 8px;
+  transition: all 0.2s ease;
+}
+
+.variation-item:hover {
+  background: rgba(255, 255, 255, 1);
+  border-color: rgba(25, 118, 210, 0.3);
+  box-shadow: 0 2px 10px rgba(25, 118, 210, 0.12);
+  transform: translateY(-1px);
+}
+
+.variation-top {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.variation-image {
+  flex-shrink: 0;
+  width: 45px;
+  height: 45px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 2px solid rgba(226, 232, 240, 0.5);
+}
+
+.variation-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.variation-placeholder {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(135deg, #e2e8f0 0%, #cbd5e1 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #94a3b8;
+  font-size: 1rem;
+}
+
+.variation-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.variation-attributes {
+  font-size: 0.75rem;
+  color: #1e293b;
+  line-height: 1.3;
+  font-weight: 600;
+}
+
+.variation-attributes .attr-name {
+  color: #64748b;
+  font-weight: 500;
+  font-size: 0.6875rem;
+}
+
+.variation-attributes .attr-value {
+  color: #1e293b;
+  font-weight: 700;
+}
+
+.variation-sku {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: #64748b;
+  font-family: 'Courier New', monospace;
+  font-size: 0.625rem;
+  background: rgba(100, 116, 139, 0.08);
+  padding: 0.1875rem 0.375rem;
+  border-radius: 3px;
+  width: fit-content;
+}
+
+.variation-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.375rem;
+  padding-top: 0.375rem;
+  border-top: 1px solid rgba(226, 232, 240, 0.5);
+}
+
+.variation-price {
+  color: #1976d2;
+  font-weight: 700;
+  font-size: 0.875rem;
+}
+
+.variation-stock {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+}
+
+.variation-stock .stock-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 5px;
+  font-size: 0.625rem;
+  font-weight: 700;
+  background: rgba(16, 185, 129, 0.12);
+  color: #059669;
+  border: 1px solid rgba(16, 185, 129, 0.25);
+}
+
+.variation-stock .stock-badge.low-stock {
+  background: rgba(239, 68, 68, 0.12);
+  color: #dc2626;
+  border-color: rgba(239, 68, 68, 0.25);
+}
+
+.variation-stock .stock-badge.medium-stock {
+  background: rgba(245, 158, 11, 0.12);
+  color: #d97706;
+  border-color: rgba(245, 158, 11, 0.25);
+}
+
+.variation-stock .stock-badge i {
+  font-size: 0.5625rem;
+}
+
+.variation-stock .stock-label {
+  font-size: 0.625rem;
+}
+
+.variation-actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.variation-actions .btn-small {
+  padding: 0.375rem 0.625rem;
+  font-size: 0.6875rem;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #1976d2, #1565c0);
+  color: white;
+  border: none;
+  font-weight: 600;
+  transition: all 0.2s ease;
+}
+
+.variation-actions .btn-small:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(25, 118, 210, 0.3);
+}
+
+.variation-actions .btn-small i {
+  font-size: 0.6875rem;
 }
 
 /* ============================================
