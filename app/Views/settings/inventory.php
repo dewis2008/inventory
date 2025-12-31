@@ -40,9 +40,9 @@
             </div>
 
             <div class="form-group">
-              <label class="checkbox-label">
+              <label class="checkbox-wrapper">
                 <input type="checkbox" id="enable-low-stock-email" name="enable_low_stock_email" value="1" <?php echo (!empty($settings['enable_low_stock_email']) && $settings['enable_low_stock_email'] == '1') ? 'checked' : ''; ?>>
-                <span>Enable Email Alerts for Low Stock</span>
+                <span class="checkbox-label">Enable Email Alerts for Low Stock</span>
               </label>
               <small class="form-hint">Send email notifications when products fall below threshold</small>
             </div>

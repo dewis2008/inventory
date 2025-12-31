@@ -123,11 +123,6 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
       const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif'];
       const maxSize = 5 * 1024 * 1024; // 5MB
 
-        name: image.name,
-        size: image.size,
-        type: image.type
-      });
-
       if (!allowedTypes.includes(image.type)) {
         showValidationError('Image must be a valid image file (JPG, JPEG, PNG, or GIF)', 'image');
         return false;
@@ -222,11 +217,6 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
     if (isSubmitting) {
       return false;
     }
-
-      name: formData.get('name'),
-      description: formData.get('description'),
-      image: formData.get('image')?.name || 'No image'
-    });
 
     // Set submitting flag and disable form elements
     isSubmitting = true;

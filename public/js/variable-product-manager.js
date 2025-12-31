@@ -27,7 +27,6 @@ class VariableProductManager {
   }
 
   setup() {
-
     // Always show the Attributes tab
     this.showAttributesTab();
     // Create Variations tab but hide it initially
@@ -40,12 +39,6 @@ class VariableProductManager {
     );
 
     if (this.productTypeSelector) {
-        "Product type selector found:",
-        this.productTypeSelector.name,
-        "Value:",
-        this.productTypeSelector.value
-      );
-
       // Listen for product type changes to show/hide variations tab
       this.productTypeSelector.addEventListener("change", (e) => {
         this.handleProductTypeChange(e.target.value);
@@ -88,11 +81,15 @@ class VariableProductManager {
     });
 
     // Also listen for invalid events on the form to catch HTML5 validation failures
-    form.addEventListener("invalid", () => {
-      setTimeout(() => {
-        this.expandVariationsWithErrors();
-      }, 10);
-    }, true);
+    form.addEventListener(
+      "invalid",
+      () => {
+        setTimeout(() => {
+          this.expandVariationsWithErrors();
+        }, 10);
+      },
+      true
+    );
   }
 
   expandVariationsWithErrors() {
@@ -100,7 +97,9 @@ class VariableProductManager {
 
     variationItems.forEach((variation) => {
       // Check for validation errors in this variation
-      const hasInvalidField = variation.querySelector(".invalid, .error, .has-error, :invalid");
+      const hasInvalidField = variation.querySelector(
+        ".invalid, .error, .has-error, :invalid"
+      );
 
       // Check if any error messages are visible
       const errorDivs = variation.querySelectorAll(
@@ -108,7 +107,10 @@ class VariableProductManager {
       );
       let hasError = false;
       errorDivs.forEach((errorDiv) => {
-        if (errorDiv.style.display === "block" && errorDiv.textContent.trim() !== "") {
+        if (
+          errorDiv.style.display === "block" &&
+          errorDiv.textContent.trim() !== ""
+        ) {
           hasError = true;
         }
       });
@@ -356,12 +358,10 @@ class VariableProductManager {
   }
 
   showAttributesTab() {
-
     // Check if tab already exists
     if (this.attributesTabButton) {
       return;
     }
-
 
     // Create the tab button
     this.createAttributesTabButton();
@@ -371,13 +371,11 @@ class VariableProductManager {
   }
 
   showVariationsTab() {
-
     // Check if tab already exists
     if (this.variationsTabButton) {
       this.variationsTabButton.style.display = "flex";
       return;
     }
-
 
     // Create the tab button
     this.createVariationsTabButton();
@@ -387,7 +385,6 @@ class VariableProductManager {
   }
 
   hideVariationsTab() {
-
     if (this.variationsTabButton) {
       this.variationsTabButton.style.display = "none";
 
@@ -441,7 +438,6 @@ class VariableProductManager {
     } else {
       tabsNav.appendChild(this.attributesTabButton);
     }
-
   }
 
   createVariationsTabButton() {
@@ -477,7 +473,6 @@ class VariableProductManager {
     } else {
       tabsNav.appendChild(this.variationsTabButton);
     }
-
   }
 
   manualSwitchTab(tabId, btn) {
@@ -520,9 +515,6 @@ class VariableProductManager {
     this.attributesTab.className = "tab-pane";
 
     const htmlContent = this.getAttributesTabHTML();
-      "Generated Attributes HTML content length:",
-      htmlContent.length
-    );
 
     this.attributesTab.innerHTML = htmlContent;
 
@@ -536,15 +528,10 @@ class VariableProductManager {
       form.appendChild(this.attributesTab);
     }
 
-      "Attributes tab in DOM:",
-      document.getElementById("attributes-tab")
-    );
-
     // Bind event listeners after a short delay to ensure DOM is ready
     setTimeout(() => {
       this.bindAttributesTabEvents();
     }, 100);
-
   }
 
   createVariationsTabContent() {
@@ -565,9 +552,6 @@ class VariableProductManager {
     this.variationsTab.className = "tab-pane";
 
     const htmlContent = this.getVariationsTabHTML();
-      "Generated Variations HTML content length:",
-      htmlContent.length
-    );
 
     this.variationsTab.innerHTML = htmlContent;
 
@@ -581,15 +565,10 @@ class VariableProductManager {
       form.appendChild(this.variationsTab);
     }
 
-      "Variations tab in DOM:",
-      document.getElementById("variations-tab")
-    );
-
     // Bind event listeners after a short delay to ensure DOM is ready
     setTimeout(() => {
       this.bindVariationsTabEvents();
     }, 100);
-
   }
 
   getAttributesTabHTML() {
@@ -704,13 +683,13 @@ class VariableProductManager {
 
         <div class="form-row">
           <div class="form-group">
-            <label>
+            <label class="checkbox-wrapper">
               <input type="checkbox" name="attributes[${attributeId}][visible]" value="1" checked>
               Visible on product page
             </label>
           </div>
           <div class="form-group attribute-variation-checkbox" data-attribute-id="${attributeId}">
-            <label>
+            <label class="checkbox-wrapper">
               <input type="checkbox" name="attributes[${attributeId}][variation]" value="1" checked>
               Used for variations
             </label>
@@ -947,9 +926,13 @@ class VariableProductManager {
               <input type="checkbox" name="variations[${variationId}][enabled]" value="1" checked>
               Enabled
             </label>
-            ${dbVariationId ? `<button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation(); variableProductManager.showVariationDetails(${dbVariationId})">
+            ${
+              dbVariationId
+                ? `<button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation(); variableProductManager.showVariationDetails(${dbVariationId})">
               <i class="fas fa-info-circle"></i> Details
-            </button>` : ''}
+            </button>`
+                : ""
+            }
             <button type="button" class="btn btn-danger btn-sm" onclick="event.stopPropagation(); variableProductManager.removeVariation(${variationId})">
               <i class="fas fa-trash"></i> Remove
             </button>
@@ -1120,7 +1103,13 @@ class VariableProductManager {
         const regularPrice = parseFloat(regularPriceInput.value);
 
         // Clear all validation states (both error and valid)
-        regularPriceInput.classList.remove("invalid", "error", "has-error", "valid", "has-success");
+        regularPriceInput.classList.remove(
+          "invalid",
+          "error",
+          "has-error",
+          "valid",
+          "has-success"
+        );
         regularPriceInput.setCustomValidity("");
         if (regularPriceError) {
           regularPriceError.textContent = "";
@@ -1154,7 +1143,13 @@ class VariableProductManager {
         const regularPrice = parseFloat(regularPriceInput.value);
 
         // Clear all validation states (both error and valid)
-        salePriceInput.classList.remove("invalid", "error", "has-error", "valid", "has-success");
+        salePriceInput.classList.remove(
+          "invalid",
+          "error",
+          "has-error",
+          "valid",
+          "has-success"
+        );
         salePriceInput.setCustomValidity("");
         if (salePriceError) {
           salePriceError.textContent = "";

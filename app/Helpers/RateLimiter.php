@@ -69,13 +69,13 @@ class RateLimiter
 
       // Check IP-based rate limiting
       $stmt = $conn->prepare("
-                SELECT COUNT(*), MIN(attempt_time) as earliest_attempt
-                FROM login_attempts 
+                SELECT COUNT(*) as attempt_count, MIN(attempt_time) as earliest_attempt
+                FROM login_attempts
                 WHERE ip_address = ? AND attempt_time > ? AND success = 0
             ");
       $stmt->execute([$ipAddress, $windowStart]);
       $result = $stmt->fetch();
-      $ipAttempts = $result[0];
+      $ipAttempts = $result ? $result['attempt_count'] : 0;
 
       if ($ipAttempts >= self::getMaxAttemptsPerIp()) {
         // Calculate remaining time based on earliest failed attempt
@@ -96,13 +96,13 @@ class RateLimiter
 
       // Check identifier-based rate limiting
       $stmt = $conn->prepare("
-                SELECT COUNT(*), MIN(attempt_time) as earliest_attempt
-                FROM login_attempts 
+                SELECT COUNT(*) as attempt_count, MIN(attempt_time) as earliest_attempt
+                FROM login_attempts
                 WHERE identifier = ? AND attempt_time > ? AND success = 0
             ");
       $stmt->execute([$identifier, $windowStart]);
       $result = $stmt->fetch();
-      $identifierAttempts = $result[0];
+      $identifierAttempts = $result ? $result['attempt_count'] : 0;
 
       if ($identifierAttempts >= self::getMaxAttemptsPerIdentifier()) {
         // Calculate remaining time based on earliest failed attempt

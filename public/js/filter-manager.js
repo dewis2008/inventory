@@ -578,17 +578,17 @@ class FilterManager {
       }</td>
       <td class="stock-cell">
         <span class="stock-badge ${
-          product.stock <= 25
+          product.stock <= this.options.lowStockThreshold
             ? "low-stock"
-            : product.stock <= 50
+            : product.stock <= this.options.lowStockThreshold * 2
             ? "medium-stock"
             : ""
         }">
           <i class="fas fa-box"></i> ${product.stock || 0}
           ${
-            product.stock <= 25
+            product.stock <= this.options.lowStockThreshold
               ? '<span class="reorder-warning">Low Stock</span>'
-              : product.stock <= 50
+              : product.stock <= this.options.lowStockThreshold * 2
               ? '<span class="medium-warning">Medium Stock</span>'
               : '<span class="instock-warning">In Stock</span>'
           }

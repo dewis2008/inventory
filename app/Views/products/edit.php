@@ -308,23 +308,19 @@
 
           <div class="form-row">
             <div class="form-group">
-              <label>
+              <label class="checkbox-wrapper">
                 <input type="checkbox" name="woo_enable_low_stock_alert" value="1" <?php echo (!empty($product['enable_low_stock_alert'])) ? 'checked' : ''; ?> data-woo-field="true">
-                Enable Low Stock Email Alert
+                <span class="checkbox-label">Enable Low Stock Email Alert</span>
               </label>
               <small class="form-text">Send email when this product reaches low stock threshold</small>
             </div>
-          </div>
-
-          <div class="form-row">
             <div class="form-group">
-              <label>
+              <label class="checkbox-wrapper">
                 <input type="checkbox" name="woo_sold_individually" value="1" <?php echo (!empty($product['sold_individually'])) ? 'checked' : ''; ?> data-woo-field="true">
-                Sold Individually
+                <span class="checkbox-label">Sold Individually</span>
               </label>
               <small class="form-text">Limit purchases to 1 item per order</small>
             </div>
-            <div class="form-group"></div>
           </div>
 
           <div class="form-group">
@@ -530,16 +526,16 @@
 
           <div class="form-row">
             <div class="form-group">
-              <label>
+              <label class="checkbox-wrapper">
                 <input type="checkbox" name="woo_featured" value="1" <?php echo (!empty($product['featured'])) ? 'checked' : ''; ?> data-woo-field="true">
-                Featured Product
+                <span class="checkbox-label">Featured Product</span>
               </label>
               <small class="form-text">Mark as featured in WooCommerce</small>
             </div>
             <div class="form-group">
-              <label>
+              <label class="checkbox-wrapper">
                 <input type="checkbox" name="woo_reviews_allowed" value="1" <?php echo ($product['reviews_allowed'] ?? 1) ? 'checked' : ''; ?> data-woo-field="true">
-                Enable Reviews
+                <span class="checkbox-label">Enable Reviews</span>
               </label>
               <small class="form-text">Allow customer reviews</small>
             </div>
@@ -671,9 +667,9 @@
               <small class="form-text">Alert when stock falls below this number (overrides global setting)</small>
             </div>
             <div class="form-group">
-              <label>
+              <label class="checkbox-wrapper">
                 <input type="checkbox" name="reg_enable_low_stock_alert" value="1" <?php echo (!empty($product['enable_low_stock_alert'])) ? 'checked' : ''; ?> data-regular-field="true">
-                Enable Low Stock Email Alert
+                <span class="checkbox-label">Enable Low Stock Email Alert</span>
               </label>
               <small class="form-text">Send email when this product reaches low stock threshold</small>
             </div>

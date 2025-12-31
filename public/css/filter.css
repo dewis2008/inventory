@@ -54,21 +54,75 @@
   cursor: pointer;
   padding: 0.625rem 0.75rem;
   border-radius: 8px;
-  transition: all 0.2s ease;
+  transition: all 0.3s ease;
   font-size: 0.875rem;
   color: #475569;
+  position: relative;
+  border: 2px solid transparent;
+  background: transparent;
 }
 
 .checkbox-wrapper:hover {
   background: rgba(25, 118, 210, 0.05);
+  border-color: rgba(25, 118, 210, 0.15);
   color: #1e293b;
 }
 
+/* Hide default checkbox in filter */
 .checkbox-wrapper input[type="checkbox"] {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+/* Custom checkbox for filter */
+.checkbox-wrapper::before {
+  content: "";
+  display: inline-block;
   width: 18px;
   height: 18px;
-  cursor: pointer;
-  accent-color: #1976d2;
+  border: 2px solid #cbd5e1;
+  border-radius: 5px;
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  flex-shrink: 0;
+  position: relative;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+/* Checkmark for filter */
+.checkbox-wrapper::after {
+  content: "\f00c";
+  font-family: "Font Awesome 5 Free";
+  font-weight: 900;
+  position: absolute;
+  left: 0.75rem;
+  top: 50%;
+  transform: translate(2px, -50%) scale(0);
+  color: white;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Checked state for filter */
+.checkbox-wrapper:has(input[type="checkbox"]:checked)::before {
+  background: linear-gradient(135deg, #1976d2, #1565c0);
+  border-color: #1976d2;
+  box-shadow: 0 2px 8px rgba(25, 118, 210, 0.3);
+}
+
+.checkbox-wrapper:has(input[type="checkbox"]:checked)::after {
+  transform: translate(2px, -50%) scale(1);
+  opacity: 1;
+}
+
+.checkbox-wrapper:has(input[type="checkbox"]:checked) {
+  background: rgba(25, 118, 210, 0.08);
+  border-color: rgba(25, 118, 210, 0.25);
+  color: #1e293b;
+  font-weight: 600;
 }
 
 #apply-filters {
@@ -220,9 +274,14 @@ input.search-input.loading {
     padding: 0.75rem;
   }
 
-  .checkbox-wrapper input[type="checkbox"] {
+  .checkbox-wrapper::before {
     width: 20px;
     height: 20px;
+  }
+
+  .checkbox-wrapper::after {
+    font-size: 11px;
+    left: 0.75rem;
   }
 
   #apply-filters,

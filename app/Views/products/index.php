@@ -42,7 +42,7 @@ require_once __DIR__ . '/../layouts/header.php';
       <div class="mobile-drawer-section">
         <h4><i class="fas fa-bolt"></i> Quick Actions</h4>
         <div class="mobile-drawer-buttons">
-          <a href="/inventory/public/products/new" class="btn btn-primary">
+          <a href="<?php echo $baseUrl; ?>/products/new" class="btn btn-primary">
             <i class="fas fa-plus"></i> Add Product
           </a>
           <button id="mobile-toggle-selection" class="btn btn-primary btn-block">
@@ -109,27 +109,27 @@ require_once __DIR__ . '/../layouts/header.php';
         <div class="mobile-filter-options">
           <label class="checkbox-wrapper">
             <input type="checkbox" id="mobile-show-active" <?php echo $filter['show_active'] ? 'checked' : ''; ?>>
-            Show Active
+            <span class="checkbox-label">Show Active</span>
           </label>
           <label class="checkbox-wrapper">
             <input type="checkbox" id="mobile-show-inactive" <?php echo $filter['show_inactive'] ? 'checked' : ''; ?>>
-            Show Inactive
+            <span class="checkbox-label">Show Inactive</span>
           </label>
           <label class="checkbox-wrapper">
             <input type="checkbox" id="mobile-show-published" <?php echo (!empty($filter['show_published'])) ? 'checked' : ''; ?>>
-            Show Published
+            <span class="checkbox-label">Show Published</span>
           </label>
           <label class="checkbox-wrapper">
             <input type="checkbox" id="mobile-show-draft" <?php echo (!empty($filter['show_draft'])) ? 'checked' : ''; ?>>
-            Show Draft
+            <span class="checkbox-label">Show Draft</span>
           </label>
           <label class="checkbox-wrapper">
             <input type="checkbox" id="mobile-show-pending" <?php echo (!empty($filter['show_pending'])) ? 'checked' : ''; ?>>
-            Show Pending Review
+            <span class="checkbox-label">Show Pending Review</span>
           </label>
           <label class="checkbox-wrapper">
             <input type="checkbox" id="mobile-show-low-stock" <?php echo ($filter['stock_status'] === 'low') ? 'checked' : ''; ?>>
-            Show Low Stock Only
+            <span class="checkbox-label">Show Low Stock Only</span>
           </label>
           <button id="mobile-apply-filters" class="btn btn-primary btn-block" disabled>
             <i class="fas fa-check"></i> Apply Filters
@@ -189,7 +189,7 @@ require_once __DIR__ . '/../layouts/header.php';
 
       <!-- Group action buttons together -->
       <div class="center-actions">
-        <a href="/inventory/public/products/new" class="btn btn-primary">
+        <a href="<?php echo $baseUrl; ?>/products/new" class="btn btn-primary">
           <i class="fas fa-plus"></i> Add Product
         </a>
         <button id="toggle-selection" class="btn btn-primary">
@@ -265,35 +265,35 @@ require_once __DIR__ . '/../layouts/header.php';
               <!-- Active checkbox -->
               <label class="checkbox-wrapper">
                 <input type="checkbox" id="show-active" <?php echo $filter['show_active'] ? 'checked' : ''; ?>>
-                Show Active
+                <span class="checkbox-label">Show Active</span>
               </label>
 
               <!-- Inactive checkbox -->
               <label class="checkbox-wrapper">
                 <input type="checkbox" id="show-inactive" <?php echo $filter['show_inactive'] ? 'checked' : ''; ?>>
-                Show Inactive
+                <span class="checkbox-label">Show Inactive</span>
               </label>
 
               <!-- WooCommerce statuses -->
               <label class="checkbox-wrapper">
                 <input type="checkbox" id="show-published" <?php echo (!empty($filter['show_published'])) ? 'checked' : ''; ?>>
-                Show Published
+                <span class="checkbox-label">Show Published</span>
               </label>
 
               <label class="checkbox-wrapper">
                 <input type="checkbox" id="show-draft" <?php echo (!empty($filter['show_draft'])) ? 'checked' : ''; ?>>
-                Show Draft
+                <span class="checkbox-label">Show Draft</span>
               </label>
 
               <label class="checkbox-wrapper">
                 <input type="checkbox" id="show-pending" <?php echo (!empty($filter['show_pending'])) ? 'checked' : ''; ?>>
-                Show Pending Review
+                <span class="checkbox-label">Show Pending Review</span>
               </label>
 
               <!-- Low stock checkbox -->
               <label class="checkbox-wrapper">
                 <input type="checkbox" id="show-low-stock" <?php echo ($filter['stock_status'] === 'low') ? 'checked' : ''; ?>>
-                Show Low Stock Only
+                <span class="checkbox-label">Show Low Stock Only</span>
               </label>
 
               <!-- Apply button -->
@@ -425,7 +425,7 @@ require_once __DIR__ . '/../layouts/header.php';
                     // Use product-specific threshold if set, otherwise use global threshold
                     $productThreshold = !empty($product['low_stock_amount']) ? $product['low_stock_amount'] : $lowStockThreshold;
                     $isLowStock = $product['stock'] <= $productThreshold;
-                    $isMediumStock = $product['stock'] <= ($productThreshold * 2);
+                    $isMediumStock = !$isLowStock && $product['stock'] <= ($productThreshold * 2);
                   ?>
                     <span class="stock-badge <?php echo $isLowStock ? 'low-stock' : ($isMediumStock ? 'medium-stock' : ''); ?>">
                       <i class="fas fa-box"></i> <?php echo htmlspecialchars($product['stock'] ?? 0); ?>
@@ -468,7 +468,7 @@ require_once __DIR__ . '/../layouts/header.php';
                     <button class="btn btn-small product-details-btn" data-product-id="<?php echo $product['id']; ?>">
                       <i class="fas fa-info-circle"></i> Details
                     </button>
-                    <a href="/inventory/public/products/edit/<?php echo $product['id']; ?>" class="btn btn-small">
+                    <a href="<?php echo $baseUrl; ?>/products/edit/<?php echo $product['id']; ?>" class="btn btn-small">
                       <i class="fas fa-edit"></i> Edit
                     </a>
                   </div>
@@ -515,7 +515,7 @@ require_once __DIR__ . '/../layouts/header.php';
                       $varStock = $variation['stock_quantity'] ?? 0;
                       // Use global threshold for variations as they might not have individual settings
                       $varIsLowStock = $varStock <= $lowStockThreshold;
-                      $varIsMediumStock = $varStock <= ($lowStockThreshold * 2);
+                      $varIsMediumStock = !$varIsLowStock && $varStock <= ($lowStockThreshold * 2);
                       ?>
                       <span class="stock-badge <?php echo $varIsLowStock ? 'low-stock' : ($varIsMediumStock ? 'medium-stock' : ''); ?>" style="font-size: 0.8em;">
                         <i class="fas fa-box"></i> <?php echo htmlspecialchars($varStock); ?>
@@ -641,7 +641,7 @@ require_once __DIR__ . '/../layouts/header.php';
                             <?php
                             $varStock = $variation['stock_quantity'] ?? 0;
                             $varIsLowStock = $varStock <= $lowStockThreshold;
-                            $varIsMediumStock = $varStock <= ($lowStockThreshold * 2);
+                            $varIsMediumStock = !$varIsLowStock && $varStock <= ($lowStockThreshold * 2);
                             ?>
                             <span class="stock-badge <?php echo $varIsLowStock ? 'low-stock' : ($varIsMediumStock ? 'medium-stock' : ''); ?>">
                               <i class="fas fa-box"></i> <?php echo htmlspecialchars($varStock); ?>
@@ -670,7 +670,7 @@ require_once __DIR__ . '/../layouts/header.php';
                 <button class="btn btn-small product-details-btn" data-product-id="<?php echo $product['id']; ?>">
                   <i class="fas fa-info-circle"></i> Details
                 </button>
-                <a href="/inventory/public/products/edit/<?php echo $product['id']; ?>" class="btn btn-small">
+                <a href="<?php echo $baseUrl; ?>/products/edit/<?php echo $product['id']; ?>" class="btn btn-small">
                   <i class="fas fa-edit"></i> Edit
                 </a>
               </div>
@@ -799,10 +799,8 @@ require_once __DIR__ . '/../layouts/header.php';
     // Reinitialize variation collapse after sorting with a small delay to ensure DOM is ready
     setTimeout(function() {
       if (typeof window.initVariationCollapse === 'function') {
-        console.log('Reinitializing variation collapse after sort');
+
         window.initVariationCollapse();
-      } else {
-        console.error('window.initVariationCollapse is not defined!');
       }
     }, 100);
   });
@@ -977,14 +975,17 @@ require_once __DIR__ . '/../layouts/header.php';
               }
 
               return `
-              <tr data-product-id="${product.id}" class="${(product.status || 'active') === 'inactive' ? 'inactive' : ''} ${selectedItems.has(product.id.toString()) ? 'selected' : ''}">
+              <tr data-product-id="${product.id}" class="${(product.status || 'active') === 'inactive' ? 'inactive' : ''} ${product.variations && product.variations.length > 0 ? 'parent-product-row' : ''} ${selectedItems.has(product.id.toString()) ? 'selected' : ''}" ${product.variations && product.variations.length > 0 ? 'data-has-variations="true"' : ''}>
                 <td class="product-image">
                   <div class="selection-indicator">
                     <i class="fas fa-check"></i>
                   </div>
                   <img src="${product.image || 'https://placehold.co/300x300'}" alt="${product.name}">
                 </td>
-                <td>${product.name}${product.woo_synced ? `<img src="<?php echo $baseUrl; ?>/images/WooCommerce_logo.svg.png" alt="WooCommerce" class="woo-logo-badge" title="Synced with WooCommerce">` : ''}</td>
+                <td>
+                  ${product.variations && product.variations.length > 0 ? '<span class="variation-toggle" style="cursor: pointer; margin-right: 8px;"><i class="fas fa-chevron-right"></i></span>' : ''}
+                  ${product.name}${product.woo_synced ? `<img src="<?php echo $baseUrl; ?>/images/WooCommerce_logo.svg.png" alt="WooCommerce" class="woo-logo-badge" title="Synced with WooCommerce">` : ''}
+                </td>
                 <td>${product.category_name || 'No Category'}</td>
                 <td><span class="sku">${product.sku}</span></td>
                 <td>${product.supplier_name || 'No Supplier'}</td>
@@ -1010,13 +1011,13 @@ require_once __DIR__ . '/../layouts/header.php';
                   <button class="btn btn-small product-details-btn" data-product-id="${product.id}">
                     <i class="fas fa-info-circle"></i> Details
                   </button>
-                  <a href="/inventory/public/products/edit/${product.id}" class="btn btn-small">
+                  <a href="<?php echo $baseUrl; ?>/products/edit/${product.id}" class="btn btn-small">
                     <i class="fas fa-edit"></i> Edit
                   </a>
                 </td>
               </tr>
               ${product.variations && product.variations.length > 0 ? product.variations.map(variation => `
-                <tr class="variation-row" style="background-color: #f8fafc;">
+                <tr class="variation-row" data-parent-id="${product.id}" style="background-color: #f8fafc; display: none;">
                   <td class="product-image" style="padding-left: 3rem;">
                     <div style="display: flex; align-items: center;">
                       <i class="fas fa-level-up-alt fa-rotate-90" style="margin-right: 10px; color: #94a3b8;"></i>
@@ -1110,7 +1111,7 @@ require_once __DIR__ . '/../layouts/header.php';
                     <button class="btn btn-small product-details-btn" data-product-id="${product.id}">
                       <i class="fas fa-info-circle"></i> Details
                     </button>
-                    <a href="/inventory/public/products/edit/${product.id}" class="btn btn-small">
+                    <a href="<?php echo $baseUrl; ?>/products/edit/${product.id}" class="btn btn-small">
                       <i class="fas fa-edit"></i> Edit
                     </a>
                   </div>
@@ -1179,6 +1180,10 @@ require_once __DIR__ . '/../layouts/header.php';
                 window.selectionManager.updateSelectAllButton();
               }
             }
+
+            // Dispatch event to notify that AJAX search results have been rendered
+            // This triggers the variation collapse initialization
+            document.dispatchEvent(new CustomEvent('ajaxSearchResultsRendered'));
           }, 150); // Slightly longer delay to ensure everything is ready
         }
       });
@@ -1556,7 +1561,7 @@ require_once __DIR__ . '/../layouts/header.php';
               ` : ''}
 
               <div class="modal-actions">
-                <a href="/inventory/public/products/edit/${product.id}" class="btn btn-primary">
+                <a href="<?php echo $baseUrl; ?>/products/edit/${product.id}" class="btn btn-primary">
                   <i class="fas fa-edit"></i> Edit Product
                 </a>
                 <button class="btn btn-danger" onclick="deleteProductFromModal(${product.id})">
@@ -2005,12 +2010,12 @@ require_once __DIR__ . '/../layouts/header.php';
 
     // Fetch variation details
     fetch(`<?php echo $baseUrl; ?>/products/variations/${variationId}`, {
-      method: 'GET',
-      headers: {
-        'X-Requested-With': 'XMLHttpRequest',
-        'Content-Type': 'application/json'
-      }
-    })
+        method: 'GET',
+        headers: {
+          'X-Requested-With': 'XMLHttpRequest',
+          'Content-Type': 'application/json'
+        }
+      })
       .then(response => {
         if (!response.ok) {
           throw new Error(`HTTP error! status: ${response.status}`);
@@ -2226,7 +2231,7 @@ require_once __DIR__ . '/../layouts/header.php';
     const parentRows = document.querySelectorAll('.parent-product-row');
     const expandedState = getExpandedState();
 
-    console.log('initVariationCollapse called, found', parentRows.length, 'parent rows');
+    console.log('Initializing variation collapse for', parentRows.length, 'products');
 
     parentRows.forEach(function(parentRow) {
       const productId = parentRow.dataset.productId;
@@ -2237,16 +2242,20 @@ require_once __DIR__ . '/../layouts/header.php';
         return;
       }
 
-      console.log('Setting up variation collapse for product', productId);
+      // Check if this row already has the click handler initialized
+      if (parentRow.dataset.collapseInitialized === 'true') {
+        console.log('Already initialized for product', productId);
+        return;
+      }
 
-      // Remove any existing listeners by cloning the element
-      const newToggle = toggleIcon.cloneNode(true);
-      toggleIcon.parentNode.replaceChild(newToggle, toggleIcon);
+      // Mark as initialized
+      parentRow.dataset.collapseInitialized = 'true';
+      console.log('Initializing collapse for product', productId);
 
       // Restore saved state from localStorage
       if (expandedState[productId]) {
         const variationRows = document.querySelectorAll(`.variation-row[data-parent-id="${productId}"]`);
-        const icon = newToggle.querySelector('i');
+        const icon = toggleIcon.querySelector('i');
 
         variationRows.forEach(function(row) {
           row.style.display = '';
@@ -2255,31 +2264,41 @@ require_once __DIR__ . '/../layouts/header.php';
         icon.classList.add('fa-chevron-down');
       }
 
-      // Add click handler to the entire row (excluding action buttons)
-      parentRow.style.cursor = 'pointer';
+      // Add click handler to specific cells only (not the actions cell)
+      const allCells = parentRow.querySelectorAll('td');
+      console.log('Found', allCells.length, 'cells for product', productId);
 
       const clickHandler = function(e) {
-        console.log('Parent row clicked for product', productId);
-        // Don't toggle if clicking on action buttons, links, or inputs
-        if (e.target.closest('.product-actions') ||
-            e.target.closest('a') ||
-            e.target.closest('button') ||
-            e.target.closest('.selection-indicator')) {
-          console.log('Click ignored - clicked on excluded element');
+        console.log('Cell clicked for product', productId, 'Target:', e.target);
+        // Don't prevent default if clicking on a link or button
+        if (e.target.tagName === 'A' || e.target.closest('a') || e.target.tagName === 'BUTTON' || e.target.closest('button')) {
+          console.log('Click on link/button detected, allowing default action');
           return;
         }
-
-        console.log('Toggling variations for product', productId);
-        toggleVariations(productId, newToggle);
+        e.preventDefault();
+        toggleVariations(productId, toggleIcon);
       };
 
-      // Add click handler to the row
-      parentRow.addEventListener('click', clickHandler);
+      allCells.forEach(function(cell, index) {
+        const hasActions = cell.querySelector('.product-actions');
+        const hasSelection = cell.querySelector('.selection-indicator');
+
+        console.log('Cell', index, 'for product', productId, '- hasActions:', !!hasActions, 'hasSelection:', !!hasSelection);
+
+        // Skip cells that contain product-actions or selection-indicator
+        if (hasActions || hasSelection) {
+          console.log('Skipping cell', index, 'with actions/selection for product', productId);
+          return;
+        }
+        console.log('Adding click handler to cell', index, 'for product', productId);
+        cell.style.cursor = 'pointer';
+        cell.addEventListener('click', clickHandler, false);
+      });
 
       // Also add click handler specifically to the toggle icon for better UX
-      newToggle.addEventListener('click', function(e) {
+      toggleIcon.addEventListener('click', function(e) {
         e.stopPropagation();
-        toggleVariations(productId, newToggle);
+        toggleVariations(productId, toggleIcon);
       });
     });
   }
@@ -2312,14 +2331,30 @@ require_once __DIR__ . '/../layouts/header.php';
     saveExpandedState(parentId, isCollapsed);
   }
 
+  // Initialize variation collapse with proper timing
+  function safeInitVariationCollapse() {
+    if (document.readyState === 'loading') {
+      // DOM not ready yet, wait for DOMContentLoaded
+      document.addEventListener('DOMContentLoaded', function() {
+        setTimeout(window.initVariationCollapse, 150);
+      });
+    } else {
+      // DOM already loaded, initialize immediately
+      setTimeout(window.initVariationCollapse, 50);
+    }
+  }
+
   // Initialize on page load
-  document.addEventListener('DOMContentLoaded', function() {
-    window.initVariationCollapse();
+  safeInitVariationCollapse();
+
+  // Also initialize after window fully loads as fallback
+  window.addEventListener('load', function() {
+    setTimeout(window.initVariationCollapse, 200);
   });
 
   // Also reinitialize after AJAX updates
   document.addEventListener('ajaxSearchResultsRendered', function() {
-    window.initVariationCollapse();
+    setTimeout(window.initVariationCollapse, 150);
   });
 </script>
 

@@ -155,10 +155,10 @@
           </div>
 
           <div class="form-options">
-            <div class="remember-me">
+            <label class="checkbox-wrapper compact remember-me">
               <input type="checkbox" id="remember_me" name="remember_me" value="1">
-              <label for="remember_me">Remember me</label>
-            </div>
+              <span class="checkbox-label">Remember me</span>
+            </label>
             <a href="/inventory/public/forgot-password" class="forgot-password">Forgot Password?</a>
           </div>
 

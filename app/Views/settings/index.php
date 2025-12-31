@@ -89,10 +89,10 @@ $avatarUrl = !empty($currentUser['avatar']) ? $currentUser['avatar'] : $baseUrl 
             <small class="help-text">WordPress Application Password for image uploads (optional but recommended for image sync)</small>
           </div>
 
-          <div class="checkbox-group">
+          <label class="checkbox-wrapper checkbox-toggle">
             <input type="checkbox" id="wooIsActive" name="is_active" checked>
-            <label for="wooIsActive">Active</label>
-          </div>
+            <span class="checkbox-label">Active</span>
+          </label>
 
           <div class="modal-actions">
             <button type="button" class="btn btn-secondary" id="cancelWooApi">
@@ -168,12 +168,10 @@ $avatarUrl = !empty($currentUser['avatar']) ? $currentUser['avatar'] : $baseUrl 
           </div>
 
           <div class="delete-modal-section checkbox-section">
-            <div class="checkbox-group delete-checkbox">
+            <label class="checkbox-wrapper danger delete-checkbox">
               <input type="checkbox" id="understand" required>
-              <label for="understand">
-                I understand this action is permanent and all my data will be lost forever
-              </label>
-            </div>
+              <span class="checkbox-label">I understand this action is permanent and all my data will be lost forever</span>
+            </label>
           </div>
 
           <div class="modal-actions delete-modal-actions">

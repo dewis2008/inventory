@@ -37,7 +37,7 @@ include __DIR__ . '/../layouts/header.php';
           </div>
           <?php
           $filterParams = ['show_active' => '1', 'show_inactive' => '1'];
-          $productsLink = "/inventory/public/products?" . http_build_query($filterParams);
+          $productsLink = $baseUrl . "/products?" . http_build_query($filterParams);
           ?>
           <a href="<?php echo htmlspecialchars($productsLink); ?>" class="stat-link">
             View all <i class="fas fa-arrow-right"></i>
@@ -58,7 +58,7 @@ include __DIR__ . '/../layouts/header.php';
             </div>
           </div>
           <?php
-          $lowStockLink = "/inventory/public/products?" . http_build_query([
+          $lowStockLink = $baseUrl . "/products?" . http_build_query([
             'stock_status' => 'low',
             'show_active' => '1',
             'show_inactive' => '1',
@@ -83,7 +83,7 @@ include __DIR__ . '/../layouts/header.php';
               Organized
             </div>
           </div>
-          <a href="/inventory/public/categories" class="stat-link">
+          <a href="<?php echo $baseUrl; ?>/categories" class="stat-link">
             Manage <i class="fas fa-arrow-right"></i>
           </a>
         </div>
@@ -101,7 +101,7 @@ include __DIR__ . '/../layouts/header.php';
               Partners
             </div>
           </div>
-          <a href="/inventory/public/suppliers" class="stat-link">
+          <a href="<?php echo $baseUrl; ?>/suppliers" class="stat-link">
             View all <i class="fas fa-arrow-right"></i>
           </a>
         </div>
