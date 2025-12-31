@@ -674,7 +674,7 @@
 
     <div class="form-actions">
       <button type="button" class="btn btn-secondary" onclick="window.location.href='/inventory/public/products'">
-        <i class="fas fa-times"></i> Cancel
+        <i class="fas fa-arrow-left"></i> Cancel
       </button>
       <button type="submit" class="btn btn-primary">
         <i class="fas fa-save"></i> Create Product
@@ -712,12 +712,12 @@
     button.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Refreshing';
 
     fetch('<?php echo $baseUrl; ?>/products/refresh-shipping-data', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Requested-With': 'XMLHttpRequest'
-      }
-    })
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest'
+        }
+      })
       .then(response => response.json())
       .then(data => {
         if (data.success) {
@@ -846,12 +846,12 @@
     button.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Refreshing';
 
     fetch('<?php echo $baseUrl; ?>/products/refresh-brands', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Requested-With': 'XMLHttpRequest'
-      }
-    })
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest'
+        }
+      })
       .then(response => response.json())
       .then(data => {
         if (data.success) {
@@ -983,6 +983,7 @@
       const wooRegularPrice = formData.get('woo_regular_price');
       const wooStockQty = formData.get('woo_stock_quantity');
       const wooSalePrice = formData.get('woo_sale_price');
+      const wooProductType = formData.get('woo_type') || 'simple';
 
       // Validate product name
       if (!wooName || wooName.length < 2) {
@@ -1125,7 +1126,10 @@
         setTimeout(() => {
           const firstError = document.querySelector('.attribute-name-error[style*="display: block"], .attribute-values-error[style*="display: block"]');
           if (firstError) {
-            firstError.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            firstError.scrollIntoView({
+              behavior: 'smooth',
+              block: 'center'
+            });
           }
         }, 100);
 
@@ -1212,7 +1216,10 @@
         // Scroll to first error
         setTimeout(() => {
           if (firstErrorInput) {
-            firstErrorInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            firstErrorInput.scrollIntoView({
+              behavior: 'smooth',
+              block: 'center'
+            });
           }
         }, 100);
 

@@ -54,7 +54,7 @@
         onclick="window.location.href='/inventory/public/categories'">
         <i class="fas fa-arrow-left"></i> Cancel
       </button>
-      <button type="submit" class="btn update" id="create-category-btn">
+      <button type="submit" class="btn btn-primary" id="create-category-btn">
         <i class="fas fa-save"></i> Create Category
       </button>
     </div>

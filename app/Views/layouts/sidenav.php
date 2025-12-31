@@ -135,10 +135,7 @@
             <i class="fas fa-plug"></i>
             <span>Integration</span>
         </a>
-        <a href="/inventory/public/settings?tab=data" <?php echo (isset($_GET['tab']) && $_GET['tab'] === 'data') ? 'class="active"' : ''; ?>>
-            <i class="fas fa-database"></i>
-            <span>Data</span>
-        </a>
+
         <a href="/inventory/public/settings?tab=danger" <?php echo (isset($_GET['tab']) && $_GET['tab'] === 'danger') ? 'class="active"' : ''; ?>>
             <i class="fas fa-exclamation-triangle"></i>
             <span>Danger Zone</span>

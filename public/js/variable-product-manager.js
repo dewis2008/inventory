@@ -1001,7 +1001,7 @@ class VariableProductManager {
               <small class="form-text">Set a custom low stock threshold for this variation</small>
             </div>
             <div class="form-group" style="display: flex; align-items: center; padding-top: 1.5rem;">
-              <label style="margin: 0;">
+              <label class="checkbox-wrapper" style="margin: 0;">
                 <input type="checkbox" name="variations[${variationId}][enable_low_stock_alert]" value="1">
                 Enable low stock alerts for this variation
               </label>

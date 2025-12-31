@@ -510,27 +510,10 @@ class ProcessingNotification {
    * Generate HTML for processing notification
    */
   _generateNotificationHTML(config) {
-    const stepsHtml = config.steps
-      .map(
-        (step) => `
-      <div class="step active">
-        <span class="step-icon">${step.icon}</span>
-        <span class="step-text">${step.text}</span>
-      </div>
-    `
-      )
-      .join("");
-
     return `
       <div class="processing-notification">
         <div class="processing-details">
-          <div class="processing-steps">
-            ${stepsHtml}
-          </div>
           <div class="processing-progress">
-            <div class="progress-bar">
-              <div class="progress-fill"></div>
-            </div>
             <p class="progress-text">${config.progressText}</p>
           </div>
         </div>
