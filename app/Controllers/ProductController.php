@@ -1428,6 +1428,61 @@ class ProductController extends BaseController
   }
 
   /**
+   * AJAX endpoint to generate product descriptions using AI
+   */
+  public function generateDescription(): void
+  {
+    $userId = $this->requireAuth();
+
+    if (!$this->isAjaxRequest()) {
+      $this->jsonResponse(['success' => false, 'message' => 'Invalid request'], 400);
+      return;
+    }
+
+    $data = json_decode(file_get_contents('php://input'), true) ?? [];
+
+    if (empty($data['name'])) {
+      $this->jsonResponse(['success' => false, 'message' => 'Product name is required'], 400);
+      return;
+    }
+
+    $rateLimiter = new ApiRateLimiter($this->conn, $userId);
+    $rateLimit = $rateLimiter->isAllowed('ai_generate_description', 10, 60);
+
+    if (!$rateLimit['allowed']) {
+      $this->jsonResponse([
+        'success'     => false,
+        'message'     => $rateLimit['message'],
+        'rate_limited' => true,
+        'reset_in'    => $rateLimit['reset_in']
+      ], 429);
+      return;
+    }
+
+    try {
+      $rateLimiter->recordRequest('ai_generate_description', 10, 60);
+
+      $service = new \App\Services\AiDescriptionService();
+      $result = $service->generateDescriptions([
+        'name'     => $data['name'],
+        'category' => $data['category'] ?? '',
+        'brand'    => $data['brand'] ?? '',
+        'sku'      => $data['sku'] ?? '',
+        'price'    => $data['price'] ?? '',
+        'weight'   => $data['weight'] ?? '',
+        'tags'     => $data['tags'] ?? '',
+      ]);
+
+      ActivityLogger::log('product', $data['name'], 'ai description generated', null, $userId);
+
+      $this->jsonResponse(['success' => true, 'data' => $result]);
+    } catch (Exception $e) {
+      error_log('AI description generation error: ' . $e->getMessage());
+      $this->jsonResponse(['success' => false, 'message' => 'AI service error: ' . $e->getMessage()], 500);
+    }
+  }
+
+  /**
    * AJAX endpoint to refresh tags from WooCommerce
    */
   public function refreshTags()

@@ -243,6 +243,10 @@ elseif ($uri === 'inventory/public' || $uri === 'inventory/public/products') {
   AuthController::requireLogin();
   $controller = new ProductController($conn);
   $controller->refreshTags();
+} elseif ($uri === 'inventory/public/products/generate-description' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new ProductController($conn);
+  $controller->generateDescription();
 } elseif (preg_match('/^inventory\/public\/products\/variations\/(\d+)$/', $uri, $matches)) {
   AuthController::requireLogin();
   $controller = new ProductController($conn);

@@ -264,6 +264,35 @@ class Product
     return $stmt->fetch(\PDO::FETCH_ASSOC);
   }
 
+  /**
+   * Fetch multiple products in a single query, keyed by product id.
+   * Returns [ productId => productRow, ... ]
+   */
+  public function getProductsByIds(int $userId, array $ids): array
+  {
+    if (empty($ids)) {
+      return [];
+    }
+
+    $placeholders = implode(',', array_fill(0, count($ids), '?'));
+    $sql = "SELECT p.*, c.name AS category_name, s.name AS supplier_name
+            FROM products p
+            LEFT JOIN categories c ON p.category_id = c.id
+            LEFT JOIN suppliers s ON p.supplier_id = s.id
+            WHERE p.id IN ($placeholders) AND p.user_id = ?";
+
+    $params = array_merge($ids, [$userId]);
+    $stmt = $this->conn->prepare($sql);
+    $stmt->execute($params);
+    $rows = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+
+    $indexed = [];
+    foreach ($rows as $row) {
+      $indexed[(int)$row['id']] = $row;
+    }
+    return $indexed;
+  }
+
   public function addProduct($userId, $data)
   {
     try {

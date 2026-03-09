@@ -951,4 +951,53 @@ class ProductAttribute
 
     return null;
   }
+
+  /**
+   * Classify a batch of products as 'parent', 'child', or 'standalone' in a single query.
+   *
+   * Returns [ productId => 'parent'|'child'|'standalone', ... ] for all supplied product IDs.
+   *
+   * 'parent'     – product has variation rows under it (variable product, should be synced)
+   * 'child'      – product's SKU exists as a variation row (should NOT be synced separately)
+   * 'standalone' – neither
+   */
+  public function getBatchVariationStatus(array $productIds, int $userId): array
+  {
+    if (empty($productIds)) {
+      return [];
+    }
+
+    $status = array_fill_keys($productIds, 'standalone');
+
+    $placeholders = implode(',', array_fill(0, count($productIds), '?'));
+
+    // 1. Find all product IDs that are parents (have at least one variation row)
+    $parentSql = "SELECT DISTINCT pv.parent_id
+                  FROM product_variations pv
+                  JOIN products p ON pv.parent_id = p.id
+                  WHERE pv.parent_id IN ($placeholders) AND p.user_id = ?";
+    $stmt = $this->conn->prepare($parentSql);
+    $stmt->execute(array_merge($productIds, [$userId]));
+    foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $parentId) {
+      if (isset($status[(int)$parentId])) {
+        $status[(int)$parentId] = 'parent';
+      }
+    }
+
+    // 2. Find all product IDs whose SKU matches a variation row (they are variation children)
+    $childSql = "SELECT p.id
+                 FROM products p
+                 JOIN product_variations pv ON pv.sku = p.sku
+                 WHERE p.id IN ($placeholders) AND p.user_id = ?";
+    $stmt = $this->conn->prepare($childSql);
+    $stmt->execute(array_merge($productIds, [$userId]));
+    foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $childId) {
+      // Don't overwrite 'parent' — a product can have its own SKU as a variation only if mis-configured
+      if (isset($status[(int)$childId]) && $status[(int)$childId] === 'standalone') {
+        $status[(int)$childId] = 'child';
+      }
+    }
+
+    return $status;
+  }
 }

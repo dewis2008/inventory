@@ -4,6 +4,7 @@
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/form-modern.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/validation.css">
 <link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/variable-products.css">
+<link rel="stylesheet" href="<?php echo $baseUrl; ?>/css/ai-description.css">
 
 <div class="main">
   <div class="header">
@@ -112,6 +113,21 @@
                   <i class="fas fa-sync-alt"></i> Refresh from WooCommerce
                 </a>
               </small>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <div class="ai-generate-row">
+              <div class="ai-generate-row__left">
+                <span class="ai-generate-row__badge"><i class="fas fa-magic"></i></span>
+                <div>
+                  <span class="ai-generate-row__title">Generate with AI</span>
+                  <span class="ai-generate-row__sub">Auto-fill descriptions from product details above</span>
+                </div>
+              </div>
+              <button type="button" id="woo-ai-generate-btn" class="btn-ai-generate" onclick="generateAiDescription('woo')">
+                <i class="fas fa-magic"></i> Generate
+              </button>
             </div>
           </div>
 
@@ -656,6 +672,21 @@
         <div class="settings-group">
           <h3><i class="fas fa-align-left"></i> Descriptions</h3>
           <p class="help-text">Add product descriptions and additional information</p>
+
+          <div class="form-group">
+            <div class="ai-generate-row">
+              <div class="ai-generate-row__left">
+                <span class="ai-generate-row__badge"><i class="fas fa-magic"></i></span>
+                <div>
+                  <span class="ai-generate-row__title">Generate with AI</span>
+                  <span class="ai-generate-row__sub">Auto-fill descriptions from product details on the General tab</span>
+                </div>
+              </div>
+              <button type="button" id="reg-ai-generate-btn" class="btn-ai-generate" onclick="generateAiDescription('reg')">
+                <i class="fas fa-magic"></i> Generate
+              </button>
+            </div>
+          </div>
 
           <div class="form-group">
             <label>Short Description</label>
@@ -1492,4 +1523,5 @@
 <script src="<?php echo $baseUrl; ?>/js/main-image-manager.js?v=<?php echo time(); ?>"></script>
 <script src="<?php echo $baseUrl; ?>/js/gallery-manager.js"></script>
 <script src="<?php echo $baseUrl; ?>/js/variable-product-manager.js"></script>
+<script src="<?php echo $baseUrl; ?>/js/ai-description.js"></script>
 <?php include __DIR__ . '/../layouts/footer.php'; ?>

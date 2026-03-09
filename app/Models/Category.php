@@ -131,6 +131,30 @@ class Category
     return $stmt->fetch(\PDO::FETCH_ASSOC);
   }
 
+  /**
+   * Fetch multiple categories in a single query, keyed by category id.
+   * Returns [ categoryId => categoryRow, ... ]
+   */
+  public function getCategoriesByIds(int $userId, array $ids): array
+  {
+    if (empty($ids)) {
+      return [];
+    }
+
+    $placeholders = implode(',', array_fill(0, count($ids), '?'));
+    $sql = "SELECT * FROM categories WHERE id IN ($placeholders) AND user_id = ?";
+    $params = array_merge($ids, [$userId]);
+    $stmt = $this->conn->prepare($sql);
+    $stmt->execute($params);
+    $rows = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+
+    $indexed = [];
+    foreach ($rows as $row) {
+      $indexed[(int)$row['id']] = $row;
+    }
+    return $indexed;
+  }
+
   public function addCategory($userId, $name, $description, $image = null)
   {
     try {

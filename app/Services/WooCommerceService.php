@@ -21,8 +21,12 @@ class WooCommerceService
   private $enableImageSync = false; // Disabled by default - enable after setting up Application Passwords
   private $attributeModel;
   private $conn;
+  private bool $debug = false;
+  private ?int $apiId = null;
+  private array $categoryCache = [];
+  private array $brandCache = [];
 
-  public function __construct($storeUrl, $consumerKey, $consumerSecret, $appPassword = null, $enableImageSync = false, $appUsername = null, $conn = null)
+  public function __construct($storeUrl, $consumerKey, $consumerSecret, $appPassword = null, $enableImageSync = false, $appUsername = null, $conn = null, $apiId = null)
   {
     $this->storeUrl = rtrim($storeUrl, '/');
     $this->consumerKey = $consumerKey;
@@ -38,20 +42,15 @@ class WooCommerceService
       $this->attributeModel = new ProductAttribute($conn);
     }
 
-    // Debug logging
-    error_log("WooCommerceService initialized:");
-    error_log("  - Store URL: " . $this->storeUrl);
-    error_log("  - App Username: " . ($this->appUsername ?: 'Not set'));
-    error_log("  - App Password: " . ($this->appPassword ? 'Set (' . strlen($this->appPassword) . ' chars)' : 'Not set'));
-    error_log("  - Image Sync Enabled: " . ($this->enableImageSync ? 'Yes' : 'No'));
-    error_log("  - Attribute Model: " . ($this->attributeModel ? 'Initialized' : 'Not initialized'));
+    $this->apiId = $apiId !== null ? (int)$apiId : null;
+    $this->debug = filter_var($_ENV['WOO_DEBUG'] ?? false, FILTER_VALIDATE_BOOLEAN);
+
+    $this->debugLog("WooCommerceService initialized: Store=" . $this->storeUrl . ", ImageSync=" . ($this->enableImageSync ? 'yes' : 'no'));
 
     if (!$this->enableImageSync) {
       error_log("WARNING: Image sync is DISABLED. Images will NOT be uploaded to WooCommerce.");
-      error_log("   → To enable image sync: Configure Application Password in Settings → WooCommerce");
     } elseif (empty($this->appUsername)) {
       error_log("WARNING: App Username is required for image uploads but not set.");
-      error_log("   → Add your WordPress username in Settings → WooCommerce → Application Username");
     }
 
     try {
@@ -74,12 +73,62 @@ class WooCommerceService
   }
 
   /**
+   * Write to error_log only when WOO_DEBUG=true
+   */
+  private function debugLog(string $msg): void
+  {
+    if ($this->debug) {
+      error_log($msg);
+    }
+  }
+
+  /**
+   * Returns true if the given currency differs from the last value pushed to this store.
+   * Relies on the settings table keyed by api_id, so it is per-store.
+   */
+  public function shouldUpdateCurrency(string $currency): bool
+  {
+    if (!$this->conn || !$this->apiId) {
+      return true;
+    }
+    try {
+      $stmt = $this->conn->prepare(
+        "SELECT setting_value FROM settings WHERE setting_key = ? AND user_id = 0 LIMIT 1"
+      );
+      $stmt->execute(["woo_last_currency_{$this->apiId}"]);
+      $row = $stmt->fetch(\PDO::FETCH_ASSOC);
+      return !$row || $row['setting_value'] !== $currency;
+    } catch (\Exception $e) {
+      return true;
+    }
+  }
+
+  /**
+   * Persist the last-synced currency so shouldUpdateCurrency() can skip redundant calls.
+   */
+  public function markCurrencyUpdated(string $currency): void
+  {
+    if (!$this->conn || !$this->apiId) {
+      return;
+    }
+    try {
+      $this->conn->prepare(
+        "INSERT INTO settings (setting_key, setting_value, data_type, user_id)
+         VALUES (?, ?, 'string', 0)
+         ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = CURRENT_TIMESTAMP"
+      )->execute(["woo_last_currency_{$this->apiId}", $currency]);
+    } catch (\Exception $e) {
+      // Non-critical — ignore silently
+    }
+  }
+
+  /**
    * Enable or disable image synchronization
    */
   public function setImageSync($enable)
   {
     $this->enableImageSync = $enable;
-    error_log($enable ? "✓ Image sync enabled" : "Image sync disabled");
+    $this->debugLog($enable ? "Image sync enabled" : "Image sync disabled");
   }
 
   /**
@@ -88,16 +137,11 @@ class WooCommerceService
   public function updateStoreCurrency($currencyCode)
   {
     try {
-      error_log("Attempting to update WooCommerce store currency to: {$currencyCode}");
-
-      // Update WooCommerce currency setting
-      $data = [
-        'woocommerce_currency' => $currencyCode
-      ];
+      $this->debugLog("Updating WooCommerce store currency to: {$currencyCode}");
 
       $result = $this->client->post('settings/general/woocommerce_currency', ['value' => $currencyCode]);
 
-      error_log("Currency update result: " . print_r($result, true));
+      $this->debugLog("Currency update result: " . print_r($result, true));
 
       return [
         'success' => true,
@@ -406,6 +450,154 @@ class WooCommerceService
   }
 
   /**
+   * Build a WooCommerce product payload array from local product + category data.
+   * Handles stock, optional fields, category sync (cached), image uploads, attributes, brand.
+   * Throws on fatal failures; callers should catch.
+   */
+  private function buildProductPayload(array $product, ?array $category): array
+  {
+    $stockStatus    = $product['woo_stock_status'] ?? $product['stock_status'] ?? 'instock';
+    $stockQuantity  = ($stockStatus === 'outofstock') ? 0 : (int)$product['stock'];
+
+    $productData = [
+      'name'             => $product['name'],
+      'sku'              => $product['sku'],
+      'description'      => strip_tags($product['description'] ?? ''),
+      'short_description'=> strip_tags($product['short_description'] ?? ''),
+      'regular_price'    => (string)$product['price'],
+      'manage_stock'     => true,
+      'stock_quantity'   => $stockQuantity,
+      'backorders'       => $product['backorders'] ?? 'no',
+      'status'           => $product['status'] === 'published' ? 'publish'
+        : (in_array($product['status'], ['draft', 'pending']) ? $product['status']
+          : ($product['status'] === 'active' ? 'publish' : 'draft')),
+      'type'             => $product['product_type'] ?? 'simple',
+      'featured'         => !empty($product['featured']),
+      'tax_status'       => $product['tax_status'] ?? 'taxable',
+      'reviews_allowed'  => !empty($product['reviews_allowed']),
+      'sold_individually'=> !empty($product['sold_individually']),
+      'stock_status'     => $stockStatus,
+    ];
+
+    if (!empty($product['currency'])) {
+      $productData['meta_data'][] = ['key' => '_currency', 'value' => $product['currency']];
+    }
+    if (!empty($product['sale_price'])) {
+      $productData['sale_price'] = (string)$product['sale_price'];
+    }
+    if (!empty($product['sale_date_from'])) {
+      $productData['date_on_sale_from'] = date('Y-m-d', strtotime($product['sale_date_from']));
+    }
+    if (!empty($product['sale_date_to'])) {
+      $productData['date_on_sale_to'] = date('Y-m-d', strtotime($product['sale_date_to']));
+    }
+    if (!empty($product['low_stock_amount'])) {
+      $productData['low_stock_amount'] = (int)$product['low_stock_amount'];
+    }
+    if (array_key_exists('tax_class', $product)) {
+      $productData['tax_class'] = (string)$product['tax_class'];
+    }
+    if (!empty($product['weight']) || !empty($product['length']) || !empty($product['width']) || !empty($product['height'])) {
+      $productData['weight'] = !empty($product['weight']) ? (string)$product['weight'] : '';
+      $productData['dimensions'] = [
+        'length' => !empty($product['length']) ? (string)$product['length'] : '',
+        'width'  => !empty($product['width'])  ? (string)$product['width']  : '',
+        'height' => !empty($product['height']) ? (string)$product['height'] : '',
+      ];
+    }
+    if (array_key_exists('shipping_class', $product)) {
+      $productData['shipping_class'] = (string)$product['shipping_class'];
+      $this->debugLog("shipping_class '{$product['shipping_class']}' for product ID: " . ($product['id'] ?? '?'));
+    }
+    if (!empty($product['purchase_note'])) {
+      $productData['purchase_note'] = $product['purchase_note'];
+    }
+    if (!empty($product['tags'])) {
+      $productData['tags'] = array_map(
+        fn($t) => ['name' => trim($t)],
+        explode(',', $product['tags'])
+      );
+    }
+
+    // Category (cached API call)
+    if ($category) {
+      $wooCategoryId = $this->syncCategory($category);
+      if ($wooCategoryId) {
+        $productData['categories'] = [['id' => $wooCategoryId]];
+      } else {
+        error_log("Warning: Category sync failed for product: " . $product['name']);
+      }
+    }
+
+    // Main image
+    if (!empty($product['image']) && $this->enableImageSync) {
+      $imageData = $this->prepareProductImage($product['image'], $product['name']);
+      if ($imageData) {
+        $productData['images'] = [$imageData];
+      } else {
+        error_log("⚠️ Failed to prepare image for product: " . $product['name'] . " — syncing without image");
+      }
+    } elseif (empty($product['image']) && $this->enableImageSync) {
+      $productData['images'] = []; // clear WooCommerce image when removed from app
+    }
+
+    // Gallery images
+    if (!empty($product['gallery_images']) && $this->enableImageSync) {
+      $galleryImages = is_string($product['gallery_images'])
+        ? json_decode($product['gallery_images'], true)
+        : $product['gallery_images'];
+      if (is_array($galleryImages)) {
+        $imageArray = $productData['images'] ?? [];
+        foreach ($galleryImages as $idx => $path) {
+          $gData = $this->prepareProductImage($path, $product['name'] . ' Gallery ' . ($idx + 1));
+          if ($gData) {
+            $imageArray[] = $gData;
+          }
+        }
+        if (!empty($imageArray)) {
+          $productData['images'] = $imageArray;
+        }
+      }
+    }
+
+    // Attributes
+    if ($this->attributeModel && !empty($product['id'])) {
+      try {
+        $userId     = $product['user_id'] ?? null;
+        $attributes = $this->attributeModel->getProductAttributes($product['id'], $userId);
+        $wooAttributes = [];
+        foreach ($attributes as $attr) {
+          if (!empty($product['brand']) && strcasecmp($attr['attribute_name'], 'Brand') === 0) {
+            continue;
+          }
+          $wooAttributes[] = [
+            'name'      => $attr['attribute_name'],
+            'options'   => array_map(fn($t) => $t['name'], $attr['terms']),
+            'visible'   => !empty($attr['is_visible']),
+            'variation' => !empty($attr['is_variation']),
+          ];
+        }
+        $productData['attributes'] = $wooAttributes;
+      } catch (Exception $e) {
+        error_log("Failed to load attributes for product '{$product['name']}': " . $e->getMessage());
+      }
+    }
+
+    // Brand (cached API call)
+    if (!empty($product['brand'])) {
+      $wooBrandId = $this->syncBrand($product['brand']);
+      if ($wooBrandId) {
+        $productData['brands'] = [['id' => $wooBrandId]];
+      } else {
+        $productData['meta_data']   = $productData['meta_data'] ?? [];
+        $productData['meta_data'][] = ['key' => '_brand', 'value' => $product['brand']];
+      }
+    }
+
+    return $productData;
+  }
+
+  /**
    * Sync a product to WooCommerce
    */
   public function syncProduct($product, $category = null, $wooId = null)
@@ -442,7 +634,7 @@ class WooCommerceService
 
               // If hash matches AND we have a WooCommerce ID, product hasn't changed - skip sync
               if ($lastHash === $currentHash && $lastWooId) {
-                error_log("⚡ SKIP SYNC - Product '{$product['name']}' (ID: {$product['id']}) unchanged since last sync");
+                $this->debugLog("SKIP SYNC - Product '{$product['name']}' unchanged since last sync");
                 return [
                   'success' => true,
                   'message' => 'Product unchanged, sync skipped',
@@ -451,7 +643,7 @@ class WooCommerceService
                   'hash' => $currentHash
                 ];
               } elseif ($lastHash !== $currentHash) {
-                error_log("🔄 SYNC NEEDED - Product '{$product['name']}' (ID: {$product['id']}) has changes (hash mismatch)");
+                $this->debugLog("SYNC NEEDED - Product '{$product['name']}' has changes (hash mismatch)");
               }
             }
           }
@@ -461,225 +653,11 @@ class WooCommerceService
         }
       }
 
-      // Get stock status
-      $stockStatus = $product['woo_stock_status'] ?? $product['stock_status'] ?? 'instock';
+      // Build the WooCommerce-ready payload (categories, images, attributes, brand)
+      $productData = $this->buildProductPayload($product, $category);
 
-      // If stock status is outofstock, set stock quantity to 0 in WooCommerce
-      $stockQuantity = ($stockStatus === 'outofstock') ? 0 : (int)$product['stock'];
-
-      // Prepare product data with all WooCommerce fields
-      $productData = [
-        'name' => $product['name'],
-        'sku' => $product['sku'],
-        'description' => strip_tags($product['description'] ?? ''),
-        'short_description' => strip_tags($product['short_description'] ?? ''),
-        'regular_price' => (string)$product['price'],
-        'manage_stock' => true,  // Set to true to enable stock management
-        'stock_quantity' => $stockQuantity,
-        'backorders' => $product['backorders'] ?? 'no',
-        'status' => $product['status'] === 'published' ? 'publish'
-          : (in_array($product['status'], ['draft', 'pending']) ? $product['status']
-            : ($product['status'] === 'active' ? 'publish' : 'draft')),
-        'type' => $product['product_type'] ?? 'simple',
-
-        'featured' => !empty($product['featured']),
-        'tax_status' => $product['tax_status'] ?? 'taxable',
-        'reviews_allowed' => !empty($product['reviews_allowed']),
-        'sold_individually' => !empty($product['sold_individually'])
-      ];
-
-      // Add stock status
-      $productData['stock_status'] = $stockStatus;
-
-
-      // Add currency if provided
-      if (!empty($product['currency'])) {
-        $productData['meta_data'][] = [
-          'key' => '_currency',
-          'value' => $product['currency']
-        ];
-      }
-
-      // Add sale price if set
-      if (!empty($product['sale_price'])) {
-        $productData['sale_price'] = (string)$product['sale_price'];
-      }
-
-      // Add sale dates if set
-      if (!empty($product['sale_date_from'])) {
-        // WooCommerce expects YYYY-MM-DD format for sale dates
-        $productData['date_on_sale_from'] = date('Y-m-d', strtotime($product['sale_date_from']));
-      }
-      if (!empty($product['sale_date_to'])) {
-        // WooCommerce expects YYYY-MM-DD format for sale dates
-        $productData['date_on_sale_to'] = date('Y-m-d', strtotime($product['sale_date_to']));
-      }
-
-      // Add low stock amount if set
-      if (!empty($product['low_stock_amount'])) {
-        $productData['low_stock_amount'] = (int)$product['low_stock_amount'];
-      }
-
-      // Add tax class if present (use array_key_exists to allow sending empty string/null to clear)
-      if (array_key_exists('tax_class', $product)) {
-        $productData['tax_class'] = (string)$product['tax_class'];
-      }
-
-      // Add dimensions if set
-      if (!empty($product['weight']) || !empty($product['length']) || !empty($product['width']) || !empty($product['height'])) {
-        $productData['weight'] = !empty($product['weight']) ? (string)$product['weight'] : '';
-        $productData['dimensions'] = [
-          'length' => !empty($product['length']) ? (string)$product['length'] : '',
-          'width' => !empty($product['width']) ? (string)$product['width'] : '',
-          'height' => !empty($product['height']) ? (string)$product['height'] : ''
-        ];
-      }
-
-      // Add shipping class if present (use array_key_exists to allow sending empty string/null to clear)
-      if (array_key_exists('shipping_class', $product)) {
-        $slug = (string)$product['shipping_class'];
-        $productData['shipping_class'] = $slug;
-        error_log("WooCommerceService: Adding shipping_class to payload: '{$slug}' for product ID: " . $product['id']);
-      } else {
-        error_log("WooCommerceService: shipping_class key missing in product array for product ID: " . ($product['id'] ?? 'unknown'));
-      }
-
-      // Add purchase note if set
-      if (!empty($product['purchase_note'])) {
-        $productData['purchase_note'] = $product['purchase_note'];
-      }
-
-      // Add tags if set
-      if (!empty($product['tags'])) {
-        $tags = array_map('trim', explode(',', $product['tags']));
-        $productData['tags'] = array_map(function ($tag) {
-          return ['name' => $tag];
-        }, $tags);
-      }
-
-      // Add category if provided
-      if ($category) {
-        $wooCategoryId = $this->syncCategory($category);
-        if ($wooCategoryId) {
-          $productData['categories'] = [
-            ['id' => $wooCategoryId]
-          ];
-        } else {
-          error_log("Warning: Category sync failed or returned null for product: " . $product['name']);
-        }
-      }
-
-      // Add image if available and enabled
-      if (!empty($product['image']) && $this->enableImageSync) {
-        error_log("Processing image for product '{$product['name']}': {$product['image']}");
-        $imageData = $this->prepareProductImage($product['image'], $product['name']);
-        if ($imageData) {
-          $productData['images'] = [$imageData];
-          error_log("✓ Image prepared successfully for product: " . $product['name'] . " (Media ID: " . $imageData['id'] . ")");
-        } else {
-          error_log("⚠️  Failed to prepare image for product: " . $product['name'] . " - Product will sync without image");
-        }
-      } elseif (!empty($product['image']) && !$this->enableImageSync) {
-        error_log("ℹ️  Image sync disabled for product '{$product['name']}'. To enable: Set up WordPress Application Passwords (see INSTRUCTIONS_WP_CONFIG.md)");
-      } elseif (empty($product['image']) && $this->enableImageSync) {
-        // Explicitly clear the image in WooCommerce when removed from app
-        error_log("ℹ️  Image removed for product '{$product['name']}' - clearing WooCommerce image");
-        $productData['images'] = [];
-      } elseif (empty($product['image'])) {
-        error_log("ℹ️  No image found for product '{$product['name']}' - syncing without image");
-      }
-
-      // Add gallery images if available and enabled
-      if (!empty($product['gallery_images']) && $this->enableImageSync) {
-        $galleryImages = is_string($product['gallery_images'])
-          ? json_decode($product['gallery_images'], true)
-          : $product['gallery_images'];
-
-        if (is_array($galleryImages) && count($galleryImages) > 0) {
-          error_log("Processing " . count($galleryImages) . " gallery images for product '{$product['name']}'");
-          $imageArray = isset($productData['images']) ? $productData['images'] : [];
-
-          foreach ($galleryImages as $index => $galleryImagePath) {
-            $galleryImageData = $this->prepareProductImage($galleryImagePath, $product['name'] . ' Gallery ' . ($index + 1));
-            if ($galleryImageData) {
-              $imageArray[] = $galleryImageData;
-              error_log("✓ Gallery image #" . ($index + 1) . " prepared successfully (Media ID: " . $galleryImageData['id'] . ")");
-            } else {
-              error_log("⚠️  Failed to prepare gallery image #" . ($index + 1));
-            }
-          }
-
-          if (!empty($imageArray)) {
-            $productData['images'] = $imageArray;
-            error_log("✓ Total images prepared for product: " . count($imageArray));
-          }
-        }
-      } elseif (empty($product['gallery_images']) && $this->enableImageSync && isset($productData['images'])) {
-        // If no gallery images but we might have a main image already in the array, keep it
-        // This prevents accidentally clearing all images when only gallery is empty
-        error_log("ℹ️  No gallery images for product '{$product['name']}'");
-      }
-
-      // Add product attributes if available
-      // When attributes are removed from app, send empty array to clear them from WooCommerce
-      if ($this->attributeModel && !empty($product['id'])) {
-        try {
-          $userId = $product['user_id'] ?? null;
-          $attributes = $this->attributeModel->getProductAttributes($product['id'], $userId);
-          $wooAttributes = [];
-
-          if (!empty($attributes)) {
-            foreach ($attributes as $attr) {
-              // Skip Brand attribute if we have a specific brand field set to avoid duplicates
-              if (!empty($product['brand']) && strcasecmp($attr['attribute_name'], 'Brand') === 0) {
-                continue;
-              }
-
-              // Get term names for this attribute
-              $options = array_map(function ($term) {
-                return $term['name'];
-              }, $attr['terms']);
-
-              $wooAttributes[] = [
-                'name' => $attr['attribute_name'],
-                'options' => $options,
-                'visible' => !empty($attr['is_visible']),
-                'variation' => !empty($attr['is_variation'])
-              ];
-            }
-          }
-
-          // Always set attributes array (empty or not) to ensure deletions are synced
-          $productData['attributes'] = $wooAttributes;
-          if (!empty($wooAttributes)) {
-            error_log("✓ Added " . count($wooAttributes) . " attributes to product sync payload for: " . $product['name']);
-          } else {
-            error_log("✓ Clearing all attributes from WooCommerce for product: " . $product['name']);
-          }
-        } catch (Exception $e) {
-          error_log("⚠️  Failed to load attributes for product '{$product['name']}': " . $e->getMessage());
-        }
-      }
-
-      // Add brand (using taxonomy logic like categories/tags)
-      if (!empty($product['brand'])) {
-        $wooBrandId = $this->syncBrand($product['brand']);
-
-        if ($wooBrandId) {
-          $productData['brands'] = [
-            ['id' => $wooBrandId]
-          ];
-          error_log("✓ Added brand to product sync payload (taxonomy): " . $product['brand'] . " (ID: $wooBrandId)");
-        } else {
-          // Fallback: Add as meta_data if taxonomy sync fails
-          $productData['meta_data'] = isset($productData['meta_data']) ? $productData['meta_data'] : [];
-          $productData['meta_data'][] = [
-            'key' => '_brand',
-            'value' => $product['brand']
-          ];
-          error_log("⚠️ Brand taxonomy sync failed, added as meta_data: " . $product['brand']);
-        }
-      }
+      $stockStatus   = $product['woo_stock_status'] ?? $product['stock_status'] ?? 'instock';
+      $stockQuantity = $productData['stock_quantity'];
 
       // Determine if we should update or create
       $targetWooId = null;
@@ -691,7 +669,7 @@ class WooCommerceService
           $this->client->get('products/' . $wooId);
           $targetWooId = $wooId;
         } catch (\Exception $e) {
-          error_log("Provided WooCommerce ID {$wooId} not found, falling back to SKU search.");
+          $this->debugLog("Provided WooCommerce ID {$wooId} not found, falling back to SKU search.");
         }
       }
 
@@ -703,9 +681,7 @@ class WooCommerceService
         }
       }
 
-      // Debug: Log what we're sending to WooCommerce
-      error_log("DEBUG SYNC - Product: {$product['name']}, Stock Status: {$stockStatus}, Stock Quantity being sent: {$stockQuantity}");
-      error_log("DEBUG SYNC - Payload stock_quantity: " . ($productData['stock_quantity'] ?? 'NOT SET') . ", stock_status: " . ($productData['stock_status'] ?? 'NOT SET'));
+      $this->debugLog("DEBUG SYNC - Product: {$product['name']}, Stock Status: {$stockStatus}, Qty: {$stockQuantity}");
 
       if ($targetWooId) {
         // Update existing product
@@ -713,13 +689,11 @@ class WooCommerceService
 
         // Log shipping class result
         if (isset($productData['shipping_class'])) {
-          error_log("WooCommerceService: Update response shipping_class: '" . ($result->shipping_class ?? 'not set') . "' (Expected: '" . $productData['shipping_class'] . "')");
+          $this->debugLog("Update response shipping_class: '" . ($result->shipping_class ?? 'not set') . "' (Expected: '" . $productData['shipping_class'] . "')");
         }
 
         // Log image upload result
-        if (isset($productData['images']) && !empty($result->images)) {
-          error_log("Product image updated successfully for: " . $product['name'] . " (WooCommerce ID: " . $targetWooId . ")");
-        } elseif (isset($productData['images']) && empty($result->images)) {
+        if (isset($productData['images']) && empty($result->images)) {
           error_log("WARNING: Product image may have failed to upload for: " . $product['name'] . " (WooCommerce ID: " . $targetWooId . ")");
         }
 
@@ -744,13 +718,11 @@ class WooCommerceService
 
         // Log shipping class result
         if (isset($productData['shipping_class'])) {
-          error_log("WooCommerceService: Create response shipping_class: '" . ($result->shipping_class ?? 'not set') . "' (Expected: '" . $productData['shipping_class'] . "')");
+          $this->debugLog("Create response shipping_class: '" . ($result->shipping_class ?? 'not set') . "' (Expected: '" . $productData['shipping_class'] . "')");
         }
 
         // Log image upload result
-        if (isset($productData['images']) && !empty($result->images)) {
-          error_log("Product image uploaded successfully for: " . $product['name'] . " (WooCommerce ID: " . ($result->id ?? 'unknown') . ")");
-        } elseif (isset($productData['images']) && empty($result->images)) {
+        if (isset($productData['images']) && empty($result->images)) {
           error_log("WARNING: Product image may have failed to upload for: " . $product['name'] . " (WooCommerce ID: " . ($result->id ?? 'unknown') . ")");
         }
 
@@ -804,6 +776,159 @@ class WooCommerceService
         'message' => 'Sync failed: ' . $e->getMessage()
       ];
     }
+  }
+
+  /**
+   * Batch-sync simple (non-variable) products using the WooCommerce batch API.
+   *
+   * Each item in $items must contain:
+   *   'product'   => product row array (must include 'id', 'user_id', 'product_type')
+   *   'category'  => category row array or null
+   *   'woo_id'    => int|null — known WooCommerce product ID from last sync (or null)
+   *   'last_hash' => string|null — hash stored at last sync (used to skip unchanged products)
+   *
+   * Returns an array of per-product result maps:
+   *   ['product_id', 'success', 'woo_id', 'action' => 'skipped'|'created'|'updated'|'failed', 'hash', 'message']
+   *
+   * Variable products MUST be passed through syncProduct() instead because their
+   * variations need a separate sync step that the batch endpoint does not support.
+   */
+  public function syncProductsBatch(array $items): array
+  {
+    $toCreate    = [];  // payloads that need a new WooCommerce product
+    $toUpdate    = [];  // payloads that update an existing WooCommerce product
+    $results     = [];
+    $createMeta  = []; // track original product_id + hash per create slot
+    $updateMeta  = []; // track original product_id + hash per update slot
+
+    foreach ($items as $item) {
+      $product   = $item['product'];
+      $category  = $item['category'] ?? null;
+      $knownWooId = isset($item['woo_id']) ? (int)$item['woo_id'] : null;
+      $lastHash  = $item['last_hash'] ?? null;
+
+      try {
+        $validation = $this->validateProductData($product);
+        if (!$validation['valid']) {
+          $results[] = [
+            'product_id' => $product['id'],
+            'success'    => false,
+            'woo_id'     => null,
+            'action'     => 'failed',
+            'hash'       => null,
+            'message'    => 'Validation: ' . $validation['message'],
+          ];
+          continue;
+        }
+
+        $currentHash = $this->generateProductHash($product, $category);
+
+        // Skip unchanged products when we already have a WooCommerce ID
+        if ($lastHash === $currentHash && $knownWooId) {
+          $results[] = [
+            'product_id' => $product['id'],
+            'success'    => true,
+            'woo_id'     => $knownWooId,
+            'action'     => 'skipped',
+            'hash'       => $currentHash,
+            'message'    => 'Unchanged, sync skipped',
+          ];
+          continue;
+        }
+
+        $payload = $this->buildProductPayload($product, $category);
+
+        if ($knownWooId) {
+          $payload['id']  = $knownWooId;
+          $toUpdate[]     = $payload;
+          $updateMeta[]   = ['product_id' => $product['id'], 'hash' => $currentHash];
+        } else {
+          $toCreate[]   = $payload;
+          $createMeta[] = ['product_id' => $product['id'], 'hash' => $currentHash];
+        }
+      } catch (Exception $e) {
+        $results[] = [
+          'product_id' => $product['id'],
+          'success'    => false,
+          'woo_id'     => null,
+          'action'     => 'failed',
+          'hash'       => null,
+          'message'    => 'Payload build error: ' . $e->getMessage(),
+        ];
+      }
+    }
+
+    // --- Send creates in chunks of 100 ---
+    foreach (array_chunk($toCreate, 100, true) as $chunk) {
+      $chunkMeta = array_slice($createMeta, 0, count($chunk));
+      $createMeta = array_slice($createMeta, count($chunk));
+      try {
+        $batchResponse = $this->client->post('products/batch', ['create' => array_values($chunk)]);
+        $created = is_object($batchResponse) ? ($batchResponse->create ?? []) : [];
+        foreach ($created as $idx => $wooProduct) {
+          $meta    = $chunkMeta[$idx] ?? null;
+          $wooId   = is_object($wooProduct) ? ($wooProduct->id ?? null) : null;
+          $isError = is_object($wooProduct) && isset($wooProduct->error);
+          $results[] = [
+            'product_id' => $meta['product_id'] ?? null,
+            'success'    => !$isError && $wooId,
+            'woo_id'     => $wooId,
+            'action'     => ($isError || !$wooId) ? 'failed' : 'created',
+            'hash'       => $meta['hash'] ?? null,
+            'message'    => $isError ? ($wooProduct->error->message ?? 'Batch create error') : 'Product created in WooCommerce',
+          ];
+        }
+      } catch (Exception $e) {
+        error_log("WooCommerce batch create error: " . $e->getMessage());
+        foreach ($chunkMeta as $meta) {
+          $results[] = [
+            'product_id' => $meta['product_id'],
+            'success'    => false,
+            'woo_id'     => null,
+            'action'     => 'failed',
+            'hash'       => null,
+            'message'    => 'Batch create failed: ' . $e->getMessage(),
+          ];
+        }
+      }
+    }
+
+    // --- Send updates in chunks of 100 ---
+    foreach (array_chunk($toUpdate, 100, true) as $chunk) {
+      $chunkMeta = array_slice($updateMeta, 0, count($chunk));
+      $updateMeta = array_slice($updateMeta, count($chunk));
+      try {
+        $batchResponse = $this->client->post('products/batch', ['update' => array_values($chunk)]);
+        $updated = is_object($batchResponse) ? ($batchResponse->update ?? []) : [];
+        foreach ($updated as $idx => $wooProduct) {
+          $meta    = $chunkMeta[$idx] ?? null;
+          $wooId   = is_object($wooProduct) ? ($wooProduct->id ?? null) : null;
+          $isError = is_object($wooProduct) && isset($wooProduct->error);
+          $results[] = [
+            'product_id' => $meta['product_id'] ?? null,
+            'success'    => !$isError && $wooId,
+            'woo_id'     => $wooId,
+            'action'     => ($isError || !$wooId) ? 'failed' : 'updated',
+            'hash'       => $meta['hash'] ?? null,
+            'message'    => $isError ? ($wooProduct->error->message ?? 'Batch update error') : 'Product updated in WooCommerce',
+          ];
+        }
+      } catch (Exception $e) {
+        error_log("WooCommerce batch update error: " . $e->getMessage());
+        foreach ($chunkMeta as $meta) {
+          $results[] = [
+            'product_id' => $meta['product_id'],
+            'success'    => false,
+            'woo_id'     => null,
+            'action'     => 'failed',
+            'hash'       => null,
+            'message'    => 'Batch update failed: ' . $e->getMessage(),
+          ];
+        }
+      }
+    }
+
+    return $results;
   }
 
   /**
@@ -1255,6 +1380,11 @@ class WooCommerceService
         return null;
       }
 
+      $cacheKey = strtolower(trim($brandName));
+      if (isset($this->brandCache[$cacheKey])) {
+        return $this->brandCache[$cacheKey];
+      }
+
       $brandData = [
         'name' => $brandName,
         'slug' => $this->generateSlug($brandName)
@@ -1264,13 +1394,17 @@ class WooCommerceService
       $existingBrand = $this->findBrandByName($brandName);
 
       if ($existingBrand) {
-        return $existingBrand['id'];
+        $wooId = $existingBrand['id'];
       } else {
-        // Create new brand
-        // Note: 'products/brands' is the endpoint for WooCommerce Brands plugin
+        // Create new brand — 'products/brands' is the WooCommerce Brands plugin endpoint
         $result = $this->client->post('products/brands', $brandData);
-        return $result->id ?? null;
+        $wooId = $result->id ?? null;
       }
+
+      if ($wooId) {
+        $this->brandCache[$cacheKey] = $wooId;
+      }
+      return $wooId;
     } catch (Exception $e) {
       error_log("Error syncing brand to WooCommerce: " . $e->getMessage());
       return null;
@@ -1315,6 +1449,12 @@ class WooCommerceService
         return null;
       }
 
+      // Return cached ID immediately (saves one API round-trip per repeated category)
+      $cacheKey = strtolower(trim($category['name']));
+      if (isset($this->categoryCache[$cacheKey])) {
+        return $this->categoryCache[$cacheKey];
+      }
+
       $categoryData = [
         'name' => $category['name'],
         'description' => strip_tags($category['description'] ?? ''),
@@ -1326,9 +1466,8 @@ class WooCommerceService
         $imageData = $this->prepareCategoryImage($category['image'], $category['name']);
         if ($imageData) {
           $categoryData['image'] = $imageData;
-          error_log("✓ Category image prepared successfully for: " . $category['name']);
         } else {
-          error_log("⚠️  Failed to prepare category image for: " . $category['name']);
+          error_log("⚠️ Failed to prepare category image for: " . $category['name']);
         }
       }
 
@@ -1338,12 +1477,17 @@ class WooCommerceService
       if ($existingCategory) {
         // Update existing category
         $this->client->put('products/categories/' . $existingCategory['id'], $categoryData);
-        return $existingCategory['id'];
+        $wooId = $existingCategory['id'];
       } else {
         // Create new category
         $result = $this->client->post('products/categories', $categoryData);
-        return $result->id ?? null;
+        $wooId = $result->id ?? null;
       }
+
+      if ($wooId) {
+        $this->categoryCache[$cacheKey] = $wooId;
+      }
+      return $wooId;
     } catch (Exception $e) {
       error_log("Error syncing category to WooCommerce: " . $e->getMessage());
       return null;
@@ -2224,7 +2368,7 @@ class WooCommerceService
           // Add shipping class if present
           if (array_key_exists('shipping_class', $variation)) {
             $variationData['shipping_class'] = (string)($variation['shipping_class'] ?? '');
-            error_log("WooCommerceService: Adding shipping_class to variation payload: '{$variationData['shipping_class']}' for variation ID: " . ($variation['id'] ?? 'unknown'));
+            $this->debugLog("Adding shipping_class to variation payload: '{$variationData['shipping_class']}' for variation ID: " . ($variation['id'] ?? 'unknown'));
           }
 
           // Only add SKU if not empty to avoid conflicts

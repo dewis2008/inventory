@@ -254,7 +254,7 @@ class WooCommerceController extends BaseController
 
     // Check rate limit (shared across all WooCommerce operations)
     $rateLimiter = new ApiRateLimiter($this->conn, $userId);
-    $rateLimit = $rateLimiter->isAllowed('woocommerce_refresh', 5, 60); // 5 requests per minute for all WooCommerce operations
+    $rateLimit = $rateLimiter->isAllowed('woocommerce_sync', 5, 60); // 5 requests per minute for all WooCommerce operations
 
     if (!$rateLimit['allowed']) {
       $this->jsonResponse([
@@ -268,7 +268,7 @@ class WooCommerceController extends BaseController
 
     try {
       // Record the API request
-      $rateLimiter->recordRequest('woocommerce_refresh');
+      $rateLimiter->recordRequest('woocommerce_sync');
 
       $input = json_decode(file_get_contents('php://input'), true);
 
@@ -318,12 +318,16 @@ class WooCommerceController extends BaseController
 
       // Create WooCommerce service and sync
       $enableImageSync = !empty($api['app_password']);
-      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null, $this->conn);
+      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null, $this->conn, $api['id']);
 
-      // Update WooCommerce store currency
-      $currencyUpdateResult = $service->updateStoreCurrency($currencyCode);
-      if (!$currencyUpdateResult['success']) {
-        error_log("Warning: Failed to update store currency: " . $currencyUpdateResult['message']);
+      // Update WooCommerce store currency only when it has changed since last sync
+      if ($service->shouldUpdateCurrency($currencyCode)) {
+        $currencyUpdateResult = $service->updateStoreCurrency($currencyCode);
+        if ($currencyUpdateResult['success']) {
+          $service->markCurrencyUpdated($currencyCode);
+        } else {
+          error_log("Warning: Failed to update store currency: " . $currencyUpdateResult['message']);
+        }
       }
 
       $result = $service->syncProduct($product, $category);
@@ -356,7 +360,7 @@ class WooCommerceController extends BaseController
 
     // Check rate limit (shared across all WooCommerce operations)
     $rateLimiter = new ApiRateLimiter($this->conn, $userId);
-    $rateLimit = $rateLimiter->isAllowed('woocommerce_refresh', 5, 60); // 5 requests per minute for all WooCommerce operations
+    $rateLimit = $rateLimiter->isAllowed('woocommerce_sync', 5, 60); // 5 requests per minute for all WooCommerce operations
 
     if (!$rateLimit['allowed']) {
       $this->jsonResponse([
@@ -370,7 +374,7 @@ class WooCommerceController extends BaseController
 
     try {
       // Record the API request
-      $rateLimiter->recordRequest('woocommerce_refresh');
+      $rateLimiter->recordRequest('woocommerce_sync');
 
       $input = json_decode(file_get_contents('php://input'), true);
 
@@ -388,25 +392,31 @@ class WooCommerceController extends BaseController
         throw new Exception('API configuration is not active');
       }
 
-      // Get all products with their categories
-      $products = [];
-      $skippedVariations = [];
-      foreach ($input['product_ids'] as $productId) {
-        $product = $this->productModel->getProductById($userId, $productId);
-        if ($product) {
-          // Check if this product is a variation (should not be synced separately)
-          $variationInfo = $this->attributeModel->getVariationInfoByProduct($productId, $product['sku'], $userId);
-          if ($variationInfo && !isset($variationInfo['is_parent'])) {
-            $skippedVariations[] = $product['name'];
-            continue; // Skip variations
-          }
+      // Batch-fetch all requested products in one query
+      $requestedIds  = array_map('intval', $input['product_ids']);
+      $productsMap   = $this->productModel->getProductsByIds($userId, $requestedIds);
 
-          // Get category details if product has a category
-          if (!empty($product['category_id'])) {
-            $category = $this->categoryModel->getCategoryById($userId, $product['category_id']);
-            $product['category_data'] = $category;
-          }
-          $products[] = $product;
+      // Batch-classify variation status (parent / child / standalone)
+      $variationStatus = $this->attributeModel->getBatchVariationStatus($requestedIds, $userId);
+
+      // Collect valid (non-child) products and unique category IDs
+      $products          = [];
+      $skippedVariations = [];
+      $categoryIds       = [];
+
+      foreach ($requestedIds as $productId) {
+        $product = $productsMap[$productId] ?? null;
+        if (!$product) {
+          continue;
+        }
+        $vstatus = $variationStatus[$productId] ?? 'standalone';
+        if ($vstatus === 'child') {
+          $skippedVariations[] = $product['name'];
+          continue;
+        }
+        $products[] = $product;
+        if (!empty($product['category_id'])) {
+          $categoryIds[] = (int)$product['category_id'];
         }
       }
 
@@ -414,41 +424,87 @@ class WooCommerceController extends BaseController
         throw new Exception('No valid products found');
       }
 
+      // Batch-fetch all unique categories in one query
+      $categoryMap = $this->categoryModel->getCategoriesByIds($userId, array_unique($categoryIds));
+
+      // Batch-fetch all existing WooCommerce sync statuses
+      $productIds  = array_column($products, 'id');
+      $syncStatuses = $this->productModel->getBatchWooSyncStatus($userId, $productIds);
+
       // Get user's currency setting
       $currencyCode = SettingsController::getSetting($this->conn, $userId, 'default_currency', 'USD');
 
-      // Create WooCommerce service and sync
       $enableImageSync = !empty($api['app_password']);
-      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null, $this->conn);
+      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null, $this->conn, $api['id']);
 
-      // Update WooCommerce store currency before syncing products
-      $currencyUpdateResult = $service->updateStoreCurrency($currencyCode);
-      if (!$currencyUpdateResult['success']) {
-        error_log("Warning: Failed to update store currency: " . $currencyUpdateResult['message']);
+      if ($service->shouldUpdateCurrency($currencyCode)) {
+        $currencyUpdateResult = $service->updateStoreCurrency($currencyCode);
+        if ($currencyUpdateResult['success']) {
+          $service->markCurrencyUpdated($currencyCode);
+        } else {
+          error_log("Warning: Failed to update store currency: " . $currencyUpdateResult['message']);
+        }
       }
 
-      // Sync each product with its category
-      $results = [];
-      $successCount = 0;
-      $failCount = 0;
+      // Split into simple (batch API) and variable (individual sync)
+      $batchItems   = [];
+      $variableProds = [];
 
       foreach ($products as $product) {
-        // Add currency to product data
         $product['currency'] = $currencyCode;
+        $category = isset($product['category_id']) ? ($categoryMap[(int)$product['category_id']] ?? null) : null;
+        $syncData = $syncStatuses[$product['id']] ?? [];
+        $knownWooId = $syncData['woo_id'] ?? null;
+        $lastHash   = $syncData['hash'] ?? null;
 
-        $category = $product['category_data'] ?? null;
-        $result = $service->syncProduct($product, $category);
+        if (($product['product_type'] ?? 'simple') === 'variable') {
+          $variableProds[] = ['product' => $product, 'category' => $category,
+                              'woo_id' => $knownWooId, 'last_hash' => $lastHash];
+        } else {
+          $batchItems[] = ['product' => $product, 'category' => $category,
+                           'woo_id' => $knownWooId, 'last_hash' => $lastHash];
+        }
+      }
+
+      $results      = [];
+      $successCount = 0;
+      $failCount    = 0;
+
+      // Batch-sync simple products
+      if (!empty($batchItems)) {
+        $batchResults = $service->syncProductsBatch($batchItems);
+        foreach ($batchResults as $br) {
+          $results[] = [
+            'product_id'   => $br['product_id'],
+            'product_name' => $productsMap[$br['product_id']]['name'] ?? '',
+            'result'       => $br,
+          ];
+          if ($br['success']) {
+            $successCount++;
+            $this->updateProductWooStatus($br['product_id'], $input['api_id'], $br['woo_id'] ?? null,
+              $productsMap[$br['product_id']] ?? [], $br['hash'] ?? null);
+            if (!empty($br['woo_id'])) {
+              \App\Services\WebhookService::markAppUpdate('product', $br['woo_id']);
+            }
+          } else {
+            $failCount++;
+          }
+        }
+      }
+
+      // Individual sync for variable products (need variation sync after)
+      foreach ($variableProds as $entry) {
+        $product  = $entry['product'];
+        $category = $entry['category'];
+        $result   = $service->syncProduct($product, $category);
         $results[] = [
-          'product_id' => $product['id'],
+          'product_id'   => $product['id'],
           'product_name' => $product['name'],
-          'result' => $result
+          'result'       => $result,
         ];
-
         if ($result['success']) {
           $successCount++;
           $this->updateProductWooStatus($product['id'], $input['api_id'], $result['woo_id'] ?? null, $product, $result['hash'] ?? null);
-
-          // Mark this product as updated from app to prevent webhook processing
           if (!empty($result['woo_id'])) {
             \App\Services\WebhookService::markAppUpdate('product', $result['woo_id']);
           }
@@ -463,13 +519,13 @@ class WooCommerceController extends BaseController
       }
 
       $this->jsonResponse([
-        'success' => $failCount === 0,
-        'message' => $message,
-        'total' => count($products),
-        'success_count' => $successCount,
-        'fail_count' => $failCount,
+        'success'            => $failCount === 0,
+        'message'            => $message,
+        'total'              => count($products),
+        'success_count'      => $successCount,
+        'fail_count'         => $failCount,
         'skipped_variations' => count($skippedVariations),
-        'details' => $results
+        'details'            => $results
       ]);
     } catch (Exception $e) {
       $this->jsonResponse([
@@ -488,7 +544,7 @@ class WooCommerceController extends BaseController
 
     // Check rate limit (shared across all WooCommerce operations)
     $rateLimiter = new ApiRateLimiter($this->conn, $userId);
-    $rateLimit = $rateLimiter->isAllowed('woocommerce_refresh', 5, 60); // 5 requests per minute for all WooCommerce operations
+    $rateLimit = $rateLimiter->isAllowed('woocommerce_sync', 5, 60); // 5 requests per minute for all WooCommerce operations
 
     if (!$rateLimit['allowed']) {
       $this->jsonResponse([
@@ -502,7 +558,7 @@ class WooCommerceController extends BaseController
 
     try {
       // Record the API request
-      $rateLimiter->recordRequest('woocommerce_refresh');
+      $rateLimiter->recordRequest('woocommerce_sync');
 
       $input = json_decode(file_get_contents('php://input'), true);
 
@@ -532,57 +588,109 @@ class WooCommerceController extends BaseController
 
       // Create WooCommerce service and sync
       $enableImageSync = !empty($api['app_password']);
-      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null, $this->conn);
+      $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null, $this->conn, $api['id']);
 
-      // Update WooCommerce store currency before syncing products
-      $currencyUpdateResult = $service->updateStoreCurrency($currencyCode);
-      if (!$currencyUpdateResult['success']) {
-        error_log("Warning: Failed to update store currency: " . $currencyUpdateResult['message']);
+      // Update WooCommerce store currency only when it has changed since last sync
+      if ($service->shouldUpdateCurrency($currencyCode)) {
+        $currencyUpdateResult = $service->updateStoreCurrency($currencyCode);
+        if ($currencyUpdateResult['success']) {
+          $service->markCurrencyUpdated($currencyCode);
+        } else {
+          error_log("Warning: Failed to update store currency: " . $currencyUpdateResult['message']);
+        }
       }
 
-      // Sync each product with its category
-      $results = [];
-      $successCount = 0;
-      $failCount = 0;
+      // Batch-classify variation status for all products
+      $allProductIds   = array_column($products, 'id');
+      $variationStatus = $this->attributeModel->getBatchVariationStatus($allProductIds, $userId);
+
+      // Collect valid products and unique category IDs
+      $validProducts     = [];
       $skippedVariations = [];
+      $categoryIds       = [];
 
       foreach ($products as $product) {
-        // First check if this product IS a parent (has variations)
-        $isParent = $this->attributeModel->getVariationInfoByProduct($product['id'], null, $userId);
+        $vstatus = $variationStatus[$product['id']] ?? 'standalone';
+        if ($vstatus === 'child') {
+          $skippedVariations[] = $product['name'];
+          continue;
+        }
+        $validProducts[] = $product;
+        if (!empty($product['category_id'])) {
+          $categoryIds[] = (int)$product['category_id'];
+        }
+      }
 
-        // If it's a parent product, don't skip it
-        if ($isParent && isset($isParent['is_parent'])) {
-          // This is a parent product, sync it
+      // Batch-fetch all unique categories
+      $categoryMap = $this->categoryModel->getCategoriesByIds($userId, array_unique($categoryIds));
+
+      // Batch-fetch all existing WooCommerce sync statuses
+      $syncableIds  = array_column($validProducts, 'id');
+      $syncStatuses = $this->productModel->getBatchWooSyncStatus($userId, $syncableIds);
+
+      // Split into simple (batch API) and variable (individual sync)
+      $batchItems    = [];
+      $variableProds = [];
+
+      foreach ($validProducts as $product) {
+        $product['currency'] = $currencyCode;
+        $category = isset($product['category_id']) ? ($categoryMap[(int)$product['category_id']] ?? null) : null;
+        $syncData   = $syncStatuses[$product['id']] ?? [];
+        $knownWooId = $syncData['woo_id'] ?? null;
+        $lastHash   = $syncData['hash'] ?? null;
+
+        if (($product['product_type'] ?? 'simple') === 'variable') {
+          $variableProds[] = ['product' => $product, 'category' => $category,
+                              'woo_id' => $knownWooId, 'last_hash' => $lastHash];
         } else {
-          // Check if this product is a variation child (should not be synced separately)
-          $variationInfo = $this->attributeModel->getVariationInfoByProduct(null, $product['sku'], $userId);
-          if ($variationInfo && !isset($variationInfo['is_parent'])) {
-            $skippedVariations[] = $product['name'];
-            continue; // Skip variation children
+          $batchItems[] = ['product' => $product, 'category' => $category,
+                           'woo_id' => $knownWooId, 'last_hash' => $lastHash];
+        }
+      }
+
+      $results      = [];
+      $successCount = 0;
+      $failCount    = 0;
+
+      // Batch-sync simple products
+      if (!empty($batchItems)) {
+        $batchResults = $service->syncProductsBatch($batchItems);
+        foreach ($batchResults as $br) {
+          $prod = null;
+          foreach ($validProducts as $vp) {
+            if ($vp['id'] === $br['product_id']) { $prod = $vp; break; }
+          }
+          $results[] = [
+            'product_id'   => $br['product_id'],
+            'product_name' => $prod['name'] ?? '',
+            'result'       => $br,
+          ];
+          if ($br['success']) {
+            $successCount++;
+            $this->updateProductWooStatus($br['product_id'], $input['api_id'], $br['woo_id'] ?? null,
+              $prod ?? [], $br['hash'] ?? null);
+            if (!empty($br['woo_id'])) {
+              \App\Services\WebhookService::markAppUpdate('product', $br['woo_id']);
+            }
+          } else {
+            $failCount++;
           }
         }
+      }
 
-        // Get category details if product has a category
-        $category = null;
-        if (!empty($product['category_id'])) {
-          $category = $this->categoryModel->getCategoryById($userId, $product['category_id']);
-        }
-
-        // Add currency to product data
-        $product['currency'] = $currencyCode;
-
-        $result = $service->syncProduct($product, $category);
+      // Individual sync for variable products (need variation sync after)
+      foreach ($variableProds as $entry) {
+        $product  = $entry['product'];
+        $category = $entry['category'];
+        $result   = $service->syncProduct($product, $category);
         $results[] = [
-          'product_id' => $product['id'],
+          'product_id'   => $product['id'],
           'product_name' => $product['name'],
-          'result' => $result
+          'result'       => $result,
         ];
-
         if ($result['success']) {
           $successCount++;
           $this->updateProductWooStatus($product['id'], $input['api_id'], $result['woo_id'] ?? null, $product, $result['hash'] ?? null);
-
-          // Mark this product as updated from app to prevent webhook processing
           if (!empty($result['woo_id'])) {
             \App\Services\WebhookService::markAppUpdate('product', $result['woo_id']);
           }
@@ -597,13 +705,13 @@ class WooCommerceController extends BaseController
       }
 
       $this->jsonResponse([
-        'success' => $failCount === 0,
-        'message' => $message,
-        'total' => count($products),
-        'success_count' => $successCount,
-        'fail_count' => $failCount,
+        'success'            => $failCount === 0,
+        'message'            => $message,
+        'total'              => count($validProducts),
+        'success_count'      => $successCount,
+        'fail_count'         => $failCount,
         'skipped_variations' => count($skippedVariations),
-        'details' => $results
+        'details'            => $results
       ]);
     } catch (Exception $e) {
       $this->jsonResponse([
@@ -622,7 +730,7 @@ class WooCommerceController extends BaseController
 
     // Check rate limit (shared across all WooCommerce operations)
     $rateLimiter = new ApiRateLimiter($this->conn, $userId);
-    $rateLimit = $rateLimiter->isAllowed('woocommerce_refresh', 5, 60); // 5 requests per minute for all WooCommerce operations
+    $rateLimit = $rateLimiter->isAllowed('woocommerce_sync', 5, 60); // 5 requests per minute for all WooCommerce operations
 
     if (!$rateLimit['allowed']) {
       $this->jsonResponse([
@@ -636,7 +744,7 @@ class WooCommerceController extends BaseController
 
     try {
       // Record the API request
-      $rateLimiter->recordRequest('woocommerce_refresh');
+      $rateLimiter->recordRequest('woocommerce_sync');
 
       $input = json_decode(file_get_contents('php://input'), true);
 
@@ -663,68 +771,119 @@ class WooCommerceController extends BaseController
       $enableImageSync = !empty($api['app_password']);
       $service = new WooCommerceService($api['store_url'], $api['consumer_key'], $api['consumer_secret'], $api['app_password'], $enableImageSync, $api['app_username'] ?? null, $this->conn, $input['api_id'] ?? $api['id']);
 
-      // Update WooCommerce store currency before syncing products
-      $currencyUpdateResult = $service->updateStoreCurrency($currencyCode);
-      if (!$currencyUpdateResult['success']) {
-        error_log("Warning: Failed to update store currency: " . $currencyUpdateResult['message']);
+      // Update WooCommerce store currency only when it has changed since last sync
+      if ($service->shouldUpdateCurrency($currencyCode)) {
+        $currencyUpdateResult = $service->updateStoreCurrency($currencyCode);
+        if ($currencyUpdateResult['success']) {
+          $service->markCurrencyUpdated($currencyCode);
+        } else {
+          error_log("Warning: Failed to update store currency: " . $currencyUpdateResult['message']);
+        }
       }
 
-      // Sync each selected product
-      $results = [];
-      $successCount = 0;
-      $failCount = 0;
+      // Batch-fetch all requested products in one query
+      $requestedIds  = array_map('intval', $productIds);
+      $productsMap   = $this->productModel->getProductsByIds($userId, $requestedIds);
+
+      // Batch-classify variation status
+      $variationStatus = $this->attributeModel->getBatchVariationStatus($requestedIds, $userId);
+
+      // Collect valid products and unique category IDs
+      $validProducts     = [];
       $skippedVariations = [];
+      $categoryIds       = [];
 
-      foreach ($productIds as $productId) {
-        // Get product details
-        $product = $this->productModel->getProductById($userId, $productId);
-
+      foreach ($requestedIds as $pid) {
+        $product = $productsMap[$pid] ?? null;
         if (!$product) {
-          $failCount++;
-          $results[] = [
-            'product_id' => $productId,
-            'success' => false,
-            'message' => 'Product not found'
-          ];
+          // Will be reported as failed further down
           continue;
         }
+        $vstatus = $variationStatus[$pid] ?? 'standalone';
+        if ($vstatus === 'child') {
+          $skippedVariations[] = $product['name'];
+          continue;
+        }
+        $validProducts[] = $product;
+        if (!empty($product['category_id'])) {
+          $categoryIds[] = (int)$product['category_id'];
+        }
+      }
 
-        // First check if this product IS a parent (has variations)
-        $isParent = $this->attributeModel->getVariationInfoByProduct($productId, null, $userId);
+      // Report any product IDs that were not found
+      $foundIds = array_column($validProducts, 'id');
+      foreach ($requestedIds as $pid) {
+        if (!isset($productsMap[$pid])) {
+          // already handled; will contribute to failCount below
+        }
+      }
 
-        // If it's a parent product, don't skip it
-        if ($isParent && isset($isParent['is_parent'])) {
-          // This is a parent product, sync it
+      // Batch-fetch unique categories
+      $categoryMap  = $this->categoryModel->getCategoriesByIds($userId, array_unique($categoryIds));
+
+      // Batch-fetch sync statuses
+      $syncableIds  = array_column($validProducts, 'id');
+      $syncStatuses = $this->productModel->getBatchWooSyncStatus($userId, $syncableIds);
+
+      // Split into simple (batch API) and variable (individual sync)
+      $batchItems    = [];
+      $variableProds = [];
+
+      foreach ($validProducts as $product) {
+        $product['currency'] = $currencyCode;
+        $category   = isset($product['category_id']) ? ($categoryMap[(int)$product['category_id']] ?? null) : null;
+        $syncData   = $syncStatuses[$product['id']] ?? [];
+        $knownWooId = $syncData['woo_id'] ?? null;
+        $lastHash   = $syncData['hash'] ?? null;
+
+        if (($product['product_type'] ?? 'simple') === 'variable') {
+          $variableProds[] = ['product' => $product, 'category' => $category,
+                              'woo_id' => $knownWooId, 'last_hash' => $lastHash];
         } else {
-          // Check if this product is a variation child (should not be synced separately)
-          $variationInfo = $this->attributeModel->getVariationInfoByProduct(null, $product['sku'], $userId);
-          if ($variationInfo && !isset($variationInfo['is_parent'])) {
-            $skippedVariations[] = $product['name'];
-            continue; // Skip variation children
+          $batchItems[] = ['product' => $product, 'category' => $category,
+                           'woo_id' => $knownWooId, 'last_hash' => $lastHash];
+        }
+      }
+
+      $results      = [];
+      $successCount = 0;
+      $failCount    = count($requestedIds) - count($validProducts) - count($skippedVariations);
+
+      // Batch-sync simple products
+      if (!empty($batchItems)) {
+        $batchResults = $service->syncProductsBatch($batchItems);
+        foreach ($batchResults as $br) {
+          $results[] = [
+            'product_id'   => $br['product_id'],
+            'product_name' => $productsMap[$br['product_id']]['name'] ?? '',
+            'result'       => $br,
+          ];
+          if ($br['success']) {
+            $successCount++;
+            $this->updateProductWooStatus($br['product_id'], $input['api_id'], $br['woo_id'] ?? null,
+              $productsMap[$br['product_id']] ?? [], $br['hash'] ?? null);
+            if (!empty($br['woo_id'])) {
+              \App\Services\WebhookService::markAppUpdate('product', $br['woo_id']);
+            }
+          } else {
+            $failCount++;
           }
         }
+      }
 
-        // Get category details if product has a category
-        $category = null;
-        if (!empty($product['category_id'])) {
-          $category = $this->categoryModel->getCategoryById($userId, $product['category_id']);
-        }
-
-        // Add currency to product data
-        $product['currency'] = $currencyCode;
-
-        $result = $service->syncProduct($product, $category);
+      // Individual sync for variable products
+      foreach ($variableProds as $entry) {
+        $product  = $entry['product'];
+        $category = $entry['category'];
+        $result   = $service->syncProduct($product, $category);
         $results[] = [
-          'product_id' => $productId,
+          'product_id'   => $product['id'],
           'product_name' => $product['name'],
-          'result' => $result
+          'result'       => $result,
         ];
-
         if ($result['success']) {
           $successCount++;
-          $this->updateProductWooStatus($productId, $input['api_id'], $result['woo_id'] ?? null, $product, $result['hash'] ?? null);
-
-          // Mark this product as updated from app to prevent webhook processing
+          $this->updateProductWooStatus($product['id'], $input['api_id'], $result['woo_id'] ?? null, $product, $result['hash'] ?? null);
           if (!empty($result['woo_id'])) {
             \App\Services\WebhookService::markAppUpdate('product', $result['woo_id']);
           }
@@ -739,13 +898,13 @@ class WooCommerceController extends BaseController
       }
 
       $this->jsonResponse([
-        'success' => $failCount === 0,
-        'message' => $message,
-        'total' => count($productIds),
-        'success_count' => $successCount,
-        'fail_count' => $failCount,
+        'success'            => $failCount === 0,
+        'message'            => $message,
+        'total'              => count($requestedIds),
+        'success_count'      => $successCount,
+        'fail_count'         => $failCount,
         'skipped_variations' => count($skippedVariations),
-        'details' => $results
+        'details'            => $results
       ]);
     } catch (Exception $e) {
       $this->jsonResponse([
@@ -770,20 +929,7 @@ class WooCommerceController extends BaseController
         throw new Exception('Product IDs are required');
       }
 
-      $syncStatuses = [];
-      foreach ($productIds as $productId) {
-        $settingKey = "woo_sync_{$productId}";
-        $sql = "SELECT setting_value FROM settings WHERE setting_key = ? AND user_id = ?";
-        $stmt = $this->conn->prepare($sql);
-        $stmt->execute([$settingKey, $userId]);
-        $result = $stmt->fetch(\PDO::FETCH_ASSOC);
-
-        if ($result) {
-          $syncStatuses[$productId] = json_decode($result['setting_value'], true);
-        } else {
-          $syncStatuses[$productId] = null;
-        }
-      }
+      $syncStatuses = $this->productModel->getBatchWooSyncStatus($userId, array_map('intval', $productIds));
 
       $this->jsonResponse([
         'success' => true,
