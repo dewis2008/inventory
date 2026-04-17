@@ -460,7 +460,6 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
       new RowsPerPage({
         storagePrefix: 'suppliers',
         onChange: function() {
-          document.getElementById('per_page_input').value = this.getRowsPerPage();
           document.getElementById('filter-form').submit();
         }
       });

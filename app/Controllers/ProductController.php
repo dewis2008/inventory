@@ -324,7 +324,6 @@ class ProductController extends BaseController
       try {
         // Validate and extract input
         $productData = $this->validateProductInput();
-
         // Update product
         $result = $this->productModel->updateProduct($userId, $id, $productData);
 

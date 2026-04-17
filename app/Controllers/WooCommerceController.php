@@ -3,9 +3,12 @@
 namespace App\Controllers;
 
 use App\Models\WooCommerceAPI;
+use App\Models\WooSyncJob;
 use App\Models\Product;
 use App\Models\Category;
 use App\Models\ProductAttribute;
+use App\Services\WooProductImportRunner;
+use App\Services\WooProductSyncRunner;
 use App\Services\WooCommerceService;
 use App\Services\WebhookService;
 use App\Helpers\ApiRateLimiter;
@@ -22,6 +25,7 @@ class WooCommerceController extends BaseController
   private $categoryModel;
   private $attributeModel;
   private $webhookService;
+  private $syncJobModel;
 
   public function __construct($conn)
   {
@@ -32,6 +36,13 @@ class WooCommerceController extends BaseController
     $this->categoryModel = new Category($conn);
     $this->attributeModel = new ProductAttribute($conn);
     $this->webhookService = new WebhookService($userId);
+    $this->syncJobModel = new WooSyncJob($conn);
+
+    try {
+      $this->syncJobModel->ensureTablesExist();
+    } catch (Exception $e) {
+      error_log('Failed to ensure WooCommerce sync job tables: ' . $e->getMessage());
+    }
   }
 
   /**
@@ -272,9 +283,28 @@ class WooCommerceController extends BaseController
 
       $input = json_decode(file_get_contents('php://input'), true);
 
-      if (!$input || empty($input['product_id']) || empty($input['api_id'])) {
-        throw new Exception('Product ID and API ID are required');
+      if (!$input || empty($input['product_id'])) {
+        throw new Exception('Product ID is required');
       }
+
+      $apiId = (int)($input['api_id'] ?? 0);
+
+      $jobId = $this->enqueueWooJob(
+        $userId,
+        $apiId,
+        'sync_single',
+        ['product_id' => (int)$input['product_id']],
+        1
+      );
+
+      $this->jsonResponse([
+        'success' => true,
+        'queued' => true,
+        'status' => 'queued',
+        'job_id' => $jobId,
+        'message' => 'Sync started'
+      ]);
+      return;
 
       // Get product details
       $product = $this->productModel->getProductById($userId, $input['product_id']);
@@ -378,9 +408,34 @@ class WooCommerceController extends BaseController
 
       $input = json_decode(file_get_contents('php://input'), true);
 
-      if (!$input || empty($input['product_ids']) || empty($input['api_id'])) {
-        throw new Exception('Product IDs and API ID are required');
+      if (!$input || empty($input['product_ids'])) {
+        throw new Exception('Product IDs are required');
       }
+
+      $apiId = (int)($input['api_id'] ?? 0);
+
+      $productIds = array_values(array_unique(array_map('intval', (array)$input['product_ids'])));
+      if (empty($productIds)) {
+        throw new Exception('Product IDs are required');
+      }
+
+      $jobId = $this->enqueueWooJob(
+        $userId,
+        $apiId,
+        'sync_selected',
+        ['product_ids' => $productIds],
+        count($productIds)
+      );
+
+      $this->jsonResponse([
+        'success' => true,
+        'queued' => true,
+        'status' => 'queued',
+        'job_id' => $jobId,
+        'message' => 'Sync started for selected products',
+        'total' => count($productIds)
+      ]);
+      return;
 
       // Get API configuration
       $api = $this->wooApiModel->getById($input['api_id']);
@@ -562,9 +617,28 @@ class WooCommerceController extends BaseController
 
       $input = json_decode(file_get_contents('php://input'), true);
 
-      if (!$input || empty($input['api_id'])) {
-        throw new Exception('API ID is required');
+      if (!$input) {
+        throw new Exception('Invalid input data');
       }
+
+      $apiId = (int)($input['api_id'] ?? 0);
+
+      $jobId = $this->enqueueWooJob(
+        $userId,
+        $apiId,
+        'sync_all',
+        [],
+        0
+      );
+
+      $this->jsonResponse([
+        'success' => true,
+        'queued' => true,
+        'status' => 'queued',
+        'job_id' => $jobId,
+        'message' => 'Sync started'
+      ]);
+      return;
 
       // Get API configuration
       $api = $this->wooApiModel->getById($input['api_id']);
@@ -748,9 +822,34 @@ class WooCommerceController extends BaseController
 
       $input = json_decode(file_get_contents('php://input'), true);
 
-      if (!$input || empty($input['api_id']) || empty($input['product_ids'])) {
-        throw new Exception('API ID and Product IDs are required');
+      if (!$input || empty($input['product_ids'])) {
+        throw new Exception('Product IDs are required');
       }
+
+      $apiId = (int)($input['api_id'] ?? 0);
+
+      $productIds = array_values(array_unique(array_map('intval', (array)$input['product_ids'])));
+      if (empty($productIds)) {
+        throw new Exception('Product IDs are required');
+      }
+
+      $jobId = $this->enqueueWooJob(
+        $userId,
+        $apiId,
+        'sync_selected',
+        ['product_ids' => $productIds],
+        count($productIds)
+      );
+
+      $this->jsonResponse([
+        'success' => true,
+        'queued' => true,
+        'status' => 'queued',
+        'job_id' => $jobId,
+        'message' => 'Sync started for selected products',
+        'total' => count($productIds)
+      ]);
+      return;
 
       $productIds = $input['product_ids'];
 
@@ -944,6 +1043,231 @@ class WooCommerceController extends BaseController
   }
 
   /**
+   * Create WooCommerce background job
+   */
+  public function createJob()
+  {
+    $userId = $this->requireAuth();
+
+    try {
+      $input = json_decode(file_get_contents('php://input'), true);
+      if (!$input || empty($input['job_type'])) {
+        throw new Exception('job_type is required');
+      }
+
+      $jobType = (string)$input['job_type'];
+      $apiId = (int)($input['api_id'] ?? 0);
+      $payload = [];
+      $totalItems = 0;
+      $rateEndpoint = 'woocommerce_sync';
+
+      $allowedTypes = ['sync_single', 'sync_selected', 'sync_all', 'import_all'];
+      if (!in_array($jobType, $allowedTypes, true)) {
+        throw new Exception('Invalid job_type');
+      }
+
+      if ($jobType === 'sync_single') {
+        if (empty($input['product_id'])) {
+          throw new Exception('product_id is required for sync_single');
+        }
+        $payload['product_id'] = (int)$input['product_id'];
+        $totalItems = 1;
+      } elseif ($jobType === 'sync_selected') {
+        $productIds = array_values(array_unique(array_map('intval', (array)($input['product_ids'] ?? []))));
+        if (empty($productIds)) {
+          throw new Exception('product_ids is required for sync_selected');
+        }
+        $payload['product_ids'] = $productIds;
+        $totalItems = count($productIds);
+      } elseif ($jobType === 'import_all') {
+        $rateEndpoint = 'woocommerce_refresh';
+      }
+
+      $rateLimiter = new ApiRateLimiter($this->conn, $userId);
+      $rateLimit = $rateLimiter->isAllowed($rateEndpoint, 5, 60);
+      if (!$rateLimit['allowed']) {
+        $this->jsonResponse([
+          'success' => false,
+          'error' => $rateLimit['message'],
+          'rate_limited' => true,
+          'reset_in' => $rateLimit['reset_in']
+        ], 429);
+        return;
+      }
+      $rateLimiter->recordRequest($rateEndpoint);
+
+      $jobId = $this->enqueueWooJob($userId, $apiId, $jobType, $payload, $totalItems);
+
+      $this->jsonResponse([
+        'success' => true,
+        'queued' => true,
+        'status' => 'queued',
+        'job_id' => $jobId,
+        'job_type' => $jobType,
+        'message' => 'Sync started'
+      ]);
+    } catch (Exception $e) {
+      $this->jsonResponse([
+        'success' => false,
+        'message' => $e->getMessage()
+      ], 400);
+    }
+  }
+
+  /**
+   * Get background job status
+   */
+  public function getJobStatus($jobId)
+  {
+    $userId = $this->requireAuth();
+
+    try {
+      $job = $this->syncJobModel->getByIdForUser((int)$jobId, $userId);
+      if (!$job) {
+        $this->jsonResponse([
+          'success' => false,
+          'message' => 'Sync record not found'
+        ], 404);
+        return;
+      }
+
+      $total = max(0, (int)$job['total_items']);
+      $processed = max(0, (int)$job['processed_items']);
+      $percent = $total > 0 ? (int)floor(($processed / $total) * 100) : 0;
+      if (in_array($job['status'], ['completed', 'failed'], true)) {
+        $percent = 100;
+      }
+
+      $this->jsonResponse([
+        'success' => true,
+        'job' => [
+          'id' => (int)$job['id'],
+          'job_type' => $job['job_type'],
+          'status' => $job['status'],
+          'total_items' => $total,
+          'processed_items' => $processed,
+          'success_count' => (int)$job['success_count'],
+          'fail_count' => (int)$job['fail_count'],
+          'skipped_count' => (int)$job['skipped_count'],
+          'progress_message' => $job['progress_message'],
+          'error_message' => $job['error_message'],
+          'result' => $job['result'],
+          'percent' => $percent,
+          'created_at' => $job['created_at'],
+          'started_at' => $job['started_at'],
+          'finished_at' => $job['finished_at']
+        ]
+      ]);
+    } catch (Exception $e) {
+      $this->jsonResponse([
+        'success' => false,
+        'message' => $e->getMessage()
+      ], 400);
+    }
+  }
+
+  /**
+   * Get background job item details
+   */
+  public function getJobDetails($jobId)
+  {
+    $userId = $this->requireAuth();
+
+    try {
+      $job = $this->syncJobModel->getByIdForUser((int)$jobId, $userId);
+      if (!$job) {
+        $this->jsonResponse([
+          'success' => false,
+          'message' => 'Sync record not found'
+        ], 404);
+        return;
+      }
+
+      $limit = isset($_GET['limit']) ? (int)$_GET['limit'] : 500;
+      $items = $this->syncJobModel->getDetailsForUser((int)$jobId, $userId, $limit);
+
+      $this->jsonResponse([
+        'success' => true,
+        'job' => [
+          'id' => (int)$job['id'],
+          'job_type' => $job['job_type'],
+          'status' => $job['status']
+        ],
+        'count' => count($items),
+        'items' => $items
+      ]);
+    } catch (Exception $e) {
+      $this->jsonResponse([
+        'success' => false,
+        'message' => $e->getMessage()
+      ], 400);
+    }
+  }
+
+  /**
+   * Get recent sync queue snapshot for global status widget
+   */
+  public function getSyncFeed()
+  {
+    $userId = $this->requireAuth();
+
+    try {
+      $limit = isset($_GET['limit']) ? (int)$_GET['limit'] : 8;
+      $limit = max(1, min(20, $limit));
+
+      $rows = $this->syncJobModel->getRecentForUser($userId, $limit);
+      $counts = $this->syncJobModel->getActiveCountsForUser($userId);
+
+      $syncs = [];
+      foreach ($rows as $row) {
+        $total = max(0, (int)($row['total_items'] ?? 0));
+        $processed = max(0, (int)($row['processed_items'] ?? 0));
+        $status = (string)($row['status'] ?? 'queued');
+
+        $percent = $total > 0 ? (int)floor(($processed / $total) * 100) : 0;
+        if (in_array($status, ['completed', 'failed'], true)) {
+          $percent = 100;
+        }
+
+        $syncs[] = [
+          'id' => (int)$row['id'],
+          'status' => $status,
+          'status_label' => $this->mapSyncStatusLabel($status, (string)($row['progress_message'] ?? '')),
+          'operation' => (string)($row['job_type'] ?? ''),
+          'operation_label' => $this->mapSyncTypeLabel((string)($row['job_type'] ?? '')),
+          'total_items' => $total,
+          'processed_items' => $processed,
+          'success_count' => (int)($row['success_count'] ?? 0),
+          'fail_count' => (int)($row['fail_count'] ?? 0),
+          'skipped_count' => (int)($row['skipped_count'] ?? 0),
+          'progress_message' => (string)($row['progress_message'] ?? ''),
+          'error_message' => (string)($row['error_message'] ?? ''),
+          'percent' => max(0, min(100, $percent)),
+          'is_active' => in_array($status, ['queued', 'processing'], true),
+          'created_at' => $row['created_at'] ?? null,
+          'started_at' => $row['started_at'] ?? null,
+          'finished_at' => $row['finished_at'] ?? null
+        ];
+      }
+
+      $this->jsonResponse([
+        'success' => true,
+        'summary' => [
+          'active_syncs' => (int)($counts['active'] ?? 0),
+          'queued_syncs' => (int)($counts['queued'] ?? 0),
+          'in_progress_syncs' => (int)($counts['processing'] ?? 0)
+        ],
+        'syncs' => $syncs
+      ]);
+    } catch (Exception $e) {
+      $this->jsonResponse([
+        'success' => false,
+        'message' => $e->getMessage()
+      ], 400);
+    }
+  }
+
+  /**
    * Get shipping classes for a specific API
    */
   public function getShippingClasses()
@@ -970,9 +1294,28 @@ class WooCommerceController extends BaseController
 
       $input = json_decode(file_get_contents('php://input'), true);
 
-      if (!$input || empty($input['api_id'])) {
-        throw new Exception('API ID is required');
+      if (!$input) {
+        throw new Exception('Invalid input data');
       }
+
+      $apiId = (int)($input['api_id'] ?? 0);
+
+      $jobId = $this->enqueueWooJob(
+        $userId,
+        $apiId,
+        'import_all',
+        [],
+        0
+      );
+
+      $this->jsonResponse([
+        'success' => true,
+        'queued' => true,
+        'status' => 'queued',
+        'job_id' => $jobId,
+        'message' => 'Import started'
+      ]);
+      return;
 
       // Get API configuration
       $api = $this->wooApiModel->getById($input['api_id']);
@@ -1847,6 +2190,72 @@ class WooCommerceController extends BaseController
     } catch (Exception $e) {
       error_log("Error updating product WooCommerce status: " . $e->getMessage());
     }
+  }
+
+  private function resolveApiIdForUser(int $userId, $inputApiId = null): int
+  {
+    $apiId = (int)($inputApiId ?? 0);
+    $api = null;
+
+    if ($apiId > 0) {
+      $api = $this->wooApiModel->getById($apiId);
+    }
+
+    if (!$api) {
+      $api = $this->wooApiModel->getActive();
+      if (!$api) {
+        throw new Exception('API configuration not found');
+      }
+      $apiId = (int)$api['id'];
+    }
+
+    if (empty($api['is_active'])) {
+      throw new Exception('API configuration is not active');
+    }
+
+    return $apiId;
+  }
+
+  private function mapSyncStatusLabel(string $status, string $progressMessage = ''): string
+  {
+    if ($status === 'queued' && stripos($progressMessage, 'retry') !== false) {
+      return 'Retrying sync';
+    }
+
+    switch ($status) {
+      case 'queued':
+        return 'Sync started';
+      case 'processing':
+        return 'Sync in progress';
+      case 'completed':
+        return 'Sync completed';
+      case 'failed':
+        return 'Sync needs attention';
+      default:
+        return 'Sync update';
+    }
+  }
+
+  private function mapSyncTypeLabel(string $jobType): string
+  {
+    switch ($jobType) {
+      case 'import_all':
+        return 'Import from WooCommerce';
+      case 'sync_single':
+      case 'sync_selected':
+      case 'sync_multiple':
+      case 'sync_all':
+      default:
+        return 'Sync to WooCommerce';
+    }
+  }
+
+  private function enqueueWooJob(int $userId, int $apiId, string $jobType, array $payload, int $totalItems = 0): int
+  {
+    $apiId = $this->resolveApiIdForUser($userId, $apiId);
+
+    $this->syncJobModel->ensureTablesExist();
+    return $this->syncJobModel->enqueue($userId, $apiId, $jobType, $payload, 3, $totalItems);
   }
 
   /**

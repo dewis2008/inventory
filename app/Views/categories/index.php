@@ -393,9 +393,6 @@ require_once __DIR__ . '/../../Helpers/SweetAlert.php';
       new RowsPerPage({
         storagePrefix: 'categories',
         onChange: function() {
-          // Update the hidden per_page input
-          document.getElementById('per_page_input').value = this.getRowsPerPage();
-
           // If there's an active search, trigger the search handler
           const searchInput = document.getElementById('searchCategories');
           if (searchInput && searchInput.value.trim() && window.categorySearchHandler) {

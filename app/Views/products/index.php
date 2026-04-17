@@ -1,5 +1,6 @@
 <?php
 $pageTitle = "Products";
+$showSyncWidget = true;
 require_once __DIR__ . '/../layouts/header.php';
 ?>
 
@@ -1718,8 +1719,8 @@ require_once __DIR__ . '/../layouts/header.php';
       console.warn('WooCommerce API is configured but inactive. Activate it in Settings to enable product synchronization.');
     <?php endif; ?>
 
-    // Resolve active Woo API dynamically (fallback to 1 if none found)
-    let WOO_API_ID = 1;
+    // Resolve active Woo API dynamically (no hardcoded fallback)
+    let WOO_API_ID = null;
     (async function initWooApiId() {
       try {
         const resp = await fetch('/inventory/public/woocommerce/apis');
@@ -1731,36 +1732,15 @@ require_once __DIR__ . '/../layouts/header.php';
           }
         }
       } catch (e) {
-        console.warn('Unable to auto-detect Woo API. Falling back to ID 1.');
+        console.warn('Unable to auto-detect Woo API ID.');
       }
     })();
-
-    // Helper: Show loading notification
-    function showWooLoading(message = 'Syncing') {
-      Swal.fire({
-        title: message,
-        html: '<div style="padding: 30px;"><i class="fas fa-circle-notch fa-spin fa-3x" style="color: #3498db;"></i></div>',
-        showConfirmButton: false,
-        allowOutsideClick: false,
-        customClass: {
-          popup: 'woo-sync-loading-popup',
-          htmlContainer: 'woo-sync-loading-content'
-        },
-        didOpen: () => {
-          // Ensure no scrolling
-          const popup = Swal.getPopup();
-          if (popup) {
-            popup.style.overflow = 'hidden';
-          }
-        }
-      });
-    }
 
     // Helper: Show result notification
     function showWooResult(success, message, details = '') {
       Swal.fire({
         icon: success ? 'success' : 'error',
-        title: success ? 'Success!' : 'Error',
+        title: success ? 'Sync update' : 'Sync needs attention',
         html: message + (details ? `<br><small>${details}</small>` : ''),
         confirmButtonText: 'OK'
       });
@@ -1772,6 +1752,70 @@ require_once __DIR__ . '/../layouts/header.php';
       if (dropdown) {
         dropdown.classList.remove('show');
       }
+    }
+
+    function buildRateLimitMessage(resetSeconds) {
+      const resetTime = Math.max(1, Math.ceil(Number(resetSeconds || 0)));
+      if (resetTime <= 1) return 'a few seconds';
+      if (resetTime < 60) return `${resetTime} second${resetTime !== 1 ? 's' : ''}`;
+      const minutes = Math.ceil(resetTime / 60);
+      return `${minutes} minute${minutes !== 1 ? 's' : ''}`;
+    }
+
+    function showWooRateLimit(data) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Rate Limit Exceeded',
+        html: `<p>${data.error || 'Too many requests'}</p><p>Please try again in <strong>${buildRateLimitMessage(data.reset_in)}</strong>.</p>`,
+        confirmButtonText: 'OK'
+      });
+    }
+
+    async function enqueueWooJob(jobType, payload = {}) {
+      if (!WOO_API_ID) {
+        throw new Error('No active WooCommerce API found. Please activate an API in Settings.');
+      }
+
+      const response = await fetch('/inventory/public/woocommerce/jobs', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          job_type: jobType,
+          api_id: WOO_API_ID,
+          ...payload
+        })
+      });
+
+      let data;
+      try {
+        data = await response.json();
+      } catch (e) {
+        data = null;
+      }
+
+      if (data && data.rate_limited) {
+        showWooRateLimit(data);
+        return null;
+      }
+
+      if (!response.ok || !data || !data.success || !data.job_id) {
+        throw new Error(data?.message || 'Failed to start sync');
+      }
+
+      return data;
+    }
+
+    function refreshSyncStatusWidget() {
+      if (typeof window.refreshSyncStatusWidget === 'function') {
+        window.refreshSyncStatusWidget();
+      }
+    }
+
+    function showQueuedSyncMessage(message) {
+      showWooResult(true, message, 'Track progress from Sync Status at the top-right.');
+      refreshSyncStatusWidget();
     }
 
     // 1. Import ALL products from WooCommerce
@@ -1789,50 +1833,10 @@ require_once __DIR__ . '/../layouts/header.php';
 
       if (!result.isConfirmed) return;
 
-      showWooLoading('Importing from WooCommerce');
-
       try {
-        const response = await fetch('/inventory/public/woocommerce/import/all', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            api_id: WOO_API_ID
-          })
-        });
-
-        const data = await response.json();
-
-        if (data.success || data.success_count > 0) {
-          showWooResult(true, data.message,
-            `Created: ${data.created_count}, Updated: ${data.updated_count}, Failed: ${data.fail_count}`);
-          setTimeout(() => location.reload(), 2000);
-        } else {
-          // Check if it's a rate limit error
-          if (data.rate_limited) {
-            const resetTime = Math.ceil(data.reset_in);
-            let timeMessage;
-
-            if (resetTime <= 1) {
-              timeMessage = 'a few seconds';
-            } else if (resetTime < 60) {
-              timeMessage = `${resetTime} second${resetTime !== 1 ? 's' : ''}`;
-            } else {
-              const minutes = Math.ceil(resetTime / 60);
-              timeMessage = `${minutes} minute${minutes !== 1 ? 's' : ''}`;
-            }
-
-            Swal.fire({
-              icon: 'warning',
-              title: 'Rate Limit Exceeded',
-              html: `<p>${data.error}</p><p>Please try again in <strong>${timeMessage}</strong>.</p>`,
-              confirmButtonText: 'OK'
-            });
-          } else {
-            showWooResult(false, data.message || 'Import failed');
-          }
-        }
+        const queued = await enqueueWooJob('import_all');
+        if (!queued) return;
+        showQueuedSyncMessage('Import from WooCommerce started.');
       } catch (error) {
         showWooResult(false, 'Error: ' + error.message);
       }
@@ -1853,50 +1857,10 @@ require_once __DIR__ . '/../layouts/header.php';
 
       if (!result.isConfirmed) return;
 
-      showWooLoading('Syncing Products to WooCommerce');
-
       try {
-        const response = await fetch('/inventory/public/woocommerce/sync/all', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            api_id: WOO_API_ID
-          })
-        });
-
-        const data = await response.json();
-
-        if (data.success || data.success_count > 0) {
-          showWooResult(true, data.message,
-            `Success: ${data.success_count}, Failed: ${data.fail_count}`);
-          setTimeout(() => location.reload(), 2000);
-        } else {
-          // Check if it's a rate limit error
-          if (data.rate_limited) {
-            const resetTime = Math.ceil(data.reset_in);
-            let timeMessage;
-
-            if (resetTime <= 1) {
-              timeMessage = 'a few seconds';
-            } else if (resetTime < 60) {
-              timeMessage = `${resetTime} second${resetTime !== 1 ? 's' : ''}`;
-            } else {
-              const minutes = Math.ceil(resetTime / 60);
-              timeMessage = `${minutes} minute${minutes !== 1 ? 's' : ''}`;
-            }
-
-            Swal.fire({
-              icon: 'warning',
-              title: 'Rate Limit Exceeded',
-              html: `<p>${data.error}</p><p>Please try again in <strong>${timeMessage}</strong>.</p>`,
-              confirmButtonText: 'OK'
-            });
-          } else {
-            showWooResult(false, data.message || 'Sync failed');
-          }
-        }
+        const queued = await enqueueWooJob('sync_all');
+        if (!queued) return;
+        showQueuedSyncMessage('Sync to WooCommerce started.');
       } catch (error) {
         showWooResult(false, 'Error: ' + error.message);
       }
@@ -1942,54 +1906,13 @@ require_once __DIR__ . '/../layouts/header.php';
 
       if (!result.isConfirmed) return;
 
-      showWooLoading(`Syncing ${selectedIds.length} Selected Product${selectedIds.length > 1 ? 's' : ''}`);
-
       try {
-        const response = await fetch('/inventory/public/woocommerce/sync/selected', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            api_id: WOO_API_ID,
-            product_ids: selectedIds
-          })
-        });
+        const queued = await enqueueWooJob('sync_selected', { product_ids: selectedIds });
+        if (!queued) return;
+        showQueuedSyncMessage(`Sync started for ${selectedIds.length} product${selectedIds.length > 1 ? 's' : ''}.`);
 
-        const data = await response.json();
-
-        if (data.success || data.success_count > 0) {
-          showWooResult(true, data.message,
-            `Success: ${data.success_count}, Failed: ${data.fail_count}`);
-
-          // Exit selection mode and reload
-          window.selectionManager.handleCancel();
-          setTimeout(() => location.reload(), 2000);
-        } else {
-          // Check if it's a rate limit error
-          if (data.rate_limited) {
-            const resetTime = Math.ceil(data.reset_in);
-            let timeMessage;
-
-            if (resetTime <= 1) {
-              timeMessage = 'a few seconds';
-            } else if (resetTime < 60) {
-              timeMessage = `${resetTime} second${resetTime !== 1 ? 's' : ''}`;
-            } else {
-              const minutes = Math.ceil(resetTime / 60);
-              timeMessage = `${minutes} minute${minutes !== 1 ? 's' : ''}`;
-            }
-
-            Swal.fire({
-              icon: 'warning',
-              title: 'Rate Limit Exceeded',
-              html: `<p>${data.error}</p><p>Please try again in <strong>${timeMessage}</strong>.</p>`,
-              confirmButtonText: 'OK'
-            });
-          } else {
-            showWooResult(false, data.message || 'Push failed');
-          }
-        }
+        // Exit selection mode and reload
+        window.selectionManager.handleCancel();
       } catch (error) {
         showWooResult(false, 'Error: ' + error.message);
       }

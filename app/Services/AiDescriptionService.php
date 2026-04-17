@@ -21,7 +21,7 @@ class AiDescriptionService
       'messages' => [
         [
           'role' => 'system',
-          'content' => 'You are an expert e-commerce copywriter. Generate compelling product descriptions.'
+          'content' => 'You are a senior e-commerce copywriter. You write structured, HTML-formatted product descriptions that are easy to read, SEO-optimised, and sales-driven. You always respond with a valid JSON object and nothing else.'
         ],
         [
           'role' => 'user',
@@ -29,8 +29,8 @@ class AiDescriptionService
         ]
       ],
       'response_format' => ['type' => 'json_object'],
-      'max_tokens' => 500,
-      'temperature' => 0.7,
+      'max_completion_tokens' => 1000,
+      'temperature' => 0.5,
     ];
 
     $response = $this->makeRequest('https://api.openai.com/v1/chat/completions', $payload);
@@ -45,25 +45,77 @@ class AiDescriptionService
 
   private function buildPrompt(array $p): string
   {
-    $details = "Product name: {$p['name']}";
-    if (!empty($p['category']))  $details .= "\nCategory: {$p['category']}";
-    if (!empty($p['brand']))     $details .= "\nBrand: {$p['brand']}";
-    if (!empty($p['sku']))       $details .= "\nSKU: {$p['sku']}";
-    if (!empty($p['price']))     $details .= "\nPrice: {$p['price']}";
-    if (!empty($p['weight']))    $details .= "\nWeight: {$p['weight']}kg";
-    if (!empty($p['tags']))      $details .= "\nTags: {$p['tags']}";
+    $name     = $p['name'];
+    $category = $p['category'] ?? '';
+    $brand    = $p['brand']    ?? '';
+    $price    = $p['price']    ?? '';
+    $weight   = $p['weight']   ?? '';
+    $tags     = $p['tags']     ?? '';
+
+    // Build a readable data block — only include lines that have a value
+    $data = "Product: {$name}";
+    if ($category) $data .= "\nCategory: {$category}";
+    if ($brand)    $data .= "\nBrand: {$brand}";
+    if ($price)    $data .= "\nPrice: {$price}";
+    if ($weight)   $data .= "\nWeight: {$weight} kg";
+    if ($tags)     $data .= "\nSEO keywords: {$tags}";
 
     return <<<PROMPT
-        Generate a product description for the following product.
+Generate an e-commerce product description in English for the product below.
 
-        {$details}
+--- PRODUCT DATA ---
+{$data}
+--------------------
 
-        Return a JSON object with exactly these two keys:
-        - "description": A detailed plain-text description (2-3 paragraphs, no HTML tags)
-        - "short_description": A plain-text summary under 160 characters
+OUTPUT RULES — follow every rule exactly:
 
-        Be specific, benefit-focused, and persuasive. Do not invent technical specs.
-        PROMPT;
+1. FULL DESCRIPTION ("description" key)
+   Use this exact HTML structure — no other tags allowed:
+
+   <p><strong>[Engaging opening sentence that includes the product name "{$name}" and its top benefit. Max 20 words.]</strong></p>
+
+   <p>[One-sentence plain summary of what the product is and who it is for. Max 25 words.]</p>
+
+   <p><strong>Key benefits</strong></p>
+   <ul>
+     <li>[Benefit 1 — what the buyer gains. Max 12 words.]</li>
+     <li>[Benefit 2. Max 12 words.]</li>
+     <li>[Benefit 3. Max 12 words.]</li>
+   </ul>
+
+   <p><strong>Product features</strong></p>
+   <ul>
+     <li>[Feature 1 — specific, factual. Max 12 words.]</li>
+     <li>[Feature 2. Max 12 words.]</li>
+     <li>[Feature 3. Max 12 words.]</li>
+   </ul>
+
+   <p>[One practical usage example sentence. Start with "Perfect for" or "Ideal for". Max 20 words.]</p>
+
+   <p>[Call to action. One confident sentence. No exclamation marks. Max 15 words.]</p>
+
+2. SHORT DESCRIPTION ("short_description" key)
+   - Plain text only, no HTML
+   - One sentence, maximum 155 characters
+   - Must include the product name "{$name}"
+   - Focus on the single biggest benefit
+   - End with a full stop
+
+3. STYLE RULES (apply to all text)
+   - Active voice, present tense
+   - Short sentences — max 20 words each
+   - Flesch Reading Ease target: 60–70 (conversational, clear)
+   - Gunning Fog Index target: below 12 (no complex words)
+   - Weave SEO keywords from the list naturally — never force them
+   - No filler words: "amazing", "incredible", "revolutionary", "game-changer", "unleash", "cutting-edge"
+   - Never invent specs or features not listed in the product data above
+
+Return ONLY a valid JSON object with exactly these two keys:
+{
+  "description": "<full HTML description as specified above>",
+  "short_description": "<plain text, one sentence, max 155 chars>"
+}
+PROMPT;
   }
 
   private function makeRequest(string $url, array $payload): array
@@ -84,7 +136,9 @@ class AiDescriptionService
     $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 
     if ($httpCode !== 200) {
-      throw new \RuntimeException('AI API error: HTTP ' . $httpCode);
+      $body = json_decode($response, true);
+      $detail = $body['error']['message'] ?? $response;
+      throw new \RuntimeException('AI API error (HTTP ' . $httpCode . '): ' . $detail);
     }
 
     return json_decode($response, true);

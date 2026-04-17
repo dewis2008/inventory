@@ -441,6 +441,22 @@ elseif ($uri === 'inventory/public/woocommerce/apis') {
   AuthController::requireLogin();
   $controller = new WooCommerceController($conn);
   $controller->getSyncStatus();
+} elseif ($uri === 'inventory/public/woocommerce/jobs' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  AuthController::requireLogin();
+  $controller = new WooCommerceController($conn);
+  $controller->createJob();
+} elseif (preg_match('/^inventory\/public\/woocommerce\/jobs\/(\d+)$/', $uri, $matches) && $_SERVER['REQUEST_METHOD'] === 'GET') {
+  AuthController::requireLogin();
+  $controller = new WooCommerceController($conn);
+  $controller->getJobStatus($matches[1]);
+} elseif (preg_match('/^inventory\/public\/woocommerce\/jobs\/(\d+)\/details$/', $uri, $matches) && $_SERVER['REQUEST_METHOD'] === 'GET') {
+  AuthController::requireLogin();
+  $controller = new WooCommerceController($conn);
+  $controller->getJobDetails($matches[1]);
+} elseif ($uri === 'inventory/public/woocommerce/sync-feed' && $_SERVER['REQUEST_METHOD'] === 'GET') {
+  AuthController::requireLogin();
+  $controller = new WooCommerceController($conn);
+  $controller->getSyncFeed();
 } elseif ($uri === 'inventory/public/woocommerce/shipping-class/create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
   AuthController::requireLogin();
   $controller = new WooCommerceController($conn);

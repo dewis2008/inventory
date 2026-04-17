@@ -115,6 +115,9 @@ class WooCommerceControllerTest extends TestCase
             'importAllFromWooCommerce',
             'syncFromWooCommerce',
             'registerWebhooks',
+            'createJob',
+            'getJobStatus',
+            'getJobDetails',
         ];
 
         foreach ($expectedMethods as $method) {

@@ -45,6 +45,12 @@ class RowsPerPage {
     const value = this.element.value;
     const url = new URL(window.location.href);
 
+    // Keep hidden form input in sync for form-based submissions
+    const perPageInput = document.getElementById("per_page_input");
+    if (perPageInput) {
+      perPageInput.value = value;
+    }
+
     // Preserve existing URL parameters
     url.searchParams.set("per_page", value);
     url.searchParams.set("page", "1"); // Reset to first page when changing rows per page

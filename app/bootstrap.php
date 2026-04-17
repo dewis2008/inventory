@@ -6,6 +6,7 @@
 
 // Load security configuration first
 require_once __DIR__ . '/../config/security.php';
+require_once __DIR__ . '/../config/env.php';
 
 // Apply security headers to all responses
 \SecurityConfig::applySecurityHeaders();

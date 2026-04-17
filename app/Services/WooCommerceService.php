@@ -462,8 +462,8 @@ class WooCommerceService
     $productData = [
       'name'             => $product['name'],
       'sku'              => $product['sku'],
-      'description'      => strip_tags($product['description'] ?? ''),
-      'short_description'=> strip_tags($product['short_description'] ?? ''),
+      'description'      => $product['description'] ?? '',
+      'short_description'=> $product['short_description'] ?? '',
       'regular_price'    => (string)$product['price'],
       'manage_stock'     => true,
       'stock_quantity'   => $stockQuantity,
@@ -1202,9 +1202,10 @@ class WooCommerceService
       error_log("Downloading image from WooCommerce: {$imageUrl}");
 
       // Create uploads directory if it doesn't exist
-      $uploadsDir = $_SERVER['DOCUMENT_ROOT'] . '/inventory/public/uploads/products/';
-      if (!is_dir($uploadsDir)) {
-        mkdir($uploadsDir, 0755, true);
+      $uploadsDir = $this->getPublicDir() . '/uploads/products';
+      if (!$this->ensureDirectory($uploadsDir)) {
+        error_log("Failed to prepare uploads directory: {$uploadsDir}");
+        return null;
       }
 
       // Get file extension from URL
@@ -1214,7 +1215,7 @@ class WooCommerceService
       // Generate unique filename
       $sanitizedName = $this->sanitizeFileName($productName);
       $uniqueFileName = $sanitizedName . '-' . time() . '.' . $extension;
-      $localPath = $uploadsDir . $uniqueFileName;
+      $localPath = $uploadsDir . '/' . $uniqueFileName;
 
       // Download the image
       $imageData = file_get_contents($imageUrl);
@@ -1300,7 +1301,7 @@ class WooCommerceService
 
     // Construct the full file path
     // The image path from the database is stored as 'uploads/products/filename.jpg'
-    $publicDir = $_SERVER['DOCUMENT_ROOT'] . '/inventory/public/';
+    $publicDir = $this->getPublicDir();
 
     // Handle different path formats
     if (strpos($imagePath, '/') === 0) {
@@ -1308,14 +1309,14 @@ class WooCommerceService
       $filePath = $imagePath;
     } elseif (strpos($imagePath, 'uploads/') === 0) {
       // Path starts with 'uploads/' (typical format from ImageUploader)
-      $filePath = $publicDir . $imagePath;
+      $filePath = rtrim($publicDir, '/') . '/' . ltrim($imagePath, '/');
     } elseif (strpos($imagePath, 'http://') === 0 || strpos($imagePath, 'https://') === 0) {
       // Full URL - extract filename and construct local path
       $fileName = basename($imagePath);
-      $filePath = $publicDir . 'uploads/products/' . $fileName;
+      $filePath = rtrim($publicDir, '/') . '/uploads/products/' . $fileName;
     } else {
       // Just filename
-      $filePath = $publicDir . 'uploads/products/' . basename($imagePath);
+      $filePath = rtrim($publicDir, '/') . '/uploads/products/' . basename($imagePath);
     }
 
     // Check if file exists
@@ -1617,8 +1618,8 @@ class WooCommerceService
     }
 
     // Construct the full file path
-    $uploadsDir = $_SERVER['DOCUMENT_ROOT'] . '/inventory/public/uploads/categories/';
-    $filePath = $uploadsDir . basename($imagePath);
+    $uploadsDir = $this->getPublicDir() . '/uploads/categories';
+    $filePath = $uploadsDir . '/' . basename($imagePath);
 
     // Check if file exists
     if (!file_exists($filePath)) {
@@ -1657,6 +1658,20 @@ class WooCommerceService
     // Limit length
     $name = substr($name, 0, 50);
     return $name;
+  }
+
+  private function getPublicDir(): string
+  {
+    return dirname(__DIR__, 2) . '/public';
+  }
+
+  private function ensureDirectory(string $dir): bool
+  {
+    if (is_dir($dir)) {
+      return true;
+    }
+
+    return @mkdir($dir, 0755, true) || is_dir($dir);
   }
 
   /**
