@@ -115,7 +115,3 @@ Use PHP 8.3 or later with PDO MySQL, Composer, Apache with `mod_php`, and MySQL.
 4. Configure reCAPTCHA and email in `.env` to use account registration. Add a WooCommerce store under **Settings → Integration**. Set `OPENAI_API_KEY` to enable description generation.
 
 Run the PHPUnit suite with `vendor/bin/phpunit` after installing the Composer development dependencies.
-
-## Source
-
-The requirements, design diagrams, and screenshots come from Deividas Pilibaitis's 2026 thesis, *Integrated Inventory Management System for E-Commerce*, at Lithuania Business College. The requirements follow Tables 7 and 8. The diagrams follow Figures 4 through 8, including the English architecture figure from the summary. The screenshots come from Appendix 3.
