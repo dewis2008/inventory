@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="750" viewBox="0 0 1240 750" role="img" aria-labelledby="title description">
+  <title id="title">WooCommerce data exchange</title>
+  <desc id="description">A user initiates an export or import. BizzHub checks API credentials and rate limits before calling WooCommerce. Imports write returned products to MySQL. WooCommerce events reach a webhook handler that updates stock.</desc>
+  <defs>
+    <style>
+      text { fill: #172941; font-family: system-ui, sans-serif; font-size: 18px; }
+      .detail { fill: #4a5b74; font-size: 15px; }
+      .table-name { fill: #4a5b74; font-family: monospace; font-size: 13px; }
+      .group { fill: #284f82; font-size: 17px; font-weight: 700; }
+      .node { fill: #fff; stroke: #376298; stroke-width: 1.5; }
+      .panel { fill: #f2f7ff; stroke: #a4b9d4; stroke-width: 1.5; }
+      .flow { fill: none; stroke: #496381; stroke-width: 1.6; marker-end: url(#flow-arrow); }
+    </style>
+    <marker id="flow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#496381"/>
+    </marker>
+  </defs>
+
+  <rect width="1240" height="750" fill="#fff"/>
+  <rect class="panel" x="410" y="295" width="420" height="183" rx="10"/>
+  <rect class="panel" x="379" y="550" width="811" height="126" rx="10"/>
+
+  <g class="flow">
+    <path d="M620 62V96"/>
+    <path d="M620 151V174H487V199"/>
+    <path d="M620 174H752V199"/>
+    <path d="M240 222H392"/>
+    <path d="M487 248V340"/>
+    <path d="M752 248V340"/>
+    <path d="M620 387V411"/>
+    <path d="M620 455V587"/>
+    <path d="M450 614H183V463"/>
+    <path d="M140 407V262"/>
+    <path d="M1020 587V453"/>
+    <path d="M1140 423H1216V716H20V243H40"/>
+  </g>
+
+  <g class="node">
+    <rect x="529" y="22" width="182" height="40" rx="20"/>
+    <rect x="466" y="96" width="308" height="55" rx="8"/>
+    <rect x="392" y="199" width="190" height="49" rx="8"/>
+    <rect x="657" y="199" width="190" height="49" rx="8"/>
+    <rect x="460" y="340" width="320" height="47" rx="8"/>
+    <rect x="460" y="411" width="320" height="44" rx="8"/>
+    <rect x="43" y="407" width="280" height="56" rx="8"/>
+    <rect x="900" y="393" width="240" height="60" rx="8"/>
+    <rect x="450" y="587" width="340" height="54" rx="8"/>
+    <rect x="905" y="587" width="230" height="54" rx="8"/>
+    <path d="M40 190C40 180 85 173 140 173S240 180 240 190V245C240 255 195 262 140 262S40 255 40 245Z"/>
+    <path d="M40 190C40 200 85 207 140 207S240 200 240 190" fill="none"/>
+  </g>
+
+  <text class="detail" x="632" y="84">User interface</text>
+  <text class="detail" x="635" y="517">Send or fetch products</text>
+  <text class="detail" x="1034" y="516">Sale or product change</text>
+  <text class="group" x="403" y="575">WooCommerce</text>
+
+  <g text-anchor="middle">
+    <text x="620" y="48">User</text>
+    <text x="620" y="130">Synchronization dashboard</text>
+    <text x="487" y="230">Export product</text>
+    <text x="752" y="230">Import product</text>
+    <text x="140" y="237">MySQL database</text>
+    <text class="detail" x="316" y="210">Read product</text>
+    <text class="group" x="620" y="323">API controls</text>
+    <text x="620" y="360">Verify API credentials</text>
+    <text class="table-name" x="620" y="377">woocommerce_apis</text>
+    <text x="620" y="430">Enforce API rate limits</text>
+    <text class="table-name" x="620" y="447">api_rate_limits_buckets</text>
+    <text x="183" y="441">Save imported product</text>
+    <text x="1020" y="430">Webhook handler</text>
+    <text x="620" y="620">WooCommerce REST API</text>
+    <text x="1020" y="620">Store events</text>
+    <text class="detail" x="280" y="603">Returned product data</text>
+    <text class="detail" x="620" y="703">Update stock quantities</text>
+  </g>
+</svg>
